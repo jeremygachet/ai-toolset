@@ -220,3 +220,34 @@ describe('Morse', () => {
     expect(dec('morse-code', '...\n ---')).toBe('SO');
   });
 });
+
+describe('Unicode escapes', () => {
+  it('encodes in each style', () => {
+    expect(enc('unicode-converter', 'Café')).toBe('Caf\\u00E9');
+    expect(enc('unicode-converter', '🌍')).toBe('\\u{1F30D}');
+    expect(enc('unicode-converter', '🌍', { unicodeStyle: 'js-utf16' })).toBe('\\uD83C\\uDF0D');
+    expect(enc('unicode-converter', 'éa', { unicodeStyle: 'css' })).toBe('\\E9 a');
+  });
+  it('keeps spaces at the end of the text in CSS style', () => {
+    expect(enc('unicode-converter', 'abc  ', { unicodeStyle: 'css' })).toBe('abc  ');
+    expect(enc('unicode-converter', 'é ', { unicodeStyle: 'css' })).toBe('\\E9  ');
+    expect(enc('unicode-converter', 'aé', { unicodeStyle: 'css' })).toBe('a\\E9');
+  });
+  it('decodes both JavaScript styles', () => {
+    expect(dec('unicode-converter', 'Caf\\u00E9 \\u{1F30D} \\uD83C\\uDF0D')).toBe('Café 🌍 🌍');
+  });
+  it('decodes once only', () => {
+    expect(dec('unicode-converter', '\\u{5C}u0041')).toBe('\\u0041');
+    expect(dec('unicode-converter', '\\u0055+0041')).toBe('U+0041');
+  });
+  it('leaves U+ notation in the text alone unless asked', () => {
+    const text = 'U+0041 is é';
+    expect(dec('unicode-converter', enc('unicode-converter', text))).toBe(text);
+    expect(dec('unicode-converter', 'U+0041', { unicodeStyle: 'u-plus' })).toBe('A');
+  });
+  it('refuses CSS decoding, half a surrogate pair and values above 10FFFF', () => {
+    expect(() => dec('unicode-converter', '\\E9 a', { unicodeStyle: 'css' })).toThrow(expect.objectContaining({ code: 'UNSUPPORTED' }));
+    expect(() => dec('unicode-converter', '\\uD83C')).toThrow(/surrogate/);
+    expect(() => dec('unicode-converter', '\\u{110000}')).toThrow(/10FFFF/);
+  });
+});

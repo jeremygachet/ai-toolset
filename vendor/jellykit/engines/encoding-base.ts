@@ -11,6 +11,12 @@ export function bytesToUtf8(bytes: Uint8Array): string {
   return textDecoder.decode(bytes);
 }
 
+function refuseHalfPairs(text: string): void {
+  if (/\p{Surrogate}/u.test(text)) {
+    throw new Error('The text holds half of a surrogate pair, which is not a character. Give both halves or the full code point');
+  }
+}
+
 // --- Base64 (Standard & URL-Safe, UTF-8 safe) ---
 
 export interface Base64EncodeOptions {
@@ -802,12 +808,15 @@ export function encodeUnicodeEscapes(
   escapeAscii = false
 ): string {
   let out = '';
+  let endsWithSeparator = false;
   for (const ch of input) {
     const cp = ch.codePointAt(0) ?? 0;
+    endsWithSeparator = false;
     if (!escapeAscii && cp >= 0x20 && cp <= 0x7e) {
       out += ch;
       continue;
     }
+    endsWithSeparator = style === 'u-plus' || style === 'css';
     const hex = cp.toString(16).toUpperCase();
     if (style === 'js-es6') {
       out += cp <= 0xffff ? `\\u${hex.padStart(4, '0')}` : `\\u{${hex}}`;
@@ -821,24 +830,21 @@ export function encodeUnicodeEscapes(
       out += `\\${hex} `;
     }
   }
-  return style === 'u-plus' || style === 'css' ? out.trimEnd() : out;
+  return endsWithSeparator ? out.slice(0, -1) : out;
 }
 
-export function decodeUnicodeEscapes(input: string): string {
-  // Handle \u{XXXXX}, \uXXXX (including surrogate pairs automatically via string concatenation), and U+XXXX
-  let decoded = input.replace(/\\u\{([0-9a-fA-F]{1,6})\}/g, (full, hex: string) => {
-    const cp = parseInt(hex, 16);
-    if (cp > 0x10ffff) return full;
+/** Decodes \uXXXX and \u{X}, in one pass. U+XXXX is ordinary text unless `uPlus` is set. */
+export function decodeUnicodeEscapes(input: string, options: { uPlus?: boolean } = {}): string {
+  const pattern = options.uPlus
+    ? /\\u\{([0-9a-fA-F]+)\}|\\u([0-9a-fA-F]{4})|\b[Uu]\+([0-9a-fA-F]{4,6})\b/g
+    : /\\u\{([0-9a-fA-F]+)\}|\\u([0-9a-fA-F]{4})/g;
+  const decoded = input.replace(pattern, (full, braced?: string, four?: string, plus?: string) => {
+    if (four) return String.fromCharCode(parseInt(four, 16));
+    const cp = parseInt((braced ?? plus)!, 16);
+    if (cp > 0x10ffff) throw new Error(`${full} is above the highest code point, 10FFFF`);
     return String.fromCodePoint(cp);
   });
-  decoded = decoded.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) =>
-    String.fromCharCode(parseInt(hex, 16))
-  );
-  decoded = decoded.replace(/\bU\+([0-9a-fA-F]{4,6})\b/gi, (full, hex: string) => {
-    const cp = parseInt(hex, 16);
-    if (cp > 0x10ffff) return full;
-    return String.fromCodePoint(cp);
-  });
+  refuseHalfPairs(decoded);
   return decoded;
 }
 
@@ -1079,9 +1085,12 @@ export function runM41Conversion(slug: string, input: string, opts: M41RunOption
     case 'rot13':
       return (opts.rotVariant ?? 'rot13') === 'rot13' ? transformRot13(input) : transformRot47(input);
     case 'unicode-converter':
+      if (direction === 'decode' && opts.unicodeStyle === 'css') {
+        throw Object.assign(new Error('CSS escapes cannot be decoded here, only \\uXXXX and \\u{XXXXX}'), { code: 'UNSUPPORTED' });
+      }
       return direction === 'encode'
         ? encodeUnicodeEscapes(input, opts.unicodeStyle ?? 'js-es6')
-        : decodeUnicodeEscapes(input);
+        : decodeUnicodeEscapes(input, { uPlus: opts.unicodeStyle === 'u-plus' });
     case 'code-point-converter':
       return direction === 'encode'
         ? textToCodePoints(input, opts.codePointRadix ?? 16)
