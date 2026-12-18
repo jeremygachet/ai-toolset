@@ -287,6 +287,8 @@ describe('damaged pages', () => {
       secondPage(flate('0 g'), '/XObject << /Im0 99 0 R >>', [], '/Annots [99 0 R]'),
       // A hidden-layer list may name deleted layers (ISO 32000-1, 8.11.2.2).
       secondPage(stream('/Im0 Do'), '/XObject << /Im0 8 0 R >>', [stream('a', `${IMAGE} /OC << /Type /OCMD /OCGs [99 0 R] >>`)]),
+      // Pillow writes the data of palette images as hexadecimal text without the end mark.
+      secondPage(stream('/Im0 Do'), '/XObject << /Im0 8 0 R >>', [stream('7f', `${IMAGE} /Filter /ASCIIHexDecode`)]),
       // Packed data written as text.
       secondPage(stream(`${packed.toString('hex')}>`, '/Filter [/ASCIIHexDecode /FlateDecode]'))
     ]) expect(await order(await merge(file))).toEqual([1, 2]);

@@ -141,13 +141,14 @@ function inflate(bytes: Uint8Array): Uint8Array {
 const IMAGE_FILTERS = ['DCTDecode', 'JPXDecode', 'CCITTFaxDecode', 'JBIG2Decode'];
 
 /** True when data without a checksum still has the mark that ends it. */
-function hasEndMark(filter: string, bytes: Uint8Array, decoded: unknown): boolean {
+function hasEndMark(filter: string, bytes: Uint8Array, decoded: unknown, isImage: boolean): boolean {
   const data = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
   switch (filter) {
     case 'ASCII85Decode':
       return data.includes('~');
     case 'ASCIIHexDecode':
-      return data.includes('>');
+      // Pillow leaves the mark out of images, so there it proves nothing.
+      return isImage || data.includes('>');
     case 'LZWDecode':
       // pdf-lib drops this state when it meets the end code.
       return !(decoded as { lzwState?: unknown }).lzwState;
@@ -181,6 +182,7 @@ export function readStream(stream: PDFStream): Uint8Array {
   const parameters = listOf('DecodeParms');
   // The checksum of Flate data also covers what was packed around it.
   const hasChecksum = filters.includes('FlateDecode');
+  const isImage = dict.lookup(PDFName.of('Subtype')) === PDFName.of('Image');
   let bytes = stream.contents;
   const length = dict.lookup(PDFName.of('Length'));
   if (!hasChecksum && length instanceof PDFNumber && length.asNumber() > bytes.length) {
@@ -198,7 +200,7 @@ export function readStream(stream: PDFStream): Uint8Array {
       bytes = decoder.decode();
       decoded = decoder;
     }
-    if (!hasChecksum && !hasEndMark(filter, packed, decoded)) throw new Error('its data is cut off');
+    if (!hasChecksum && !hasEndMark(filter, packed, decoded, isImage)) throw new Error('its data is cut off');
     if (IMAGE_FILTERS.includes(filter)) break;
   }
   return bytes;
