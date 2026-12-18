@@ -162,6 +162,9 @@ export function downloadBytes(
 
 export function decodePdfText(obj: unknown): string {
   if (obj instanceof PDFString || obj instanceof PDFHexString) {
+    const bytes = obj.asBytes();
+    // PDF 2.0 allows UTF-8 behind this mark; pdf-lib would read it as Latin text.
+    if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return new TextDecoder('utf-8').decode(bytes);
     return obj.decodeText();
   }
   if (obj instanceof PDFName) {
@@ -1109,7 +1112,7 @@ function collectFontsFromResources(
     for (const key of fontsDict.keys()) {
       const fontObj = fontsDict.lookupMaybe(key, PDFDict);
       if (!fontObj) continue;
-      const baseFontObj = fontObj.get(PDFName.of('BaseFont'));
+      const baseFontObj = fontObj.lookup(PDFName.of('BaseFont'));
       const rawName =
         baseFontObj instanceof PDFName
           ? baseFontObj.decodeText().replace(/^\//, '')
@@ -1117,10 +1120,10 @@ function collectFontsFromResources(
       const subsetMatch = rawName.match(/^[A-Z]{6}\+(.+)$/);
       const isSubset = Boolean(subsetMatch);
       const baseName = subsetMatch ? subsetMatch[1] : rawName;
-      const subtypeObj = fontObj.get(PDFName.of('Subtype'));
+      const subtypeObj = fontObj.lookup(PDFName.of('Subtype'));
       const subtype = subtypeObj instanceof PDFName ? subtypeObj.decodeText().replace(/^\//, '') : 'Unknown';
 
-      const encObj = fontObj.get(PDFName.of('Encoding'));
+      const encObj = fontObj.lookup(PDFName.of('Encoding'));
       const encoding =
         encObj instanceof PDFName
           ? encObj.decodeText().replace(/^\//, '')
@@ -1154,7 +1157,7 @@ function collectFontsFromResources(
         }
       }
 
-      const mapKey = `${rawName}::${subtype}`;
+      const mapKey = [rawName, subtype, encoding, isEmbedded].join('::');
       const existing = fontMap.get(mapKey);
       if (existing) {
         if (!existing.pages.includes(pageNum)) existing.pages.push(pageNum);
@@ -1194,10 +1197,10 @@ function collectFontsFromResources(
 export async function inspectPdfFonts(pdfBytes: Uint8Array): Promise<PdfFontItem[]> {
   const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
   const fontMap = new Map<string, PdfFontItem>();
-  const visited = new Set<PDFRef>();
   doc.getPages().forEach((page, idx) => {
     const res = page.node.Resources();
-    collectFontsFromResources(doc, res, idx + 1, fontMap, visited);
+    // A new set for each page: shared objects count for every page that uses them.
+    collectFontsFromResources(doc, res, idx + 1, fontMap, new Set<PDFRef>());
   });
   return Array.from(fontMap.values()).sort((a, b) => a.baseName.localeCompare(b.baseName));
 }
@@ -1239,6 +1242,12 @@ function decodeStream(stream: PDFStream): string {
   return new TextDecoder('latin1').decode(bytes);
 }
 
+function damagedPageError(pageNumber: number, error: unknown): Error {
+  return new Error(
+    `The content of page ${pageNumber} cannot be read: the file is damaged (${error instanceof Error ? error.message : String(error)}). Give an intact PDF file.`
+  );
+}
+
 /** The drawing commands of a page, or an error if they cannot be read. */
 function readPageContent(doc: PDFDocument, pageNumber: number): string {
   const contents = doc.getPage(pageNumber - 1).node.Contents();
@@ -1246,48 +1255,157 @@ function readPageContent(doc: PDFDocument, pageNumber: number): string {
   try {
     return streams.map((item) => (item instanceof PDFStream ? decodeStream(item) : '')).join('\n');
   } catch (error) {
-    throw new Error(
-      `The content of page ${pageNumber} cannot be read: the file is damaged (${error instanceof Error ? error.message : String(error)}). Give an intact PDF file.`
-    );
+    throw damagedPageError(pageNumber, error);
   }
 }
 
-export async function inspectPdfColorSpaces(pdfBytes: Uint8Array): Promise<PdfColorSpaceEntry[]> {
+/**
+ * Calls `visit` for each drawing command with the names given to it, such as
+ * ("cs", ["DeviceCMYK"]). Text, comments and image data are skipped. An inline
+ * image is reported as "BI" with the names in its dictionary.
+ */
+function readCommands(content: string, visit: (command: string, names: string[]) => void): void {
+  const token = /[\0\s]+|%[^\r\n]*|<<|>>|<[^>]*>|[[\]{}>)]|\/([^\0\s()<>[\]{}/%]*)|[^\0\s()<>[\]{}/%]+/y;
+  let names: string[] = [];
+  let at = 0;
+  while (at < content.length) {
+    if (content[at] === '(') {
+      let depth = 0;
+      do {
+        if (content[at] === '\\') at++;
+        else if (content[at] === '(') depth++;
+        else if (content[at] === ')') depth--;
+        at++;
+      } while (depth > 0 && at < content.length);
+      continue;
+    }
+    token.lastIndex = at;
+    const match = token.exec(content);
+    if (!match) {
+      at++;
+      continue;
+    }
+    at = token.lastIndex;
+    const word = match[0];
+    if (match[1] !== undefined) {
+      names.push(match[1]);
+    } else if (word === 'ID') {
+      visit('BI', names);
+      names = [];
+      const end = /[\0\s]EI(?=[\0\s]|$)/g;
+      end.lastIndex = at;
+      at = end.exec(content) ? end.lastIndex : content.length;
+    } else if (/^[A-Za-z'"]/.test(word) && !/^(?:true|false|null)$/.test(word)) {
+      visit(word, names);
+      names = [];
+    }
+  }
+}
+
+const COMMAND_COLOR_SPACES: Record<string, string> = {
+  rg: 'DeviceRGB',
+  RG: 'DeviceRGB',
+  k: 'DeviceCMYK',
+  K: 'DeviceCMYK',
+  g: 'DeviceGray',
+  G: 'DeviceGray'
+};
+const INLINE_COLOR_SPACES: Record<string, string> = {
+  RGB: 'DeviceRGB',
+  CMYK: 'DeviceCMYK',
+  G: 'DeviceGray',
+  I: 'Indexed'
+};
+
+/** Follows the drawing commands of a page into the forms, images, patterns and shadings they use. */
+function collectUsedColorSpaces(
+  doc: PDFDocument,
+  content: string,
+  resources: PDFDict | undefined,
+  record: (name: string, source: string) => void,
+  visited: Set<unknown>
+): void {
+  const find = (category: string, name: string) =>
+    resources?.lookupMaybe(PDFName.of(category), PDFDict)?.lookup(PDFName.of(name));
+  const named = (name: string) => {
+    if (/^(?:Device(?:Gray|RGB|CMYK)|Pattern)$/.test(name)) return name;
+    const value = find('ColorSpace', name) ?? (name in INLINE_COLOR_SPACES ? undefined : PDFName.of(name));
+    return value ? extractColorSpaceName(doc, value) : INLINE_COLOR_SPACES[name];
+  };
+  const enter = (stream: PDFStream) => {
+    if (visited.has(stream)) return;
+    visited.add(stream);
+    const own = stream.dict.lookupMaybe(PDFName.of('Resources'), PDFDict) ?? resources;
+    collectUsedColorSpaces(doc, decodeStream(stream), own, record, visited);
+  };
+  const recordShading = (shading: unknown) => {
+    const dict = shading instanceof PDFStream ? shading.dict : shading;
+    const space = dict instanceof PDFDict ? dict.get(PDFName.of('ColorSpace')) : undefined;
+    if (space) record(extractColorSpaceName(doc, space), 'Shading');
+  };
+
+  readCommands(content, (command, names) => {
+    const name = names.at(-1);
+    if (Object.hasOwn(COMMAND_COLOR_SPACES, command)) {
+      record(COMMAND_COLOR_SPACES[command], 'Vector Operator');
+    } else if (command === 'BI') {
+      const key = names.findIndex((entry) => entry === 'CS' || entry === 'ColorSpace');
+      if (key >= 0 && names[key + 1]) record(named(names[key + 1]), 'Inline Image');
+    } else if (name === undefined) {
+      return;
+    } else if (command === 'cs' || command === 'CS') {
+      record(named(name), 'Vector Operator');
+    } else if (command === 'sh') {
+      recordShading(find('Shading', name));
+    } else if (command === 'scn' || command === 'SCN') {
+      const pattern = find('Pattern', name);
+      if (pattern instanceof PDFStream) enter(pattern);
+      else if (pattern instanceof PDFDict) recordShading(pattern.lookup(PDFName.of('Shading')));
+    } else if (command === 'Do') {
+      const xobj = find('XObject', name);
+      if (!(xobj instanceof PDFStream)) return;
+      const subtype = xobj.dict.lookup(PDFName.of('Subtype'));
+      if (subtype === PDFName.of('Form')) enter(xobj);
+      const cs = xobj.dict.get(PDFName.of('ColorSpace'));
+      if (subtype === PDFName.of('Image') && cs) record(extractColorSpaceName(doc, cs), 'Image XObject');
+    }
+  });
+}
+
+/**
+ * Lists the colour spaces each page uses. An unreadable page is an error, unless
+ * `onUnreadablePage` is given: then it is reported there and the rest is returned.
+ */
+export async function inspectPdfColorSpaces(
+  pdfBytes: Uint8Array,
+  options: { onUnreadablePage?: (pageNumber: number, message: string) => void } = {}
+): Promise<PdfColorSpaceEntry[]> {
   const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
   const map = new Map<string, PdfColorSpaceEntry>();
 
   doc.getPages().forEach((page, idx) => {
     const pageNum = idx + 1;
     const res = page.node.Resources();
-    if (res) {
-      const csDict = res.lookupMaybe(PDFName.of('ColorSpace'), PDFDict);
-      if (csDict) {
-        for (const k of csDict.keys()) {
-          const csName = extractColorSpaceName(doc, csDict.get(k));
-          recordColorSpace(map, csName, 'Page Resource', pageNum);
-        }
-      }
-      const xobjDict = res.lookupMaybe(PDFName.of('XObject'), PDFDict);
-      if (xobjDict) {
-        for (const k of xobjDict.keys()) {
-          const xobj = doc.context.lookup(xobjDict.get(k));
-          if (xobj instanceof PDFStream) {
-            const sub = xobj.dict.get(PDFName.of('Subtype'));
-            if (sub instanceof PDFName && sub.decodeText() === '/Image') {
-              const cs = xobj.dict.get(PDFName.of('ColorSpace'));
-              if (cs) {
-                recordColorSpace(map, extractColorSpaceName(doc, cs), 'Image XObject', pageNum);
-              }
-            }
-          }
-        }
-      }
+    const csDict = res?.lookupMaybe(PDFName.of('ColorSpace'), PDFDict);
+    for (const k of csDict?.keys() ?? []) {
+      recordColorSpace(map, extractColorSpaceName(doc, csDict!.get(k)), 'Page Resource', pageNum);
     }
-
-    const ops = readPageContent(doc, pageNum);
-    if (/\b(?:rg|RG)\b/.test(ops)) recordColorSpace(map, 'DeviceRGB', 'Vector Operator', pageNum);
-    if (/\b(?:k|K)\b/.test(ops)) recordColorSpace(map, 'DeviceCMYK', 'Vector Operator', pageNum);
-    if (/\b(?:g|G)\b/.test(ops)) recordColorSpace(map, 'DeviceGray', 'Vector Operator', pageNum);
+    const content = (() => {
+      try {
+        return readPageContent(doc, pageNum);
+      } catch (error) {
+        if (!options.onUnreadablePage) throw error;
+        options.onUnreadablePage(pageNum, (error as Error).message);
+        return '';
+      }
+    })();
+    try {
+      collectUsedColorSpaces(doc, content, res, (name, source) => recordColorSpace(map, name, source, pageNum), new Set());
+    } catch (error) {
+      const damaged = damagedPageError(pageNum, error);
+      if (!options.onUnreadablePage) throw damaged;
+      options.onUnreadablePage(pageNum, damaged.message);
+    }
   });
 
   return Array.from(map.values()).sort((a, b) => a.colorSpace.localeCompare(b.colorSpace));
@@ -1306,6 +1424,9 @@ export interface PdfSizeAnalysis {
   overheadBytes: number;
   objectCount: number;
   categories: PdfSizeCategory[];
+  /** True when the file holds compressed object groups, which are measured unpacked. */
+  approximate: boolean;
+  warnings: string[];
 }
 
 export async function analyzePdfSize(pdfBytes: Uint8Array): Promise<PdfSizeAnalysis> {
@@ -1327,8 +1448,8 @@ export async function analyzePdfSize(pdfBytes: Uint8Array): Promise<PdfSizeAnaly
     if (obj instanceof PDFStream) {
       const type = obj.dict.get(PDFName.of('Type'));
       const subtype = obj.dict.get(PDFName.of('Subtype'));
-      const typeStr = type instanceof PDFName ? type.decodeText() : '';
-      const subStr = subtype instanceof PDFName ? subtype.decodeText() : '';
+      const typeStr = type instanceof PDFName ? type.asString() : '';
+      const subStr = subtype instanceof PDFName ? subtype.asString() : '';
       if (subStr === '/Image') addBucket('Images', size);
       else if (typeStr === '/Metadata') addBucket('Metadata & XMP', size);
       else if (typeStr === '/EmbeddedFile') addBucket('Embedded Files', size);
@@ -1344,7 +1465,7 @@ export async function analyzePdfSize(pdfBytes: Uint8Array): Promise<PdfSizeAnaly
       }
     } else if (obj instanceof PDFDict) {
       const type = obj.get(PDFName.of('Type'));
-      const typeStr = type instanceof PDFName ? type.decodeText() : '';
+      const typeStr = type instanceof PDFName ? type.asString() : '';
       if (typeStr === '/Font' || typeStr === '/FontDescriptor') addBucket('Fonts', size);
       else if (typeStr === '/Catalog' || typeStr === '/Pages' || typeStr === '/Page') {
         addBucket('Structure & Pages', size);
@@ -1377,7 +1498,14 @@ export async function analyzePdfSize(pdfBytes: Uint8Array): Promise<PdfSizeAnaly
     totalObjectBytes,
     overheadBytes,
     objectCount: indirect.length,
-    categories
+    categories,
+    approximate: /\/Type\s*\/ObjStm\b/.test(new TextDecoder('latin1').decode(pdfBytes)),
+    warnings:
+      totalObjectBytes > totalFileBytes
+        ? [
+            `Compressed object groups are measured unpacked, so the parts add up to more than the file: ${totalObjectBytes} bytes against ${totalFileBytes}.`
+          ]
+        : []
   };
 }
 
@@ -1391,13 +1519,34 @@ export interface PdfStructureReport {
   pageCount: number;
   objectCount: number;
   hasOutlines: boolean;
+  /** Bookmarks of the top level; those below them are in nestedOutlineCount. */
   outlineCount: number;
+  outlineTitles: string[];
+  nestedOutlineCount: number;
   hasAcroForm: boolean;
   acroFormFieldCount: number;
   isTagged: boolean;
   hasXmpMetadata: boolean;
   hasEmbeddedFiles: boolean;
   tree: PdfStructureNode;
+}
+
+/** Counts the fields that hold a value: a group counts as the fields inside it. */
+function countFormFields(fields: PDFArray, visited = new Set<PDFDict>()): number {
+  let count = 0;
+  for (let i = 0; i < fields.size(); i++) {
+    const field = fields.lookup(i);
+    if (!(field instanceof PDFDict) || visited.has(field)) continue;
+    visited.add(field);
+    const kids = field.lookupMaybe(PDFName.of('Kids'), PDFArray);
+    // Kids without a name are the places where the same field is shown.
+    const isGroup = kids?.asArray().some((_, at) => {
+      const kid = kids.lookup(at);
+      return kid instanceof PDFDict && kid.has(PDFName.of('T'));
+    });
+    count += isGroup ? countFormFields(kids!, visited) : 1;
+  }
+  return count;
 }
 
 export async function inspectPdfStructure(pdfBytes: Uint8Array): Promise<PdfStructureReport> {
@@ -1407,20 +1556,24 @@ export async function inspectPdfStructure(pdfBytes: Uint8Array): Promise<PdfStru
 
   const outlinesDict = catalog.lookupMaybe(PDFName.of('Outlines'), PDFDict);
   const outlineTitles: string[] = [];
-  if (outlinesDict) {
-    let curr = outlinesDict.lookupMaybe(PDFName.of('First'), PDFDict);
-    let guard = 0;
-    while (curr && guard < 100) {
-      guard++;
-      const t = curr.get(PDFName.of('Title'));
-      if (t) outlineTitles.push(decodePdfText(t));
+  let nestedOutlineCount = 0;
+  // Each bookmark is read once, so a damaged list that loops still ends.
+  const seenOutlines = new Set<PDFDict>();
+  const levels: Array<{ parent: PDFDict; top: boolean }> = outlinesDict ? [{ parent: outlinesDict, top: true }] : [];
+  for (let level = levels.pop(); level; level = levels.pop()) {
+    let curr = level.parent.lookupMaybe(PDFName.of('First'), PDFDict);
+    while (curr && !seenOutlines.has(curr)) {
+      seenOutlines.add(curr);
+      if (level.top) outlineTitles.push(decodePdfText(curr.lookup(PDFName.of('Title'))));
+      else nestedOutlineCount++;
+      levels.push({ parent: curr, top: false });
       curr = curr.lookupMaybe(PDFName.of('Next'), PDFDict);
     }
   }
 
   const acroDict = catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict);
   const acroFields = acroDict?.lookupMaybe(PDFName.of('Fields'), PDFArray);
-  const acroFormFieldCount = acroFields ? acroFields.size() : 0;
+  const acroFormFieldCount = acroFields ? countFormFields(acroFields) : 0;
 
   const isTagged = catalog.has(PDFName.of('StructTreeRoot'));
   const hasXmpMetadata = catalog.has(PDFName.of('Metadata'));
@@ -1474,6 +1627,8 @@ export async function inspectPdfStructure(pdfBytes: Uint8Array): Promise<PdfStru
     objectCount: indirect.length,
     hasOutlines: Boolean(outlinesDict),
     outlineCount: outlineTitles.length,
+    outlineTitles,
+    nestedOutlineCount,
     hasAcroForm: Boolean(acroDict),
     acroFormFieldCount,
     isTagged,
@@ -1499,6 +1654,8 @@ export interface PdfMetadataSnapshot {
   hasXmpMetadata: boolean;
   xmpBytes: number;
   infoEntryCount: number;
+  /** Dates that cannot be read, or that give no time zone. */
+  warnings: string[];
 }
 
 export async function inspectPdfMetadata(pdfBytes: Uint8Array): Promise<PdfMetadataSnapshot> {
@@ -1514,18 +1671,41 @@ export async function inspectPdfMetadata(pdfBytes: Uint8Array): Promise<PdfMetad
     infoEntryCount = infoObj.keys().length;
   }
 
+  const warnings: string[] = [];
+  const readText = (key: string) =>
+    infoObj instanceof PDFDict ? decodePdfText(infoObj.lookup(PDFName.of(key))) : '';
+  const readDate = (key: string): string => {
+    const raw = readText(key);
+    if (!raw) return '';
+    let date: Date | undefined;
+    try {
+      date = PDFString.of(raw).decodeDate();
+    } catch {
+      // Reported below.
+    }
+    const day = Number(raw.match(/^D:\d{6}(\d{2})/)?.[1] ?? 1);
+    const lastDay = new Date(Date.UTC(Number(raw.slice(2, 6)), Number(raw.slice(6, 8) || 1), 0)).getUTCDate();
+    if (!date || Number.isNaN(date.getTime()) || day > lastDay) {
+      warnings.push(`${key} is not a valid date: "${raw}".`);
+      return '';
+    }
+    if (!/\d[Z+-]/.test(raw)) warnings.push(`${key} gives no time zone and is read as UTC: "${raw}".`);
+    return date.toISOString();
+  };
+
   return {
-    title: doc.getTitle() ?? '',
-    author: doc.getAuthor() ?? '',
-    subject: doc.getSubject() ?? '',
-    keywords: doc.getKeywords() ?? '',
-    creator: doc.getCreator() ?? '',
-    producer: doc.getProducer() ?? '',
-    creationDate: doc.getCreationDate()?.toISOString() ?? '',
-    modificationDate: doc.getModificationDate()?.toISOString() ?? '',
+    title: readText('Title'),
+    author: readText('Author'),
+    subject: readText('Subject'),
+    keywords: readText('Keywords'),
+    creator: readText('Creator'),
+    producer: readText('Producer'),
+    creationDate: readDate('CreationDate'),
+    modificationDate: readDate('ModDate'),
     hasXmpMetadata,
     xmpBytes,
-    infoEntryCount
+    infoEntryCount,
+    warnings
   };
 }
 
@@ -1575,8 +1755,11 @@ export interface PdfAttachmentItem {
 function collectNameTreeAttachments(
   doc: PDFDocument,
   node: PDFDict,
-  out: PdfAttachmentItem[]
+  out: PdfAttachmentItem[],
+  visited = new Set<PDFDict>()
 ): void {
+  if (visited.has(node)) return;
+  visited.add(node);
   const namesArr = node.lookupMaybe(PDFName.of('Names'), PDFArray);
   if (namesArr) {
     for (let i = 0; i + 1 < namesArr.size(); i += 2) {
@@ -1596,9 +1779,9 @@ function collectNameTreeAttachments(
       } else if (streamObj instanceof PDFStream) {
         bytes = streamObj.getContents();
       }
-      const ufName = fileSpec.get(PDFName.of('UF')) ?? fileSpec.get(PDFName.of('F'));
+      const ufName = fileSpec.lookup(PDFName.of('UF')) ?? fileSpec.lookup(PDFName.of('F'));
       const fileName = decodePdfText(ufName) || decodePdfText(nameObj) || `attachment-${out.length + 1}`;
-      const desc = decodePdfText(fileSpec.get(PDFName.of('Desc')));
+      const desc = decodePdfText(fileSpec.lookup(PDFName.of('Desc')));
       out.push({
         name: fileName,
         description: desc,
@@ -1614,7 +1797,7 @@ function collectNameTreeAttachments(
     for (let i = 0; i < kidsArr.size(); i++) {
       const kid = doc.context.lookup(kidsArr.get(i));
       if (kid instanceof PDFDict) {
-        collectNameTreeAttachments(doc, kid, out);
+        collectNameTreeAttachments(doc, kid, out, visited);
       }
     }
   }
@@ -1644,44 +1827,46 @@ export async function addPdfAttachment(
   return doc.save();
 }
 
+/** A part that could not be read is null, and `warnings` says why. */
 export interface PdfFullInspection {
   fileName: string;
-  version: PdfVersionInfo;
-  dimensions: PdfPageDimensionItem[];
-  metadata: PdfMetadataSnapshot;
-  fonts: PdfFontItem[];
-  colorSpaces: PdfColorSpaceEntry[];
-  sizeAnalysis: PdfSizeAnalysis;
-  structure: PdfStructureReport;
-  attachments: PdfAttachmentItem[];
+  version: PdfVersionInfo | null;
+  dimensions: PdfPageDimensionItem[] | null;
+  metadata: PdfMetadataSnapshot | null;
+  fonts: PdfFontItem[] | null;
+  colorSpaces: PdfColorSpaceEntry[] | null;
+  sizeAnalysis: PdfSizeAnalysis | null;
+  structure: PdfStructureReport | null;
+  attachments: PdfAttachmentItem[] | null;
+  warnings: string[];
 }
 
 export async function inspectPdfOverview(
   pdfBytes: Uint8Array,
   fileName = 'document.pdf'
 ): Promise<PdfFullInspection> {
-  const [version, dimensions, metadata, fonts, colorSpaces, sizeAnalysis, structure, attachments] =
-    await Promise.all([
-      inspectPdfVersion(pdfBytes),
-      inspectPdfDimensions(pdfBytes),
-      inspectPdfMetadata(pdfBytes),
-      inspectPdfFonts(pdfBytes),
-      inspectPdfColorSpaces(pdfBytes),
-      analyzePdfSize(pdfBytes),
-      inspectPdfStructure(pdfBytes),
-      inspectPdfAttachments(pdfBytes)
-    ]);
-
+  // An encrypted, damaged or empty file is an error for the whole report.
+  await loadReadablePdf(pdfBytes, { updateMetadata: false });
+  const warnings: string[] = [];
+  const read = async <T>(name: string, part: Promise<T>): Promise<T | null> => {
+    try {
+      return await part;
+    } catch (error) {
+      warnings.push(`The ${name} could not be read: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    }
+  };
   return {
     fileName,
-    version,
-    dimensions,
-    metadata,
-    fonts,
-    colorSpaces,
-    sizeAnalysis,
-    structure,
-    attachments
+    version: await read('version', inspectPdfVersion(pdfBytes)),
+    dimensions: await read('page sizes', inspectPdfDimensions(pdfBytes)),
+    metadata: await read('metadata', inspectPdfMetadata(pdfBytes)),
+    fonts: await read('fonts', inspectPdfFonts(pdfBytes)),
+    colorSpaces: await read('colour spaces', inspectPdfColorSpaces(pdfBytes)),
+    sizeAnalysis: await read('file size analysis', analyzePdfSize(pdfBytes)),
+    structure: await read('structure', inspectPdfStructure(pdfBytes)),
+    attachments: await read('attachments', inspectPdfAttachments(pdfBytes)),
+    warnings
   };
 }
 

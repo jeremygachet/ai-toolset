@@ -230,3 +230,161 @@ describe('comparePdfText', () => {
     expect(await engine.comparePdfText(mixed, lines('a'))).toMatchObject({ leftPagesWithoutText: [2], rightPagesWithoutText: [] });
   });
 });
+
+describe('inspectPdfFonts', () => {
+  it('reads Helvetica, not embedded', async () => {
+    expect(await engine.inspectPdfFonts(contentPdf(['']))).toEqual([
+      { name: 'Helvetica', baseName: 'Helvetica', subtype: 'Type1', encoding: 'WinAnsiEncoding', isSubset: false, isEmbedded: false, pages: [1] }
+    ]);
+  });
+  it('lists every page that uses a font inside a shared object', async () => {
+    const form = stream('BT /F9 12 Tf (x) Tj ET', '/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Resources << /Font << /F9 5 0 R >> >>');
+    const file = contentPdf(['/Fm0 Do', '/Fm0 Do'], [form, '<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>'], '/XObject << /Fm0 4 0 R >>');
+    expect((await engine.inspectPdfFonts(file)).find((f) => f.name === 'Courier')?.pages).toEqual([1, 2]);
+  });
+  it('keeps an embedded and a not embedded font of the same name apart', async () => {
+    const file = contentPdf([''], [
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding /FontDescriptor 5 0 R >>',
+      '<< /Type /FontDescriptor /FontName /Helvetica /FontFile 6 0 R >>',
+      stream('x')
+    ], '/Properties << >>');
+    const both = bytesOf(Buffer.from(file).toString('latin1').replace('/F1 3 0 R >>', '/F1 3 0 R /F2 4 0 R >>'));
+    expect((await engine.inspectPdfFonts(both)).map((f) => f.isEmbedded).sort()).toEqual([false, true]);
+  });
+});
+
+describe('inspectPdfColorSpaces', () => {
+  const names = async (file: Uint8Array) => (await engine.inspectPdfColorSpaces(file)).map((c) => c.colorSpace);
+  const form = (content: string, resources = '') => stream(content, `/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Resources << ${resources} >>`);
+
+  it('does not read letters of the text, names or comments as colour commands', async () => {
+    expect(await names(contentPdf(['0 g BT /F1 12 Tf 50 700 Td (Vitamin K \\) rg) Tj <6B> Tj ET % 1 0 0 RG\n/K /rg gs']))).toEqual(['DeviceGray']);
+  });
+  it('does not read the data of an inline image as commands, but reads its colour space', async () => {
+    expect(await names(contentPdf(['BI /W 2 /H 1 /BPC 8 /CS /RGB ID \x01 k K \nEI Q']))).toEqual(['DeviceRGB']);
+  });
+  it('reads colour spaces chosen with cs and CS', async () => {
+    expect(await names(contentPdf(['/DeviceCMYK cs 0 0 0 1 sc']))).toEqual(['DeviceCMYK']);
+    const spot = contentPdf(['/Spot CS 1 SCN'], ['[/Separation /Gold /DeviceCMYK 5 0 R]', '<< /FunctionType 2 /Domain [0 1] /N 1 >>'], '/ColorSpace << /Spot 4 0 R >>');
+    expect(await names(spot)).toEqual(['Separation']);
+    expect((await engine.inspectPdfColorSpaces(spot))[0].sources).toContain('Vector Operator');
+  });
+  it('reads nested form objects on every page that draws them', async () => {
+    const file = contentPdf(['/Fm0 Do', '/Fm0 Do'], [form('/Fm1 Do', '/XObject << /Fm1 5 0 R >>'), form('0 0 0 1 k')], '/XObject << /Fm0 4 0 R >>');
+    expect(await engine.inspectPdfColorSpaces(file)).toEqual([{ colorSpace: 'DeviceCMYK', sources: ['Vector Operator'], pages: [1, 2] }]);
+  });
+  it('ends on a form object that draws itself', async () => {
+    expect(await names(contentPdf(['/Fm0 Do'], [form('1 g /Fm0 Do', '/XObject << /Fm0 4 0 R >>')], '/XObject << /Fm0 4 0 R >>'))).toEqual(['DeviceGray']);
+  });
+  it('reads images, patterns and shadings that the page draws', async () => {
+    const image = stream('abc', '/Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceRGB');
+    expect(await names(contentPdf(['/Im0 Do'], [image], '/XObject << /Im0 4 0 R >>'))).toEqual(['DeviceRGB']);
+    const pattern = stream('0 0 0 1 k', '/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 1 1] /XStep 1 /YStep 1 /Resources << >>');
+    expect(await names(contentPdf(['/Pattern cs /P0 scn'], [pattern], '/Pattern << /P0 4 0 R >>'))).toEqual(['DeviceCMYK', 'Pattern']);
+    expect(await names(contentPdf(['/Sh0 sh'], ['<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 1 1] >>'], '/Shading << /Sh0 4 0 R >>'))).toEqual(['DeviceRGB']);
+  });
+  it('refuses an unreadable page, or reports it when the caller asks', async () => {
+    const file = bytesOf(Buffer.from(contentPdf(['0 0 0 1 k', '0 g'])).toString('latin1').replace('<<  /Length', '<< /Filter /FlateDecode /Length'));
+    await expect(engine.inspectPdfColorSpaces(file)).rejects.toThrow(/page 1 .*damaged/i);
+    const unreadable: number[] = [];
+    const found = await engine.inspectPdfColorSpaces(file, { onUnreadablePage: (page) => unreadable.push(page) });
+    expect(found.map((c) => c.colorSpace)).toEqual(['DeviceGray']);
+    expect(unreadable).toEqual([1]);
+  });
+});
+
+describe('analyzePdfSize', () => {
+  it('gives exact sizes for a plain file', async () => {
+    const image = stream('x'.repeat(5000), '/Type /XObject /Subtype /Image /Width 50 /Height 100 /BitsPerComponent 8 /ColorSpace /DeviceGray');
+    const file = contentPdf(['/Im0 Do'], [image], '/XObject << /Im0 4 0 R >>');
+    const report = await engine.analyzePdfSize(file);
+    expect(report).toMatchObject({ totalFileBytes: file.length, approximate: false, warnings: [] });
+    expect(report.categories[0].category).toBe('Images');
+  });
+  it('warns when unpacked object groups add up to more than the file', async () => {
+    const doc = await PDFDocument.create();
+    for (let i = 0; i < 300; i++) doc.addPage([100, 100]);
+    const report = await engine.analyzePdfSize(await doc.save({ useObjectStreams: true }));
+    expect(report.totalObjectBytes).toBeGreaterThan(report.totalFileBytes);
+    expect(report.approximate).toBe(true);
+    expect(report.warnings.join()).toMatch(/more than the file/i);
+  });
+});
+
+describe('inspectPdfStructure', () => {
+  function outlined(count: number, options: { loop?: boolean; nested?: boolean } = {}): Uint8Array {
+    const extra = [`<< /Type /Outlines /First 5 0 R /Last ${4 + count} 0 R /Count ${count} >>`];
+    for (let i = 1; i <= count; i++) {
+      const next = i < count ? `/Next ${5 + i} 0 R` : options.loop ? '/Next 5 0 R' : '';
+      extra.push(`<< /Title (Chapter ${i}) /Parent 4 0 R ${next} ${options.nested && i === 1 ? `/First ${5 + count} 0 R` : ''} >>`);
+    }
+    if (options.nested) extra.push(`<< /Title ${6 + count} 0 R /Parent 5 0 R >>`, '(Section 1.1)');
+    return contentPdf([''], extra, '', '/Outlines 4 0 R');
+  }
+  it('lists three bookmarks, no form, not tagged', async () => {
+    expect(await engine.inspectPdfStructure(outlined(3))).toMatchObject({
+      outlineCount: 3, outlineTitles: ['Chapter 1', 'Chapter 2', 'Chapter 3'], nestedOutlineCount: 0, hasAcroForm: false, isTagged: false, pageCount: 1
+    });
+  });
+  it('reads more than 100 bookmarks and counts those on lower levels', async () => {
+    expect((await engine.inspectPdfStructure(outlined(150))).outlineCount).toBe(150);
+    expect(await engine.inspectPdfStructure(outlined(2, { nested: true }))).toMatchObject({ outlineCount: 2, nestedOutlineCount: 1 });
+  });
+  it('ends when the bookmarks form a loop', async () => {
+    expect((await engine.inspectPdfStructure(outlined(3, { loop: true }))).outlineCount).toBe(3);
+  });
+  it('reads a title stored as a separate object', async () => {
+    const file = contentPdf([''], ['<< /Type /Outlines /First 5 0 R >>', '<< /Title 6 0 R /Parent 4 0 R >>', '(Separate)'], '', '/Outlines 4 0 R');
+    expect((await engine.inspectPdfStructure(file)).outlineTitles).toEqual(['Separate']);
+  });
+  it('counts form fields inside groups, not only the groups', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([300, 300]);
+    for (const name of ['person.first', 'person.last', 'agree']) doc.getForm().createTextField(name).addToPage(page);
+    expect((await engine.inspectPdfStructure(await doc.save())).acroFormFieldCount).toBe(3);
+  });
+});
+
+describe('metadata, attachments and the full report', () => {
+  const described = (info: string) => {
+    const text = Buffer.from(contentPdf([''], [`<< ${info} >>`])).toString('latin1');
+    return bytesOf(text.replace('/Root 1 0 R', '/Root 1 0 R /Info 4 0 R'));
+  };
+  it('keeps the other fields when a date is badly formed', async () => {
+    for (const date of ['yesterday', 'D:20251399', 'D:20250231']) {
+      const meta = await engine.inspectPdfMetadata(described(`/Title (Report) /CreationDate (${date})`));
+      expect(meta).toMatchObject({ title: 'Report', creationDate: '' });
+      expect(meta.warnings.join()).toContain(date);
+    }
+  });
+  it('converts dates to UTC and says when the file gives no time zone', async () => {
+    const meta = await engine.inspectPdfMetadata(described("/CreationDate (D:20250601120000+02'00') /ModDate (D:20250601120000)"));
+    expect(meta).toMatchObject({ creationDate: '2025-06-01T10:00:00.000Z', modificationDate: '2025-06-01T12:00:00.000Z' });
+    expect(meta.warnings).toHaveLength(1);
+    expect(meta.warnings[0]).toMatch(/ModDate.*time zone/);
+  });
+  it('reads a UTF-8 title', async () => {
+    // EF BB BF is the UTF-8 mark of PDF 2.0; C3 A9 is e acute.
+    expect((await engine.inspectPdfMetadata(described('/Title (\xef\xbb\xbf\xc3\xa9t\xc3\xa9)'))).title).toBe('\u00e9t\u00e9');
+  });
+  it('ends when the attachment list refers to itself', async () => {
+    const file = contentPdf([''], ['<< /Kids [4 0 R] >>'], '', '/Names << /EmbeddedFiles 4 0 R >>');
+    expect(await engine.inspectPdfAttachments(file)).toEqual([]);
+  });
+  it('returns the other parts when one part fails', async () => {
+    const file = bytesOf(Buffer.from(contentPdf(['0 g'])).toString('latin1').replace('<<  /Length', '<< /Filter /FlateDecode /Length'));
+    const report = await engine.inspectPdfOverview(file);
+    expect(report.dimensions).toHaveLength(1);
+    expect(report.fonts).toHaveLength(1);
+    expect(report.colorSpaces).toBeNull();
+    expect(report.warnings.join()).toMatch(/colour spaces.*page 1/i);
+  });
+  it('matches the separate operations', async () => {
+    const file = await numbered(5);
+    const report = await engine.inspectPdfOverview(file);
+    expect(report.structure?.pageCount).toBe(5);
+    expect(report.dimensions).toEqual(await engine.inspectPdfDimensions(file));
+    expect(report.attachments).toEqual([]);
+    expect(report.warnings).toEqual([]);
+  });
+});
