@@ -102,3 +102,23 @@ describe('checksumFile', () => {
     await expect(crypto.checksumFile(abc, 'crc32' as 'md5')).rejects.toThrow(/md5, sha1/);
   });
 });
+
+describe('parseJwtStructure', () => {
+  it('reads header, payload and dates', () => {
+    const r = crypto.parseJwtStructure('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.c2lnbmF0dXJl', NOW);
+    expect(r.header).toEqual({ alg: 'HS256', typ: 'JWT' });
+    expect(r.payload).toEqual({ sub: '1234567890', name: 'John Doe', iat: 1516239022 });
+    expect(r.claims.find((c) => c.key === 'iat')?.formatted).toMatch(/^2018-01-18T01:30:22\.000Z/);
+    expect(r.warnings).toEqual([]);
+  });
+  it('refuses bytes that are not UTF-8 instead of replacing them', () => {
+    expect(() => crypto.parseJwtStructure(jwt(Buffer.from('{"name":"Caf\xe9"}', 'latin1')), NOW)).toThrow(/payload.*UTF-8/);
+    expect(crypto.parseJwtStructure(jwt('{"name":"Cafe\u0301"}'), NOW).payload.name).toBe('Cafe\u0301');
+  });
+  it('refuses wrong Base64URL padding', () => {
+    expect(() => crypto.base64UrlToBytes('YQ=')).toThrow(/Invalid Base64URL/);
+    expect(() => crypto.base64ToBytes('YQ=')).toThrow(/Invalid Base64/);
+    expect(Array.from(crypto.base64UrlToBytes('YQ=='))).toEqual([97]);
+    expect(Array.from(crypto.base64UrlToBytes('YQ'))).toEqual([97]);
+  });
+});

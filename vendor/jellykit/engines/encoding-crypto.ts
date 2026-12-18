@@ -69,7 +69,7 @@ export interface JwtGenerateResult {
 }
 
 const textEncoder = new TextEncoder();
-const textDecoder = new TextDecoder('utf-8', { fatal: false });
+const textDecoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 function getSubtle(): SubtleCrypto {
   const subtle = globalThis.crypto?.subtle;
@@ -87,7 +87,11 @@ export function utf8ToBytes(text: string): Uint8Array {
 }
 
 export function bytesToUtf8(bytes: Uint8Array): string {
-  return textDecoder.decode(bytes);
+  try {
+    return textDecoder.decode(bytes);
+  } catch {
+    throw new Error('The bytes are not valid UTF-8 text.');
+  }
 }
 
 export function bytesToHex(bytes: Uint8Array, upper = false): string {
@@ -110,7 +114,7 @@ export function bytesToBase64(bytes: Uint8Array): string {
 
 export function base64ToBytes(b64: string): Uint8Array {
   const clean = b64.replace(/\s+/g, '');
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(clean) || clean.length % 4 === 1) {
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(clean) || clean.length % 4 === 1 || (clean.includes('=') && clean.length % 4 !== 0)) {
     throw new Error('Invalid Base64 string.');
   }
   const bin = atob(clean);
@@ -127,7 +131,7 @@ export function bytesToBase64Url(bytes: Uint8Array): string {
 
 export function base64UrlToBytes(b64u: string): Uint8Array {
   const trimmed = b64u.trim();
-  if (!/^[A-Za-z0-9_-]*={0,2}$/.test(trimmed)) {
+  if (!/^[A-Za-z0-9_-]*={0,2}$/.test(trimmed) || trimmed.length % 4 === 1 || (trimmed.includes('=') && trimmed.length % 4 !== 0)) {
     throw new Error('Invalid Base64URL encoding.');
   }
   const normalized = trimmed.replace(/-/g, '+').replace(/_/g, '/');
@@ -468,18 +472,21 @@ export function parseJwtStructure(rawToken: string, nowMs = Date.now()): JwtStru
 
   const [headerB64, payloadB64, sigB64] = parts;
 
-  let headerRaw: string;
-  let payloadRaw: string;
-  try {
-    headerRaw = base64UrlToUtf8(headerB64);
-  } catch {
-    throw new Error('Invalid Base64URL encoding in JWT header.');
-  }
-  try {
-    payloadRaw = base64UrlToUtf8(payloadB64);
-  } catch {
-    throw new Error('Invalid Base64URL encoding in JWT payload.');
-  }
+  const decodeSegment = (segment: string, name: string): string => {
+    let bytes: Uint8Array;
+    try {
+      bytes = base64UrlToBytes(segment);
+    } catch {
+      throw new Error(`Invalid Base64URL encoding in JWT ${name}.`);
+    }
+    try {
+      return bytesToUtf8(bytes);
+    } catch {
+      throw new Error(`The JWT ${name} is not valid UTF-8 text, so it cannot be read exactly.`);
+    }
+  };
+  const headerRaw = decodeSegment(headerB64, 'header');
+  const payloadRaw = decodeSegment(payloadB64, 'payload');
 
   let headerParsed: unknown;
   let payloadParsed: unknown;
