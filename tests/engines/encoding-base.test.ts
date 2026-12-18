@@ -290,3 +290,31 @@ describe('Nothing is normalised or replaced', () => {
     expect(enc('rot13', 'Hello 1', { rotVariant: 'rot47' })).toBe('w6==@ `');
   });
 });
+
+describe('conversionWarnings', () => {
+  const warn = (slug: string, text: string, opts: Partial<base.M41RunOptions>) => base.conversionWarnings(slug, text, { direction: 'encode', ...opts }).join('\n');
+  it('lists HTML entities left undecoded', () => {
+    expect(warn('html-decode', '&eacute; &nosuch; &#0; &copy 2026 &amp;x;', { direction: 'decode' })).toMatch(/&nosuch;, &#0;, &copy$/);
+    expect(warn('html-decode', '&eacute; AT&T a & b', { direction: 'decode' })).toBe('');
+  });
+  it('says when the text to encode already holds percent codes or escapes', () => {
+    expect(warn('url-encoder', 'a%20b', {})).toMatch(/%20/);
+    expect(warn('url-encoder', '100% sure', {})).toBe('');
+    expect(warn('unicode-converter', 'x\\u00E9', {})).toMatch(/\\u00E9/);
+    expect(warn('unicode-converter', 'C:\\temp', {})).toBe('');
+    expect(warn('unicode-converter', 'C:\\temp', { unicodeStyle: 'css' })).toMatch(/\\/);
+  });
+  it('says when full URL decoding leaves codes', () => {
+    expect(warn('url-decoder', 'a%26b', { direction: 'decode', urlMode: 'full' })).toMatch(/%26/);
+    expect(warn('url-decoder', 'a%26b', { direction: 'decode' })).toBe('');
+  });
+  it('says when no escape was decoded', () => {
+    expect(warn('unicode-converter', '\\E9 a', { direction: 'decode' })).toMatch(/nothing was decoded/i);
+    expect(warn('unicode-converter', '\\u00E9', { direction: 'decode' })).toBe('');
+  });
+  it('says when Morse loses line breaks', () => {
+    expect(warn('morse-code', 'SOS\r\nSOS', {})).toMatch(/line break/i);
+    expect(warn('morse-code', '...\n---', { direction: 'decode' })).toMatch(/line break/i);
+    expect(warn('morse-code', 'SOS SOS', {})).toBe('');
+  });
+});

@@ -1,4 +1,4 @@
-import { decodeHTMLStrict } from 'entities';
+import { decodeHTML, decodeHTMLStrict } from 'entities';
 import { replaceCodePoint } from 'entities/decode';
 
 const textEncoder = new TextEncoder();
@@ -1110,3 +1110,37 @@ export function runM41Conversion(slug: string, input: string, opts: M41RunOption
   }
 }
 
+/** What runM41Conversion's caller should be told about this input: parts left as they were, or changed for good. */
+export function conversionWarnings(slug: string, input: string, opts: M41RunOptions): string[] {
+  const warnings: string[] = [];
+  const decoding = opts.direction === 'decode';
+  const report = (found: string[] | null, message: string) => {
+    if (found?.length) warnings.push(`${message}: ${listSome(found)}`);
+  };
+  if ((slug === 'html-entities' || slug === 'html-decode') && decoding) {
+    const refs = input.match(/&(?:#[xX]?[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);?/g) ?? [];
+    report(
+      refs.filter((ref) => (ref.endsWith(';') ? decodeHtmlEntities(ref) === ref : decodeHTML(ref) !== ref)),
+      'HTML entities left undecoded (unknown, no valid character, or no closing ";")'
+    );
+  } else if (slug === 'url-encoder' || slug === 'url-decoder') {
+    if (!decoding) {
+      report(input.match(/%[0-9a-fA-F]{2}/g), 'The text already holds percent codes, and their % was encoded again');
+    } else if (opts.urlMode === 'full') {
+      report(input.match(/%(?:2[346BCF]|3[ABDF]|40)/gi), 'Full mode leaves these codes undecoded');
+    }
+  } else if (slug === 'unicode-converter') {
+    if (decoding) {
+      if (decodeUnicodeEscapes(input, { uPlus: opts.unicodeStyle === 'u-plus' }) === input) {
+        warnings.push('Nothing was decoded: the text holds no \\uXXXX or \\u{XXXXX} escape');
+      }
+    } else if (opts.unicodeStyle === 'css') {
+      report(input.match(/\\[0-9a-fA-F]{0,6}/g), 'The text already holds backslashes, which CSS reads as escapes. They were not escaped');
+    } else {
+      report(input.match(/\\u(?:[0-9a-fA-F]{4}|\{[0-9a-fA-F]+\})/g), 'The text already holds escapes, which were not escaped again and will be decoded too');
+    }
+  } else if (slug === 'morse-code' && /[\r\n]/.test(input.trim())) {
+    warnings.push(decoding ? 'Line breaks were read as spaces; write " / " between words' : 'Line breaks became " / ", like spaces');
+  }
+  return warnings;
+}
