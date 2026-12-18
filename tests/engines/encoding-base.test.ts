@@ -32,3 +32,26 @@ describe('URL', () => {
     expect(() => enc('url-encoder', 'https://x.test/?q=a+b c', { urlMode: 'full', urlPlusSpace: true })).toThrow(/\+/);
   });
 });
+
+describe('HTML entities', () => {
+  it('decodes the full HTML entity table', () => {
+    expect(dec('html-decode', '&eacute; &amp; &lt;b&gt;')).toBe('é & <b>');
+    expect(dec('html-decode', '&Eacute;&frac12;&hearts;&COPY;&apos;&NotEqualTilde;&fjlig;')).toBe("É½♥©'\u2242\u0338fj");
+  });
+  it('respects case in entity names', () => {
+    expect(base.decodeHtmlEntities('&Larr;&larr;')).toBe('\u219e\u2190');
+  });
+  it('does not return JavaScript source for names such as &constructor;', () => {
+    expect(base.decodeHtmlEntities('&constructor; &toString;')).toBe('&constructor; &toString;');
+  });
+  it('decodes numeric references as HTML does', () => {
+    expect(base.decodeHtmlEntities('&#X41;&#x41;&#65;')).toBe('AAA');
+    expect(base.decodeHtmlEntities('&#128;&#x85;')).toBe('€…');
+  });
+  it('leaves references that stand for no character', () => {
+    expect(base.decodeHtmlEntities('&#0; &#xD800; &#1114112;')).toBe('&#0; &#xD800; &#1114112;');
+  });
+  it('decodes once only and leaves a name without ;', () => {
+    expect(base.decodeHtmlEntities('&amp;eacute; ?a=1&copy=2')).toBe('&eacute; ?a=1&copy=2');
+  });
+});

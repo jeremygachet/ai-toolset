@@ -1,3 +1,5 @@
+import { decodeHTMLStrict } from 'entities';
+
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder('utf-8', { fatal: true });
 
@@ -471,49 +473,6 @@ const NAMED_ENCODE_MAP: Record<string, string> = {
   '\u2193': '&darr;'
 };
 
-const NAMED_DECODE_MAP: Record<string, string> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  nbsp: '\u00a0',
-  copy: '\u00a9',
-  reg: '\u00ae',
-  trade: '\u2122',
-  euro: '\u20ac',
-  pound: '\u00a3',
-  yen: '\u00a5',
-  cent: '\u00a2',
-  sect: '\u00a7',
-  deg: '\u00b0',
-  plusmn: '\u00b1',
-  times: '\u00d7',
-  divide: '\u00f7',
-  micro: '\u00b5',
-  para: '\u00b6',
-  middot: '\u00b7',
-  laquo: '\u00ab',
-  raquo: '\u00bb',
-  ndash: '\u2013',
-  mdash: '\u2014',
-  lsquo: '\u2018',
-  rsquo: '\u2019',
-  ldquo: '\u201c',
-  rdquo: '\u201d',
-  bull: '\u2022',
-  hellip: '\u2026',
-  larr: '\u2190',
-  uarr: '\u2191',
-  rarr: '\u2192',
-  darr: '\u2193',
-  harr: '\u2194',
-  infin: '\u221e',
-  ne: '\u2260',
-  le: '\u2264',
-  ge: '\u2265'
-};
-
 export type HtmlEncodeMode = 'minimal' | 'named-and-non-ascii' | 'numeric-dec' | 'numeric-hex';
 
 export function encodeHtmlEntities(input: string, mode: HtmlEncodeMode = 'named-and-non-ascii'): string {
@@ -551,23 +510,14 @@ export function encodeHtmlEntities(input: string, mode: HtmlEncodeMode = 'named-
   return out;
 }
 
+/** Decodes as HTML does, once, and only with the closing ";". References to no valid character stay as they are. */
 export function decodeHtmlEntities(input: string): string {
-  return input.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]+);/g, (full, body: string) => {
-    if (body.startsWith('#x') || body.startsWith('#X')) {
-      const cp = parseInt(body.slice(2), 16);
-      if (Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff) {
-        return String.fromCodePoint(cp);
-      }
-      return full;
+  return input.replace(/&(?:#(?:[xX]([0-9a-fA-F]+)|([0-9]+))|[a-zA-Z][a-zA-Z0-9]+);/g, (full, hex?: string, dec?: string) => {
+    if (hex ?? dec) {
+      const cp = hex ? parseInt(hex, 16) : parseInt(dec!, 10);
+      if (cp === 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return full;
     }
-    if (body.startsWith('#')) {
-      const cp = parseInt(body.slice(1), 10);
-      if (Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff) {
-        return String.fromCodePoint(cp);
-      }
-      return full;
-    }
-    return NAMED_DECODE_MAP[body] ?? NAMED_DECODE_MAP[body.toLowerCase()] ?? full;
+    return decodeHTMLStrict(full);
   });
 }
 
