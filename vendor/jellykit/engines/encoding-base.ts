@@ -315,9 +315,11 @@ export function asciiCodesToText(input: string, format: AsciiFormat = 'dec'): st
   const trimmed = input.trim();
   if (!trimmed) return '';
   const tokens = trimmed.split(/[\s,]+/).filter(Boolean);
+  // Only the prefix of the stated base: in hex, "0B" is the value 11.
+  const prefix = format === 'hex' ? /^0x/i : format === 'oct' ? /^0o/i : format === 'bin' ? /^0b/i : /^(?!)/;
   let out = '';
   for (const tok of tokens) {
-    const clean = tok.replace(/^0[xXbBoO]/, '');
+    const clean = tok.replace(prefix, '');
     const radix = format === 'dec' ? 10 : format === 'hex' ? 16 : format === 'oct' ? 8 : 2;
     const pattern =
       format === 'dec'
@@ -328,7 +330,7 @@ export function asciiCodesToText(input: string, format: AsciiFormat = 'dec'): st
             ? /^[0-7]+$/
             : /^[01]+$/;
     if (!pattern.test(clean)) {
-      throw new Error(`Invalid ${format.toUpperCase()} token "${tok}"`);
+      throw new Error(`Invalid ${format.toUpperCase()} token "${tok}": its digits or prefix do not fit the number base`);
     }
     const code = parseInt(clean, radix);
     if (code < 0 || code > 127) {

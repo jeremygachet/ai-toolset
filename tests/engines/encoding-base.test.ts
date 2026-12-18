@@ -158,3 +158,22 @@ describe('Binary and octal', () => {
     expect(() => dec('octal-converter', '377')).toThrow(/not valid UTF-8/);
   });
 });
+
+describe('ASCII codes', () => {
+  it('encodes in each number base and refuses characters above 127', () => {
+    expect(enc('ascii-converter', 'Hi', { asciiFmt: 'dec' })).toBe('72 105');
+    expect(enc('ascii-converter', 'Hi\v', { asciiFmt: 'hex' })).toBe('48 69 0B');
+    expect(() => enc('ascii-converter', 'é', { asciiFmt: 'dec' })).toThrow(/U\+E9.*outside/);
+  });
+  it('accepts only the prefix of the stated base', () => {
+    expect(dec('ascii-converter', '0x41 0X42', { asciiFmt: 'hex' })).toBe('AB');
+    expect(dec('ascii-converter', '0b1000001', { asciiFmt: 'bin' })).toBe('A');
+    expect(dec('ascii-converter', '0o101', { asciiFmt: 'oct' })).toBe('A');
+    expect(() => dec('ascii-converter', '0x41', { asciiFmt: 'dec' })).toThrow(/Invalid DEC/);
+    expect(() => dec('ascii-converter', '0b101', { asciiFmt: 'oct' })).toThrow(/Invalid OCT/);
+    expect(() => dec('ascii-converter', '0o101', { asciiFmt: 'bin' })).toThrow(/Invalid BIN/);
+  });
+  it('reads 0B in hex as 11, not as a prefix', () => {
+    expect(dec('ascii-converter', '48 69 0B', { asciiFmt: 'hex' })).toBe('Hi\v');
+  });
+});
