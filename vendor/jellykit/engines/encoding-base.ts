@@ -1,4 +1,5 @@
 import { decodeHTMLStrict } from 'entities';
+import { replaceCodePoint } from 'entities/decode';
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder('utf-8', { fatal: true });
@@ -893,14 +894,17 @@ export function codePointsToText(input: string, radix?: 16 | 10): string {
 // --- Unicode Inspector ---
 
 export interface UnicodeCharInfo {
+  /** Counts code points, not visible characters. */
   index: number;
-  char: string;
+  /** null for control characters and half surrogate pairs, which cannot be shown. */
+  char: string | null;
   codePoint: number;
   hex: string;
   utf8Bytes: string;
   utf16Units: string;
   jsEscape: string;
-  htmlEntity: string;
+  /** null where HTML has no reference for this code point. */
+  htmlEntity: string | null;
   block: string;
 }
 
@@ -932,7 +936,8 @@ export function inspectUnicode(input: string): UnicodeCharInfo[] {
   for (const ch of input) {
     const cp = ch.codePointAt(0) ?? 0;
     const hexNum = cp.toString(16).toUpperCase().padStart(4, '0');
-    const utf8 = Array.from(utf8ToBytes(ch))
+    const halfPair = cp >= 0xd800 && cp <= 0xdfff;
+    const utf8 = Array.from(halfPair ? [] : utf8ToBytes(ch))
       .map((b) => b.toString(16).toUpperCase().padStart(2, '0'))
       .join(' ');
     const utf16: string[] = [];
@@ -942,13 +947,13 @@ export function inspectUnicode(input: string): UnicodeCharInfo[] {
     const jsEscape = cp <= 0xffff ? `\\u${hexNum}` : `\\u{${cp.toString(16).toUpperCase()}}`;
     list.push({
       index: idx++,
-      char: cp < 0x20 || cp === 0x7f ? '·' : ch,
+      char: halfPair || cp < 0x20 || (cp >= 0x7f && cp <= 0x9f) ? null : ch,
       codePoint: cp,
       hex: `U+${hexNum}`,
       utf8Bytes: utf8,
       utf16Units: utf16.join(' '),
       jsEscape,
-      htmlEntity: `&#${cp};`,
+      htmlEntity: replaceCodePoint(cp) === cp ? `&#${cp};` : null,
       block: detectUnicodeBlock(cp)
     });
   }

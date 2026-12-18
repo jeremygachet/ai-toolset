@@ -251,3 +251,22 @@ describe('Unicode escapes', () => {
     expect(() => dec('unicode-converter', '\\u{110000}')).toThrow(/10FFFF/);
   });
 });
+
+describe('inspectUnicode', () => {
+  it('describes each code point', () => {
+    const list = base.inspectUnicode('é€');
+    expect(list).toHaveLength(2);
+    expect(list[0]).toMatchObject({ index: 0, char: 'é', hex: 'U+00E9', utf8Bytes: 'C3 A9', block: 'Latin-1 Supplement' });
+    expect(list[1]).toMatchObject({ index: 1, char: '€', hex: 'U+20AC', utf8Bytes: 'E2 82 AC', block: 'Currency Symbols' });
+    expect(base.inspectUnicode('Cafe\u0301')).toHaveLength(5);
+  });
+  it('gives null, not a middle dot, for control characters', () => {
+    expect(base.inspectUnicode('\n\u007f\u0085·').map((c) => c.char)).toEqual([null, null, null, '·']);
+  });
+  it('gives no HTML entity where HTML would read another character', () => {
+    expect(base.inspectUnicode('\u0080\u0000A').map((c) => c.htmlEntity)).toEqual([null, null, '&#65;']);
+  });
+  it('does not show the bytes of U+FFFD for half a surrogate pair', () => {
+    expect(base.inspectUnicode('\ud83c')[0]).toMatchObject({ char: null, hex: 'U+D83C', utf8Bytes: '', htmlEntity: null });
+  });
+});
