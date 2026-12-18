@@ -23,6 +23,7 @@ import {
 import * as pdfjsLib from 'pdfjs-dist';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { resolveAssetUrl } from '../utils/assets';
+import { getVisiblePage, loadReadablePdf, namesEncryption } from './pdf-assembly';
 
 interface PromiseWithResolversPolyfill<T> {
   promise: Promise<T>;
@@ -594,10 +595,7 @@ export async function compressPdf(
   const originalBytes = pdfBytes.byteLength;
 
   if (preset === 'lossless') {
-    const doc = await PDFDocument.load(pdfBytes, {
-      ignoreEncryption: true,
-      updateMetadata: false
-    });
+    const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
     if (options.pruneMetadata !== false && doc.catalog.has(PDFName.of('Metadata'))) {
       const ref = doc.catalog.get(PDFName.of('Metadata'));
       doc.catalog.delete(PDFName.of('Metadata'));
@@ -869,9 +867,21 @@ export interface PdfVersionInfo {
   effectiveVersion: string;
   isEncrypted: boolean;
   isLinearized: boolean;
-  hasXrefStream: boolean;
+  /** null when the file's cross-reference pointer leads nowhere, so the answer is unknown. */
+  hasXrefStream: boolean | null;
   hasEofMarker: boolean;
   fileSizeBytes: number;
+}
+
+function findXrefStream(pdfBytes: Uint8Array): boolean | null {
+  const text = new TextDecoder('latin1').decode(pdfBytes);
+  const pointer = [...text.matchAll(/startxref\s+(\d+)/g)].at(-1);
+  if (!pointer) return null;
+  // Offsets count from the header, which may follow other bytes.
+  const section = text.slice(Number(pointer[1]) + Math.max(0, text.indexOf('%PDF-')));
+  if (/^\s*\d+\s+\d+\s+obj\b/.test(section)) return true;
+  if (!/^\s*xref\b/.test(section)) return null;
+  return /\/XRefStm\b/.test(section.slice(section.indexOf('trailer')));
 }
 
 export async function inspectPdfVersion(pdfBytes: Uint8Array): Promise<PdfVersionInfo> {
@@ -882,26 +892,35 @@ export async function inspectPdfVersion(pdfBytes: Uint8Array): Promise<PdfVersio
   const headerMatch = headText.match(/%PDF-(\d+\.\d+)/);
   const headerVersion = headerMatch ? headerMatch[1] : 'Unknown';
   const isLinearized = /\/Linearized\b/.test(headText);
-  const hasXrefStream = /\/Type\s*\/XRef\b/.test(tailText);
+  const hasXrefStream = findXrefStream(pdfBytes);
   const hasEofMarker = /%%EOF/.test(tailText);
 
   let catalogVersion: string | null = null;
   let isEncrypted = false;
+  let doc: PDFDocument | null;
   try {
-    const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true, updateMetadata: false });
-    isEncrypted = doc.isEncrypted;
-    const verObj = doc.catalog.get(PDFName.of('Version'));
-    if (verObj instanceof PDFName) {
-      catalogVersion = verObj.decodeText().replace(/^\//, '');
-    }
-  } catch {
-    // Fallback to raw header only
+    doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
+  } catch (error) {
+    if (!namesEncryption(pdfBytes)) throw error;
+    isEncrypted = true;
+    // The version is not encrypted itself, but it can be inside an encrypted group.
+    doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true, updateMetadata: false }).catch(() => null);
   }
+  const catalog = doc?.catalog as PDFDict | undefined;
+  const verObj = catalog?.lookup(PDFName.of('Version'));
+  if (verObj instanceof PDFName) {
+    catalogVersion = verObj.decodeText().replace(/^\//, '');
+  }
+  const effectiveVersion = !catalog
+    ? 'Unknown'
+    : catalogVersion && !(Number(headerVersion) > Number(catalogVersion))
+      ? catalogVersion
+      : headerVersion;
 
   return {
     headerVersion,
     catalogVersion,
-    effectiveVersion: catalogVersion || headerVersion,
+    effectiveVersion,
     isEncrypted,
     isLinearized,
     hasXrefStream,
@@ -910,17 +929,22 @@ export async function inspectPdfVersion(pdfBytes: Uint8Array): Promise<PdfVersio
   };
 }
 
-export interface PdfPageDimensionItem {
-  pageNumber: number;
+export interface PdfPageSize {
   widthPt: number;
   heightPt: number;
   widthMm: number;
   heightMm: number;
   widthIn: number;
   heightIn: number;
-  rotation: number;
   orientation: 'Portrait' | 'Landscape' | 'Square';
   paperFormat: string;
+}
+
+/** The size of the full page box, with the part that readers show in `visible`. */
+export interface PdfPageDimensionItem extends PdfPageSize {
+  pageNumber: number;
+  rotation: number;
+  visible: PdfPageSize;
 }
 
 function matchPaperFormat(widthPt: number, heightPt: number): string {
@@ -944,29 +968,30 @@ function matchPaperFormat(widthPt: number, heightPt: number): string {
 }
 
 export async function inspectPdfDimensions(pdfBytes: Uint8Array): Promise<PdfPageDimensionItem[]> {
-  const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true, updateMetadata: false });
+  const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
   return doc.getPages().map((page, idx) => {
-    const { width, height } = page.getSize();
-    const rotation = page.getRotation().angle;
-    const effectiveW = rotation === 90 || rotation === 270 ? height : width;
-    const effectiveH = rotation === 90 || rotation === 270 ? width : height;
-    const orientation: PdfPageDimensionItem['orientation'] =
-      Math.abs(effectiveW - effectiveH) < 1
-        ? 'Square'
-        : effectiveW > effectiveH
-          ? 'Landscape'
-          : 'Portrait';
+    const visible = getVisiblePage(page);
+    const measure = (width: number, height: number): PdfPageSize => {
+      const sideways = visible.rotation % 180 !== 0;
+      const w = (sideways ? height : width) * visible.userUnit;
+      const h = (sideways ? width : height) * visible.userUnit;
+      return {
+        widthPt: Math.round(w * 100) / 100,
+        heightPt: Math.round(h * 100) / 100,
+        widthMm: Math.round((w / 72) * 25.4 * 10) / 10,
+        heightMm: Math.round((h / 72) * 25.4 * 10) / 10,
+        widthIn: Math.round((w / 72) * 100) / 100,
+        heightIn: Math.round((h / 72) * 100) / 100,
+        orientation: Math.abs(w - h) < 1 ? 'Square' : w > h ? 'Landscape' : 'Portrait',
+        paperFormat: matchPaperFormat(w, h)
+      };
+    };
+    const full = page.getSize();
     return {
       pageNumber: idx + 1,
-      widthPt: Math.round(effectiveW * 100) / 100,
-      heightPt: Math.round(effectiveH * 100) / 100,
-      widthMm: Math.round((effectiveW / 72) * 25.4 * 10) / 10,
-      heightMm: Math.round((effectiveH / 72) * 25.4 * 10) / 10,
-      widthIn: Math.round((effectiveW / 72) * 100) / 100,
-      heightIn: Math.round((effectiveH / 72) * 100) / 100,
-      rotation,
-      orientation,
-      paperFormat: matchPaperFormat(effectiveW, effectiveH)
+      ...measure(full.width, full.height),
+      rotation: visible.rotation,
+      visible: measure(visible.width, visible.height)
     };
   });
 }
@@ -1078,7 +1103,7 @@ function collectFontsFromResources(
 }
 
 export async function inspectPdfFonts(pdfBytes: Uint8Array): Promise<PdfFontItem[]> {
-  const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true, updateMetadata: false });
+  const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
   const fontMap = new Map<string, PdfFontItem>();
   const visited = new Set<PDFRef>();
   doc.getPages().forEach((page, idx) => {
@@ -1146,7 +1171,7 @@ function decodeContentText(doc: PDFDocument, contents: unknown): string {
 }
 
 export async function inspectPdfColorSpaces(pdfBytes: Uint8Array): Promise<PdfColorSpaceEntry[]> {
-  const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true, updateMetadata: false });
+  const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
   const map = new Map<string, PdfColorSpaceEntry>();
 
   doc.getPages().forEach((page, idx) => {
@@ -1202,7 +1227,7 @@ export interface PdfSizeAnalysis {
 }
 
 export async function analyzePdfSize(pdfBytes: Uint8Array): Promise<PdfSizeAnalysis> {
-  const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true, updateMetadata: false });
+  const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
   const buckets = new Map<string, { bytes: number; count: number }>();
   const addBucket = (cat: string, bytes: number) => {
     const cur = buckets.get(cat) ?? { bytes: 0, count: 0 };
@@ -1294,7 +1319,7 @@ export interface PdfStructureReport {
 }
 
 export async function inspectPdfStructure(pdfBytes: Uint8Array): Promise<PdfStructureReport> {
-  const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true, updateMetadata: false });
+  const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
   const catalog = doc.catalog;
   const indirect = doc.context.enumerateIndirectObjects();
 
@@ -1395,7 +1420,7 @@ export interface PdfMetadataSnapshot {
 }
 
 export async function inspectPdfMetadata(pdfBytes: Uint8Array): Promise<PdfMetadataSnapshot> {
-  const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true, updateMetadata: false });
+  const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
   const xmpObj = doc.catalog.lookup(PDFName.of('Metadata'));
   const hasXmpMetadata = doc.catalog.has(PDFName.of('Metadata'));
   const xmpBytes = xmpObj instanceof PDFStream ? xmpObj.sizeInBytes() : 0;
@@ -1429,7 +1454,7 @@ export async function removePdfMetadata(pdfBytes: Uint8Array): Promise<{
   removedFields: string[];
 }> {
   const before = await inspectPdfMetadata(pdfBytes);
-  const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true, updateMetadata: false });
+  const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
   const removedFields: string[] = [];
 
   if (doc.catalog.has(PDFName.of('Metadata'))) {
@@ -1514,7 +1539,7 @@ function collectNameTreeAttachments(
 }
 
 export async function inspectPdfAttachments(pdfBytes: Uint8Array): Promise<PdfAttachmentItem[]> {
-  const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true, updateMetadata: false });
+  const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
   const names = doc.catalog.lookupMaybe(PDFName.of('Names'), PDFDict);
   const ef = names?.lookupMaybe(PDFName.of('EmbeddedFiles'), PDFDict);
   if (!ef) return [];
