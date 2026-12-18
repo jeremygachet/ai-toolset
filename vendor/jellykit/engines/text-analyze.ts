@@ -137,7 +137,9 @@ export interface WhitespaceOptions {
   showZeroWidth?: boolean;
 }
 
-export type WhitespaceTokenKind = 'text' | 'space' | 'tab' | 'lf' | 'crlf' | 'cr' | 'nbsp' | 'zw';
+export type WhitespaceTokenKind =
+  | 'text' | 'space' | 'tab' | 'lf' | 'crlf' | 'cr' | 'nbsp' | 'zw'
+  | 'narrow-nbsp' | 'other-space' | 'soft-hyphen';
 
 export interface WhitespaceToken {
   kind: WhitespaceTokenKind;
@@ -153,6 +155,12 @@ export interface WhitespaceStats {
   cr: number;
   nbsp: number;
   zeroWidth: number;
+  /** U+202F, common before French punctuation. */
+  narrowNbsp: number;
+  /** Any other Unicode space, such as the thin space U+2009. */
+  otherSpaces: number;
+  /** U+00AD. Not part of totalWhitespace, because it stands for a hyphen. */
+  softHyphens: number;
   trailingWhitespaceLines: number;
   totalWhitespace: number;
 }
@@ -261,6 +269,16 @@ export function extractSentences(text: string, locale = 'en'): string[] {
 }
 
 const textEncoder = new TextEncoder();
+
+// A fixed language, so that ties come out in the same order on every machine.
+const compareText = new Intl.Collator('en').compare;
+
+function assertWholeInRange(label: string, value: number, min: number, max = Number.MAX_SAFE_INTEGER): void {
+  if (!Number.isInteger(value) || value < min || value > max) {
+    const range = max === Number.MAX_SAFE_INTEGER ? `of at least ${min}` : `from ${min} to ${max}`;
+    throw new Error(`The ${label} must be a whole number ${range}.`);
+  }
+}
 
 export function countCharacters(text: string): CharacterStats {
   text = withoutBom(text);
@@ -578,7 +596,7 @@ export function analyzeText(text: string, options: TextAnalysisOptions = {}): Te
   }
 
   const topWords: FrequencyEntry[] = Array.from(wordFreq.entries())
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .sort((a, b) => b[1] - a[1] || compareText(a[0], b[0]))
     .slice(0, 20)
     .map(([label, count]) => ({
       label,
@@ -595,7 +613,7 @@ export function analyzeText(text: string, options: TextAnalysisOptions = {}): Te
   }
 
   const topChars: FrequencyEntry[] = Array.from(charFreq.entries())
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .sort((a, b) => b[1] - a[1] || compareText(a[0], b[0]))
     .slice(0, 15)
     .map(([label, count]) => ({
       label,
@@ -644,8 +662,10 @@ export function findDuplicateWords(
   options: DuplicateWordOptions = {}
 ): DuplicateWordResult {
   const caseSensitive = options.caseSensitive ?? false;
-  const minCount = Math.max(2, options.minCount ?? 2);
-  const minLength = Math.max(1, options.minLength ?? 1);
+  const minCount = options.minCount ?? 2;
+  const minLength = options.minLength ?? 1;
+  assertWholeInRange('minimum count', minCount, 2);
+  assertWholeInRange('minimum length', minLength, 1);
   const ignoreStopWords = options.ignoreStopWords ?? false;
 
   const tokens = extractWordTokens(text);
@@ -660,7 +680,7 @@ export function findDuplicateWords(
 
   const items: FrequencyEntry[] = Array.from(counts.entries())
     .filter(([, c]) => c >= minCount)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .sort((a, b) => b[1] - a[1] || compareText(a[0], b[0]))
     .map(([label, count]) => ({
       label,
       count,
@@ -678,13 +698,19 @@ export function findDuplicateWords(
   };
 }
 
+/** Every phrase is kept in memory until the end, so the number of phrases is limited. */
+const MAX_PHRASES = 1_000_000;
+
 export function findRepeatedPhrases(
   text: string,
   options: RepeatedPhraseOptions = {}
 ): RepeatedPhraseResult {
-  const minN = Math.max(2, Math.min(8, options.minN ?? 2));
-  const maxN = Math.max(minN, Math.min(10, options.maxN ?? 4));
-  const minCount = Math.max(2, options.minCount ?? 2);
+  const minN = options.minN ?? 2;
+  assertWholeInRange('minimum words per phrase', minN, 2, 8);
+  const maxN = options.maxN ?? Math.max(4, minN);
+  assertWholeInRange('maximum words per phrase', maxN, minN, 10);
+  const minCount = options.minCount ?? 2;
+  assertWholeInRange('minimum count', minCount, 2);
   const caseSensitive = options.caseSensitive ?? false;
   const crossSentence = options.crossSentence ?? false;
 
@@ -701,6 +727,11 @@ export function findRepeatedPhrases(
       if (words.length < n) continue;
       for (let i = 0; i <= words.length - n; i++) {
         totalCandidates++;
+        if (totalCandidates > MAX_PHRASES) {
+          throw new Error(
+            `The text is too long: it has more than ${MAX_PHRASES} phrases. Split it, or set a smaller range of words per phrase.`
+          );
+        }
         const phrase = words.slice(i, i + n).join(' ');
         const existing = phraseCounts.get(phrase);
         if (existing) {
@@ -714,7 +745,7 @@ export function findRepeatedPhrases(
 
   const items: RepeatedPhraseEntry[] = Array.from(phraseCounts.entries())
     .filter(([, meta]) => meta.count >= minCount)
-    .sort((a, b) => b[1].count - a[1].count || b[1].n - a[1].n || a[0].localeCompare(b[0]))
+    .sort((a, b) => b[1].count - a[1].count || b[1].n - a[1].n || compareText(a[0], b[0]))
     .map(([phrase, meta]) => ({
       phrase,
       n: meta.n,
@@ -730,6 +761,11 @@ export function findRepeatedPhrases(
 }
 
 const ZERO_WIDTH_RE = /^[\u200B\u200C\u200D\u2060\uFEFF]$/;
+const OTHER_SPACE_RE = /^[\u000B\u000C\u1680\u2000-\u200A\u2028\u2029\u205F\u3000]$/;
+
+function codePointLabel(ch: string): string {
+  return `[U+${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}]`;
+}
 
 export function visualizeWhitespace(
   text: string,
@@ -750,13 +786,16 @@ export function visualizeWhitespace(
     cr: 0,
     nbsp: 0,
     zeroWidth: 0,
+    narrowNbsp: 0,
+    otherSpaces: 0,
+    softHyphens: 0,
     trailingWhitespaceLines: 0,
     totalWhitespace: 0
   };
 
   if (text.length > 0) {
     for (const line of text.split(/\r\n|\r|\n/)) {
-      if (/[ \t\u00A0]+$/.test(line)) {
+      if (/[^\S\uFEFF]$/.test(line)) {
         stats.trailingWhitespaceLines++;
       }
     }
@@ -803,11 +842,25 @@ export function visualizeWhitespace(
       stats.nbsp++;
       stats.totalWhitespace++;
       tokens.push({ kind: 'nbsp', raw: '\u00A0', display: showNbsp ? '⍽' : '\u00A0' });
+    } else if (ch === '\u202F') {
+      flushText();
+      stats.narrowNbsp++;
+      stats.totalWhitespace++;
+      tokens.push({ kind: 'narrow-nbsp', raw: ch, display: showNbsp ? codePointLabel(ch) : ch });
+    } else if (OTHER_SPACE_RE.test(ch)) {
+      flushText();
+      stats.otherSpaces++;
+      stats.totalWhitespace++;
+      tokens.push({ kind: 'other-space', raw: ch, display: showSpaces ? codePointLabel(ch) : ch });
+    } else if (ch === '\u00AD') {
+      flushText();
+      stats.softHyphens++;
+      tokens.push({ kind: 'soft-hyphen', raw: ch, display: showZeroWidth ? codePointLabel(ch) : ch });
     } else if (ZERO_WIDTH_RE.test(ch)) {
       flushText();
       stats.zeroWidth++;
       stats.totalWhitespace++;
-      tokens.push({ kind: 'zw', raw: ch, display: showZeroWidth ? '␣' : '' });
+      tokens.push({ kind: 'zw', raw: ch, display: showZeroWidth ? '␣' : ch });
     } else {
       textBuffer += ch;
     }
@@ -842,9 +895,9 @@ function finalizeExtracted(rawMatches: string[], options: ExtractOptions = {}): 
 
   let items = ordered;
   if (sort === 'asc') {
-    items = [...ordered].sort((a, b) => a.localeCompare(b));
+    items = [...ordered].sort(compareText);
   } else if (sort === 'desc') {
-    items = [...ordered].sort((a, b) => b.localeCompare(a));
+    items = [...ordered].sort((a, b) => compareText(b, a));
   }
 
   return {

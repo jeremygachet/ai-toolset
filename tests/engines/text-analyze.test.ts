@@ -140,3 +140,88 @@ describe('text analysis', () => {
     expect(result.topChars).toHaveLength(15);
   });
 });
+
+/** Makes sorting without a locale behave as on a Swedish machine, where z comes before ä. */
+function pretendSwedishMachine(): void {
+  const compare = new Intl.Collator('sv').compare;
+  vi.spyOn(String.prototype, 'localeCompare').mockImplementation(function (this: string, other: string) {
+    return compare(String(this), other);
+  });
+}
+
+describe('duplicate words', () => {
+  it('finds words repeated anywhere', () => {
+    expect(engine.findDuplicateWords('the cat saw the dog and the bird')).toMatchObject({ totalWords: 8, items: [{ label: 'the', count: 3, percent: 37.5 }] });
+  });
+
+  it('rejects limits that are too low or not whole', () => {
+    for (const minCount of [1, 0, -1, 2.5, NaN]) expect(() => engine.findDuplicateWords('a a', { minCount }), String(minCount)).toThrow(/minimum count/i);
+    for (const minLength of [0, -1, 1.5, NaN]) expect(() => engine.findDuplicateWords('a a', { minLength }), String(minLength)).toThrow(/minimum length/i);
+  });
+
+  it('sorts ties the same on every machine', () => {
+    pretendSwedishMachine();
+    expect(engine.findDuplicateWords('zoo zoo äpple äpple').items.map((i) => i.label)).toEqual(['äpple', 'zoo']);
+    expect(engine.findRepeatedPhrases('zoo x. zoo x. äpple x. äpple x.').items.map((i) => i.phrase)).toEqual(['äpple x', 'zoo x']);
+    expect(engine.analyzeText('zoo äpple').topWords.map((i) => i.label)).toEqual(['äpple', 'zoo']);
+    expect(engine.analyzeText('z ä').topChars.map((i) => i.label)).toEqual(['ä', 'z']);
+    expect(engine.extractHashtags('#zoo #äpple', { sort: 'asc' }).items).toEqual(['#äpple', '#zoo']);
+    expect(engine.extractHashtags('#zoo #äpple', { sort: 'desc' }).items).toEqual(['#zoo', '#äpple']);
+  });
+});
+
+describe('repeated phrases', () => {
+  it('finds the catalogue example', () => {
+    expect(engine.findRepeatedPhrases('to be or not to be', { minN: 2, maxN: 2 }).items).toMatchObject([{ phrase: 'to be', n: 2, count: 2 }]);
+  });
+
+  it('rejects limits that are out of range or not whole', () => {
+    for (const minN of [1, 9, 2.5, NaN]) expect(() => engine.findRepeatedPhrases('a b', { minN }), String(minN)).toThrow(/minimum words.*2.*8/i);
+    for (const maxN of [11, 2.5, NaN]) expect(() => engine.findRepeatedPhrases('a b', { maxN }), String(maxN)).toThrow(/maximum words/i);
+    expect(() => engine.findRepeatedPhrases('a b', { minN: 5, maxN: 4 })).toThrow(/maximum words/i);
+    for (const minCount of [1, 2.5, NaN]) expect(() => engine.findRepeatedPhrases('a b', { minCount }), String(minCount)).toThrow(/minimum count/i);
+  });
+
+  it('uses the larger of 4 and the minimum when no maximum is given', () => {
+    const six = 'a b c d e f';
+    const sizes = (minN: number) => new Set(engine.findRepeatedPhrases(`${six}. ${six}.`, { minN }).items.map((i) => i.n));
+    expect(sizes(2)).toEqual(new Set([2, 3, 4]));
+    expect(sizes(6)).toEqual(new Set([6]));
+  });
+
+  it('ends a phrase at a line break or a dot unless crossSentence is set', () => {
+    expect(engine.findRepeatedPhrases('a\nb a\nb').items).toEqual([]);
+    expect(engine.findRepeatedPhrases('a\nb a\nb', { crossSentence: true, maxN: 2 }).items).toMatchObject([{ phrase: 'a b', count: 2 }]);
+    expect(engine.findRepeatedPhrases('v 3.5 w v 3.5 w', { maxN: 2 }).items.map((i) => i.phrase)).not.toContain('v 3.5');
+  });
+
+  it('refuses a text with more phrases than fit in memory', () => {
+    expect(() => engine.findRepeatedPhrases('a '.repeat(400_000))).toThrow(/too long/i);
+  });
+});
+
+describe('whitespace', () => {
+  it('shows the catalogue example', () => {
+    const { rendered, stats } = engine.visualizeWhitespace('a b\t\n');
+    expect(rendered).toBe('a·b→↵\n');
+    expect(stats).toMatchObject({ spaces: 1, tabs: 1, lf: 1, trailingWhitespaceLines: 1 });
+  });
+
+  it('detects the narrow no-break space, the thin space, other spaces and the soft hyphen', () => {
+    const { rendered, stats } = engine.visualizeWhitespace('12\u202F%\u2009a\u3000b co\u00ADop');
+    expect(rendered).toBe('12[U+202F]%[U+2009]a[U+3000]b·co[U+00AD]op');
+    expect(stats).toMatchObject({ spaces: 1, narrowNbsp: 1, otherSpaces: 2, softHyphens: 1, totalWhitespace: 4 });
+    expect(engine.visualizeWhitespace('a\u202F\nb\u2009').stats.trailingWhitespaceLines).toBe(2);
+  });
+
+  it('keeps every character when its display is off', () => {
+    const text = 'a \t\u00A0\u202F\u2009\u00AD\u200B\u200D\uFEFFb\r\n';
+    const off = { showSpaces: false, showTabs: false, showLineBreaks: false, showNbsp: false, showZeroWidth: false };
+    expect(engine.visualizeWhitespace(text, off).rendered).toBe(text);
+    expect(engine.visualizeWhitespace(text).tokens.map((t) => t.raw).join('')).toBe(text);
+  });
+
+  it('counts Windows line ends once', () => {
+    expect(engine.visualizeWhitespace('a \r\nb\r\n').stats).toMatchObject({ crlf: 2, lf: 0, cr: 0, trailingWhitespaceLines: 1 });
+  });
+});
