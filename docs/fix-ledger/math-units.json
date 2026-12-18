@@ -805,6 +805,13 @@
     "note": "The extra row now uses the exact PPI; the tool still omits the list."
   },
   {
+    "slug": "dpi-calculator",
+    "clause": "Review: the pixel count is rounded silently beyond 2^53",
+    "status": "engine-fixed",
+    "test": "screen and print sizes > refuses sizes whose pixel or byte count a number cannot hold",
+    "note": "Both sides were checked, not their product. The limit is 2^51 pixels, shared with the byte counts."
+  },
+  {
     "slug": "resolution-calculator",
     "clause": "Require target_dpi, upstream assumes 300",
     "status": "tool-layer",
@@ -824,5 +831,12 @@
     "status": "tool-layer",
     "test": null,
     "note": ""
+  },
+  {
+    "slug": "resolution-calculator",
+    "clause": "Review: pixel and byte counts are rounded silently beyond 2^53",
+    "status": "engine-fixed",
+    "test": "screen and print sizes > refuses sizes whose pixel or byte count a number cannot hold",
+    "note": "The limit is 2^51 pixels, so that 4 bytes per pixel stay exact."
   }
 ]

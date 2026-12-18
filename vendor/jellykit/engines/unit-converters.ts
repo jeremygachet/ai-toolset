@@ -608,6 +608,15 @@ function requireWholePixels(...sizes: number[]): void {
   if (!sizes.every(Number.isSafeInteger)) throw new Error('Width and height must be whole numbers of pixels.');
 }
 
+/** Exact pixel count. Refuses a size whose count, or its RGBA byte count, is beyond 2^53. */
+function countPixels(widthPx: number, heightPx: number): number {
+  const total = widthPx * heightPx;
+  if (!Number.isSafeInteger(total * 4)) {
+    throw new Error('Too many pixels for an exact count: width x height must be below 2^51 (about 2.25e15). Use a smaller size.');
+  }
+  return total;
+}
+
 export function gcdInt(a: number, b: number): number {
   if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b)) throw new Error('gcdInt requires whole numbers.');
   let x = Math.abs(a);
@@ -687,7 +696,7 @@ export function calculateDpiMetrics(widthPx: number, heightPx: number, diagonalI
   const diagonalPx = Math.hypot(widthPx, heightPx);
   const ppi = diagonalPx / diagonalInches;
   const dotPitchMm = 25.4 / ppi;
-  const totalPixels = widthPx * heightPx;
+  const totalPixels = countPixels(widthPx, heightPx);
   const megapixels = totalPixels / 1_000_000;
   const physicalWidthIn = widthPx / ppi;
   const physicalHeightIn = heightPx / ppi;
@@ -725,7 +734,7 @@ export function calculateResolutionMetrics(
     throw new Error('Target DPI must be a positive number.');
   }
 
-  const totalPixels = widthPx * heightPx;
+  const totalPixels = countPixels(widthPx, heightPx);
   const megapixels = totalPixels / 1_000_000;
   const diagonalPx = Math.hypot(widthPx, heightPx);
   const printWidthIn = widthPx / targetDpi;

@@ -154,6 +154,17 @@ describe('screen and print sizes', () => {
     expect(formatAspectRatio(1080, 1920)).toBe('9:16');
   });
 
+  it('refuses sizes whose pixel or byte count a number cannot hold', () => {
+    // 123456789 x 987654321 = 121932631112635269 is above 2^53 = 9007199254740992
+    expect(() => calculateResolutionMetrics(123456789, 987654321, 300)).toThrow(/too many pixels/i);
+    expect(() => calculateDpiMetrics(123456789, 987654321, 24)).toThrow(/too many pixels/i);
+    // 47453133^2 = 2251799831515689 is above 2^51, so 4 bytes per pixel do not fit
+    expect(() => calculateResolutionMetrics(47453133, 47453133, 300)).toThrow(/too many pixels/i);
+    expect(calculateResolutionMetrics(47453132, 47453132, 300)).toMatchObject({
+      totalPixels: 2251799736609424, rawRgbBytes: 6755399209828272, rawRgbaBytes: 9007198946437696
+    });
+  });
+
   it('uses the exact PPI in its print sizes', () => {
     // sqrt(1920^2 + 1080^2) / 24 = 91.7877987534291
     const screen = calculateDpiMetrics(1920, 1080, 24);
