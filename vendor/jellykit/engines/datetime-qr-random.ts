@@ -561,6 +561,9 @@ export function formatIso8601(input: Date | string, timeZone?: string): Iso8601R
   if (!Number.isFinite(d.getTime())) {
     throw new Error('Invalid date provided.');
   }
+  if (d.getUTCFullYear() < 100 || d.getUTCFullYear() > 9999) {
+    throw new Error('In UTC, this time falls outside years 0100-9999, so it has no week or ordinal date. Use a time inside these years.');
+  }
 
   const utcIso = d.toISOString();
   const utcNoMs = utcIso.replace(/\.\d{3}Z$/, 'Z');
@@ -949,7 +952,7 @@ const zoneFormats = new Map<string, Intl.DateTimeFormat>();
 
 /**
  * Accepts "UTC" and Region/City names only. Intl also takes "EST" (fixed at UTC-05:00, also in
- * summer), "+02:00" and "Etc/GMT+5" (which means UTC-05:00).
+ * summer), "+02:00", "Etc/GMT+5" (which means UTC-05:00) and "SystemV/EST5" (fixed as well).
  */
 export function assertTimeZone(timeZone: string): void {
   zoneFormat(timeZone);
@@ -959,7 +962,7 @@ function zoneFormat(timeZone: string): Intl.DateTimeFormat {
   const cached = zoneFormats.get(timeZone);
   if (cached) return cached;
   try {
-    if (timeZone !== 'UTC' && !/^(?!Etc\/)[A-Za-z_]+\//i.test(timeZone)) throw new Error('not a region name');
+    if (timeZone !== 'UTC' && !/^(?!(?:Etc|SystemV)\/)[A-Za-z_]+\//i.test(timeZone)) throw new Error('not a region name');
     const format = new Intl.DateTimeFormat('en-CA', {
       timeZone,
       year: 'numeric',
@@ -1023,8 +1026,11 @@ function isoWithoutZone(date: Date): string {
   return date.toISOString().replace(/(\.000)?Z$/, '');
 }
 
-/** Turns a clock reading in `timeZone` into an instant. Skipped and repeated readings are errors. */
-function localToUtc(localMs: number, timeZone: string): Date {
+/**
+ * Turns a clock reading in `timeZone` into an instant. Skipped and repeated readings are errors that
+ * suggest values with an offset, or UTC clock times where the caller accepts no offset.
+ */
+function localToUtc(localMs: number, timeZone: string, acceptsOffset = true): Date {
   // Offsets stay below 16 hours, so the instant and any clock change that matters lie within a day.
   const offsets = new Set<number>();
   for (let hours = -24; hours <= 24; hours += 6) {
@@ -1037,14 +1043,17 @@ function localToUtc(localMs: number, timeZone: string): Date {
   );
   if (exact.length === 1) return exact[0];
   const shown = isoWithoutZone(new Date(localMs));
+  const inUtc = (i: Date): string => `${isoWithoutZone(i)} with the time zone UTC (${localIsoInZone(i, timeZone)} in ${timeZone})`;
   if (exact.length === 0) {
     throw new Error(
-      `${shown} does not exist in ${timeZone}: the clock skips it. Use ${instants.map((i) => localIsoInZone(i, timeZone)).join(' or ')}.`
+      `${shown} does not exist in ${timeZone}: the clock skips it. Use ${instants
+        .map((i) => (acceptsOffset ? localIsoInZone(i, timeZone) : inUtc(i)))
+        .join(' or ')}.`
     );
   }
   throw new Error(
     `${shown} happens twice in ${timeZone}, at a clock change. Use ${exact
-      .map((i) => `${isoWithoutZone(i)}Z (${localIsoInZone(i, timeZone)})`)
+      .map((i) => (acceptsOffset ? `${isoWithoutZone(i)}Z (${localIsoInZone(i, timeZone)})` : inUtc(i)))
       .join(' or ')}.`
   );
 }
@@ -1066,7 +1075,7 @@ export function wallClockInTimezoneToUtc(wallClock: string, fromTimeZone: string
     );
   }
   if (!hasTime) throw new Error('Give a time as well, as YYYY-MM-DDTHH:MM:SS.');
-  return localToUtc(localMs, fromTimeZone);
+  return localToUtc(localMs, fromTimeZone, false);
 }
 
 export interface TimezoneConversionResult {
@@ -1650,6 +1659,12 @@ export function generateRandomNumbers(options: {
   const lo = scale(min);
   const hi = scale(max);
   const available = hi - lo + 1;
+  if (hi - lo >= 2 ** 48 - 1) {
+    const widest = (2 ** 48 - 1) / factor;
+    throw new Error(
+      `${decimals > 0 ? `With ${decimals} decimals, the` : 'The'} minimum and maximum must be less than ${widest} apart. Use ${decimals > 0 ? 'fewer decimals or ' : ''}a smaller range.`
+    );
+  }
 
   let results: number[] = [];
   if (allowDuplicates) {

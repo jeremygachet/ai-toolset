@@ -169,6 +169,13 @@ describe('date-time input', () => {
     expect(engine.formatIso8601('2026-12-07T15:30:00.250Z', 'UTC').localOffsetIso).toBe('2026-12-07T15:30:00.250+00:00');
   });
 
+  it('says that the UTC date is out of range, not that its format is wrong', () => {
+    for (const value of ['9999-12-31T23:00:00-05:00', '0100-01-01T00:30:00+01:00']) {
+      expect(() => engine.formatIso8601(value), value).toThrow(/UTC.*outside years 0100-9999/);
+    }
+    expect(engine.formatIso8601('9999-12-31T23:00:00Z').utcIso).toBe('9999-12-31T23:00:00.000Z');
+  });
+
   it('writes four-digit years in week and ordinal dates', () => {
     // Python: date(500, 3, 1).isocalendar() is (500, 9, 1); day 60 of the year.
     expect(engine.formatIso8601('0500-03-01T00:00:00Z')).toMatchObject({ weekDate: '0500-W09-1', ordinalDate: '0500-060' });
@@ -193,9 +200,26 @@ describe('time zones', () => {
   it('rejects a local time repeated at a clock change and names the choices', () => {
     const run = () => engine.convertTimezone('2026-10-25T02:30:00', 'Europe/Paris', 'UTC');
     expect(run).toThrow(/twice/);
-    expect(run).toThrow(/2026-10-25T00:30:00Z/);
-    expect(run).toThrow(/2026-10-25T01:30:00Z/);
+    expect(run).toThrow(/02:30:00\+02:00/);
+    expect(run).toThrow(/02:30:00\+01:00/);
+    expect(() => engine.parseIsoDateTime('2026-10-25T02:30:00', 'Europe/Paris')).toThrow(/2026-10-25T00:30:00Z.*2026-10-25T01:30:00Z/);
     expect(() => engine.wallClockInTimezoneToUtc('2026-04-05T01:45:00', 'Australia/Lord_Howe')).toThrow(/twice/);
+  });
+
+  it('suggests values that the same function accepts at a clock change', () => {
+    // Hand calculation: Paris is at +02:00 in summer and +01:00 in winter.
+    const cases = { '2026-10-25T02:30:00': ['2026-10-25T00:30:00', '2026-10-25T01:30:00'], '2026-03-29T02:30:00': ['2026-03-29T00:30:00', '2026-03-29T01:30:00'] };
+    for (const [value, expected] of Object.entries(cases)) {
+      let message = '';
+      try { engine.convertTimezone(value, 'Europe/Paris', 'UTC'); } catch (err) { message = (err as Error).message; }
+      const suggested = [...message.matchAll(/(\S+) with the time zone UTC/g)].map((m) => m[1]);
+      expect(suggested, message).toEqual(expected);
+      expect(message).not.toMatch(/\dZ/);
+      for (const utc of suggested) expect(engine.convertTimezone(utc, 'UTC', 'Europe/Paris').utcIso).toBe(`${utc}.000Z`);
+    }
+    for (const value of ['2026-10-25T02:30:00', '2026-03-29T02:30:00']) {
+      expect(() => engine.parseIsoDateTime(value, 'Europe/Paris')).toThrow(/\+02:00/);
+    }
   });
 
   it('accepts the minutes just outside a clock change', () => {
@@ -219,7 +243,7 @@ describe('time zones', () => {
   });
 
   it('accepts only UTC and Region/City zone names', () => {
-    for (const bad of ['EST', '+02:00', 'GMT', 'CET', 'Etc/GMT+5', 'Mars/Base', '', undefined as unknown as string]) {
+    for (const bad of ['EST', '+02:00', 'GMT', 'CET', 'Etc/GMT+5', 'SystemV/EST5', 'systemv/est5edt', 'Mars/Base', '', undefined as unknown as string]) {
       expect(() => engine.convertTimezone('2026-07-01T12:00:00', bad, 'UTC'), bad).toThrow(/time zone/i);
       expect(() => engine.convertTimezone('2026-07-01T12:00:00', 'UTC', bad), bad).toThrow(/time zone/i);
       expect(() => engine.getWorldClockSnapshot([bad]), bad).toThrow(/time zone/i);
@@ -397,6 +421,15 @@ describe('random values', () => {
     expect(() => numbers({ min: 0.15, max: 1, decimals: 1 })).toThrow(/decimals/i);
     expect(() => numbers({ min: 0, max: 2 ** 53, decimals: 0 })).toThrow(/large/i);
     expect(() => numbers({ min: 0, max: 1e12, decimals: 6 })).toThrow(/large|apart/i);
+  });
+
+  it('names the decimals when they make the range too wide', () => {
+    for (const allowDuplicates of [true, false]) {
+      // 2^48 - 1 = 281474976710655, divided by 10^6.
+      expect(() => numbers({ min: 0, max: 300_000_000, decimals: 6, allowDuplicates })).toThrow(/6 decimals.*281474976\.710655 apart.*fewer decimals/);
+      expect(numbers({ min: 0, max: 281_474_976, decimals: 6, allowDuplicates })).toHaveLength(1);
+    }
+    expect(() => numbers({ min: 0, max: 2 ** 48 })).toThrow(/281474976710655 apart.*smaller range/);
   });
 
   it('rejects counts and decimals that are out of range or not whole', () => {
