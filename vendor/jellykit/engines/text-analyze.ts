@@ -43,11 +43,18 @@ export interface LineStats {
   maxLength: number;
   avgLength: number;
   lineEnding: 'LF' | 'CRLF' | 'CR' | 'Mixed' | 'None';
+  /** True when the text ends with a line break. It ends the last line and starts no new one. */
+  trailingNewline: boolean;
 }
 
 export interface ReadingTimeOptions {
   readingWpm?: number;
   speakingWpm?: number;
+}
+
+export interface TextAnalysisOptions extends ReadingTimeOptions {
+  /** Language tag such as "en" or "fr". Readability scores exist for English only. */
+  language?: string;
 }
 
 export interface ReadingTimeStats {
@@ -79,8 +86,9 @@ export interface TextAnalysisResult {
   lines: LineStats;
   reading: ReadingTimeStats;
   lexicalDiversity: number;
-  fleschReadingEase: number;
-  fleschKincaidGrade: number;
+  /** Null unless the language option is English and the text has words. */
+  fleschReadingEase: number | null;
+  fleschKincaidGrade: number | null;
   topWords: FrequencyEntry[];
   topChars: FrequencyEntry[];
 }
@@ -189,91 +197,73 @@ type SegmenterLike = {
   segment(input: string): Iterable<{ segment: string; isWordLike?: boolean }>;
 };
 
-const segmenterCache = new Map<string, SegmenterLike | null>();
+// Every count depends on it, and a simpler fallback would silently give other numbers.
+if (typeof Intl.Segmenter !== 'function') {
+  throw new Error('Text counting needs Intl.Segmenter. Use Node.js 24 or later with full ICU data.');
+}
 
-function getSegmenter(granularity: 'grapheme' | 'word' | 'sentence', locale = 'en'): SegmenterLike | null {
+const segmenterCache = new Map<string, SegmenterLike>();
+
+function getSegmenter(granularity: 'grapheme' | 'word' | 'sentence', locale = 'en'): SegmenterLike {
   const key = `${granularity}:${locale}`;
-  if (segmenterCache.has(key)) {
-    return segmenterCache.get(key) ?? null;
+  let instance = segmenterCache.get(key);
+  if (!instance) {
+    instance = new Intl.Segmenter(locale, { granularity });
+    segmenterCache.set(key, instance);
   }
-  let instance: SegmenterLike | null = null;
-  try {
-    const IntlAny = Intl as unknown as {
-      Segmenter?: new (loc: string, opts: { granularity: string }) => SegmenterLike;
-    };
-    if (typeof IntlAny.Segmenter === 'function') {
-      instance = new IntlAny.Segmenter(locale, { granularity });
-    }
-  } catch {
-    instance = null;
-  }
-  segmenterCache.set(key, instance);
   return instance;
+}
+
+/** A leading byte order mark is a file signature, not text. */
+function withoutBom(text: string): string {
+  return text.startsWith('\uFEFF') ? text.slice(1) : text;
 }
 
 export function segmentGraphemes(text: string): string[] {
   if (!text) return [];
-  const seg = getSegmenter('grapheme');
-  if (seg) {
-    const out: string[] = [];
-    for (const part of seg.segment(text)) {
-      out.push(part.segment);
-    }
-    return out;
+  const out: string[] = [];
+  for (const part of getSegmenter('grapheme').segment(text)) {
+    out.push(part.segment);
   }
-  return Array.from(text);
+  return out;
 }
 
 export function countGraphemes(text: string): number {
   if (!text) return 0;
-  const seg = getSegmenter('grapheme');
-  if (seg) {
-    let count = 0;
-    for (const _part of seg.segment(text)) {
-      count++;
-    }
-    return count;
+  let count = 0;
+  for (const _part of getSegmenter('grapheme').segment(text)) {
+    count++;
   }
-  return Array.from(text).length;
+  return count;
 }
 
 export function extractWordTokens(text: string, locale = 'en'): string[] {
   if (!text) return [];
-  const seg = getSegmenter('word', locale);
-  if (seg) {
-    const words: string[] = [];
-    for (const part of seg.segment(text)) {
-      if (part.isWordLike) {
-        words.push(part.segment);
-      }
+  const words: string[] = [];
+  for (const part of getSegmenter('word', locale).segment(text)) {
+    if (part.isWordLike) {
+      words.push(part.segment);
     }
-    return words;
   }
-  return text.match(/[\p{L}\p{N}_]+/gu) ?? [];
+  return words;
 }
 
 export function extractSentences(text: string, locale = 'en'): string[] {
   if (!text.trim()) return [];
-  const seg = getSegmenter('sentence', locale);
-  if (seg) {
-    const sentences: string[] = [];
-    for (const part of seg.segment(text)) {
-      const trimmed = part.segment.trim();
-      if (trimmed.length > 0) {
-        sentences.push(trimmed);
-      }
+  const sentences: string[] = [];
+  for (const part of getSegmenter('sentence', locale).segment(text)) {
+    const trimmed = part.segment.trim();
+    if (trimmed.length > 0) {
+      sentences.push(trimmed);
     }
-    return sentences;
   }
-  return text
-    .split(/(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  return sentences;
 }
 
 const textEncoder = new TextEncoder();
 
 export function countCharacters(text: string): CharacterStats {
+  text = withoutBom(text);
   const graphemes = segmentGraphemes(text);
   let whitespace = 0;
   let letters = 0;
@@ -291,8 +281,8 @@ export function countCharacters(text: string): CharacterStats {
     } else if (/^\p{P}/u.test(g)) {
       punctuation++;
     }
-    const cp = g.codePointAt(0) ?? 0;
-    if (cp > 127) {
+    // The whole character, because an ASCII letter can carry a combining mark.
+    if (/[^\u0000-\u007F]/.test(g)) {
       nonAscii++;
     }
   }
@@ -388,7 +378,7 @@ export function countSentences(text: string): SentenceStats {
 export function splitParagraphs(text: string, singleNewline = false): string[] {
   const trimmed = text.trim();
   if (!trimmed) return [];
-  const sep = singleNewline ? /\r?\n+/ : /(?:\r?\n\s*){2,}/;
+  const sep = singleNewline ? /[\r\n]+/ : /(?:(?:\r\n|\r(?!\n)|\n)[^\S\r\n]*){2,}/;
   return trimmed
     .split(sep)
     .map((p) => p.trim())
@@ -432,6 +422,7 @@ export function countParagraphs(text: string, singleNewline = false): ParagraphS
 }
 
 export function countLines(text: string): LineStats {
+  text = withoutBom(text);
   if (text.length === 0) {
     return {
       total: 0,
@@ -440,7 +431,8 @@ export function countLines(text: string): LineStats {
       whitespaceOnly: 0,
       maxLength: 0,
       avgLength: 0,
-      lineEnding: 'None'
+      lineEnding: 'None',
+      trailingNewline: false
     };
   }
 
@@ -457,6 +449,8 @@ export function countLines(text: string): LineStats {
   else if (hasCr) lineEnding = 'CR';
 
   const lines = text.split(/\r\n|\r|\n/);
+  const trailingNewline = lines[lines.length - 1] === '';
+  if (trailingNewline) lines.pop();
   let nonEmpty = 0;
   let empty = 0;
   let whitespaceOnly = 0;
@@ -484,7 +478,8 @@ export function countLines(text: string): LineStats {
     whitespaceOnly,
     maxLength,
     avgLength: Number((sumLength / lines.length).toFixed(1)),
-    lineEnding
+    lineEnding,
+    trailingNewline
   };
 }
 
@@ -498,15 +493,28 @@ export function formatDurationSeconds(totalSeconds: number): string {
   return `${mins} min ${secs} sec`;
 }
 
+function checkSpeed(label: string, wpm: number, max: number): number {
+  if (!Number.isInteger(wpm) || wpm < 40 || wpm > max) {
+    throw new Error(`The ${label} speed must be a whole number from 40 to ${max} words per minute.`);
+  }
+  return wpm;
+}
+
+/** Multiplies before dividing: words / wpm * 60 can land just above a whole second. */
+function secondsAtSpeed(words: number, wpm: number): number {
+  return Math.ceil((words * 60) / wpm);
+}
+
 export function estimateReadingTime(text: string, options: ReadingTimeOptions = {}): ReadingTimeStats {
-  const readingWpm = Math.max(40, Math.min(1000, Math.round(options.readingWpm ?? 200)));
-  const speakingWpm = Math.max(40, Math.min(600, Math.round(options.speakingWpm ?? 130)));
+  text = withoutBom(text);
+  const readingWpm = checkSpeed('reading', options.readingWpm ?? 200, 1000);
+  const speakingWpm = checkSpeed('speaking', options.speakingWpm ?? 130, 600);
 
   const words = extractWordTokens(text).length;
   const characters = countGraphemes(text);
 
-  const readingSeconds = words > 0 ? Math.max(1, Math.ceil((words / readingWpm) * 60)) : 0;
-  const speakingSeconds = words > 0 ? Math.max(1, Math.ceil((words / speakingWpm) * 60)) : 0;
+  const readingSeconds = secondsAtSpeed(words, readingWpm);
+  const speakingSeconds = secondsAtSpeed(words, speakingWpm);
 
   return {
     words,
@@ -519,14 +527,14 @@ export function estimateReadingTime(text: string, options: ReadingTimeOptions = 
     speakingFormatted: formatDurationSeconds(speakingSeconds),
     presets: {
       reading: [
-        { label: 'Slow', wpm: 150, formatted: formatDurationSeconds(words > 0 ? (words / 150) * 60 : 0) },
-        { label: 'Average', wpm: 200, formatted: formatDurationSeconds(words > 0 ? (words / 200) * 60 : 0) },
-        { label: 'Fast', wpm: 260, formatted: formatDurationSeconds(words > 0 ? (words / 260) * 60 : 0) }
+        { label: 'Slow', wpm: 150, formatted: formatDurationSeconds(secondsAtSpeed(words, 150)) },
+        { label: 'Average', wpm: 200, formatted: formatDurationSeconds(secondsAtSpeed(words, 200)) },
+        { label: 'Fast', wpm: 260, formatted: formatDurationSeconds(secondsAtSpeed(words, 260)) }
       ],
       speaking: [
-        { label: 'Slow', wpm: 110, formatted: formatDurationSeconds(words > 0 ? (words / 110) * 60 : 0) },
-        { label: 'Average', wpm: 130, formatted: formatDurationSeconds(words > 0 ? (words / 130) * 60 : 0) },
-        { label: 'Fast', wpm: 160, formatted: formatDurationSeconds(words > 0 ? (words / 160) * 60 : 0) }
+        { label: 'Slow', wpm: 110, formatted: formatDurationSeconds(secondsAtSpeed(words, 110)) },
+        { label: 'Average', wpm: 130, formatted: formatDurationSeconds(secondsAtSpeed(words, 130)) },
+        { label: 'Fast', wpm: 160, formatted: formatDurationSeconds(secondsAtSpeed(words, 160)) }
       ]
     }
   };
@@ -541,7 +549,17 @@ export function estimateSyllables(word: string): number {
   return Math.max(1, groups ? groups.length : 1);
 }
 
-export function analyzeText(text: string, options: ReadingTimeOptions = {}): TextAnalysisResult {
+function isEnglish(language: string | undefined): boolean {
+  if (language === undefined) return false;
+  try {
+    return new Intl.Locale(language).language === 'en';
+  } catch {
+    throw new Error(`"${language}" is not a language tag. Use one such as "en" or "fr".`);
+  }
+}
+
+export function analyzeText(text: string, options: TextAnalysisOptions = {}): TextAnalysisResult {
+  const english = isEnglish(options.language);
   const chars = countCharacters(text);
   const words = countWords(text);
   const sentences = countSentences(text);
@@ -588,13 +606,13 @@ export function analyzeText(text: string, options: ReadingTimeOptions = {}): Tex
   const lexicalDiversity =
     words.total > 0 ? Number(((words.unique / words.total) * 100).toFixed(1)) : 0;
 
-  let fleschReadingEase = 0;
-  let fleschKincaidGrade = 0;
-  if (words.total > 0 && sentences.total > 0) {
+  let fleschReadingEase: number | null = null;
+  let fleschKincaidGrade: number | null = null;
+  if (english && words.total > 0 && sentences.total > 0) {
     const asl = words.total / sentences.total;
     const asw = totalSyllables / words.total;
     fleschReadingEase = Number((206.835 - 1.015 * asl - 84.6 * asw).toFixed(1));
-    fleschKincaidGrade = Number(Math.max(0, 0.39 * asl + 11.8 * asw - 15.59).toFixed(1));
+    fleschKincaidGrade = Number((0.39 * asl + 11.8 * asw - 15.59).toFixed(1));
   }
 
   return {
