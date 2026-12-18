@@ -92,7 +92,9 @@ export interface AspectRatioResult {
   simplified: string;
   decimalRatio: number;
   orientation: 'Landscape' | 'Portrait' | 'Square';
+  /** Nearest common format, within 0.015 of the ratio. */
   commonMatch: string;
+  commonMatchIsExact: boolean;
   scaledWidth: number | null;
   scaledHeight: number | null;
 }
@@ -307,8 +309,11 @@ export function formatDurationSeconds(totalSeconds: number): string {
 }
 
 export function gcdNumber(a: number, b: number): number {
-  let x = Math.abs(Math.round(a));
-  let y = Math.abs(Math.round(b));
+  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b)) {
+    throw new Error('gcdNumber requires whole numbers up to 2^53.');
+  }
+  let x = Math.abs(a);
+  let y = Math.abs(b);
   while (y !== 0) {
     const t = y;
     y = x % y;
@@ -1313,6 +1318,24 @@ export function calculatePercentageChange(from: number, to: number): PercentageC
   };
 }
 
+/** Simplified whole-number ratio. Throws instead of rounding when an input has too many decimals. */
+function simplifyDecimalRatio(a: number, b: number, maxDecimals: number): [number, number] {
+  for (const value of [a, b]) {
+    if (10n ** BigInt(maxDecimals) % numberToFraction(value).denominator !== 0n) {
+      throw new Error(`${value} has more than ${maxDecimals} decimals: scale both values up, or round them yourself.`);
+    }
+  }
+  const { numerator, denominator } = divideFractions(numberToFraction(a), numberToFraction(b));
+  const parts: [number, number] = [Number(numerator), Number(denominator)];
+  if (!parts.every(Number.isSafeInteger)) throw new Error('The simplified ratio is too large to show exactly (limit 2^53).');
+  return parts;
+}
+
+/** a x b / c, rounded once. */
+function multiplyDivide(a: number, b: number, c: number): number {
+  return fractionToNumber(divideFractions(multiplyFractions(numberToFraction(a), numberToFraction(b)), numberToFraction(c)));
+}
+
 export function calculateAspectRatio(
   width: number,
   height: number,
@@ -1321,18 +1344,20 @@ export function calculateAspectRatio(
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     throw new Error('Width and height must be positive numbers.');
   }
-  // Scale decimals safely so 1.5 x 1 works cleanly
-  const scale = 1000;
-  const wInt = Math.round(width * scale);
-  const hInt = Math.round(height * scale);
-  const d = gcdNumber(wInt, hInt);
-  const ratioW = wInt / d;
-  const ratioH = hInt / d;
+  const targetWidth = scaleTarget?.targetWidth ?? null;
+  const targetHeight = scaleTarget?.targetHeight ?? null;
+  if (targetWidth !== null && targetHeight !== null) {
+    throw new Error('Give only one of target width and target height.');
+  }
+  for (const target of [targetWidth, targetHeight]) {
+    if (target !== null && !(Number.isFinite(target) && target > 0)) throw new Error('The target size must be a number above 0.');
+  }
+  const [ratioW, ratioH] = simplifyDecimalRatio(width, height, 3);
   const simplified = `${ratioW}:${ratioH}`;
   const decimalRatio = width / height;
 
   const orientation: AspectRatioResult['orientation'] =
-    Math.abs(width - height) < 1e-9 ? 'Square' : width > height ? 'Landscape' : 'Portrait';
+    width === height ? 'Square' : width > height ? 'Landscape' : 'Portrait';
 
   const known: Array<[number, string]> = [
     [16 / 9, '16:9 Widescreen'],
@@ -1345,22 +1370,17 @@ export function calculateAspectRatio(
     [4 / 5, '4:5 Portrait Post']
   ];
   let commonMatch = 'Custom ratio';
+  let commonMatchIsExact = false;
   for (const [target, label] of known) {
     if (Math.abs(decimalRatio - target) < 0.015) {
       commonMatch = label;
+      commonMatchIsExact = decimalRatio === target;
       break;
     }
   }
 
-  let scaledWidth: number | null = null;
-  let scaledHeight: number | null = null;
-  if (scaleTarget?.targetWidth && scaleTarget.targetWidth > 0) {
-    scaledWidth = scaleTarget.targetWidth;
-    scaledHeight = (scaleTarget.targetWidth * height) / width;
-  } else if (scaleTarget?.targetHeight && scaleTarget.targetHeight > 0) {
-    scaledHeight = scaleTarget.targetHeight;
-    scaledWidth = (scaleTarget.targetHeight * width) / height;
-  }
+  const scaledWidth = targetHeight === null ? targetWidth : multiplyDivide(targetHeight, width, height);
+  const scaledHeight = targetWidth === null ? targetHeight : multiplyDivide(targetWidth, height, width);
 
   return {
     width,
@@ -1371,6 +1391,7 @@ export function calculateAspectRatio(
     decimalRatio,
     orientation,
     commonMatch,
+    commonMatchIsExact,
     scaledWidth,
     scaledHeight
   };
@@ -1380,14 +1401,12 @@ export function calculateRatio(a: number, b: number, totalToSplit?: number | nul
   if (!Number.isFinite(a) || !Number.isFinite(b) || a <= 0 || b <= 0) {
     throw new Error('Both ratio parts must be positive numbers.');
   }
-  const scale = 10000;
-  const aInt = Math.round(a * scale);
-  const bInt = Math.round(b * scale);
-  const g = gcdNumber(aInt, bInt);
-  const simplifiedA = aInt / g;
-  const simplifiedB = bInt / g;
-  const sum = a + b;
-  const hasSplit = totalToSplit !== undefined && totalToSplit !== null && Number.isFinite(totalToSplit);
+  const total = totalToSplit ?? null;
+  if (total !== null && !(Number.isFinite(total) && total > 0)) throw new Error('The total to split must be a number above 0.');
+  const [simplifiedA, simplifiedB] = simplifyDecimalRatio(a, b, 4);
+  const exactSum = addFractions(numberToFraction(a), numberToFraction(b));
+  const share = (amount: number, part: number) =>
+    fractionToNumber(divideFractions(multiplyFractions(numberToFraction(amount), numberToFraction(part)), exactSum));
 
   return {
     a,
@@ -1396,15 +1415,15 @@ export function calculateRatio(a: number, b: number, totalToSplit?: number | nul
     simplifiedB,
     simplifiedLabel: `${simplifiedA} : ${simplifiedB}`,
     decimalValue: a / b,
-    percentA: (a / sum) * 100,
-    percentB: (b / sum) * 100,
+    percentA: share(100, a),
+    percentB: share(100, b),
     equivalents: [2, 3, 4, 5, 10].map((factor) => ({
       factor,
       a: simplifiedA * factor,
       b: simplifiedB * factor
     })),
-    shareA: hasSplit ? (totalToSplit! * a) / sum : null,
-    shareB: hasSplit ? (totalToSplit! * b) / sum : null
+    shareA: total === null ? null : share(total, a),
+    shareB: total === null ? null : share(total, b)
   };
 }
 
@@ -1415,37 +1434,41 @@ export function solveProportion(
   let { a, b, c, d } = values;
   let solvedValue = 0;
   let steps = '';
+  if (!['A', 'B', 'C', 'D'].includes(target)) throw new Error('The unknown must be A, B, C or D.');
+  if (target !== 'B' && b === 0) throw new Error('B is a denominator and cannot be 0.');
+  if (target !== 'D' && d === 0) throw new Error('D is a denominator and cannot be 0.');
 
   if (target === 'A') {
     if (!Number.isFinite(b) || !Number.isFinite(c) || !Number.isFinite(d) || d === 0) {
       throw new Error('B, C, and non-zero D are required to solve for A.');
     }
-    solvedValue = (b * c) / d;
+    solvedValue = multiplyDivide(b, c, d);
     a = solvedValue;
     steps = `A = (B × C) / D = (${formatCleanNumber(b)} × ${formatCleanNumber(c)}) / ${formatCleanNumber(d)} = ${formatCleanNumber(a)}`;
   } else if (target === 'B') {
     if (!Number.isFinite(a) || !Number.isFinite(c) || !Number.isFinite(d) || c === 0) {
       throw new Error('A, D, and non-zero C are required to solve for B.');
     }
-    solvedValue = (a * d) / c;
+    solvedValue = multiplyDivide(a, d, c);
     b = solvedValue;
     steps = `B = (A × D) / C = (${formatCleanNumber(a)} × ${formatCleanNumber(d)}) / ${formatCleanNumber(c)} = ${formatCleanNumber(b)}`;
   } else if (target === 'C') {
     if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(d) || b === 0) {
       throw new Error('A, D, and non-zero B are required to solve for C.');
     }
-    solvedValue = (a * d) / b;
+    solvedValue = multiplyDivide(a, d, b);
     c = solvedValue;
     steps = `C = (A × D) / B = (${formatCleanNumber(a)} × ${formatCleanNumber(d)}) / ${formatCleanNumber(b)} = ${formatCleanNumber(c)}`;
   } else {
     if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c) || a === 0) {
       throw new Error('B, C, and non-zero A are required to solve for D.');
     }
-    solvedValue = (b * c) / a;
+    solvedValue = multiplyDivide(b, c, a);
     d = solvedValue;
     steps = `D = (B × C) / A = (${formatCleanNumber(b)} × ${formatCleanNumber(c)}) / ${formatCleanNumber(a)} = ${formatCleanNumber(d)}`;
   }
 
+  if (b === 0 || d === 0) throw new Error(`No solution: ${target} would be 0, and a denominator cannot be 0.`);
   return { target, a, b, c, d, solvedValue, steps };
 }
 

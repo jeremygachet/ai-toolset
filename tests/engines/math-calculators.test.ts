@@ -221,3 +221,85 @@ describe('percentages', () => {
     expect(calculatePercentageChange(1, 1.1)).toMatchObject({ absoluteChange: 0.1, percentChange: 10 });
   });
 });
+
+describe('calculateAspectRatio', () => {
+  it('rejects two targets and a target that is not above 0', () => {
+    expect(() => calculateAspectRatio(1920, 1080, { targetWidth: 1280, targetHeight: 100 })).toThrow(/only one/i);
+    expect(() => calculateAspectRatio(1920, 1080, { targetWidth: 0 })).toThrow(/above 0/);
+    expect(() => calculateAspectRatio(1920, 1080, { targetHeight: -5 })).toThrow(/above 0/);
+    expect(() => calculateAspectRatio(1920, 1080, { targetWidth: NaN })).toThrow(/above 0/);
+  });
+
+  it('rejects more than 3 decimals instead of rounding them', () => {
+    expect(() => calculateAspectRatio(1.0004, 1)).toThrow(/3 decimals/);
+    expect(() => calculateAspectRatio(1e-7, 1)).toThrow(/3 decimals/);
+    expect(calculateAspectRatio(1.234, 1).simplified).toBe('617:500');
+    expect(calculateAspectRatio(1.5, 1).simplified).toBe('3:2');
+  });
+
+  it('rejects a ratio with parts beyond 2^53', () => {
+    expect(() => calculateAspectRatio(1e300, 7)).toThrow(/too large/i);
+  });
+
+  it('scales, and says whether the common ratio is exact', () => {
+    expect(calculateAspectRatio(1920, 1080, { targetWidth: 1280 })).toMatchObject({
+      simplified: '16:9', scaledWidth: 1280, scaledHeight: 720, commonMatchIsExact: true
+    });
+    expect(calculateAspectRatio(1366, 768)).toMatchObject({
+      simplified: '683:384', commonMatch: '16:9 Widescreen', commonMatchIsExact: false
+    });
+    expect(calculateAspectRatio(1920, 1080, { targetWidth: null, targetHeight: 720 }).scaledWidth).toBe(1280);
+    expect(calculateAspectRatio(1000, 37).commonMatchIsExact).toBe(false);
+  });
+});
+
+describe('calculateRatio', () => {
+  it('rejects more than 4 decimals instead of rounding them, even to 0', () => {
+    expect(() => calculateRatio(0.00001, 1)).toThrow(/4 decimals/);
+    expect(() => calculateRatio(1.23456, 1)).toThrow(/4 decimals/);
+    expect(calculateRatio(0.0001, 1).simplifiedLabel).toBe('1 : 10000');
+    expect(() => calculateRatio(1e300, 7)).toThrow(/too large/i);
+  });
+
+  it('rejects a total that is not a number above 0', () => {
+    for (const total of [0, -10, NaN, Infinity]) expect(() => calculateRatio(4, 6, total), String(total)).toThrow(/above 0/);
+  });
+
+  it('simplifies and splits without rounding the shares', () => {
+    expect(calculateRatio(4, 6, 100)).toMatchObject({ simplifiedLabel: '2 : 3', shareA: 40, shareB: 60, percentA: 40, percentB: 60 });
+    expect(calculateRatio(1, 2, 10).shareA).toBe(10 / 3);
+    expect(calculateRatio(1, 2).shareA).toBeNull();
+    expect(calculateRatio(0.1, 0.2, 0.3)).toMatchObject({ shareA: 0.1, shareB: 0.2 });
+  });
+});
+
+describe('solveProportion', () => {
+  it('rejects an unknown target instead of solving for D', () => {
+    expect(() => solveProportion('d' as never, { a: 3, b: 4, c: 9, d: 5 })).toThrow(/A, B, C or D/);
+  });
+
+  it('rejects a zero denominator, given or solved', () => {
+    expect(() => solveProportion('A', { a: 0, b: 0, c: 5, d: 3 })).toThrow(/B.*0/);
+    expect(() => solveProportion('B', { a: 1, b: 0, c: 5, d: 0 })).toThrow(/D.*0/);
+    expect(() => solveProportion('B', { a: 0, b: 0, c: 5, d: 3 })).toThrow(/B.*0/);
+    expect(() => solveProportion('C', { a: 1, b: 2, c: 0, d: 0 })).toThrow(/D.*0/);
+    expect(() => solveProportion('D', { a: 1, b: 0, c: 5, d: 0 })).toThrow(/B.*0/);
+    expect(() => solveProportion('D', { a: 1, b: 2, c: 0, d: 0 })).toThrow(/D.*0/);
+  });
+
+  it('solves each term and ignores the value sent for the unknown', () => {
+    expect(solveProportion('D', { a: 3, b: 4, c: 9, d: 0 }).solvedValue).toBe(12);
+    expect(solveProportion('A', { a: NaN, b: 4, c: 9, d: 12 }).solvedValue).toBe(3);
+    expect(solveProportion('B', { a: 3, b: 0, c: 9, d: 12 }).solvedValue).toBe(4);
+    expect(solveProportion('C', { a: 3, b: 4, c: 0, d: 12 }).solvedValue).toBe(9);
+    expect(solveProportion('A', { a: 1, b: 4, c: 0, d: 12 }).solvedValue).toBe(0);
+    expect(() => solveProportion('D', { a: 1e-200, b: 1e200, c: 1, d: 0 })).toThrow(/too large/i);
+  });
+});
+
+describe('gcdNumber', () => {
+  it('rejects decimals instead of rounding them', () => {
+    expect(() => gcdNumber(1.5, 3)).toThrow(/whole/i);
+    expect(gcdNumber(48, 180)).toBe(12);
+  });
+});
