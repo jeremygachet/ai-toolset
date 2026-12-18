@@ -112,3 +112,26 @@ describe('Base32', () => {
     expect(() => dec('base32-encoder', '74======')).toThrow(/not valid UTF-8/);
   });
 });
+
+describe('Hex', () => {
+  it('encodes with each separator', () => {
+    expect(enc('hex-encoder', 'Café', { hexSep: 'none' })).toBe('436166c3a9');
+    expect(enc('hex-encoder', 'Ca')).toBe('43 61');
+    expect(enc('hex-encoder', 'Jo', { hexSep: 'colon', hexUpper: true })).toBe('4A:6F');
+    expect(enc('hex-encoder', 'Ca', { hexSep: 'prefix' })).toBe('0x43 0x61');
+  });
+  it('decodes every layout it writes', () => {
+    for (const code of ['43 61 66 c3 a9', '436166C3A9', '43:61:66:c3:a9', '0x43 0x61 0x66 0xc3 0xa9', '\\x43\\x61\\x66\\xc3\\xa9', '0x43,0x61,0x66,0xc3,0xa9', '4361 66c3 a9']) {
+      expect(dec('hex-decoder', code), code).toBe('Café');
+    }
+  });
+  it('does not join separate single digits into one byte', () => {
+    for (const bad of ['1 2', '4 3', '436\n166', '0x4 0x1', '\\x4\\x1', '4:1']) expect(() => dec('hex-decoder', bad), bad).toThrow(/Invalid hexadecimal/);
+  });
+  it('refuses input without digits', () => {
+    for (const bad of ['0x', '::', '-']) expect(() => dec('hex-decoder', bad), bad).toThrow(/Invalid hexadecimal/);
+  });
+  it('says when the bytes are not UTF-8 text', () => {
+    expect(() => dec('hex-decoder', 'ff')).toThrow(/not valid UTF-8/);
+  });
+});

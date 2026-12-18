@@ -181,14 +181,11 @@ export function encodeHex(input: string, options: HexEncodeOptions = {}): string
 export function decodeHexToBytes(input: string): Uint8Array {
   const trimmed = input.trim();
   if (!trimmed) return new Uint8Array(0);
-  const cleaned = trimmed
-    .replace(/0x/gi, '')
-    .replace(/\\x/gi, '')
-    .replace(/[\s:,-]+/g, '');
-  if (cleaned.length === 0) return new Uint8Array(0);
-  if (cleaned.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(cleaned)) {
-    throw new Error('Invalid hexadecimal string (must have even number of 0-9, a-f digits)');
+  const groups = trimmed.replace(/0x|\\x/gi, ' ').split(/[\s:,-]+/).filter(Boolean);
+  if (groups.length === 0 || groups.some((g) => g.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(g))) {
+    throw new Error('Invalid hexadecimal string (each separated group must have an even number of 0-9, a-f digits; write 0a, not a)');
   }
+  const cleaned = groups.join('');
   const bytes = new Uint8Array(cleaned.length / 2);
   for (let i = 0; i < cleaned.length; i += 2) {
     bytes[i / 2] = parseInt(cleaned.slice(i, i + 2), 16);
