@@ -91,3 +91,24 @@ describe('Base64', () => {
     expect(() => dec('base64-decode', '/w==')).toThrow(/not valid UTF-8/);
   });
 });
+
+describe('Base32', () => {
+  it('matches the RFC 4648 vectors both ways', () => {
+    const vectors = { f: 'MY======', fo: 'MZXQ====', foo: 'MZXW6===', foob: 'MZXW6YQ=', fooba: 'MZXW6YTB', foobar: 'MZXW6YTBOI======' };
+    for (const [text, code] of Object.entries(vectors)) {
+      expect(enc('base32-encoder', text)).toBe(code);
+      expect(dec('base32-encoder', code)).toBe(text);
+      expect(dec('base32-encoder', code.replace(/=+$/, '').toLowerCase())).toBe(text);
+    }
+    expect(enc('base32-encoder', 'foobar', { base32Pad: false, base32Lower: true })).toBe('mzxw6ytboi');
+  });
+  it('refuses lengths and padding that cannot exist', () => {
+    for (const bad of ['A', 'MZX', 'MZXW6Y', 'MY=', 'MZXW6YTB========', '====']) expect(() => dec('base32-encoder', bad), bad).toThrow(/Invalid Base32/);
+  });
+  it('does not turn other letters into Base32 letters', () => {
+    expect(() => dec('base32-encoder', 'M\u017f')).toThrow(/Invalid Base32/);
+  });
+  it('says when the bytes are not UTF-8 text', () => {
+    expect(() => dec('base32-encoder', '74======')).toThrow(/not valid UTF-8/);
+  });
+});

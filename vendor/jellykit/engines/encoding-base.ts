@@ -112,11 +112,19 @@ export function encodeBase32(input: string, options: Base32EncodeOptions = {}): 
 }
 
 export function decodeBase32ToBytes(input: string): Uint8Array {
-  const cleaned = input.replace(/[\s-]+/g, '').replace(/=+$/, '').toUpperCase();
-  if (cleaned.length === 0) return new Uint8Array(0);
-  if (!/^[A-Z2-7]+$/.test(cleaned)) {
+  const padded = input.replace(/[\s-]+/g, '');
+  const digits = padded.replace(/=+$/, '');
+  if (padded.length === 0) return new Uint8Array(0);
+  if (!/^[A-Za-z2-7]*$/.test(digits)) {
     throw new Error('Invalid Base32 characters (expected A-Z and 2-7)');
   }
+  if (padded.length !== digits.length && (padded.length % 8 !== 0 || padded.length - digits.length > 6)) {
+    throw new Error('Invalid Base32 padding: with "=", the length must be a multiple of 8. Correct the "=" signs or remove them');
+  }
+  if ([1, 3, 6].includes(digits.length % 8)) {
+    throw new Error('Invalid Base32 length: characters are missing or in excess');
+  }
+  const cleaned = digits.toUpperCase();
   let bits = 0;
   let value = 0;
   const out: number[] = [];
