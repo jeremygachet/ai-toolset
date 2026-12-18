@@ -218,6 +218,24 @@ export function unparseCsvData(
   return Papa.unparse(rows, { delimiter, quotes, newline, header: false });
 }
 
+/** Excel and LibreOffice run a cell that starts with one of these, unless it is a plain signed number. */
+function isFormulaCell(cell: string): boolean {
+  return /^[=@\t\r]/.test(cell) || (/^[+-]./.test(cell) && !/^[+-][\d.,\s]+(?:[eE][+-]?\d+)?%?$/.test(cell));
+}
+
+function formulaWarnings(headers: string[], rows: string[][]): string[] {
+  let count = 0;
+  let first = '';
+  for (const row of [headers, ...rows]) {
+    for (const cell of row) {
+      if (isFormulaCell(cell) && count++ === 0) first = cell;
+    }
+  }
+  if (count === 0) return [];
+  const sample = JSON.stringify(first.length > 40 ? `${first.slice(0, 40)}...` : first);
+  return [`A spreadsheet would run text as a formula in ${count} cell(s), for example ${sample}. The text is unchanged.`];
+}
+
 export type CsvColumnType = 'integer' | 'number' | 'boolean' | 'date' | 'email' | 'url' | 'string' | 'empty';
 
 export interface CsvColumnProfile {
@@ -1649,7 +1667,8 @@ function computeJsonMetrics(raw: string, scan: JsonScan | null): JsonMetrics {
   };
 }
 
-function jsonNodeType(node: JsonNode): string {
+function jsonNodeType(node: JsonNode | undefined): string {
+  if (!node) return 'missing';
   if (node.kind !== 'scalar') return node.kind;
   const value: unknown = JSON.parse(node.raw);
   return value === null ? 'null' : typeof value;
@@ -1775,23 +1794,16 @@ export function yamlToJson(input: string, opts: { indent?: number } = {}) {
   }
 }
 
-function flattenRecord(obj: Record<string, unknown>, prefix: string, sep: string, arrayMode: 'join' | 'json', out: Record<string, string>) {
-  for (const [k, val] of Object.entries(obj)) {
-    const key = prefix ? `${prefix}${sep}${k}` : k;
-    if (val === null || val === undefined) {
-      out[key] = '';
-    } else if (Array.isArray(val)) {
-      if (arrayMode === 'join' && val.every((x) => x === null || typeof x !== 'object')) {
-        out[key] = val.map((x) => (x == null ? '' : String(x))).join('; ');
-      } else {
-        out[key] = JSON.stringify(val);
-      }
-    } else if (typeof val === 'object') {
-      flattenRecord(val as Record<string, unknown>, key, sep, arrayMode, out);
-    } else {
-      out[key] = String(val);
-    }
-  }
+interface FlatCell {
+  /** Identifies the source field, so that two fields with the same column name are noticed. */
+  source: string;
+  text: string;
+}
+
+function nodeToCellText(node: JsonNode): string {
+  if (node.kind !== 'scalar') return renderJsonNode(node);
+  if (node.raw === 'null') return '';
+  return node.raw.startsWith('"') ? (JSON.parse(node.raw) as string) : node.raw;
 }
 
 export function jsonToCsv(
@@ -1800,55 +1812,101 @@ export function jsonToCsv(
 ) {
   const check = validateJson(input);
   if (!check.valid) {
-    return { output: '', headers: [] as string[], rows: [] as string[][], error: check.error?.message ?? 'Invalid JSON' };
-  }
-
-  let items: unknown[] = [];
-  if (Array.isArray(check.value)) {
-    items = check.value;
-  } else if (check.value !== null && typeof check.value === 'object') {
-    const obj = check.value as Record<string, unknown>;
-    const arrayProp = Object.values(obj).find((v) => Array.isArray(v) && v.length > 0 && typeof v[0] === 'object');
-    items = Array.isArray(arrayProp) ? arrayProp : [obj];
-  } else {
-    items = [{ value: check.value }];
-  }
-
-  if (items.length === 0) {
-    return { output: '', headers: [] as string[], rows: [] as string[][] };
+    return {
+      output: '',
+      headers: [] as string[],
+      rows: [] as string[][],
+      warnings: [] as string[],
+      error: check.error?.message ?? 'Invalid JSON'
+    };
   }
 
   const flatten = opts.flattenNested ?? true;
   const flatSep = opts.flattenDelimiter ?? '.';
   const arrayMode = opts.arrayMode ?? 'join';
+  assertOneOf('array mode', arrayMode, ['join', 'json']);
+  if (!flatSep) throw new Error('The key separator cannot be empty.');
 
-  const flatRows: Record<string, string>[] = items.map((item) => {
-    if (item === null || typeof item !== 'object' || Array.isArray(item)) {
-      return { value: item == null ? '' : typeof item === 'object' ? JSON.stringify(item) : String(item) };
-    }
-    const rec: Record<string, string> = {};
-    if (flatten) {
-      flattenRecord(item as Record<string, unknown>, '', flatSep, arrayMode, rec);
-    } else {
-      for (const [k, v] of Object.entries(item as Record<string, unknown>)) {
-        rec[k] = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  const warnings: string[] = [];
+  const root = parseJsonNodes(input);
+  let items: JsonNode[] = [root];
+  if (root.kind === 'array') {
+    items = root.items;
+  } else if (root.kind === 'object') {
+    const list = root.entries.find(({ value }) => value.kind === 'array' && ['object', 'array', 'null'].includes(jsonNodeType(value.items[0])));
+    if (list && list.value.kind === 'array') {
+      const others = root.entries.filter((entry) => entry !== list).map((entry) => JSON.stringify(entry.key));
+      if (others.length > 0) {
+        throw new Error(
+          `The object holds the list ${JSON.stringify(list.key)} and also ${others.join(', ')}, which would be lost. Pass only the list, or put the object in an array to get one row.`
+        );
       }
+      items = list.value.items;
+      warnings.push(`The rows come from the list ${JSON.stringify(list.key)}; that name is not in the CSV.`);
     }
-    return rec;
+  }
+
+  if (items.length === 0) {
+    return { output: '', headers: [] as string[], rows: [] as string[][], warnings };
+  }
+
+  let hasBlank = false; // null, a missing key or an empty list, all written as an empty cell
+  let hasAmbiguousJoin = false;
+  const cellText = (node: JsonNode): string => {
+    if (flatten && arrayMode === 'join' && node.kind === 'array' && node.items.every((item) => item.kind === 'scalar')) {
+      const parts = node.items.map(nodeToCellText);
+      if (parts.length === 0 || node.items.some((item) => jsonNodeType(item) === 'null')) hasBlank = true;
+      if (parts.some((part) => part.includes('; '))) hasAmbiguousJoin = true;
+      return parts.join('; ');
+    }
+    if (jsonNodeType(node) === 'null') hasBlank = true;
+    return nodeToCellText(node);
+  };
+
+  const flatRows = items.map((item) => {
+    const record = new Map<string, FlatCell>();
+    const add = (node: JsonNode, path: string[]) => {
+      if (node.kind === 'object' && (path.length === 0 || (flatten && node.entries.length > 0))) {
+        for (const { key, value } of node.entries) add(value, [...path, key]);
+        return;
+      }
+      const name = path.join(flatSep);
+      const source = JSON.stringify(path);
+      if (record.has(name)) throw columnClash(name);
+      record.set(name, { source, text: cellText(node) });
+    };
+    add(item, item.kind === 'object' ? [] : ['value']);
+    return record;
   });
 
-  const headerSet = new Set<string>();
-  for (const rec of flatRows) {
-    for (const k of Object.keys(rec)) headerSet.add(k);
+  const sources = new Map<string, string>();
+  for (const record of flatRows) {
+    for (const [name, { source }] of record) {
+      if ((sources.get(name) ?? source) !== source) throw columnClash(name);
+      sources.set(name, source);
+    }
   }
-  const headers = Array.from(headerSet);
-  const rows = flatRows.map((rec) => headers.map((h) => rec[h] ?? ''));
+  const headers = Array.from(sources.keys());
+  const rows = flatRows.map((record) =>
+    headers.map((name) => {
+      const cell = record.get(name);
+      if (!cell) hasBlank = true;
+      return cell?.text ?? '';
+    })
+  );
   const output = unparseCsvData(headers, rows, {
     delimiter: opts.delimiter ?? ',',
     header: opts.includeHeader ?? true
   });
 
-  return { output, headers, rows };
+  if (hasBlank) warnings.push('null, missing keys, empty lists and empty text all become an empty cell.');
+  if (hasAmbiguousJoin) warnings.push('A joined list has an item that contains "; ", so the list cannot be split back. Use array mode json to keep it.');
+  warnings.push(...formulaWarnings(headers, rows));
+  return { output, headers, rows, warnings };
+}
+
+function columnClash(name: string): Error {
+  return new Error(`Two different fields would both become the column ${JSON.stringify(name)}. Choose another key separator.`);
 }
 
 export interface JsonDiffItem {
@@ -1870,23 +1928,23 @@ export interface JsonDiffResult {
 function canonicalSortForDiff(value: unknown, sortKeys: boolean, sortArrays: boolean): unknown {
   if (Array.isArray(value)) {
     const mapped = value.map((v) => canonicalSortForDiff(v, sortKeys, sortArrays));
-    if (sortArrays) {
-      return [...mapped].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
-    }
-    return mapped;
+    if (!sortArrays) return mapped;
+    // Compare by code unit: localeCompare calls some different strings equal and depends on the computer.
+    return mapped
+      .map((item) => ({ item, text: JSON.stringify(sortKeys ? item : canonicalSortForDiff(item, true, true)) }))
+      .sort((a, b) => (a.text < b.text ? -1 : a.text > b.text ? 1 : 0))
+      .map(({ item }) => item);
   }
   if (value !== null && typeof value === 'object') {
     const obj = value as Record<string, unknown>;
     const keys = sortKeys ? Object.keys(obj).sort() : Object.keys(obj);
-    const out: Record<string, unknown> = {};
-    for (const k of keys) out[k] = canonicalSortForDiff(obj[k], sortKeys, sortArrays);
-    return out;
+    return Object.fromEntries(keys.map((k) => [k, canonicalSortForDiff(obj[k], sortKeys, sortArrays)]));
   }
   return value;
 }
 
 function collectStructuralDiff(left: unknown, right: unknown, path: string, out: JsonDiffItem[]) {
-  if (Object.is(left, right)) return;
+  if (left === right) return;
 
   const leftType = Array.isArray(left) ? 'array' : left === null ? 'null' : typeof left;
   const rightType = Array.isArray(right) ? 'array' : right === null ? 'null' : typeof right;
@@ -1914,9 +1972,9 @@ function collectStructuralDiff(left: unknown, right: unknown, path: string, out:
     const ro = right as Record<string, unknown>;
     const keys = Array.from(new Set([...Object.keys(lo), ...Object.keys(ro)]));
     for (const k of keys) {
-      const p = /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(k) ? `${path}.${k}` : `${path}[${JSON.stringify(k)}]`;
-      if (!(k in lo)) out.push({ path: p, kind: 'added', rightValue: ro[k] });
-      else if (!(k in ro)) out.push({ path: p, kind: 'removed', leftValue: lo[k] });
+      const p = path + jsonPathSegment(k);
+      if (!Object.hasOwn(lo, k)) out.push({ path: p, kind: 'added', rightValue: ro[k] });
+      else if (!Object.hasOwn(ro, k)) out.push({ path: p, kind: 'removed', leftValue: lo[k] });
       else collectStructuralDiff(lo[k], ro[k], p, out);
     }
     return;
@@ -1928,7 +1986,7 @@ function collectStructuralDiff(left: unknown, right: unknown, path: string, out:
 export function diffJson(
   leftRaw: string,
   rightRaw: string,
-  opts: { ignoreKeyOrder?: boolean; ignoreArrayOrder?: boolean } = {}
+  opts: { ignoreKeyOrder?: boolean; ignoreArrayOrder?: boolean; includeUnifiedLines?: boolean } = {}
 ): JsonDiffResult {
   const leftVal = validateJson(leftRaw);
   const rightVal = validateJson(rightRaw);
@@ -1949,8 +2007,15 @@ export function diffJson(
 
   const ignoreKeyOrder = opts.ignoreKeyOrder ?? true;
   const ignoreArrayOrder = opts.ignoreArrayOrder ?? false;
-  const normLeft = canonicalSortForDiff(leftVal.value, ignoreKeyOrder, ignoreArrayOrder);
-  const normRight = canonicalSortForDiff(rightVal.value, ignoreKeyOrder, ignoreArrayOrder);
+  const exact = (side: string, raw: string): unknown => {
+    try {
+      return parseJsonExact(raw);
+    } catch (err) {
+      throw new Error(`${side} JSON: ${(err as Error).message}`);
+    }
+  };
+  const normLeft = canonicalSortForDiff(exact('Left', leftRaw), ignoreKeyOrder, ignoreArrayOrder);
+  const normRight = canonicalSortForDiff(exact('Right', rightRaw), ignoreKeyOrder, ignoreArrayOrder);
 
   const items: JsonDiffItem[] = [];
   collectStructuralDiff(normLeft, normRight, '$', items);
@@ -1962,7 +2027,9 @@ export function diffJson(
     total: items.length
   };
 
-  const parts = ignoreKeyOrder
+  const parts = opts.includeUnifiedLines === false
+    ? []
+    : ignoreKeyOrder
     ? diffJsonLib(normLeft as object, normRight as object)
     : diffLines(JSON.stringify(normLeft, null, 2), JSON.stringify(normRight, null, 2));
 

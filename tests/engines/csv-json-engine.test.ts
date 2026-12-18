@@ -124,3 +124,107 @@ describe('validateJson', () => {
     expect(validateJson('{\r\n"a":1}').metrics.lineCount).toBe(2);
   });
 });
+
+describe('diffJson', () => {
+  const { diffJson } = engine;
+
+  it('gives the two differences of the worked example', () => {
+    const res = diffJson('{"a":1,"b":[1,2]}', '{"b":[1,3],"c":true,"a":1}');
+    expect(res.items).toEqual([
+      { path: '$.b[1]', kind: 'changed', leftValue: 2, rightValue: 3 },
+      { path: '$.c', kind: 'added', rightValue: true }
+    ]);
+  });
+
+  it('does not call two different large integers equal', () => {
+    expect(() => diffJson('[9007199254740993]', '[9007199254740992]')).toThrow(/cannot be kept exactly/);
+  });
+
+  it('stops on duplicate keys', () => {
+    expect(() => diffJson('{"a":1,"a":2}', '{"a":2}')).toThrow(/Left JSON.*Duplicate key "a"/);
+    expect(() => diffJson('{"a":2}', '{"a":1,"a":2}')).toThrow(/Right JSON.*Duplicate key "a"/);
+  });
+
+  it('sees keys named like object members', () => {
+    expect(diffJson('{}', '{"toString":1,"constructor":2}').counts).toMatchObject({ added: 2, total: 2 });
+    expect(diffJson('{"valueOf":1}', '{}').items).toEqual([{ path: '$.valueOf', kind: 'removed', leftValue: 1 }]);
+  });
+
+  it('sees a changed __proto__ key', () => {
+    expect(diffJson('{"__proto__":1}', '{"__proto__":2}').identical).toBe(false);
+  });
+
+  it('treats 0 and -0 as equal', () => {
+    expect(diffJson('[0,{"a":-0.0}]', '[-0,{"a":0}]').identical).toBe(true);
+  });
+
+  it('ignores array order for strings that differ only in Unicode form', () => {
+    const composed = '"\u00e9"';
+    const decomposed = '"e\u0301"';
+    const res = diffJson(`[${composed},${decomposed}]`, `[${decomposed},${composed}]`, { ignoreArrayOrder: true });
+    expect(res.identical).toBe(true);
+    expect(diffJson(`[${composed}]`, `[${decomposed}]`).identical).toBe(false);
+  });
+
+  it('ignores array order whatever the key order of the items', () => {
+    const left = '[{"b":1,"a":2},{"a":1,"b":9}]';
+    const right = '[{"b":9,"a":1},{"a":2,"b":1}]';
+    expect(diffJson(left, right, { ignoreArrayOrder: true, ignoreKeyOrder: false }).identical).toBe(true);
+  });
+
+  it('can skip the line-by-line text', () => {
+    expect(diffJson('[1]', '[2]', { includeUnifiedLines: false }).unifiedLines).toEqual([]);
+  });
+});
+
+describe('jsonToCsv', () => {
+  const { jsonToCsv } = engine;
+
+  it('gives the worked example', () => {
+    const res = jsonToCsv('[{"id":1,"tags":["a","b"],"user":{"name":"Ada"}}]', { delimiter: ';' });
+    expect(res.output).toBe('id;tags;user.name\n1;"a; b";Ada');
+  });
+
+  it('keeps numbers as written', () => {
+    expect(jsonToCsv('[{"id":12345678901234567890,"v":1.50,"a":[9007199254740993]}]').output).toBe(
+      'id,v,a\n12345678901234567890,1.50,9007199254740993'
+    );
+  });
+
+  it('keeps the column order when keys look like numbers', () => {
+    expect(jsonToCsv('[{"name":"x","2024":1,"__proto__":3}]').output).toBe('name,2024,__proto__\nx,1,3');
+  });
+
+  it('stops on duplicate keys', () => {
+    expect(() => jsonToCsv('[{"a":1,"a":2}]')).toThrow(/Duplicate key/);
+  });
+
+  it('does not drop the other fields of an object that holds an array', () => {
+    expect(() => jsonToCsv('{"total":2,"users":[{"id":1}]}')).toThrow(/total/);
+    const only = jsonToCsv('{"users":[{"id":1}]}');
+    expect(only.output).toBe('id\n1');
+    expect(only.warnings.join()).toMatch(/users/);
+    expect(jsonToCsv('{"id":1,"tags":["a"]}').output).toBe('id,tags\n1,a');
+  });
+
+  it('fails when two fields get the same column name', () => {
+    expect(() => jsonToCsv('[{"a.b":1,"a":{"b":2}}]')).toThrow(/"a\.b"/);
+    expect(() => jsonToCsv('[{"a.b":1},{"a":{"b":2}}]')).toThrow(/"a\.b"/);
+    expect(jsonToCsv('[{"a.b":1,"a":{"b":2}}]', { flattenDelimiter: '/' }).output).toBe('a.b,a/b\n1,2');
+    expect(() => jsonToCsv('[{"a":1}]', { flattenDelimiter: '' })).toThrow(/separator/);
+  });
+
+  it('keeps empty nested objects', () => {
+    expect(jsonToCsv('[{"id":1,"meta":{}}]').output).toBe('id,meta\n1,{}');
+  });
+
+  it('warns when null, missing and empty values become the same empty cell', () => {
+    expect(jsonToCsv('[{"a":null},{"b":""}]').warnings.join()).toMatch(/empty cell/);
+    expect(jsonToCsv('[{"a":1}]').warnings).toEqual([]);
+  });
+
+  it('warns about cells a spreadsheet would run as formulas', () => {
+    expect(jsonToCsv('[{"a":"=1+1","b":"-5"}]').warnings.join()).toMatch(/formula.*1 cell/i);
+    expect(jsonToCsv('[{"a":-5,"b":"+33 6 12"}]').warnings).toEqual([]);
+  });
+});
