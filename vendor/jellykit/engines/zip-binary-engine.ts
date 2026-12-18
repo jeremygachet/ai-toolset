@@ -1104,7 +1104,9 @@ export async function findDuplicateFiles(
   const repeatedPaths: string[] = [];
   const unreadable: FindDuplicatesResult['unreadable'] = [];
   const skippedLinks: string[] = [];
-  const skippedFolders: string[] = [];
+  // By real path, because a folder left out here may be searched under another of the given paths.
+  const searched = new Set<string>();
+  const leftOut = new Map<string, string>();
 
   const visit = async (path: string, given: boolean): Promise<void> => {
     try {
@@ -1113,10 +1115,13 @@ export async function findDuplicateFiles(
         skippedLinks.push(path);
       } else if (info.isDirectory()) {
         if (!given && !options.recursive) {
-          skippedFolders.push(path);
+          const real = await realpath(path);
+          if (!leftOut.has(real)) leftOut.set(real, path);
           return;
         }
-        for (const name of (await readdir(path)).sort()) await visit(join(path, name), false);
+        const names = (await readdir(path)).sort();
+        searched.add(await realpath(path));
+        for (const name of names) await visit(join(path, name), false);
       } else if (!info.isFile()) {
         unreadable.push({ path, reason: 'Not a regular file' });
       } else {
@@ -1136,6 +1141,7 @@ export async function findDuplicateFiles(
   };
   for (const path of paths) await visit(path, true);
 
+  const skippedFolders = [...leftOut].filter(([real]) => !searched.has(real)).map(([, path]) => path);
   return { ...groupDuplicateFiles(files), repeatedPaths, unreadable, skippedLinks, skippedFolders };
 }
 

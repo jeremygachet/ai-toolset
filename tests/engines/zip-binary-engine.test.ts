@@ -83,6 +83,11 @@ describe('findDuplicateFiles', () => {
     const deep = await zip.findDuplicateFiles([dir], { recursive: true });
     expect(deep).toMatchObject({ duplicateFileCount: 2, skippedFolders: [], skippedLinks: [at('links', 'junction')] });
   });
+  it('does not report a folder as left out when it is searched as well', async () => {
+    for (const paths of [[dir, at('sub')], [at('sub'), dir], [dir, dir, `${at('links')}/../sub`]]) {
+      expect((await zip.findDuplicateFiles(paths)).skippedFolders, paths.join()).toEqual([at('links')]);
+    }
+  });
   it('counts one file once, however its path is written', async () => {
     const r = await zip.findDuplicateFiles([at('a.txt'), `${at('sub')}/../a.txt`, dir]);
     expect(r.repeatedPaths).toHaveLength(2);
