@@ -32,6 +32,7 @@ export interface JwtStructureResult {
   rawParts: [string, string, string];
   header: Record<string, unknown>;
   payload: Record<string, unknown>;
+  /** Every number as written in the token; `header` and `payload` hold JavaScript numbers, which can be rounded. */
   headerJson: string;
   payloadJson: string;
   signingInput: string;
@@ -452,6 +453,52 @@ function formatEpochClaim(val: unknown, nowSec: number): string | undefined {
   return `${date.toISOString()} (${formatDeltaSeconds(val - nowSec)})`;
 }
 
+/** Digits and exponent of a JSON number, so that 1.0, 1 and 10e-1 compare equal. */
+function significantDigits(number: string): string {
+  const parts = /^-?(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(number);
+  if (!parts) return number;
+  const [, whole, fraction = '', exponent = '0'] = parts;
+  const digits = (whole + fraction).replace(/^0+/, '');
+  const kept = digits.replace(/0+$/, '');
+  return kept ? `${kept}e${Number(exponent) - fraction.length + digits.length - kept.length}` : '0';
+}
+
+/** Formats JSON with every number as written, and reports what JSON.parse changes: rounded numbers, repeated keys. */
+function inspectJson(raw: string, name: string): { json: string; warnings: string[] } {
+  const rounded: string[] = [];
+  // JSON.rawJSON and the reviver's third argument are in Node 22+, but not yet in TypeScript's library.
+  const { rawJSON } = JSON as unknown as { rawJSON(source: string): unknown };
+  const keepDigits = (key: string, value: unknown, context?: { source?: string }): unknown => {
+    if (typeof value !== 'number' || !context?.source) return value;
+    if (significantDigits(context.source) === significantDigits(String(value))) return value;
+    rounded.push(`${key} = ${context.source}`);
+    return rawJSON(context.source);
+  };
+  const json = JSON.stringify(JSON.parse(raw, keepDigits), null, 2);
+
+  const repeated = new Set<string>();
+  const openObjects: Set<string>[] = [];
+  let lastString = '';
+  for (const [token] of raw.matchAll(/"[^"\\]*(?:\\.[^"\\]*)*"|[{}:]/g)) {
+    if (token === '{') openObjects.push(new Set());
+    else if (token === '}') openObjects.pop();
+    else if (token === ':') {
+      const keys = openObjects.at(-1)!;
+      if (keys.has(lastString)) repeated.add(lastString);
+      keys.add(lastString);
+    } else lastString = JSON.parse(token) as string;
+  }
+
+  const warnings: string[] = [];
+  if (rounded.length > 0) {
+    warnings.push(`The ${name} holds numbers that JavaScript rounds. The exact values are: ${rounded.join(', ')}.`);
+  }
+  if (repeated.size > 0) {
+    warnings.push(`The ${name} holds repeated keys, and only the last value is kept: ${[...repeated].join(', ')}.`);
+  }
+  return { json, warnings };
+}
+
 export function parseJwtStructure(rawToken: string, nowMs = Date.now()): JwtStructureResult {
   const trimmed = rawToken.trim();
   if (!trimmed) {
@@ -513,7 +560,9 @@ export function parseJwtStructure(rawToken: string, nowMs = Date.now()): JwtStru
   const algorithm = typeof header.alg === 'string' ? header.alg : 'unknown';
   const nowSec = Math.floor(nowMs / 1000);
 
-  const warnings: string[] = [];
+  const headerText = inspectJson(headerRaw, 'header');
+  const payloadText = inspectJson(payloadRaw, 'payload');
+  const warnings: string[] = [...headerText.warnings, ...payloadText.warnings];
   if (algorithm.toLowerCase() === 'none') {
     warnings.push('Unsecured JWT: alg is "none". Do not trust unverified tokens in production.');
   }
@@ -534,7 +583,7 @@ export function parseJwtStructure(rawToken: string, nowMs = Date.now()): JwtStru
   }
 
   const claims: JwtClaimInfo[] = Object.entries(payload).map(([key, value]) => {
-    const label = REGISTERED_CLAIM_LABELS[key] ?? 'Custom Claim';
+    const label = Object.hasOwn(REGISTERED_CLAIM_LABELS, key) ? REGISTERED_CLAIM_LABELS[key] : 'Custom Claim';
     const formatted =
       key === 'exp' || key === 'iat' || key === 'nbf' ? formatEpochClaim(value, nowSec) : undefined;
     return { key, label, value, formatted };
@@ -546,8 +595,8 @@ export function parseJwtStructure(rawToken: string, nowMs = Date.now()): JwtStru
     rawParts: [headerB64, payloadB64, sigB64],
     header,
     payload,
-    headerJson: JSON.stringify(header, null, 2),
-    payloadJson: JSON.stringify(payload, null, 2),
+    headerJson: headerText.json,
+    payloadJson: payloadText.json,
     signingInput: `${headerB64}.${payloadB64}`,
     signatureB64u: sigB64,
     algorithm,
@@ -574,7 +623,7 @@ export async function decodeJwt(
   }
 
   const alg = structure.algorithm as JwtHmacAlgorithm;
-  if (!(alg in JWT_ALG_TO_HASH)) {
+  if (!Object.hasOwn(JWT_ALG_TO_HASH, alg)) {
     return {
       ...structure,
       signatureVerified: null,

@@ -122,3 +122,27 @@ describe('parseJwtStructure', () => {
     expect(Array.from(crypto.base64UrlToBytes('YQ'))).toEqual([97]);
   });
 });
+
+describe('JWT numbers and keys', () => {
+  it('keeps every digit in payloadJson and warns about the rounded value', () => {
+    const r = crypto.parseJwtStructure(jwt('{"id":12345678901234567890,"n":[9007199254740993],"a":1.0,"b":0.1,"c":1e3,"d":-0}'), NOW);
+    expect(r.payloadJson).toContain('"id": 12345678901234567890');
+    expect(r.payloadJson).toContain('9007199254740993');
+    expect(r.payloadJson).toContain('"b": 0.1');
+    expect(r.warnings).toHaveLength(1);
+    expect(r.warnings[0]).toMatch(/12345678901234567890.*9007199254740993/);
+    expect(r.warnings[0]).not.toMatch(/0\.1|1e3/);
+  });
+  it('does not show a number beyond the range of doubles as null', () => {
+    const r = crypto.parseJwtStructure(jwt('{"x":1e400}'), NOW);
+    expect(r.payloadJson).toContain('1e400');
+    expect(r.warnings.join()).toMatch(/1e400/);
+  });
+  it('warns about a repeated key, at the same level only', () => {
+    expect(crypto.parseJwtStructure(jwt('{"sub":"a","x":{"sub":"c"},"s\\u0075b":"b"}'), NOW).warnings.join()).toMatch(/repeated.*sub/i);
+    expect(crypto.parseJwtStructure(jwt('{"sub":"a:{","x":[{"sub":"c"},{"sub":"d"}]}'), NOW).warnings).toEqual([]);
+  });
+  it('labels a claim named constructor as custom', () => {
+    expect(crypto.parseJwtStructure(jwt('{"constructor":"x"}'), NOW).claims[0].label).toBe('Custom Claim');
+  });
+});
