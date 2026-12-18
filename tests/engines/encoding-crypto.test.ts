@@ -115,6 +115,19 @@ describe('parseJwtStructure', () => {
     expect(() => crypto.parseJwtStructure(jwt(Buffer.from('{"name":"Caf\xe9"}', 'latin1')), NOW)).toThrow(/payload.*UTF-8/);
     expect(crypto.parseJwtStructure(jwt('{"name":"Cafe\u0301"}'), NOW).payload.name).toBe('Cafe\u0301');
   });
+  it('ignores one byte order mark before the JSON, as RFC 8259 allows', () => {
+    const r = crypto.parseJwtStructure(jwt('\ufeff{"sub":"\ufeff1"}', '\ufeff{"alg":"HS256"}'), NOW);
+    expect(r.header).toEqual({ alg: 'HS256' });
+    expect(r.payload).toEqual({ sub: '\ufeff1' });
+    expect(JSON.parse(r.payloadJson)).toEqual({ sub: '\ufeff1' });
+    expect(() => crypto.parseJwtStructure(jwt('\ufeff\ufeff{"sub":"1"}'), NOW)).toThrow(/not valid JSON/);
+  });
+  it('says so when the JSON is nested too deeply', () => {
+    const nested = (levels: number) => `{"a":${'['.repeat(levels)}${']'.repeat(levels)}}`;
+    expect(() => crypto.parseJwtStructure(jwt(nested(100_000)), NOW)).toThrow(/JWT payload is nested too deeply/);
+    expect(() => crypto.parseJwtStructure(jwt('{}', nested(100_000)), NOW)).toThrow(/JWT header is nested too deeply/);
+    expect(JSON.parse(crypto.parseJwtStructure(jwt(nested(100)), NOW).payloadJson)).toEqual(JSON.parse(nested(100)));
+  });
   it('refuses wrong Base64URL padding', () => {
     expect(() => crypto.base64UrlToBytes('YQ=')).toThrow(/Invalid Base64URL/);
     expect(() => crypto.base64ToBytes('YQ=')).toThrow(/Invalid Base64/);

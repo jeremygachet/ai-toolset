@@ -477,7 +477,14 @@ function inspectJson(raw: string, name: string): { json: string; warnings: strin
     rounded.push(`${key} = ${context.source}`);
     return rawJSON(context.source);
   };
-  const json = JSON.stringify(JSON.parse(raw, keepDigits), null, 2);
+  let json: string;
+  try {
+    json = JSON.stringify(JSON.parse(raw, keepDigits), null, 2);
+  } catch (error) {
+    // JSON.parse with a reviver and JSON.stringify call themselves once per level.
+    if (error instanceof RangeError) throw new Error(`The JWT ${name} is nested too deeply, or is too large, to read.`);
+    throw error;
+  }
 
   const repeated = new Set<string>();
   const openObjects: Set<string>[] = [];
@@ -530,7 +537,8 @@ export function parseJwtStructure(rawToken: string, nowMs = Date.now()): JwtStru
       throw new Error(`Invalid Base64URL encoding in JWT ${name}.`);
     }
     try {
-      return bytesToUtf8(bytes);
+      // RFC 8259 lets a reader ignore a byte order mark, which JSON.parse refuses.
+      return bytesToUtf8(bytes).replace(/^\uFEFF/, '');
     } catch {
       throw new Error(`The JWT ${name} is not valid UTF-8 text, so it cannot be read exactly.`);
     }
