@@ -218,22 +218,19 @@ export function encodeBinary(input: string, spaced = true): string {
 export function decodeBinary(input: string): string {
   const trimmed = input.trim();
   if (!trimmed) return '';
-  const hasSpaces = /\s/.test(trimmed);
-  let chunks: string[];
-  if (hasSpaces) {
-    chunks = trimmed.split(/\s+/).filter(Boolean);
-  } else {
-    if (trimmed.length % 8 !== 0) {
-      throw new Error('Continuous binary string length must be a multiple of 8');
+  const groups = trimmed.split(/\s+/);
+  for (const group of groups) {
+    if (!/^[01]+$/.test(group)) {
+      throw new Error(`Invalid binary group "${group.slice(0, 40)}" (only 0 and 1)`);
     }
-    chunks = trimmed.match(/.{8}/g) ?? [];
+    if (group.length % 8 !== 0) {
+      throw new Error(`Invalid binary group "${group.slice(0, 40)}": the length must be a multiple of 8. Add leading zeros`);
+    }
   }
-  const bytes = new Uint8Array(chunks.length);
-  for (let i = 0; i < chunks.length; i++) {
-    if (!/^[01]{1,8}$/.test(chunks[i])) {
-      throw new Error(`Invalid binary byte "${chunks[i]}"`);
-    }
-    bytes[i] = parseInt(chunks[i], 2);
+  const bits = groups.join('');
+  const bytes = new Uint8Array(bits.length / 8);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(bits.slice(i * 8, i * 8 + 8), 2);
   }
   try {
     return bytesToUtf8(bytes);
@@ -257,7 +254,16 @@ export function encodeOctal(input: string, padTo3 = true): string {
 export function decodeOctal(input: string): string {
   const trimmed = input.trim();
   if (!trimmed) return '';
-  const tokens = trimmed.replace(/\\([0-7]{1,3})/g, ' $1 ').trim().split(/[\s,]+/).filter(Boolean);
+  const tokens: string[] = [];
+  for (const group of trimmed.split(/[\s,]+/).filter(Boolean)) {
+    if (!group.includes('\\')) {
+      tokens.push(group);
+    } else if (/^(?:\\[0-7]{1,3})+$/.test(group)) {
+      tokens.push(...group.split('\\').filter(Boolean));
+    } else {
+      throw new Error(`Invalid octal group "${group.slice(0, 40)}": put a space or a backslash between bytes of 1 to 3 digits`);
+    }
+  }
   const bytes = new Uint8Array(tokens.length);
   for (let i = 0; i < tokens.length; i++) {
     if (!/^[0-7]{1,3}$/.test(tokens[i])) {

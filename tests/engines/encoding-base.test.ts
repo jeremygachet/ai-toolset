@@ -135,3 +135,26 @@ describe('Hex', () => {
     expect(() => dec('hex-decoder', 'ff')).toThrow(/not valid UTF-8/);
   });
 });
+
+describe('Binary and octal', () => {
+  it('encodes the bytes of a text', () => {
+    expect(enc('binary-converter', 'Hi')).toBe('01001000 01101001');
+    expect(enc('binary-converter', 'Hi', { binarySpaced: false })).toBe('0100100001101001');
+    expect(enc('octal-converter', 'Hi!')).toBe('110 151 041');
+  });
+  it('decodes whole bytes only', () => {
+    expect(dec('binary-converter', '01001000 01101001')).toBe('Hi');
+    expect(dec('binary-converter', '0100100001101001\r\n01001000')).toBe('HiH');
+    for (const bad of ['0100 1000', '1 0', '1001000 1101001']) expect(() => dec('binary-converter', bad), bad).toThrow(/multiple of 8/);
+    expect(() => dec('binary-converter', '01001002')).toThrow(/Invalid binary/);
+  });
+  it('refuses an octal escape that runs into another digit', () => {
+    expect(dec('octal-converter', '\\110\\151')).toBe('Hi');
+    expect(() => dec('octal-converter', '\\1101')).toThrow(/Invalid octal/);
+    expect(() => dec('octal-converter', '400')).toThrow(/377/);
+  });
+  it('says when the bytes are not UTF-8 text', () => {
+    expect(() => dec('binary-converter', '11111111')).toThrow(/not valid UTF-8/);
+    expect(() => dec('octal-converter', '377')).toThrow(/not valid UTF-8/);
+  });
+});
