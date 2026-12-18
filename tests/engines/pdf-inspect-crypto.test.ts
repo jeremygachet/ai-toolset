@@ -2,6 +2,7 @@ import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
 import { PDFDocument, PDFName, StandardFonts, degrees } from 'pdf-lib';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import * as engine from '../../vendor/jellykit/engines/pdf-inspect-crypto';
 
@@ -210,6 +211,111 @@ describe('text extraction', () => {
   });
 });
 
+describe('text of damaged pages', () => {
+  const lines = Array.from({ length: 60 }, (_, i) => `BT /F1 10 Tf 20 ${780 - 12 * i} Td (Line ${i} amount ${i * 99}.00 EUR) Tj ET`).join('\n');
+  const packed = deflateSync(Buffer.from(lines));
+  /** Page 1 is intact; the content of page 2 is the given packed data. */
+  const withPage2 = (data: Uint8Array) => {
+    const marker = 'X'.repeat(data.length);
+    const text = Buffer.from(contentPdf(['BT /F1 12 Tf 50 700 Td (Intact) Tj ET', marker])).toString('latin1');
+    return bytesOf(text.replace(stream(marker), () => stream(Buffer.from(data).toString('latin1'), '/Filter /FlateDecode')));
+  };
+  const changed = (at: number) => {
+    const copy = Buffer.from(packed);
+    copy[at] ^= 0x15;
+    return copy;
+  };
+  // Both pages get the same resources; the first mention of /F2, on page 1, is blanked out.
+  const twoFonts = bytesOf(Buffer.from(contentPdf(
+    ['BT /F1 12 Tf 50 700 Td (Intact) Tj ET', 'BT /F1 12 Tf 50 700 Td (Total due:) Tj /F2 12 Tf 0 -20 Td (5000 EUR) Tj ET'],
+    ['<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>'],
+    '/Font << /F1 3 0 R /F2 4 0 R >>'
+  )).toString('latin1').replace('/F2 4 0 R', '         '));
+  // The object of the second font is taken out; its number stays free.
+  const withoutFont = bytesOf(Buffer.from(twoFonts).toString('latin1').replace(/4 0 obj[\s\S]*?endobj/, (object) => '%'.padEnd(object.length, ' ')));
+
+  it('reads the intact files', async () => {
+    const [, second] = await engine.extractPdfPagesText(withPage2(packed));
+    expect(second.text.split('\n')).toHaveLength(60);
+    expect(second.text).toContain('Line 11 amount 1089.00 EUR');
+    expect(second.integrityChecked).toBe(true);
+    expect((await engine.extractPdfPagesText(twoFonts))[1].text).toBe('Total due:\n5000 EUR');
+  });
+  it('never returns the text of a page in which any single byte was changed', async () => {
+    const accepted: number[] = [];
+    for (let at = 0; at < packed.length; at++) {
+      await engine.extractPdfPagesText(withPage2(changed(at))).then(
+        () => accepted.push(at),
+        (error: Error) => expect(error.message).toMatch(/page 2 .*damaged/i)
+      );
+    }
+    expect(accepted).toEqual([]);
+  }, 60_000);
+  it('never returns the text of a page that uses a missing font', async () => {
+    for (const run of [engine.extractPdfPagesText, engine.inspectPdfWords, engine.inspectPdfFonts, (b: Uint8Array) => engine.comparePdfText(b, twoFonts)]) {
+      await expect(run(withoutFont)).rejects.toThrow(/page 2 .*damaged.*missing/i);
+    }
+  });
+  it('reports the damaged page and returns the others when the caller asks', async () => {
+    for (const file of [withoutFont, withPage2(changed(179)), withPage2(packed.subarray(0, 100))]) {
+      const reported: Array<[number, string]> = [];
+      const options = { onUnreadablePage: (page: number, message: string) => void reported.push([page, message]) };
+      const pages = await engine.extractPdfPagesText(file, undefined, options);
+      expect(pages.map((p) => [p.pageNumber, p.text, p.pageCount])).toEqual([[1, 'Intact', 2]]);
+      expect(reported).toEqual([[2, expect.stringMatching(/page 2 .*damaged/i)]]);
+      expect(await engine.inspectPdfWords(file, options)).toMatchObject({ pageCount: 2, totalWords: 1, unreadablePages: [2], pagesWithoutText: [] });
+    }
+    const pages: number[] = [];
+    expect((await engine.inspectPdfFonts(withoutFont, { onUnreadablePage: (page) => pages.push(page) })).map((f) => [f.name, f.pages])).toEqual([['Helvetica', [1]]]);
+    expect(pages).toEqual([2]);
+  });
+  it('reads page 1 alone, whatever the state of page 2', async () => {
+    const text = Buffer.from(twoFonts).toString('latin1');
+    for (const file of [withoutFont, withPage2(changed(179)), bytesOf(text.replace('/Contents 8 0 R', '/Contents 9 0 R'))]) {
+      expect((await engine.extractPdfPagesText(file, undefined, { pages: '1' })).map((p) => p.text)).toEqual(['Intact']);
+    }
+  });
+  it('says that an encrypted file could not be checked', async () => {
+    const [page] = await engine.extractPdfPagesText(await encryptPDF(await numbered(1), '', { ownerPassword: 'owner' }));
+    expect(page).toMatchObject({ text: 'Page 1', integrityChecked: false });
+    expect((await engine.inspectPdfWords(await encryptPDF(await numbered(1), '', { ownerPassword: 'owner' }))).integrityChecked).toBe(false);
+  });
+  it('refuses a file whose page count leaves pages out', async () => {
+    const file = bytesOf(Buffer.from(twoFonts).toString('latin1').replace('/Count 2', '/Count 1'));
+    await expect(engine.extractPdfPagesText(file)).rejects.toThrow(/damaged.*1 page.*2/i);
+  });
+  it('gives no colour spaces of a damaged page', async () => {
+    const colours = deflateSync(Buffer.from('1 0 0 rg 0 0 9 9 re f '.repeat(20)));
+    for (let at = 0; at < colours.length; at++) {
+      const copy = Buffer.from(colours);
+      copy[at] ^= 0x15;
+      await expect(engine.inspectPdfColorSpaces(withPage2(copy))).rejects.toThrow(/page 2 .*damaged/i);
+    }
+    const missing = contentPdf(['/C0 cs', '0 g'], [], '/ColorSpace << /C0 99 0 R >>');
+    await expect(engine.inspectPdfColorSpaces(missing)).rejects.toThrow(/page 1 .*damaged.*missing/i);
+    const image = contentPdf(['/Im0 Do'], [], '/XObject << /Im0 99 0 R >>');
+    await expect(engine.inspectPdfColorSpaces(image)).rejects.toThrow(/page 1 .*damaged.*missing/i);
+  });
+  it('refuses a damaged or missing attachment instead of returning other bytes', async () => {
+    const attached = (file: string) =>
+      contentPdf([''], ['<< /Names [(a.txt) 5 0 R] >>', '<< /Type /Filespec /F (a.txt) /EF << /F 6 0 R >> >>', file], '', '/Names << /EmbeddedFiles 4 0 R >>');
+    const wrap = (data: Uint8Array) => stream(Buffer.from(data).toString('latin1'), '/Type /EmbeddedFile /Filter /FlateDecode');
+    expect(Buffer.from((await engine.inspectPdfAttachments(attached(wrap(packed))))[0].bytes).toString()).toBe(lines);
+    await expect(engine.inspectPdfAttachments(attached(wrap(changed(179))))).rejects.toThrow(/a\.txt.*damaged/i);
+    const gone = bytesOf(Buffer.from(attached(wrap(packed))).toString('latin1').replace('/F 6 0 R', '/F 99 0 R'));
+    await expect(engine.inspectPdfAttachments(gone)).rejects.toThrow(/a\.txt.*damaged/i);
+  });
+  it('writes no new file from a damaged one', async () => {
+    const file = withPage2(changed(179));
+    for (const run of [
+      () => engine.compressPdf(file, 'lossless'),
+      () => engine.removePdfMetadata(file),
+      () => engine.unlockPdf(file, ''),
+      () => engine.addPdfAttachment(file, 'a.txt', new Uint8Array(1))
+    ]) await expect(run()).rejects.toThrow(/damaged.*page 2/i);
+  });
+});
+
 describe('comparePdfText', () => {
   const lines = (...words: string[]) => contentPdf([`BT /F1 12 Tf 50 700 Td ${words.map((w) => `(${w}) Tj 0 -20 Td`).join(' ')} ET`]);
   const scan = contentPdf(['0 0 10 10 re f']);
@@ -334,6 +440,15 @@ describe('inspectPdfStructure', () => {
   });
   it('ends when the bookmarks form a loop', async () => {
     expect((await engine.inspectPdfStructure(outlined(3, { loop: true }))).outlineCount).toBe(3);
+  });
+  it('says when a missing object cuts the list of bookmarks or form fields short', async () => {
+    const cut = bytesOf(Buffer.from(outlined(3)).toString('latin1').replace('/Next 6 0 R', '/Next 99 0 R'));
+    const report = await engine.inspectPdfStructure(cut);
+    expect(report.outlineTitles).toEqual(['Chapter 1']);
+    expect(report.warnings).toEqual([expect.stringMatching(/bookmark.*missing/i)]);
+    const fields = contentPdf([''], ['<< /Fields [5 0 R 99 0 R] >>', '<< /FT /Tx /T (a) >>'], '', '/AcroForm 4 0 R');
+    expect((await engine.inspectPdfStructure(fields)).warnings).toEqual([expect.stringMatching(/field.*missing/i)]);
+    expect((await engine.inspectPdfStructure(outlined(3))).warnings).toEqual([]);
   });
   it('reads a title stored as a separate object', async () => {
     const file = contentPdf([''], ['<< /Type /Outlines /First 5 0 R >>', '<< /Title 6 0 R /Parent 4 0 R >>', '(Separate)'], '', '/Outlines 4 0 R');

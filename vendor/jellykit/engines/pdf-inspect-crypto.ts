@@ -17,11 +17,22 @@ import {
   PDFStream,
   PDFString,
   StandardFonts,
-  decodePDFRawStream,
   rgb
 } from 'pdf-lib';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
-import { getPdfjsAssetConfig, getVisiblePage, loadReadablePdf, namesEncryption, parsePageRange, pdfjsLib, readCommands } from './pdf-assembly';
+import {
+  checkPages,
+  getPdfjsAssetConfig,
+  getVisiblePage,
+  loadReadablePdf,
+  namesEncryption,
+  parsePageRange,
+  pdfjsLib,
+  readCommandStream,
+  readCommands,
+  readStream,
+  requireObject
+} from './pdf-assembly';
 
 interface PromiseWithResolversPolyfill<T> {
   promise: Promise<T>;
@@ -500,14 +511,16 @@ export async function unlockPdf(
 ): Promise<{ bytes: Uint8Array; wasEncrypted: boolean; pageCount: number }> {
   // Fast path: if unencrypted, copy pages cleanly via pdf-lib without rasterizing
   try {
-    const plain = await PDFDocument.load(pdfBytes);
+    const plain = await loadReadablePdf(pdfBytes, { pagesCheckedLater: true });
+    checkPages(plain, plain.getPageIndices());
     const out = await PDFDocument.create();
     const pages = await out.copyPages(plain, plain.getPageIndices());
     for (const p of pages) out.addPage(p);
     const bytes = await out.save();
     return { bytes, wasEncrypted: false, pageCount: pages.length };
-  } catch {
-    // Encrypted (or malformed) — authenticate via pdfjs-dist
+  } catch (error) {
+    if (!namesEncryption(pdfBytes)) throw error;
+    // Encrypted — authenticate via pdfjs-dist
   }
 
   const pdfDoc = await openPdfJsDocument(pdfBytes, password);
@@ -594,7 +607,8 @@ export async function compressPdf(
   const originalBytes = pdfBytes.byteLength;
 
   if (preset === 'lossless') {
-    const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
+    const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false, pagesCheckedLater: true });
+    checkPages(doc, doc.getPageIndices());
     if (options.pruneMetadata !== false && doc.catalog.has(PDFName.of('Metadata'))) {
       const ref = doc.catalog.get(PDFName.of('Metadata'));
       doc.catalog.delete(PDFName.of('Metadata'));
@@ -669,6 +683,13 @@ export interface PageTextMetrics {
   charactersNoSpaces: number;
   lines: number;
   readingTimeSec: number;
+  /** False for an encrypted file: damage that changes or shortens its text cannot be detected. */
+  integrityChecked: boolean;
+}
+
+/** An unreadable page is an error, unless `onUnreadablePage` is given: then it is reported there and left out of the result. */
+export interface UnreadablePageOptions {
+  onUnreadablePage?: (pageNumber: number, message: string) => void;
 }
 
 export interface PdfWordCountReport {
@@ -681,6 +702,9 @@ export interface PdfWordCountReport {
   pages: PageTextMetrics[];
   /** Pages on which no text was found, such as scans. */
   pagesWithoutText: number[];
+  /** Pages left out of every count because they are damaged. */
+  unreadablePages: number[];
+  integrityChecked: boolean;
   fullText: string;
 }
 
@@ -741,22 +765,41 @@ function countCharacters(text: string): number {
 export async function extractPdfPagesText(
   pdfBytes: Uint8Array,
   password?: string,
-  options: { pages?: string } = {}
+  options: { pages?: string } & UnreadablePageOptions = {}
 ): Promise<PageTextMetrics[]> {
   const pdfDoc = await openPdfJsDocument(pdfBytes, password);
   try {
+    // pdf.js leaves out text it cannot show and reads damaged data as far as it can. Only an unencrypted file can be checked.
+    let checked: PDFDocument | null = null;
+    try {
+      checked = await loadReadablePdf(pdfBytes, { updateMetadata: false, pagesCheckedLater: true });
+    } catch (error) {
+      if (!namesEncryption(pdfBytes)) throw error;
+    }
+    if (checked && checked.getPageCount() !== pdfDoc.numPages) {
+      throw new Error(
+        `This PDF is damaged: it says that it has ${pdfDoc.numPages} page(s), but ${checked.getPageCount()} were found. Give an intact PDF file.`
+      );
+    }
+    const { indices } = parsePageRange(options.pages ?? 'all', pdfDoc.numPages);
+    const damaged = new Map<number, string>();
+    if (checked) checkPages(checked, indices, (pageNumber, message) => damaged.set(pageNumber, message));
     const pages: PageTextMetrics[] = [];
-    for (const index of parsePageRange(options.pages ?? 'all', pdfDoc.numPages).indices) {
+    for (const index of indices) {
       const pageNum = index + 1;
       let pieces: TextPiece[];
       try {
+        if (damaged.has(pageNum)) throw new Error(damaged.get(pageNum));
         const page = await pdfDoc.getPage(pageNum);
         const content = await page.getTextContent({ disableNormalization: true } as Parameters<typeof page.getTextContent>[0]);
         pieces = content.items.filter((item) => 'str' in item);
       } catch (error) {
-        throw new Error(
+        reportUnreadablePage(
+          options,
+          pageNum,
           `The text of page ${pageNum} cannot be read: the file is damaged (${error instanceof Error ? error.message : String(error)}). Give an intact PDF file.`
         );
+        continue;
       }
       const text = joinTextPieces(pieces)
         .replace(/[ \t]+\n/g, '\n')
@@ -774,14 +817,9 @@ export async function extractPdfPagesText(
         characters,
         charactersNoSpaces,
         lines,
-        readingTimeSec: Math.round((words / 200) * 60)
+        readingTimeSec: Math.round((words / 200) * 60),
+        integrityChecked: checked !== null
       });
-    }
-    // pdf.js reads a page whose content is missing or unreadable as an empty page. pdf-lib can tell them apart.
-    const empty = listPagesWithoutText(pages);
-    if (empty.length > 0 && !namesEncryption(pdfBytes)) {
-      const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
-      for (const pageNumber of empty) readPageContent(doc, pageNumber);
     }
     return pages;
   } finally {
@@ -789,19 +827,33 @@ export async function extractPdfPagesText(
   }
 }
 
+function reportUnreadablePage(options: UnreadablePageOptions, pageNumber: number, message: string): void {
+  if (!options.onUnreadablePage) throw new Error(message);
+  options.onUnreadablePage(pageNumber, message);
+}
+
 function listPagesWithoutText(pages: PageTextMetrics[]): number[] {
   return pages.filter((page) => !page.text).map((page) => page.pageNumber);
 }
 
-export async function inspectPdfWords(pdfBytes: Uint8Array): Promise<PdfWordCountReport> {
-  const pages = await extractPdfPagesText(pdfBytes);
+export async function inspectPdfWords(
+  pdfBytes: Uint8Array,
+  options: UnreadablePageOptions = {}
+): Promise<PdfWordCountReport> {
+  const unreadablePages: number[] = [];
+  const pages = await extractPdfPagesText(pdfBytes, undefined, {
+    onUnreadablePage: (pageNumber, message) => {
+      reportUnreadablePage(options, pageNumber, message);
+      unreadablePages.push(pageNumber);
+    }
+  });
   const totalWords = pages.reduce((s, p) => s + p.words, 0);
   const totalCharacters = pages.reduce((s, p) => s + p.characters, 0);
   const totalCharactersNoSpaces = pages.reduce((s, p) => s + p.charactersNoSpaces, 0);
   const totalLines = pages.reduce((s, p) => s + p.lines, 0);
   const fullText = pages.map((p) => `--- Page ${p.pageNumber} ---\n${p.text}`).join('\n\n');
   return {
-    pageCount: pages.length,
+    pageCount: pages.length + unreadablePages.length,
     totalWords,
     totalCharacters,
     totalCharactersNoSpaces,
@@ -809,6 +861,8 @@ export async function inspectPdfWords(pdfBytes: Uint8Array): Promise<PdfWordCoun
     readingTimeLabel: formatReadingTime(totalWords),
     pages,
     pagesWithoutText: listPagesWithoutText(pages),
+    unreadablePages,
+    integrityChecked: pages.every((page) => page.integrityChecked),
     fullText
   };
 }
@@ -828,6 +882,8 @@ export interface PdfTextCompareResult {
   unchangedLines: number;
   leftPagesWithoutText: number[];
   rightPagesWithoutText: number[];
+  /** False when one of the files is encrypted: see PageTextMetrics. */
+  integrityChecked: boolean;
   patch: string;
 }
 
@@ -876,6 +932,7 @@ export async function comparePdfText(
     unchangedLines,
     leftPagesWithoutText: listPagesWithoutText(left),
     rightPagesWithoutText: listPagesWithoutText(right),
+    integrityChecked: [...left, ...right].every((page) => page.integrityChecked),
     patch: createTwoFilesPatch('left.pdf.txt', 'right.pdf.txt', leftText, rightText, '', '')
   };
 }
@@ -1087,10 +1144,16 @@ function collectFontsFromResources(
   visited: Set<PDFRef>
 ): void {
   if (!resources) return;
+  // A missing object would leave fonts out of the list, or call them not embedded.
+  const present = (dict: PDFDict, key: PDFName, what: string) => {
+    if (dict.has(key)) requireObject(doc, dict.get(key), what);
+  };
 
+  present(resources, PDFName.of('Font'), 'the list of fonts');
   const fontsDict = resources.lookupMaybe(PDFName.of('Font'), PDFDict);
   if (fontsDict) {
     for (const key of fontsDict.keys()) {
+      present(fontsDict, key, `the font ${key.decodeText()}`);
       const fontObj = fontsDict.lookupMaybe(key, PDFDict);
       if (!fontObj) continue;
       const baseFontObj = fontObj.lookup(PDFName.of('BaseFont'));
@@ -1113,6 +1176,8 @@ function collectFontsFromResources(
             : 'Default';
 
       let isEmbedded = false;
+      present(fontObj, PDFName.of('FontDescriptor'), `the description of the font ${rawName}`);
+      present(fontObj, PDFName.of('DescendantFonts'), `a part of the font ${rawName}`);
       const desc = fontObj.lookupMaybe(PDFName.of('FontDescriptor'), PDFDict);
       if (
         desc &&
@@ -1124,8 +1189,9 @@ function collectFontsFromResources(
       }
       const descendants = fontObj.lookupMaybe(PDFName.of('DescendantFonts'), PDFArray);
       if (!isEmbedded && descendants && descendants.size() > 0) {
-        const cidFont = doc.context.lookup(descendants.get(0));
+        const cidFont = requireObject(doc, descendants.get(0), `a part of the font ${rawName}`);
         if (cidFont instanceof PDFDict) {
+          present(cidFont, PDFName.of('FontDescriptor'), `the description of the font ${rawName}`);
           const cidDesc = cidFont.lookupMaybe(PDFName.of('FontDescriptor'), PDFDict);
           if (
             cidDesc &&
@@ -1156,6 +1222,7 @@ function collectFontsFromResources(
     }
   }
 
+  present(resources, PDFName.of('XObject'), 'the list of images and forms');
   const xobjDict = resources.lookupMaybe(PDFName.of('XObject'), PDFDict);
   if (xobjDict) {
     for (const key of xobjDict.keys()) {
@@ -1164,8 +1231,9 @@ function collectFontsFromResources(
         if (visited.has(rawVal)) continue;
         visited.add(rawVal);
       }
-      const xobj = doc.context.lookup(rawVal);
+      const xobj = requireObject(doc, rawVal, `the image or form ${key.decodeText()}`);
       if (xobj instanceof PDFStream) {
+        present(xobj.dict, PDFName.of('Resources'), `the resource list of the form ${key.decodeText()}`);
         const subRes = xobj.dict.lookupMaybe(PDFName.of('Resources'), PDFDict);
         if (subRes) {
           collectFontsFromResources(doc, subRes, pageNum, fontMap, visited);
@@ -1175,13 +1243,30 @@ function collectFontsFromResources(
   }
 }
 
-export async function inspectPdfFonts(pdfBytes: Uint8Array): Promise<PdfFontItem[]> {
+export async function inspectPdfFonts(
+  pdfBytes: Uint8Array,
+  options: UnreadablePageOptions = {}
+): Promise<PdfFontItem[]> {
   const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
   const fontMap = new Map<string, PdfFontItem>();
   doc.getPages().forEach((page, idx) => {
-    const res = page.node.Resources();
-    // A new set for each page: shared objects count for every page that uses them.
-    collectFontsFromResources(doc, res, idx + 1, fontMap, new Set<PDFRef>());
+    try {
+      const entry = page.node.getInheritableAttribute(PDFName.of('Resources'));
+      const res = entry && requireObject(doc, entry, 'the resource list');
+      // A new set for each page: shared objects count for every page that uses them.
+      if (res instanceof PDFDict) collectFontsFromResources(doc, res, idx + 1, fontMap, new Set<PDFRef>());
+    } catch (error) {
+      reportUnreadablePage(
+        options,
+        idx + 1,
+        `The fonts of page ${idx + 1} cannot be listed: the file is damaged (${(error as Error).message}). Give an intact PDF file.`
+      );
+      // Without this, the list would give some of the fonts of this page.
+      for (const [key, font] of fontMap) {
+        font.pages = font.pages.filter((pageNumber) => pageNumber !== idx + 1);
+        if (font.pages.length === 0) fontMap.delete(key);
+      }
+    }
   });
   return Array.from(fontMap.values()).sort((a, b) => a.baseName.localeCompare(b.baseName));
 }
@@ -1209,7 +1294,7 @@ function recordColorSpace(
 }
 
 function extractColorSpaceName(doc: PDFDocument, val: unknown): string {
-  const resolved = doc.context.lookup(val as PDFRef);
+  const resolved = requireObject(doc, val, 'a colour space');
   if (resolved instanceof PDFName) return resolved.decodeText();
   if (resolved instanceof PDFArray && resolved.size() > 0) {
     const first = doc.context.lookup(resolved.get(0));
@@ -1218,26 +1303,17 @@ function extractColorSpaceName(doc: PDFDocument, val: unknown): string {
   return 'Custom';
 }
 
-function decodeStream(stream: PDFStream): string {
-  const bytes = stream instanceof PDFRawStream ? decodePDFRawStream(stream).decode() : stream.getContents();
-  return new TextDecoder('latin1').decode(bytes);
-}
-
 function damagedPageError(pageNumber: number, error: unknown): Error {
   return new Error(
     `The content of page ${pageNumber} cannot be read: the file is damaged (${error instanceof Error ? error.message : String(error)}). Give an intact PDF file.`
   );
 }
 
-/** The drawing commands of a page, or an error if they cannot be read. */
+/** The drawing commands of a page whose content was found to be intact. */
 function readPageContent(doc: PDFDocument, pageNumber: number): string {
   const contents = doc.getPage(pageNumber - 1).node.Contents();
   const streams = contents instanceof PDFArray ? contents.asArray().map((ref) => doc.context.lookup(ref)) : [contents];
-  try {
-    return streams.map((item) => (item instanceof PDFStream ? decodeStream(item) : '')).join('\n');
-  } catch (error) {
-    throw damagedPageError(pageNumber, error);
-  }
+  return streams.map((item) => (item instanceof PDFStream ? readCommandStream(item) : '')).join('\n');
 }
 
 const COMMAND_COLOR_SPACES: Record<string, string> = {
@@ -1274,7 +1350,7 @@ function collectUsedColorSpaces(
     if (visited.has(stream)) return;
     visited.add(stream);
     const own = stream.dict.lookupMaybe(PDFName.of('Resources'), PDFDict) ?? resources;
-    collectUsedColorSpaces(doc, decodeStream(stream), own, record, visited);
+    collectUsedColorSpaces(doc, readCommandStream(stream), own, record, visited);
   };
   const recordShading = (shading: unknown) => {
     const dict = shading instanceof PDFStream ? shading.dict : shading;
@@ -1316,34 +1392,28 @@ function collectUsedColorSpaces(
  */
 export async function inspectPdfColorSpaces(
   pdfBytes: Uint8Array,
-  options: { onUnreadablePage?: (pageNumber: number, message: string) => void } = {}
+  options: UnreadablePageOptions = {}
 ): Promise<PdfColorSpaceEntry[]> {
   const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
   const map = new Map<string, PdfColorSpaceEntry>();
 
   doc.getPages().forEach((page, idx) => {
     const pageNum = idx + 1;
-    const res = page.node.Resources();
-    const csDict = res?.lookupMaybe(PDFName.of('ColorSpace'), PDFDict);
-    for (const k of csDict?.keys() ?? []) {
-      recordColorSpace(map, extractColorSpaceName(doc, csDict!.get(k)), 'Page Resource', pageNum);
-    }
-    const content = (() => {
-      try {
-        return readPageContent(doc, pageNum);
-      } catch (error) {
-        if (!options.onUnreadablePage) throw error;
-        options.onUnreadablePage(pageNum, (error as Error).message);
-        return '';
-      }
-    })();
+    const found: Array<[name: string, source: string]> = [];
     try {
-      collectUsedColorSpaces(doc, content, res, (name, source) => recordColorSpace(map, name, source, pageNum), new Set());
+      checkPages(doc, [idx], (_, message) => {
+        throw new Error(message);
+      });
+      const res = page.node.Resources();
+      const csDict = res?.lookupMaybe(PDFName.of('ColorSpace'), PDFDict);
+      for (const k of csDict?.keys() ?? []) found.push([extractColorSpaceName(doc, csDict!.get(k)), 'Page Resource']);
+      const content = readPageContent(doc, pageNum);
+      collectUsedColorSpaces(doc, content, res, (name, source) => found.push([name, source]), new Set());
     } catch (error) {
-      const damaged = damagedPageError(pageNum, error);
-      if (!options.onUnreadablePage) throw damaged;
-      options.onUnreadablePage(pageNum, damaged.message);
+      reportUnreadablePage(options, pageNum, damagedPageError(pageNum, error).message);
+      return;
     }
+    for (const [name, source] of found) recordColorSpace(map, name, source, pageNum);
   });
 
   return Array.from(map.values()).sort((a, b) => a.colorSpace.localeCompare(b.colorSpace));
@@ -1467,13 +1537,16 @@ export interface PdfStructureReport {
   hasXmpMetadata: boolean;
   hasEmbeddedFiles: boolean;
   tree: PdfStructureNode;
+  /** Says when an object is missing, so that bookmarks or form fields are left out. */
+  warnings: string[];
 }
 
 /** Counts the fields that hold a value: a group counts as the fields inside it. */
-function countFormFields(fields: PDFArray, visited = new Set<PDFDict>()): number {
+function countFormFields(fields: PDFArray, onMissing: () => void, visited = new Set<PDFDict>()): number {
   let count = 0;
   for (let i = 0; i < fields.size(); i++) {
     const field = fields.lookup(i);
+    if (field === undefined) onMissing();
     if (!(field instanceof PDFDict) || visited.has(field)) continue;
     visited.add(field);
     const kids = field.lookupMaybe(PDFName.of('Kids'), PDFArray);
@@ -1482,7 +1555,7 @@ function countFormFields(fields: PDFArray, visited = new Set<PDFDict>()): number
       const kid = kids.lookup(at);
       return kid instanceof PDFDict && kid.has(PDFName.of('T'));
     });
-    count += isGroup ? countFormFields(kids!, visited) : 1;
+    count += isGroup ? countFormFields(kids!, onMissing, visited) : 1;
   }
   return count;
 }
@@ -1495,23 +1568,29 @@ export async function inspectPdfStructure(pdfBytes: Uint8Array): Promise<PdfStru
   const outlinesDict = catalog.lookupMaybe(PDFName.of('Outlines'), PDFDict);
   const outlineTitles: string[] = [];
   let nestedOutlineCount = 0;
+  const missing = new Set<string>();
+  const follow = (dict: PDFDict, key: string): PDFDict | undefined => {
+    const name = PDFName.of(key);
+    if (dict.has(name) && dict.lookup(name) === undefined) missing.add('bookmarks');
+    return dict.lookupMaybe(name, PDFDict);
+  };
   // Each bookmark is read once, so a damaged list that loops still ends.
   const seenOutlines = new Set<PDFDict>();
   const levels: Array<{ parent: PDFDict; top: boolean }> = outlinesDict ? [{ parent: outlinesDict, top: true }] : [];
   for (let level = levels.pop(); level; level = levels.pop()) {
-    let curr = level.parent.lookupMaybe(PDFName.of('First'), PDFDict);
+    let curr = follow(level.parent, 'First');
     while (curr && !seenOutlines.has(curr)) {
       seenOutlines.add(curr);
       if (level.top) outlineTitles.push(decodePdfText(curr.lookup(PDFName.of('Title'))));
       else nestedOutlineCount++;
       levels.push({ parent: curr, top: false });
-      curr = curr.lookupMaybe(PDFName.of('Next'), PDFDict);
+      curr = follow(curr, 'Next');
     }
   }
 
   const acroDict = catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict);
   const acroFields = acroDict?.lookupMaybe(PDFName.of('Fields'), PDFArray);
-  const acroFormFieldCount = acroFields ? countFormFields(acroFields) : 0;
+  const acroFormFieldCount = acroFields ? countFormFields(acroFields, () => missing.add('form fields')) : 0;
 
   const isTagged = catalog.has(PDFName.of('StructTreeRoot'));
   const hasXmpMetadata = catalog.has(PDFName.of('Metadata'));
@@ -1572,7 +1651,8 @@ export async function inspectPdfStructure(pdfBytes: Uint8Array): Promise<PdfStru
     isTagged,
     hasXmpMetadata,
     hasEmbeddedFiles,
-    tree
+    tree,
+    warnings: [...missing].map((what) => `Some ${what} are missing from the file, so the list of ${what} is incomplete.`)
   };
 }
 
@@ -1655,6 +1735,7 @@ export async function removePdfMetadata(pdfBytes: Uint8Array): Promise<{
 }> {
   const before = await inspectPdfMetadata(pdfBytes);
   const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
+  checkPages(doc, doc.getPageIndices());
   const removedFields: string[] = [];
 
   if (doc.catalog.has(PDFName.of('Metadata'))) {
@@ -1702,23 +1783,27 @@ function collectNameTreeAttachments(
   if (namesArr) {
     for (let i = 0; i + 1 < namesArr.size(); i += 2) {
       const nameObj = doc.context.lookup(namesArr.get(i));
-      const fileSpec = doc.context.lookup(namesArr.get(i + 1));
+      const fileSpec = requireObject(doc, namesArr.get(i + 1), `the attachment "${decodePdfText(nameObj)}"`);
       if (!(fileSpec instanceof PDFDict)) continue;
       const efDict = fileSpec.lookupMaybe(PDFName.of('EF'), PDFDict);
-      const streamObj = efDict?.lookup(PDFName.of('F')) ?? efDict?.lookup(PDFName.of('UF'));
-      let bytes: Uint8Array = new Uint8Array(0);
-      let mimeType = 'application/octet-stream';
-      if (streamObj instanceof PDFRawStream) {
-        bytes = decodePDFRawStream(streamObj).decode();
-        const sub = streamObj.dict.get(PDFName.of('Subtype'));
-        if (sub instanceof PDFName) {
-          mimeType = sub.decodeText().replace(/^\//, '').replace(/#2F/gi, '/');
-        }
-      } else if (streamObj instanceof PDFStream) {
-        bytes = streamObj.getContents();
-      }
       const ufName = fileSpec.lookup(PDFName.of('UF')) ?? fileSpec.lookup(PDFName.of('F'));
       const fileName = decodePdfText(ufName) || decodePdfText(nameObj) || `attachment-${out.length + 1}`;
+      const entry = efDict?.get(PDFName.of('F')) ?? efDict?.get(PDFName.of('UF'));
+      let bytes: Uint8Array = new Uint8Array(0);
+      let mimeType = 'application/octet-stream';
+      if (entry) {
+        try {
+          const streamObj = requireObject(doc, entry, 'its content');
+          if (!(streamObj instanceof PDFStream)) throw new Error('it has no content');
+          bytes = readStream(streamObj);
+          const sub = streamObj.dict.get(PDFName.of('Subtype'));
+          if (sub instanceof PDFName) {
+            mimeType = sub.decodeText().replace(/^\//, '').replace(/#2F/gi, '/');
+          }
+        } catch (error) {
+          throw new Error(`The attachment "${fileName}" is damaged: ${(error as Error).message}. Give an intact PDF file.`);
+        }
+      }
       const desc = decodePdfText(fileSpec.lookup(PDFName.of('Desc')));
       out.push({
         name: fileName,
@@ -1757,7 +1842,8 @@ export async function addPdfAttachment(
   fileBytes: Uint8Array,
   options: { mimeType?: string; description?: string } = {}
 ): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(pdfBytes, { updateMetadata: false });
+  const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false, pagesCheckedLater: true });
+  checkPages(doc, doc.getPageIndices());
   await doc.attach(fileBytes, filename, {
     mimeType: options.mimeType || 'application/octet-stream',
     description: options.description || ''
