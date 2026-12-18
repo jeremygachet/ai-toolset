@@ -1,5 +1,7 @@
 import {
   PDFArray,
+  PDFBool,
+  PDFDict,
   PDFDocument,
   PDFName,
   PDFNull,
@@ -202,7 +204,10 @@ async function embedVisiblePages(
   dropAnnotations = false
 ): Promise<RedrawnPage[]> {
   const pages = pageIndices.map((index) => src.getPage(index));
-  const annotated = pageIndices.filter((_, i) => (pages[i].node.Annots()?.size() ?? 0) > 0);
+  const annotated = pageIndices.filter((_, i) => {
+    const annotations = pages[i].node.Annots();
+    return annotations?.asArray().some((_, at) => annotations.lookup(at)) ?? false;
+  });
   if (annotated.length > 0 && !dropAnnotations) {
     const list = annotated.map((index) => index + 1).join(', ');
     throw new Error(
@@ -335,12 +340,7 @@ export async function inspectPdfMetadata(pdfBytes: Uint8Array): Promise<PdfMetad
     };
   });
 
-  let formFieldCount = 0;
-  try {
-    formFieldCount = doc.getForm().getFields().length;
-  } catch {
-    formFieldCount = 0;
-  }
+  const formFieldCount = doc.getForm().getFields().length;
 
   return {
     pageCount: pages.length,
@@ -1198,23 +1198,35 @@ export async function flattenPdfForms(bytes: Uint8Array): Promise<{
 }> {
   const doc = await loadReadablePdf(bytes);
   let flattenedFieldCount = 0;
-  let hadForms = false;
   try {
     const form = doc.getForm();
     const fields = form.getFields();
     flattenedFieldCount = fields.length;
-    hadForms = flattenedFieldCount > 0;
-    if (hadForms) {
-      form.flatten();
+    const needsRedraw = doc.catalog
+      .lookup(PDFName.of('AcroForm'), PDFDict)
+      .lookupMaybe(PDFName.of('NeedAppearances'), PDFBool);
+    // The stored pictures of the fields are out of date: draw the current values.
+    if (needsRedraw?.asBoolean()) fields.forEach((field) => form.markFieldAsDirty(field.ref));
+    form.flatten();
+  } catch (error) {
+    throw new Error(
+      `This form cannot be flattened: ${error instanceof Error ? error.message : String(error)}. Nothing was changed.`
+    );
+  }
+  if (flattenedFieldCount === 0) {
+    throw new Error('This PDF has no form fields to flatten.');
+  }
+  // pdf-lib deletes the fields but leaves references to them on the pages.
+  for (const page of doc.getPages()) {
+    const annotations = page.node.Annots();
+    for (let i = (annotations?.size() ?? 0) - 1; i >= 0; i--) {
+      if (!annotations!.lookup(i)) annotations!.remove(i);
     }
-  } catch {
-    flattenedFieldCount = 0;
-    hadForms = false;
   }
   return {
     bytes: await doc.save(),
     flattenedFieldCount,
-    hadForms
+    hadForms: true
   };
 }
 
@@ -1318,6 +1330,9 @@ export async function detectBlankPdfPages(
     renderScale?: number;
   } = {}
 ): Promise<PdfBlankPageReport[]> {
+  if (typeof document === 'undefined') {
+    throw new Error('Finding blank pages requires a browser canvas: without it, a scanned page looks blank.');
+  }
   const pdfDoc = await openPdfJsDocument(bytes);
   const reports: PdfBlankPageReport[] = [];
   const scale = options.renderScale ?? 0.5;

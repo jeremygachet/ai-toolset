@@ -1,5 +1,5 @@
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
-import { PDFDocument, PDFName, StandardFonts, degrees } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName, PDFString, StandardFonts, degrees } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist';
 import { describe, expect, it } from 'vitest';
 import * as engine from '../../vendor/jellykit/engines/pdf-assembly';
@@ -401,5 +401,61 @@ describe('pages redrawn on new sheets', () => {
     expect((await engine.createBookletPdf(await numbered(5), { sheetPreset: 'A4' })).blankPagesAdded).toBe(3);
     expect(() => engine.computeBookletImposition(0)).toThrow(/at least 1/);
     expect(() => engine.computeBookletImposition(2.5)).toThrow(/whole number/);
+  });
+});
+
+describe('flattenPdfForms', () => {
+  async function form(build: (form: ReturnType<PDFDocument['getForm']>, page: ReturnType<PDFDocument['addPage']>, doc: PDFDocument) => void): Promise<Uint8Array> {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([400, 400]);
+    build(doc.getForm(), page, doc);
+    return doc.save({ updateFieldAppearances: false });
+  }
+  const textField = (value: string, needAppearances = false) =>
+    form((f, page, doc) => {
+      const field = f.createTextField('person.name');
+      field.addToPage(page, { x: 10, y: 10, width: 200, height: 20 });
+      field.setText(value);
+      if (needAppearances) doc.catalog.lookup(PDFName.of('AcroForm'), PDFDict).set(PDFName.of('NeedAppearances'), doc.context.obj(true));
+    });
+
+  it('flattens three fields, keeps the values visible and leaves no field behind', async () => {
+    const out = await engine.flattenPdfForms(
+      await form((f, page) => {
+        ['Ada', 'Lovelace'].forEach((value, i) => {
+          const field = f.createTextField(`t${i}`);
+          field.setText(value);
+          field.addToPage(page, { x: 10, y: 10 + 30 * i, width: 200, height: 20 });
+        });
+        f.createCheckBox('c').addToPage(page, { x: 10, y: 100, width: 20, height: 20 });
+      })
+    );
+    expect(out.flattenedFieldCount).toBe(3);
+    expect((await positions(out.bytes)).flat().map((i) => i.text).sort()).toEqual(['Ada', 'Lovelace']);
+    const page = (await PDFDocument.load(out.bytes)).getPage(0);
+    expect(page.node.Annots()?.size() ?? 0).toBe(0);
+  });
+  it('draws the current value when the file says its field pictures are out of date', async () => {
+    expect((await positions((await engine.flattenPdfForms(await textField('Ada', true))).bytes)).flat().map((i) => i.text)).toEqual(['Ada']);
+  });
+  it('refuses a value it cannot draw, instead of losing it', async () => {
+    await expect(engine.flattenPdfForms(await textField('日本', true))).rejects.toThrow(/cannot be flattened/i);
+  });
+  it('refuses a form it cannot flatten, instead of reporting no form', async () => {
+    const unsigned = await form((f, page, doc) => {
+      const ref = doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Widget', FT: 'Sig', T: PDFString.of('S'), Rect: [10, 10, 100, 50], P: page.ref }));
+      page.node.set(PDFName.of('Annots'), doc.context.obj([ref]));
+      f.acroForm.addField(ref);
+    });
+    await expect(engine.flattenPdfForms(unsigned)).rejects.toThrow(/cannot be flattened/i);
+  });
+  it('refuses a file without form fields', async () => {
+    await expect(engine.flattenPdfForms(await numbered(1))).rejects.toThrow(/no form fields/i);
+  });
+});
+
+describe('detectBlankPdfPages', () => {
+  it('never calls a page blank when it could not look at its pictures', async () => {
+    await expect(engine.detectBlankPdfPages(await onePage({ media: [0, 0, 100, 100] }))).rejects.toThrow(/canvas/i);
   });
 });
