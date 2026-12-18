@@ -617,6 +617,13 @@ function countPixels(widthPx: number, heightPx: number): number {
   return total;
 }
 
+/** Refuses results that overflow, become 0, or are so small that a double loses digits (below about 2.2e-308). */
+function requireNormalNumbers(input: string, ...results: number[]): void {
+  if (!results.every((n) => Number.isFinite(n) && n >= 2 ** -1022)) {
+    throw new Error(`${input} is too small or too large: a number cannot hold the results. Use a realistic value.`);
+  }
+}
+
 export function gcdInt(a: number, b: number): number {
   if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b)) throw new Error('gcdInt requires whole numbers.');
   let x = Math.abs(a);
@@ -700,6 +707,12 @@ export function calculateDpiMetrics(widthPx: number, heightPx: number, diagonalI
   const megapixels = totalPixels / 1_000_000;
   const physicalWidthIn = widthPx / ppi;
   const physicalHeightIn = heightPx / ppi;
+  const physicalWidthCm = physicalWidthIn * 2.54;
+  const physicalHeightCm = physicalHeightIn * 2.54;
+  const pixelsPerSqIn = ppi * ppi;
+  requireNormalNumbers(
+    'The diagonal', ppi, dotPitchMm, physicalWidthIn, physicalHeightIn, physicalWidthCm, physicalHeightCm, pixelsPerSqIn
+  );
 
   return {
     widthPx,
@@ -714,9 +727,9 @@ export function calculateDpiMetrics(widthPx: number, heightPx: number, diagonalI
     aspectDecimal: widthPx / heightPx,
     physicalWidthIn,
     physicalHeightIn,
-    physicalWidthCm: physicalWidthIn * 2.54,
-    physicalHeightCm: physicalHeightIn * 2.54,
-    pixelsPerSqIn: ppi * ppi,
+    physicalWidthCm,
+    physicalHeightCm,
+    pixelsPerSqIn,
     printSizes: computePrintSizes(widthPx, heightPx, ppi)
   };
 }
@@ -739,6 +752,9 @@ export function calculateResolutionMetrics(
   const diagonalPx = Math.hypot(widthPx, heightPx);
   const printWidthIn = widthPx / targetDpi;
   const printHeightIn = heightPx / targetDpi;
+  const printWidthCm = printWidthIn * 2.54;
+  const printHeightCm = printHeightIn * 2.54;
+  requireNormalNumbers('The target DPI', printWidthIn, printHeightIn, printWidthCm, printHeightCm);
   const orientation =
     widthPx > heightPx ? 'Landscape' : widthPx < heightPx ? 'Portrait' : 'Square';
 
@@ -757,8 +773,8 @@ export function calculateResolutionMetrics(
     targetDpi,
     printWidthIn,
     printHeightIn,
-    printWidthCm: printWidthIn * 2.54,
-    printHeightCm: printHeightIn * 2.54,
+    printWidthCm,
+    printHeightCm,
     rawRgbBytes: totalPixels * 3,
     rawRgbaBytes: totalPixels * 4,
     printSizes: computePrintSizes(widthPx, heightPx, targetDpi),

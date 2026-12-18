@@ -178,6 +178,20 @@ describe('screen and print sizes', () => {
     expect(computePrintSizes(100, 100, 300)).toHaveLength(5);
   });
 
+  it('refuses a diagonal or DPI whose results a number cannot hold', () => {
+    // 1920 / 1e-320 = 1.9e323, above the largest double, 1.8e308
+    expect(() => calculateResolutionMetrics(1920, 1080, 1e-320)).toThrow(/DPI is too small or too large/);
+    expect(() => calculateDpiMetrics(1920, 1080, 1e-320)).toThrow(/diagonal is too small or too large/i);
+    // The PPI fits, its square does not: 2203 / 1e-160 squared = 4.9e326, 2203 / 1e165 squared = 4.9e-324
+    expect(() => calculateDpiMetrics(1920, 1080, 1e-160)).toThrow(/diagonal is too small or too large/i);
+    expect(() => calculateDpiMetrics(1920, 1080, 1e165)).toThrow(/diagonal is too small or too large/i);
+    // 1 / 1e308 = 1e-308 is below 2.2e-308, where doubles lose digits
+    expect(() => calculateResolutionMetrics(1, 1, 1e308)).toThrow(/DPI is too small or too large/);
+    // Unusual but exact enough: 1920 / 0.001 = 1920000
+    expect(calculateResolutionMetrics(1920, 1080, 0.001).printWidthIn).toBeCloseTo(1920000, 6);
+    expect(calculateDpiMetrics(3, 4, 0.001).ppi).toBeCloseTo(5000, 8);
+  });
+
   it('computes the print size of an image', () => {
     expect(calculateResolutionMetrics(3000, 2400, 300)).toMatchObject({
       printWidthIn: 10, printHeightIn: 8, printWidthCm: 25.4, megapixels: 7.2, aspectRatio: '5:4'
