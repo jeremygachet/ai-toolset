@@ -95,8 +95,16 @@ export function isLeapYear(year: number): boolean {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 }
 
+/** Like new Date(Date.UTC(...)), but years 0-99 stay as they are instead of becoming 1900-1999. */
+function utcDate(year: number, monthIndex: number, day: number, hour = 0, minute = 0, second = 0, ms = 0): Date {
+  const date = new Date(0);
+  date.setUTCFullYear(year, monthIndex, day);
+  date.setUTCHours(hour, minute, second, ms);
+  return date;
+}
+
 export function daysInMonth(year: number, month1Based: number): number {
-  return new Date(Date.UTC(year, month1Based, 0)).getUTCDate();
+  return utcDate(year, month1Based, 0).getUTCDate();
 }
 
 export function parseDateYmd(value: string): { year: number; month: number; day: number } {
@@ -111,6 +119,9 @@ export function parseDateYmd(value: string): { year: number; month: number; day:
   if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
     throw new Error('Invalid calendar date.');
   }
+  if (year < 100) {
+    throw new Error('The year must be from 0100 to 9999. Write all four digits, for example 1950.');
+  }
   return { year, month, day };
 }
 
@@ -120,7 +131,7 @@ export function toYmdUtc(date: Date): string {
 
 export function ymdToUtcDate(ymd: string): Date {
   const { year, month, day } = parseDateYmd(ymd);
-  return new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
+  return utcDate(year, month - 1, day);
 }
 
 export function parseFlexibleDateTime(input: string): Date {
@@ -151,6 +162,8 @@ export interface AddDaysResult {
   isoYear: number;
   dayOfYear: number;
   totalDaysOffset: number;
+  /** True when the start day does not exist in the target month and its last day was used. */
+  movedToMonthEnd: boolean;
 }
 
 export function addSubtractDate(
@@ -159,19 +172,31 @@ export function addSubtractDate(
   delta: { years?: number; months?: number; weeks?: number; days?: number }
 ): AddDaysResult {
   const { year, month, day } = parseDateYmd(startYmd);
+  if (operation !== 'add' && operation !== 'subtract') {
+    throw new Error('The operation must be "add" or "subtract".');
+  }
   const mult = operation === 'subtract' ? -1 : 1;
-  const years = Math.trunc(delta.years ?? 0) * mult;
-  const months = Math.trunc(delta.months ?? 0) * mult;
-  const weeks = Math.trunc(delta.weeks ?? 0) * mult;
-  const days = Math.trunc(delta.days ?? 0) * mult;
+  const amount = (unit: 'years' | 'months' | 'weeks' | 'days'): number => {
+    const value = delta[unit] ?? 0;
+    if (!Number.isSafeInteger(value)) throw new Error(`${unit} must be a whole number.`);
+    return value * mult;
+  };
+  const years = amount('years');
+  const months = amount('months');
+  const weeks = amount('weeks');
+  const days = amount('days');
 
   const targetMonthIndex = year * 12 + (month - 1) + years * 12 + months;
   const targetYear = Math.floor(targetMonthIndex / 12);
   const targetMonth = ((targetMonthIndex % 12) + 12) % 12 + 1;
   const clampedDay = Math.min(day, daysInMonth(targetYear, targetMonth));
 
-  const baseUtc = new Date(Date.UTC(targetYear, targetMonth - 1, clampedDay));
+  const baseUtc = utcDate(targetYear, targetMonth - 1, clampedDay);
   baseUtc.setUTCDate(baseUtc.getUTCDate() + weeks * 7 + days);
+  const resultYear = baseUtc.getUTCFullYear();
+  if (!(resultYear >= 100 && resultYear <= 9999)) {
+    throw new Error('The result falls outside years 0100-9999. Use smaller amounts.');
+  }
 
   const startUtc = ymdToUtcDate(startYmd);
   const totalDaysOffset = Math.round((baseUtc.getTime() - startUtc.getTime()) / 86_400_000);
@@ -184,7 +209,28 @@ export function addSubtractDate(
     isoWeek: weekInfo.isoWeek,
     isoYear: weekInfo.isoYear,
     dayOfYear: weekInfo.dayOfYear,
-    totalDaysOffset
+    totalDaysOffset,
+    movedToMonthEnd: clampedDay !== day
+  };
+}
+
+/** Whole years and months from the earlier date, with month-end clamping, then the remaining days. */
+function calendarSpan(earlierYmd: string, laterYmd: string): { years: number; months: number; days: number } {
+  const e = parseDateYmd(earlierYmd);
+  const l = parseDateYmd(laterYmd);
+  let total = (l.year - e.year) * 12 + l.month - e.month;
+  const anchor = (): Date => {
+    const monthIndex = e.year * 12 + e.month - 1 + total;
+    const y = Math.floor(monthIndex / 12);
+    const m = monthIndex % 12;
+    return utcDate(y, m, Math.min(e.day, daysInMonth(y, m + 1)));
+  };
+  const end = ymdToUtcDate(laterYmd).getTime();
+  if (anchor().getTime() > end) total -= 1;
+  return {
+    years: Math.floor(total / 12),
+    months: total % 12,
+    days: Math.round((end - anchor().getTime()) / 86_400_000)
   };
 }
 
@@ -211,27 +257,14 @@ export function calculateAge(birthYmd: string, asOfYmd: string): AgeResult {
     throw new Error('Birth date cannot be after the target reference date.');
   }
 
-  let years = asOf.year - birth.year;
-  let months = asOf.month - birth.month;
-  let days = asOf.day - birth.day;
-
-  if (days < 0) {
-    months -= 1;
-    const prevMonth = asOf.month === 1 ? 12 : asOf.month - 1;
-    const prevMonthYear = asOf.month === 1 ? asOf.year - 1 : asOf.year;
-    days += daysInMonth(prevMonthYear, prevMonth);
-  }
-  if (months < 0) {
-    years -= 1;
-    months += 12;
-  }
+  const { years, months, days } = calendarSpan(birthYmd, asOfYmd);
 
   const totalDays = Math.round((asOfUtc.getTime() - birthUtc.getTime()) / 86_400_000);
 
   let nextBdayYear = asOf.year;
   const makeBday = (yr: number): Date => {
     const bDay = birth.month === 2 && birth.day === 29 && !isLeapYear(yr) ? 28 : birth.day;
-    return new Date(Date.UTC(yr, birth.month - 1, bDay));
+    return utcDate(yr, birth.month - 1, bDay);
   };
   let nextBdayUtc = makeBday(nextBdayYear);
   if (nextBdayUtc.getTime() <= asOfUtc.getTime()) {
@@ -262,7 +295,10 @@ export interface DateDifferenceResult {
   years: number;
   months: number;
   days: number;
+  /** Days from start to end, without the end date. */
   totalDays: number;
+  /** The same count with the end date included. */
+  totalDaysInclusive: number;
   totalWeeks: number;
   remainderDays: number;
   totalHours: number;
@@ -281,23 +317,7 @@ export function calculateDateDifference(startYmd: string, endYmd: string): DateD
 
   const earlierYmd = diffMs >= 0 ? startYmd : endYmd;
   const laterYmd = diffMs >= 0 ? endYmd : startYmd;
-  const e = parseDateYmd(earlierYmd);
-  const l = parseDateYmd(laterYmd);
-
-  let years = l.year - e.year;
-  let months = l.month - e.month;
-  let days = l.day - e.day;
-
-  if (days < 0) {
-    months -= 1;
-    const prevMonth = l.month === 1 ? 12 : l.month - 1;
-    const prevMonthYear = l.month === 1 ? l.year - 1 : l.year;
-    days += daysInMonth(prevMonthYear, prevMonth);
-  }
-  if (months < 0) {
-    years -= 1;
-    months += 12;
-  }
+  const { years, months, days } = calendarSpan(earlierYmd, laterYmd);
 
   const totalDays = Math.round(Math.abs(diffMs) / 86_400_000);
   const totalWeeks = Math.floor(totalDays / 7);
@@ -320,6 +340,7 @@ export function calculateDateDifference(startYmd: string, endYmd: string): DateD
     months,
     days,
     totalDays,
+    totalDaysInclusive: totalDays + 1,
     totalWeeks,
     remainderDays,
     totalHours: totalDays * 24,
@@ -349,17 +370,26 @@ export function calculateWorkingDays(
 ): WorkingDaysResult {
   const startUtc = ymdToUtcDate(startYmd);
   const endUtc = ymdToUtcDate(endYmd);
-  const earlier = startUtc.getTime() <= endUtc.getTime() ? startUtc : endUtc;
-  const later = startUtc.getTime() <= endUtc.getTime() ? endUtc : startUtc;
+  if (endUtc.getTime() < startUtc.getTime()) {
+    throw new Error('The end date is before the start date. Swap the two dates.');
+  }
+  const earlier = startUtc;
+  const later = endUtc;
 
   const weekendSet = new Set(options?.weekendDays ?? [0, 6]);
+  for (const weekday of weekendSet) {
+    if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) {
+      throw new Error(`Unknown weekend day ${weekday}. Use 0 (Sunday) to 6 (Saturday).`);
+    }
+  }
   const includeEndDate = options?.includeEndDate ?? true;
 
   const holidaySet = new Set<string>();
   for (const h of options?.holidays ?? []) {
-    const trimmed = h.trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-      holidaySet.add(trimmed);
+    try {
+      holidaySet.add(toYmdUtc(ymdToUtcDate(h)));
+    } catch {
+      throw new Error(`Invalid holiday "${h}". Use a real date as YYYY-MM-DD.`);
     }
   }
 
@@ -425,25 +455,25 @@ export interface IsoWeekInfo {
 }
 
 export function getIsoWeeksInYear(isoYear: number): number {
-  const jan1 = new Date(Date.UTC(isoYear, 0, 1)).getUTCDay();
-  const dec31 = new Date(Date.UTC(isoYear, 11, 31)).getUTCDay();
+  const jan1 = utcDate(isoYear, 0, 1).getUTCDay();
+  const dec31 = utcDate(isoYear, 11, 31).getUTCDay();
   // ISO year has 53 weeks if Jan 1 or Dec 31 is Thursday (4)
   return jan1 === 4 || dec31 === 4 ? 53 : 52;
 }
 
 export function getIsoWeekInfo(ymd: string): IsoWeekInfo {
   const { year, month, day } = parseDateYmd(ymd);
-  const utc = new Date(Date.UTC(year, month - 1, day));
+  const utc = utcDate(year, month - 1, day);
   const isoWeekday = utc.getUTCDay() === 0 ? 7 : utc.getUTCDay();
 
   // Move to Thursday of current ISO week
   const thursday = new Date(utc.getTime());
   thursday.setUTCDate(utc.getUTCDate() + (4 - isoWeekday));
   const isoYear = thursday.getUTCFullYear();
-  const yearStart = new Date(Date.UTC(isoYear, 0, 1));
+  const yearStart = utcDate(isoYear, 0, 1);
   const isoWeek = Math.ceil(((thursday.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
 
-  const calYearStart = new Date(Date.UTC(year, 0, 1));
+  const calYearStart = utcDate(year, 0, 1);
   const dayOfYear = Math.floor((utc.getTime() - calYearStart.getTime()) / 86_400_000) + 1;
 
   const weekStart = new Date(utc.getTime());
