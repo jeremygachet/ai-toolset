@@ -105,6 +105,11 @@ describe('Base32', () => {
   it('refuses lengths and padding that cannot exist', () => {
     for (const bad of ['A', 'MZX', 'MZXW6Y', 'MY=', 'MZXW6YTB========', '====']) expect(() => dec('base32-encoder', bad), bad).toThrow(/Invalid Base32/);
   });
+  it('checks long wrong padding in linear time', () => {
+    const start = performance.now();
+    expect(() => base.decodeBase32(`${'='.repeat(200_000)}A`)).toThrow(/Invalid Base32/);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
   it('does not turn other letters into Base32 letters', () => {
     expect(() => dec('base32-encoder', 'M\u017f')).toThrow(/Invalid Base32/);
   });
@@ -291,6 +296,41 @@ describe('Nothing is normalised or replaced', () => {
   });
 });
 
+describe('option values', () => {
+  const cases: [string, 'encode' | 'decode', string, unknown, RegExp][] = [
+    ['ascii-converter', 'encode', 'asciiFmt', 'decimal', /"dec", "hex", "oct", "bin"/],
+    ['ascii-converter', 'decode', 'asciiFmt', 'decimal', /"dec"/],
+    ['html-entities', 'encode', 'htmlMode', 'named_and_non_ascii', /"named-and-non-ascii"/],
+    ['unicode-converter', 'encode', 'unicodeStyle', 'js_es6', /"js-es6"/],
+    ['unicode-converter', 'decode', 'unicodeStyle', 'CSS', /"css"/],
+    ['rot13', 'encode', 'rotVariant', 'ROT13', /"rot13", "rot47"/],
+    ['url-encoder', 'encode', 'urlMode', 'Full', /"component", "full"/],
+    ['url-decoder', 'decode', 'urlMode', 'Full', /"full"/],
+    ['hex-encoder', 'encode', 'hexSep', 'dash', /"space", "none", "colon", "prefix"/],
+    ['code-point-converter', 'encode', 'codePointRadix', 'hex', /16, 10/],
+    ['base64', 'encode', 'base64UrlSafe', 'false', /true, false/],
+    ['base64', 'encode', 'direction', 'Encode', /"encode", "decode"/]
+  ];
+  it('refuses an unknown value and names the allowed ones, also for empty text', () => {
+    for (const [slug, direction, name, value, allowed] of cases) {
+      const opts = { direction, [name]: value } as unknown as base.M41RunOptions;
+      for (const call of [() => run(slug, '1', opts), () => run(slug, '', opts), () => base.conversionWarnings(slug, '1', opts)]) {
+        expect(call, name).toThrow(new RegExp(name));
+        expect(call, name).toThrow(allowed);
+      }
+    }
+    expect(() => run('base64', 'a', {} as base.M41RunOptions)).toThrow(/direction/);
+  });
+  it('refuses it in the functions behind runM41Conversion as well', () => {
+    const bad = 'x' as never;
+    for (const call of [
+      () => base.textToAsciiCodes('A', bad), () => base.asciiCodesToText('1', bad), () => base.encodeHex('A', { separator: bad }),
+      () => base.encodeHtmlEntities('A', bad), () => base.encodeUrl('A', { mode: bad }), () => base.decodeUrl('A', { mode: bad }),
+      () => base.encodeUnicodeEscapes('é', bad), () => base.textToCodePoints('A', bad), () => base.codePointsToText('U+41', bad)
+    ]) expect(call, String(call)).toThrow(/must be one of/);
+  });
+});
+
 describe('conversionWarnings', () => {
   const warn = (slug: string, text: string, opts: Partial<base.M41RunOptions>) => base.conversionWarnings(slug, text, { direction: 'encode', ...opts }).join('\n');
   it('lists HTML entities left undecoded', () => {
@@ -311,6 +351,13 @@ describe('conversionWarnings', () => {
   it('says when no escape was decoded', () => {
     expect(warn('unicode-converter', '\\E9 a', { direction: 'decode' })).toMatch(/nothing was decoded/i);
     expect(warn('unicode-converter', '\\u00E9', { direction: 'decode' })).toBe('');
+  });
+  it('lists escapes left undecoded next to decoded ones', () => {
+    expect(warn('unicode-converter', '\\u00E9 \\u00e', { direction: 'decode' })).toMatch(/undecoded.*: \\u00e$/);
+    expect(warn('unicode-converter', '\\u00E9 \\U0001F30D \\xE9 \\u{110000', { direction: 'decode' })).toMatch(/: \\U0001F30D, \\xE9, \\u\{110000$/);
+    expect(warn('unicode-converter', '\\u00E9 U+E9', { direction: 'decode', unicodeStyle: 'u-plus' })).toMatch(/: U\+E9$/);
+    // \u005C is a backslash: what it starts was not an escape in the input.
+    expect(warn('unicode-converter', '\\u005Cu0041 \\u{1F30D}', { direction: 'decode' })).toBe('');
   });
   it('says when Morse loses line breaks', () => {
     expect(warn('morse-code', 'SOS\r\nSOS', {})).toMatch(/line break/i);

@@ -19,6 +19,41 @@ function refuseHalfPairs(text: string): void {
   }
 }
 
+// --- Option values ---
+
+const OPTION_VALUES = {
+  direction: ['encode', 'decode'],
+  base64UrlSafe: [true, false],
+  base64NoPad: [true, false],
+  base32Pad: [true, false],
+  base32Lower: [true, false],
+  hexSep: ['space', 'none', 'colon', 'prefix'],
+  hexUpper: [true, false],
+  asciiFmt: ['dec', 'hex', 'oct', 'bin'],
+  binarySpaced: [true, false],
+  htmlMode: ['minimal', 'named-and-non-ascii', 'numeric-dec', 'numeric-hex'],
+  urlMode: ['component', 'full'],
+  urlPlusSpace: [true, false],
+  rotVariant: ['rot13', 'rot47'],
+  unicodeStyle: ['js-es6', 'js-utf16', 'u-plus', 'css'],
+  codePointRadix: [16, 10]
+} as const satisfies { [K in keyof M41RunOptions]-?: readonly M41RunOptions[K][] };
+
+/** An unknown value is an error, because falling back to another format would give a wrong result without notice. */
+function checkOption(name: keyof typeof OPTION_VALUES, value: unknown): void {
+  const allowed: readonly unknown[] = OPTION_VALUES[name];
+  if (!allowed.includes(value)) {
+    throw new Error(`${name} must be one of ${allowed.map((v) => JSON.stringify(v)).join(', ')}, not ${JSON.stringify(value)}.`);
+  }
+}
+
+function checkRunOptions(opts: M41RunOptions): void {
+  checkOption('direction', opts.direction);
+  for (const name of Object.keys(OPTION_VALUES) as (keyof typeof OPTION_VALUES)[]) {
+    if (opts[name] !== undefined) checkOption(name, opts[name]);
+  }
+}
+
 // --- Base64 (Standard & URL-Safe, UTF-8 safe) ---
 
 export interface Base64EncodeOptions {
@@ -121,7 +156,12 @@ export function encodeBase32(input: string, options: Base32EncodeOptions = {}): 
 
 export function decodeBase32ToBytes(input: string): Uint8Array {
   const padded = input.replace(/[\s-]+/g, '');
-  const digits = padded.replace(/=+$/, '');
+  // Not /=+$/, which takes quadratic time on a long run of "=" that is not at the end.
+  const firstPad = padded.indexOf('=');
+  const digits = firstPad < 0 ? padded : padded.slice(0, firstPad);
+  if (firstPad >= 0 && /[^=]/.test(padded.slice(firstPad))) {
+    throw new Error('Invalid Base32 padding: "=" may only stand at the end');
+  }
   if (padded.length === 0) return new Uint8Array(0);
   if (!/^[A-Za-z2-7]*$/.test(digits)) {
     throw new Error('Invalid Base32 characters (expected A-Z and 2-7)');
@@ -171,6 +211,7 @@ export interface HexEncodeOptions {
 
 export function encodeHexBytes(bytes: Uint8Array, options: HexEncodeOptions = {}): string {
   const { uppercase = false, separator = 'space' } = options;
+  checkOption('hexSep', separator);
   const parts: string[] = [];
   for (let i = 0; i < bytes.length; i++) {
     let hex = bytes[i].toString(16).padStart(2, '0');
@@ -295,6 +336,7 @@ export function decodeOctal(input: string): string {
 export type AsciiFormat = 'dec' | 'hex' | 'oct' | 'bin';
 
 export function textToAsciiCodes(input: string, format: AsciiFormat = 'dec'): string {
+  checkOption('asciiFmt', format);
   const out: string[] = [];
   for (const ch of input) {
     const cp = ch.codePointAt(0) ?? 0;
@@ -320,6 +362,7 @@ export function textToAsciiCodes(input: string, format: AsciiFormat = 'dec'): st
 }
 
 export function asciiCodesToText(input: string, format: AsciiFormat = 'dec'): string {
+  checkOption('asciiFmt', format);
   const trimmed = input.trim();
   if (!trimmed) return '';
   const tokens = trimmed.split(/[\s,]+/).filter(Boolean);
@@ -500,6 +543,7 @@ const NAMED_ENCODE_MAP: Record<string, string> = {
 export type HtmlEncodeMode = 'minimal' | 'named-and-non-ascii' | 'numeric-dec' | 'numeric-hex';
 
 export function encodeHtmlEntities(input: string, mode: HtmlEncodeMode = 'named-and-non-ascii'): string {
+  checkOption('htmlMode', mode);
   refuseHalfPairs(input);
   let out = '';
   for (const ch of input) {
@@ -558,6 +602,7 @@ export interface UrlOptions {
 
 export function encodeUrl(input: string, options: UrlOptions = {}): string {
   const { mode = 'component', plusForSpace = false } = options;
+  checkOption('urlMode', mode);
   if (mode === 'full' && plusForSpace && input.includes('+')) {
     throw new Error('The text holds a "+", which full mode keeps, so it could not be told from a space. Turn off plusForSpace or use component mode.');
   }
@@ -568,6 +613,7 @@ export function encodeUrl(input: string, options: UrlOptions = {}): string {
 
 export function decodeUrl(input: string, options: UrlOptions = {}): string {
   const { mode = 'component', plusForSpace = false } = options;
+  checkOption('urlMode', mode);
   const normalized = plusForSpace ? input.replace(/\+/g, '%20') : input;
   try {
     return mode === 'full' ? decodeURI(normalized) : decodeURIComponent(normalized);
@@ -811,6 +857,7 @@ export function encodeUnicodeEscapes(
   style: UnicodeEscapeStyle = 'js-es6',
   escapeAscii = false
 ): string {
+  checkOption('unicodeStyle', style);
   let out = '';
   refuseHalfPairs(input);
   let endsWithSeparator = false;
@@ -838,11 +885,12 @@ export function encodeUnicodeEscapes(
   return endsWithSeparator ? out.slice(0, -1) : out;
 }
 
+const ESCAPE_RE = /\\u\{([0-9a-fA-F]+)\}|\\u([0-9a-fA-F]{4})/g;
+const ESCAPE_OR_U_PLUS_RE = /\\u\{([0-9a-fA-F]+)\}|\\u([0-9a-fA-F]{4})|\b[Uu]\+([0-9a-fA-F]{4,6})\b/g;
+
 /** Decodes \uXXXX and \u{X}, in one pass. U+XXXX is ordinary text unless `uPlus` is set. */
 export function decodeUnicodeEscapes(input: string, options: { uPlus?: boolean } = {}): string {
-  const pattern = options.uPlus
-    ? /\\u\{([0-9a-fA-F]+)\}|\\u([0-9a-fA-F]{4})|\b[Uu]\+([0-9a-fA-F]{4,6})\b/g
-    : /\\u\{([0-9a-fA-F]+)\}|\\u([0-9a-fA-F]{4})/g;
+  const pattern = options.uPlus ? ESCAPE_OR_U_PLUS_RE : ESCAPE_RE;
   const decoded = input.replace(pattern, (full, braced?: string, four?: string, plus?: string) => {
     if (four) return String.fromCharCode(parseInt(four, 16));
     const cp = parseInt((braced ?? plus)!, 16);
@@ -854,6 +902,7 @@ export function decodeUnicodeEscapes(input: string, options: { uPlus?: boolean }
 }
 
 export function textToCodePoints(input: string, radix: 16 | 10 = 16): string {
+  checkOption('codePointRadix', radix);
   refuseHalfPairs(input);
   const parts: string[] = [];
   for (const ch of input) {
@@ -869,6 +918,7 @@ export function textToCodePoints(input: string, radix: 16 | 10 = 16): string {
 
 /** Bare digits are ambiguous ("0041" is A in hex, ")" in decimal), so they need `radix`. */
 export function codePointsToText(input: string, radix?: 16 | 10): string {
+  if (radix !== undefined) checkOption('codePointRadix', radix);
   const trimmed = input.trim();
   if (!trimmed) return '';
   const tokens = trimmed.split(/[\s,]+/).filter(Boolean);
@@ -1055,6 +1105,7 @@ export interface M41RunOptions {
 }
 
 export function runM41Conversion(slug: string, input: string, opts: M41RunOptions): string {
+  checkRunOptions(opts);
   if (!input) return '';
   const { direction } = opts;
   switch (slug) {
@@ -1112,6 +1163,7 @@ export function runM41Conversion(slug: string, input: string, opts: M41RunOption
 
 /** What runM41Conversion's caller should be told about this input: parts left as they were, or changed for good. */
 export function conversionWarnings(slug: string, input: string, opts: M41RunOptions): string[] {
+  checkRunOptions(opts);
   const warnings: string[] = [];
   const decoding = opts.direction === 'decode';
   const report = (found: string[] | null, message: string) => {
@@ -1131,8 +1183,16 @@ export function conversionWarnings(slug: string, input: string, opts: M41RunOpti
     }
   } else if (slug === 'unicode-converter') {
     if (decoding) {
-      if (decodeUnicodeEscapes(input, { uPlus: opts.unicodeStyle === 'u-plus' }) === input) {
+      const uPlus = opts.unicodeStyle === 'u-plus';
+      if (decodeUnicodeEscapes(input, { uPlus }) === input) {
         warnings.push('Nothing was decoded: the text holds no \\uXXXX or \\u{XXXXX} escape');
+      } else {
+        // Searched in the input, so that text which decoding produced is not taken for an escape.
+        const rest = input.replace(uPlus ? ESCAPE_OR_U_PLUS_RE : ESCAPE_RE, ' ');
+        report(
+          rest.match(uPlus ? /\\[uUx](?:\{[0-9a-fA-F]*\}?|[0-9a-fA-F]{0,8})|\b[Uu]\+[0-9a-fA-F]+/g : /\\[uUx](?:\{[0-9a-fA-F]*\}?|[0-9a-fA-F]{0,8})/g),
+          'Escapes left undecoded (only \\uXXXX and \\u{XXXXX} are decoded)'
+        );
       }
     } else if (opts.unicodeStyle === 'css') {
       report(input.match(/\\[0-9a-fA-F]{0,6}/g), 'The text already holds backslashes, which CSS reads as escapes. They were not escaped');
