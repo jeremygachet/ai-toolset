@@ -740,6 +740,17 @@ describe('sortFilterCsv', () => {
     expect(() => regex('^(a+)+$', `name,x\n${'a'.repeat(40)}!,1`)).toThrow(/too long/);
   });
 
+  it('matches whole characters in a pattern', () => {
+    const regex = (filterValue: string, text: string, caseSensitive?: boolean) =>
+      run(text, { filterColumn: 'n', filterOp: 'regex', filterValue, caseSensitive }).rows;
+    expect(regex('^\\p{L}+$', 'n\nélan\n123\n')).toEqual([['élan']]);
+    expect(regex('^.$', 'n\n😀\nab\n')).toEqual([['😀']]);
+    expect(regex('^[😀|]$', 'n\n😀\n😃\n')).toEqual([['😀']]);
+    expect(regex('^\\u{1F600}$', 'n\n😀\n', true)).toEqual([['😀']]);
+    // Without the u flag these are read as something else or accepted by accident, so the error says how to write them.
+    for (const bad of ['a\\-b', 'a{', '\\p{Nope}']) expect(() => regex(bad, 'n\na-b\n'), bad).toThrow(/not valid.*Escape/);
+  });
+
   it('compares numbers exactly and reports cells that are not numbers', () => {
     const big = 'id,v\n9007199254740993,1\n9007199254740992,2';
     expect(firstColumn(run(big, { filterColumn: 'id', filterOp: 'gt', filterValue: '9007199254740992' }))).toEqual(['9007199254740993']);
@@ -819,6 +830,20 @@ describe('splitCsvColumn', () => {
     expect(regex('(?:-)').generatedColumns).toEqual(['name_1', 'name_2']);
     expect(() => regex('(?:a+)+$', `name\n${'a'.repeat(40)}!`)).toThrow(/too long/);
   });
+
+  it('never cuts a character in half', () => {
+    const split = (text: string, splitBy: string, opts = {}) => {
+      const { output } = run(text, { splitBy, dropOriginal: true, ...opts });
+      expect(output).not.toMatch(/\p{Surrogate}/u);
+      return output.split('\n')[1];
+    };
+    expect(split('name\na😃b', '[😀|]', { useRegex: true })).toBe('a😃b,');
+    expect(split('name\nx😀y', '(?:)', { useRegex: true, maxParts: 4 })).toBe('x,😀,y');
+    expect(split('name\na😃b', '\ud83d')).toBe('a😃b,');
+    expect(split('name\na😃b😃c', '😃', { maxParts: 3 })).toBe('a,b,c');
+    expect(split('name\na.b', '.')).toBe('a,b');
+  });
+
 
   it('fails when a new name is already a column', () => {
     expect(() => run('name,last\nAda L,x', { newColumns: ['first', 'last'] })).toThrow(/"last"/);

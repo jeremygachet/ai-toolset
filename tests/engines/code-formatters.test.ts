@@ -210,6 +210,14 @@ describe('evaluateJsonPath', () => {
     expect(() => query(['a'.repeat(40) + '!'], '$[?@ =~ /^(a+)+$/]')).toThrow(/too long/);
   });
 
+  it('matches whole characters in a regular expression', () => {
+    expect(query(['élan', '123'], '$[?@ =~ /^\\p{L}+$/]')).toEqual(['élan']);
+    expect(query(['😀', 'ab'], '$[?@ =~ /^.$/]')).toEqual(['😀']);
+    expect(query(['😀', '😃'], '$[?@ =~ /^[😀]$/i]')).toEqual(['😀']);
+    expect(query(['😀', '😃'], '$[?@ =~ /^[😀]$/u]')).toEqual(['😀']);
+    expect(query(['😀', 'a'], '$[?@ =~ /^[\\p{L}--[b]]$/v]')).toEqual(['a']);
+  });
+
   it('handles very long lists', () => {
     const long = Array.from({ length: 300000 }, (_, i) => i);
     expect(query({ a: long }, '$.a[*]')).toHaveLength(300000);

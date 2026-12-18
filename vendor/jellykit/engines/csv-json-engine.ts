@@ -78,13 +78,15 @@ function columnIndices(headers: string[], names: string[]): number[] {
 
 const PATTERN_TIME_LIMIT_MS = 1000;
 
-/** Compiles a caller's pattern, or says what is wrong with it. */
+/** Compiles a caller's pattern to work on whole characters (u flag), or says what is wrong with it. */
 export function compilePattern(pattern: string, flags = ''): RegExp {
   if (pattern.length > 200) throw new Error(`The pattern has ${pattern.length} characters; the limit is 200.`);
   try {
-    return new RegExp(pattern, flags);
+    return new RegExp(pattern, /[uv]/.test(flags) ? flags : `${flags}u`);
   } catch (err) {
-    throw new Error(`The pattern is not valid: ${(err as Error).message}`);
+    throw new Error(
+      `The pattern is not valid: ${(err as Error).message}. Escape the characters ^ $ \\ . * + ? ( ) [ ] { } | / with a backslash to match them literally, and no other punctuation.`
+    );
   }
 }
 
@@ -1311,8 +1313,8 @@ export function splitCsvColumn(
   if (newColumns && newColumns.length !== maxParts) {
     throw new Error(`There are ${newColumns.length} new column names but the number of parts is ${maxParts}. They must be equal.`);
   }
-  const pattern = opts.useRegex ? compilePattern(opts.splitBy) : new RegExp(opts.splitBy.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&'));
-  if (opts.useRegex && (new RegExp(`${opts.splitBy}|`).exec('')?.length ?? 1) > 1) {
+  const pattern = opts.useRegex ? compilePattern(opts.splitBy) : new RegExp(opts.splitBy.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&'), 'u');
+  if (opts.useRegex && (new RegExp(`${opts.splitBy}|`, 'u').exec('')?.length ?? 1) > 1) {
     throw new Error('The pattern has a capture group, which would add the matched text as a part. Write (?:...) instead of (...).');
   }
 
