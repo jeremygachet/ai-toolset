@@ -1176,10 +1176,23 @@ export interface NanoidBatchResult {
   size: number;
 }
 
+function requireWholeNumber(field: string, value: number, max: number): number {
+  if (!Number.isInteger(value) || value < 1 || value > max) {
+    throw new Error(`${field} must be a whole number from 1 to ${max}.`);
+  }
+  return value;
+}
+
 export function generateNanoids(opts: NanoidOptions = {}): NanoidBatchResult {
-  const size = Math.max(1, Math.min(128, Math.floor(opts.size ?? 21)));
-  const count = Math.max(1, Math.min(500, Math.floor(opts.count ?? 5)));
+  const size = requireWholeNumber('size', opts.size ?? 21, 128);
+  const count = requireWholeNumber('count', opts.count ?? 5, 500);
   const preset = opts.preset ?? 'url-safe';
+  if (preset !== 'custom' && !Object.hasOwn(NANOID_ALPHABETS, preset)) {
+    throw new Error(`Unknown preset "${preset}". Use one of: ${Object.keys(NANOID_ALPHABETS).join(', ')}, custom.`);
+  }
+  if (preset !== 'custom' && opts.customAlphabetStr !== undefined) {
+    throw new Error("A custom alphabet needs preset 'custom'.");
+  }
 
   let ids: string[];
   let alphabetLen: number;
@@ -1188,16 +1201,21 @@ export function generateNanoids(opts: NanoidOptions = {}): NanoidBatchResult {
     alphabetLen = 64;
     ids = Array.from({ length: count }, () => nanoid(size));
   } else {
-    const rawAlphabet =
+    const alphabet =
       preset === 'custom'
         ? (opts.customAlphabetStr ?? '')
         : NANOID_ALPHABETS[preset];
-    const deduped = Array.from(new Set(Array.from(rawAlphabet))).join('');
-    if (deduped.length < 2 || deduped.length > 256) {
-      throw new Error('Alphabet must contain between 2 and 256 unique characters.');
+    if (!/^[\x20-\x7e]*$/.test(alphabet)) {
+      throw new Error('The alphabet may contain printable ASCII characters only.');
     }
-    alphabetLen = deduped.length;
-    const gen = customAlphabet(deduped, size);
+    if (alphabet.length < 2) {
+      throw new Error('The alphabet must contain at least 2 characters.');
+    }
+    if (new Set(alphabet).size !== alphabet.length) {
+      throw new Error('The alphabet contains a repeated character. Give each character once.');
+    }
+    alphabetLen = alphabet.length;
+    const gen = customAlphabet(alphabet, size);
     ids = Array.from({ length: count }, () => gen());
   }
 
