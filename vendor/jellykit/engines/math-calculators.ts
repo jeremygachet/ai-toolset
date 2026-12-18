@@ -360,6 +360,10 @@ export function lcmBigInt(a: bigint, b: bigint): bigint {
 
 const MAX_EXACT_BITS = 10_000;
 const ROUNDED_VALUE_WARNING = '"value" is rounded to about 16 significant digits; "exact" holds every digit.';
+const MAGNIFIED_ROUNDING_WARNING =
+  'A step magnified the rounding of an earlier result, such as a difference of two nearly equal numbers: only the first digits may be reliable.';
+const ROUNDED_STEP_WARNING =
+  'A rounded number next to a whole step was given to floor, ceil, round or %: the result may be one step too high or too low.';
 const INEXACT_VALUE_WARNING = 'The result is above 2^53 and not exact: only about 15 significant digits are reliable.';
 
 function bitLength(n: bigint): number {
@@ -756,6 +760,75 @@ export function evaluateExpression(
   const MAX_DEPTH = 64;
   const warnings: string[] = [];
 
+  const warnOnce = (text: string) => {
+    if (!warnings.includes(text)) warnings.push(text);
+  };
+
+  /** factor: how many times larger the relative error of the result is than that of a rounded operand */
+  const noteMagnification = (factor: number) => {
+    if (factor > 1e5) warnOnce(MAGNIFIED_ROUNDING_WARNING);
+  };
+
+  /** distance: from the rounded number x to the point where the result jumps */
+  const noteStep = (x: number, distance: number) => {
+    if (distance !== 0 && Math.abs(distance) < Math.abs(x) * 1e-14) warnOnce(ROUNDED_STEP_WARNING);
+  };
+
+  /** Warns when a function result y depends strongly on its rounded argument x. Factor: |x f'(x) / f(x)| */
+  function checkRoundedArgument(name: string, x: number, y: number): void {
+    const size = Math.abs(y);
+    const angle = Math.abs(x) * (angleMode === 'DEG' ? Math.PI / 180 : 1);
+    switch (name) {
+      case 'sin':
+      case 'cos':
+        return noteMagnification(size === 0 ? angle : angle / size);
+      case 'tan':
+        return noteMagnification(size === 0 ? angle : (angle * (1 + size * size)) / size);
+      case 'ln':
+      case 'log':
+      case 'log10':
+      case 'log2':
+        return noteMagnification(1 / Math.abs(Math.log(x)));
+      case 'asin':
+      case 'acos':
+        return noteMagnification(fromRad(Math.abs(x) / Math.sqrt(1 - x * x)) / size);
+      case 'acosh':
+        return noteMagnification(x / Math.sqrt(x * x - 1) / size);
+      case 'atanh':
+        return noteMagnification(Math.abs(x) / (1 - x * x) / size);
+      case 'floor':
+      case 'ceil':
+        return noteStep(x, x - Math.round(x));
+      case 'round':
+        return noteStep(x, x - Math.floor(x) - 0.5);
+    }
+  }
+
+  function sum(op: '+' | '-', a: ExactOrRounded, b: ExactOrRounded): ExactOrRounded {
+    const result = arithmetic(op, a, b);
+    if (typeof result === 'number' && (typeof a === 'number' || typeof b === 'number')) {
+      noteMagnification(Math.max(Math.abs(toNumber(a)), Math.abs(toNumber(b))) / Math.abs(result));
+    }
+    return result;
+  }
+
+  function remainder(a: ExactOrRounded, b: ExactOrRounded): ExactOrRounded {
+    const result = modulo(a, b);
+    if (typeof result === 'number') {
+      const x = Math.abs(toNumber(a));
+      const divisor = Math.abs(toNumber(b));
+      noteMagnification(x / (Math.abs(result) || divisor));
+      noteStep(x, divisor - Math.abs(result));
+    }
+    return result;
+  }
+
+  function power(base: ExactOrRounded, exponent: ExactOrRounded): ExactOrRounded {
+    const result = raiseToPower(base, exponent);
+    if (typeof base === 'number') noteMagnification(Math.abs(toNumber(exponent)));
+    return result;
+  }
+
   const requireAngleMode = (name: string) => {
     if (!options.angleMode) throw new Error(`${name}() needs an angle mode: DEG or RAD.`);
   };
@@ -875,7 +948,12 @@ export function evaluateExpression(
     if (degree === 0) throw new Error('root() degree cannot be 0.');
     if (value < 0 && Math.abs(degree % 2) !== 1) throw new Error('Even root of a negative number is not real.');
     if (value === 0 && degree < 0) throw new Error('Division by zero.');
-    const size = degree === 3 ? Math.cbrt(Math.abs(value)) : Math.pow(Math.abs(value), 1 / degree);
+    let size = degree === 3 ? Math.cbrt(Math.abs(value)) : Math.pow(Math.abs(value), 1 / degree);
+    // A degree below 1 is a large power, which would magnify the rounding of x
+    if (Math.abs(degree) < 1) {
+      const exponent = typeof degreeArg === 'number' ? 1 / degree : divideFractions(wholeFraction(1n), degreeArg);
+      size = toNumber(power(typeof x === 'number' ? Math.abs(x) : value < 0 ? negateFraction(x) : x, exponent));
+    }
     const result = checkRange(value < 0 ? -size : size, value === 0);
     const nearest = Math.round(result);
     if (typeof x !== 'number' && x.denominator === 1n && degree > 0 && Number.isInteger(degree) && Number.isSafeInteger(nearest)) {
@@ -910,7 +988,11 @@ export function evaluateExpression(
       case 'cos':
       case 'tan':
         requireArgs(1);
-        return trig(name, first);
+        {
+          const result = trig(name, first);
+          if (typeof first === 'number') checkRoundedArgument(name, first, toNumber(result));
+          return result;
+        }
       case 'asin':
       case 'acos':
       case 'atan':
@@ -931,7 +1013,7 @@ export function evaluateExpression(
         return root(first, exactArgs[1]);
       case 'pow':
         requireArgs(2);
-        return raiseToPower(first, exactArgs[1]);
+        return power(first, exactArgs[1]);
       case 'fact':
         requireArgs(1);
         return wholeFraction(factorialBigInt(toWhole(first, 'Factorial')));
@@ -972,7 +1054,9 @@ export function evaluateExpression(
         break;
     }
     const sensitive = exactArgs.length === 1 && typeof first !== 'number' ? sensitiveFunction(name, first) : null;
-    return checkRange(sensitive ?? callRealFunction(name, exactArgs.map(toNumber), requireArgs), true);
+    const result = checkRange(sensitive ?? callRealFunction(name, exactArgs.map(toNumber), requireArgs), true);
+    if (typeof first === 'number') checkRoundedArgument(name, first, result);
+    return result;
   }
 
   function callRealFunction(name: string, args: number[], requireArgs: (count: number) => void): number {
@@ -1058,7 +1142,7 @@ export function evaluateExpression(
         if (t?.type === 'op' && (t.op === '+' || t.op === '-')) {
           consume();
           const right = parseTerm();
-          left = arithmetic(t.op, left, right);
+          left = sum(t.op, left, right);
         } else {
           break;
         }
@@ -1076,7 +1160,7 @@ export function evaluateExpression(
       if (t?.type === 'op' && (t.op === '*' || t.op === '/' || t.op === '%')) {
         consume();
         const right = parseUnary();
-        left = t.op === '%' ? modulo(left, right) : arithmetic(t.op, left, right);
+        left = t.op === '%' ? remainder(left, right) : arithmetic(t.op, left, right);
       } else {
         break;
       }
@@ -1101,7 +1185,7 @@ export function evaluateExpression(
     if (t?.type === 'op' && t.op === '^') {
       consume();
       const exp = parseUnary();
-      return raiseToPower(base, exp);
+      return power(base, exp);
     }
     return base;
   }

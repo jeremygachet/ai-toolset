@@ -220,6 +220,57 @@ describe('evaluateExpression', () => {
     expect(Object.is(value('round(-0.2 * exp(0))'), 0)).toBe(true);
   });
 
+  it('warns when a step magnifies the rounding of an earlier one', () => {
+    const cases: Array<[string, 'DEG' | 'RAD']> = [
+      ['sqrt(10^10+1)-10^5', 'DEG'],
+      ['-10^5+sqrt(10^10+1)', 'DEG'],
+      ['sqrt(10^20+1)-10^10', 'DEG'],
+      ['exp(1e-10)-1', 'DEG'],
+      ['ln(sqrt(1.000000001))', 'DEG'],
+      ['log(sqrt(1.000000001))', 'DEG'],
+      ['sqrt(1.000000002)^1000000000', 'DEG'],
+      ['pow(sqrt(1.000000002), 1000000000)', 'DEG'],
+      ['root(sqrt(1.000000002), 0.000000001)', 'DEG'],
+      ['acosh(sqrt(1.000000000001))', 'DEG'],
+      ['atanh(sqrt(0.999999999999))', 'DEG'],
+      ['acos(sqrt(0.999999999999))', 'DEG'],
+      ['asin(sqrt(0.999999999999999))', 'DEG'],
+      ['sin(pi * 1.0000001)', 'RAD'],
+      ['tan(pi * 0.5000001)', 'RAD'],
+      ['cos(pi * 10^9)', 'RAD'],
+      ['pi * 10^10 % 1', 'DEG']
+    ];
+    for (const [expression, angleMode] of cases) {
+      const { warnings } = evaluateExpression(expression, { angleMode });
+      expect(warnings, expression).toHaveLength(1);
+      expect(warnings[0], expression).toMatch(/first digits/);
+    }
+  });
+
+  it('warns when floor, ceil, round or % gets a rounded number next to a step', () => {
+    // sqrt(3)^2 is exactly 3, but 2.9999999999999996 in floating point
+    for (const expression of ['floor(sqrt(3)^2)', 'ceil(sqrt(2)^2)', 'round(sqrt(3)^2 / 2)', 'sqrt(3)^2 % 3']) {
+      expect(evaluateExpression(expression).warnings.join(), expression).toMatch(/one step/);
+    }
+  });
+
+  it('gives no warning when the rounding stays small', () => {
+    const fine = [
+      'sqrt(2) * 3 + 1', 'pi * 10^6', 'sin(pi)', 'sin(100 * pi)', 'cos(pi / 2)', 'tan(pi / 4)', 'floor(pi * 10^6)', 'floor(log10(1000)) + 1',
+      'round(100 * sqrt(2)) / 100', 'ln(10)', 'log2(pi)', 'asin(sqrt(0.5))', 'acos(sqrt(0.5))', 'exp(1)^20', '100 * 1.05^(1/12) - 100',
+      'pi % 1', 'cosh(1) - sinh(1)', '1.000000001^1000000000', 'ln(1.000000001)', '1 / 3 - 0.3333333333', 'sqrt(16) - 4', 'max(pi, e)'
+    ];
+    for (const expression of fine) expect(evaluateExpression(expression, { angleMode: 'RAD' }).warnings, expression).toEqual([]);
+  });
+
+  it('stays accurate for a root of a number close to 1 with a degree below 1', () => {
+    // Python decimal, 60 digits: 1.000000001^(10^9)
+    expect(value('root(1.000000001, 0.000000001)') / 2.718281827099902).toBeCloseTo(1, 12);
+    expect(value('root(3, 0.5)')).toBe(9);
+    expect(value('root(0, 0.5)')).toBe(0);
+    expect(value('root(1024, 10)')).toBe(2);
+  });
+
   it('rejects a double factorial, which would be read as (n!)!', () => {
     expect(() => evaluateExpression('5!!')).toThrow(/!!/);
     expect(value('(3!)!')).toBe(720);
