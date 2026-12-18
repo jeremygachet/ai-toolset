@@ -83,66 +83,62 @@ export function unitToPoints(value: number, unit: PdfUnit = 'pt'): number {
   return safe;
 }
 
+/**
+ * Reads "1-3,5,8-last", all, odd and even. Pages start at 1 and both ends count.
+ * Order and repeats are kept, and 5-3 runs backwards. Anything unreadable or
+ * outside the document throws, so `invalidTokens` is always empty; it is kept for
+ * existing callers.
+ */
 export function parsePageRange(
   expr: string,
   totalPages: number,
-  options: { unique?: boolean } = {}
+  options: { unique?: boolean; rejectRepeats?: boolean } = {}
 ): { indices: number[]; invalidTokens: string[] } {
-  const clean = expr.trim();
-  if (!clean || totalPages <= 0) {
-    return { indices: [], invalidTokens: [] };
+  const size = `the document has ${totalPages} page${totalPages === 1 ? '' : 's'}`;
+  if (!Number.isInteger(totalPages) || totalPages < 1) {
+    throw new Error('The document has no pages to choose from.');
   }
-  const tokens = clean.split(/[,;\s]+/).filter(Boolean);
   const indices: number[] = [];
   const seen = new Set<number>();
-  const invalidTokens: string[] = [];
-
-  const pushIdx = (idx: number) => {
-    if (idx < 0 || idx >= totalPages) return;
-    if (options.unique) {
-      if (seen.has(idx)) return;
-      seen.add(idx);
+  const pushPage = (page: number) => {
+    if (seen.has(page)) {
+      if (options.rejectRepeats) throw new Error(`Page ${page} is named more than once. Name each page once.`);
+      if (options.unique) return;
     }
-    indices.push(idx);
+    seen.add(page);
+    indices.push(page - 1);
+  };
+  const readPage = (word: string, part: string): number => {
+    const page = /^first$/i.test(word) ? 1 : /^(last|end)$/i.test(word) ? totalPages : Number(word);
+    if (page < 1 || page > totalPages) {
+      throw new Error(`Page range "${part}" is outside the document: ${size}. Use pages 1 to ${totalPages}.`);
+    }
+    return page;
   };
 
-  for (const token of tokens) {
-    if (/^all$/i.test(token)) {
-      for (let i = 0; i < totalPages; i++) pushIdx(i);
+  for (const raw of expr.split(/[,;]/)) {
+    const part = raw.trim();
+    const keyword = part.toLowerCase();
+    if (keyword === 'all' || keyword === 'odd' || keyword === 'even') {
+      const step = keyword === 'all' ? 1 : 2;
+      const start = keyword === 'even' ? 2 : 1;
+      if (start > totalPages) throw new Error(`There are no even pages: ${size}.`);
+      for (let p = start; p <= totalPages; p += step) pushPage(p);
       continue;
     }
-    const rangeMatch = token.match(/^(\d+|first)-(\d+|last|end)$/i);
-    if (rangeMatch) {
-      const startNum = /^first$/i.test(rangeMatch[1]) ? 1 : Number(rangeMatch[1]);
-      const endNum = /^(last|end)$/i.test(rangeMatch[2]) ? totalPages : Number(rangeMatch[2]);
-      if (!Number.isInteger(startNum) || !Number.isInteger(endNum) || startNum < 1 || endNum < 1) {
-        invalidTokens.push(token);
-        continue;
-      }
-      const clampedStart = Math.max(1, Math.min(totalPages, startNum));
-      const clampedEnd = Math.max(1, Math.min(totalPages, endNum));
-      if (clampedStart <= clampedEnd) {
-        for (let p = clampedStart; p <= clampedEnd; p++) pushIdx(p - 1);
-      } else {
-        for (let p = clampedStart; p >= clampedEnd; p--) pushIdx(p - 1);
-      }
-      continue;
+    const match = part.match(/^(\d+|first|last|end)(?:\s*-\s*(\d+|first|last|end))?$/i);
+    if (!match) {
+      throw new Error(
+        `Cannot read "${part}" in the page range "${expr}". Use page numbers from 1, separated by commas, such as 1-3,5,8-last; or all, odd, even.`
+      );
     }
-
-    if (/^\d+$/.test(token)) {
-      const p = Number(token);
-      if (p >= 1 && p <= totalPages) {
-        pushIdx(p - 1);
-      } else {
-        invalidTokens.push(token);
-      }
-      continue;
-    }
-
-    invalidTokens.push(token);
+    const start = readPage(match[1], part);
+    const end = match[2] === undefined ? start : readPage(match[2], part);
+    const step = start <= end ? 1 : -1;
+    for (let p = start; p !== end + step; p += step) pushPage(p);
   }
 
-  return { indices, invalidTokens };
+  return { indices, invalidTokens: [] };
 }
 
 export async function inspectPdfMetadata(pdfBytes: Uint8Array): Promise<PdfMetadataInfo> {
@@ -346,13 +342,7 @@ export async function mergePdfs(
   for (const item of items) {
     const src = await PDFDocument.load(item.bytes, { ignoreEncryption: true });
     const count = src.getPageCount();
-    let indices = Array.from({ length: count }, (_, i) => i);
-    if (item.pageRange && item.pageRange.trim() && !/^all$/i.test(item.pageRange.trim())) {
-      const parsed = parsePageRange(item.pageRange, count);
-      if (parsed.indices.length > 0) {
-        indices = parsed.indices;
-      }
-    }
+    const { indices } = parsePageRange(item.pageRange ?? 'all', count);
     const copied = await merged.copyPages(src, indices);
     for (const p of copied) merged.addPage(p);
   }
@@ -366,14 +356,21 @@ export async function splitPdf(
   bytes: Uint8Array,
   options: {
     mode: 'ranges' | 'every-n' | 'single';
+    /** One output file per comma-separated part. */
     rangesText?: string;
+    /** One output file per entry; a comma inside an entry stays in that file. */
+    ranges?: string[];
     everyN?: number;
     baseName?: string;
   }
 ): Promise<PdfSplitOutput[]> {
   const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
   const total = src.getPageCount();
-  const base = (options.baseName || 'document').replace(/\.pdf$/i, '');
+  const base =
+    (options.baseName || '')
+      .replace(/\.pdf$/i, '')
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+      .replace(/^[.\s]+/, '') || 'document';
   const groups: Array<{ indices: number[]; label: string }> = [];
 
   if (options.mode === 'single') {
@@ -381,7 +378,10 @@ export async function splitPdf(
       groups.push({ indices: [i], label: `page-${i + 1}` });
     }
   } else if (options.mode === 'every-n') {
-    const step = Math.max(1, Math.floor(options.everyN ?? 1));
+    const step = options.everyN ?? NaN;
+    if (!Number.isInteger(step) || step < 1) {
+      throw new Error('Pages per file (everyN) must be a whole number of at least 1.');
+    }
     for (let start = 0; start < total; start += step) {
       const end = Math.min(total, start + step);
       const indices = Array.from({ length: end - start }, (_, k) => start + k);
@@ -389,25 +389,17 @@ export async function splitPdf(
       groups.push({ indices, label });
     }
   } else {
-    const rawGroups = (options.rangesText || '')
-      .split(/[,;]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const rawGroups = options.ranges ?? (options.rangesText?.trim() ? options.rangesText.split(/[,;]/) : []);
     if (rawGroups.length === 0) {
       throw new Error('Enter at least one page range (e.g. 1-2, 3-4).');
     }
     for (const part of rawGroups) {
-      const parsed = parsePageRange(part, total);
-      if (parsed.indices.length > 0) {
-        groups.push({ indices: parsed.indices, label: part.replace(/\s+/g, '') });
-      }
-    }
-    if (groups.length === 0) {
-      throw new Error(`No valid pages found for "${options.rangesText}" (document has ${total} pages).`);
+      groups.push({ indices: parsePageRange(part, total).indices, label: part.replace(/\s+/g, '').replace(/;/g, ',') });
     }
   }
 
   const outputs: PdfSplitOutput[] = [];
+  const digits = Math.max(2, String(groups.length).length);
   for (let i = 0; i < groups.length; i++) {
     const g = groups[i];
     const outDoc = await PDFDocument.create();
@@ -415,7 +407,7 @@ export async function splitPdf(
     for (const page of copied) outDoc.addPage(page);
     const outBytes = await outDoc.save();
     outputs.push({
-      name: `${base}-${String(i + 1).padStart(2, '0')}-${g.label}.pdf`,
+      name: `${base}-${String(i + 1).padStart(digits, '0')}-${g.label}.pdf`,
       bytes: outBytes,
       pageCount: g.indices.length,
       pagesLabel: g.label
