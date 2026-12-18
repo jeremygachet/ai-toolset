@@ -459,7 +459,10 @@ function significantDigits(number: string): string {
   if (!parts) return number;
   const [, whole, fraction = '', exponent = '0'] = parts;
   const digits = (whole + fraction).replace(/^0+/, '');
-  const kept = digits.replace(/0+$/, '');
+  // Not /0+$/, which takes quadratic time on long runs of zeros that are not at the end.
+  let end = digits.length;
+  while (digits[end - 1] === '0') end--;
+  const kept = digits.slice(0, end);
   return kept ? `${kept}e${Number(exponent) - fraction.length + digits.length - kept.length}` : '0';
 }
 

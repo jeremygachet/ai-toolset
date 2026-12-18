@@ -54,6 +54,7 @@
   {"slug":"jwt-decoder","clause":"Invalid UTF-8 is an error","status":"engine-fixed","test":"refuses bytes that are not UTF-8 instead of replacing them","note":""},
   {"slug":"jwt-decoder","clause":"Large numbers that lose digits give a warning","status":"engine-fixed","test":"keeps every digit in payloadJson and warns about the rounded value","note":"headerJson and payloadJson keep the digits; payload and claims hold rounded JavaScript numbers. The tool should return the JSON text."},
   {"slug":"jwt-decoder","clause":"A very large nbf gives a warning instead of throwing","status":"engine-fixed","test":"warns, and does not throw, when a date is too large to show","note":""},
+  {"slug":"jwt-decoder","clause":"Review: a number with long runs of zeros took quadratic time","status":"engine-fixed","test":"compares long numbers in linear time","note":"Two runs of 60,000 zeros took 9.7 s."},
   {"slug":"morse-code","clause":"Characters without a Morse code are an error listing them","status":"engine-fixed","test":"lists characters that have no Morse code","note":""},
   {"slug":"morse-code","clause":"Unknown codes are an error, not \"?\"","status":"engine-fixed","test":"lists codes that stand for no character instead of writing ?","note":""},
   {"slug":"morse-code","clause":"Line breaks become \" / \" like spaces: say so","status":"engine-fixed","test":"says when Morse loses line breaks","note":"conversionWarnings, in both directions."},

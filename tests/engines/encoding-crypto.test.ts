@@ -133,6 +133,16 @@ describe('JWT numbers and keys', () => {
     expect(r.warnings[0]).toMatch(/12345678901234567890.*9007199254740993/);
     expect(r.warnings[0]).not.toMatch(/0\.1|1e3/);
   });
+  it('compares long numbers in linear time', () => {
+    const zeros = '0'.repeat(60_000);
+    const start = performance.now();
+    const r = crypto.parseJwtStructure(jwt(`{"a":1${zeros}1${zeros}1,"b":1${'0'.repeat(20)},"c":0.0}`), NOW);
+    expect(performance.now() - start).toBeLessThan(1000);
+    // b is 10^20, which a double holds exactly; a is not.
+    expect(r.warnings).toHaveLength(1);
+    expect(r.warnings[0]).toMatch(/are: a = 10/);
+    expect(r.warnings[0]).not.toMatch(/, [bc] = /);
+  });
   it('does not show a number beyond the range of doubles as null', () => {
     const r = crypto.parseJwtStructure(jwt('{"x":1e400}'), NOW);
     expect(r.payloadJson).toContain('1e400');
