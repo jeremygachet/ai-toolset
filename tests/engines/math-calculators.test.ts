@@ -171,3 +171,53 @@ describe('evaluateExpression', () => {
     expect(() => evaluateExpression('5 % 0')).toThrow(/zero/i);
   });
 });
+
+describe('formatCleanNumber', () => {
+  it('never shows a non-zero number as 0', () => {
+    expect(formatCleanNumber(1e-20)).toBe('1e-20');
+    expect(formatCleanNumber(1.5e-9, 6)).toBe('1.5e-9');
+    expect(formatCleanNumber(0)).toBe('0');
+    expect(formatCleanNumber(-0)).toBe('0');
+  });
+
+  it('shows whole numbers up to 2^53 with all their digits', () => {
+    expect(formatCleanNumber(1234567890123)).toBe('1234567890123');
+    expect(formatCleanNumber(-9007199254740991)).toBe('-9007199254740991');
+  });
+});
+
+describe('percentages', () => {
+  it('rejects an unknown mode instead of using percentBase', () => {
+    expect(() => calculatePercentage('percent' as never, 15, 240)).toThrow(/mode/);
+  });
+
+  it('computes the three modes, without binary noise', () => {
+    expect(calculatePercentage('percentOf', 15, 240)).toMatchObject({ primaryValue: 36, addedValue: 276, subtractedValue: 204 });
+    expect(calculatePercentage('percentOf', 7, 100).primaryValue).toBe(7);
+    expect(calculatePercentage('whatPercent', 7, 100).primaryValue).toBe(7);
+    expect(calculatePercentage('percentBase', 36, 15).primaryValue).toBe(240);
+  });
+
+  it('rejects results outside the number range', () => {
+    expect(() => calculatePercentage('percentOf', 1e200, 1e200)).toThrow(/too large/i);
+    expect(() => calculatePercentage('whatPercent', 1e300, 1e-300)).toThrow(/too large/i);
+    expect(() => calculatePercentage('percentOf', 1e-200, 1e-200)).toThrow(/too small/i);
+    expect(() => calculatePercentageChange(1e-300, 1e300)).toThrow(/too large/i);
+  });
+
+  it('gives no multiplier and a warning for a negative start value', () => {
+    const negative = calculatePercentageChange(-50, 50);
+    expect(negative.percentChange).toBe(200);
+    expect(negative.multiplier).toBeNull();
+    expect(negative.warnings).toHaveLength(1);
+    expect(calculatePercentageChange(-50, -100).multiplier).toBeNull();
+  });
+
+  it('computes a change from a positive start value', () => {
+    expect(calculatePercentageChange(80, 100)).toMatchObject({
+      percentChange: 25, absoluteChange: 20, multiplier: 1.25, direction: 'increase', warnings: []
+    });
+    // 1.1 - 1 is 0.10000000000000009 in binary
+    expect(calculatePercentageChange(1, 1.1)).toMatchObject({ absoluteChange: 0.1, percentChange: 10 });
+  });
+});

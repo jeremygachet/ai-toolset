@@ -78,8 +78,10 @@ export interface PercentageChangeResult {
   absoluteChange: number;
   percentChange: number;
   symmetricDifference: number;
-  multiplier: number;
+  /** to / from; null when from is negative, because it would contradict percentChange. */
+  multiplier: number | null;
   direction: 'increase' | 'decrease' | 'no change';
+  warnings: string[];
 }
 
 export interface AspectRatioResult {
@@ -281,9 +283,10 @@ export function formatCleanNumber(value: number, maxDecimals = 10): string {
     if (Number.isNaN(value)) return 'NaN';
     return value > 0 ? 'Infinity' : '-Infinity';
   }
-  const normalized = Object.is(value, -0) || Math.abs(value) < 1e-15 ? 0 : value;
+  const normalized = value === 0 ? 0 : value;
+  if (Number.isSafeInteger(normalized)) return String(normalized);
   const abs = Math.abs(normalized);
-  if (abs !== 0 && (abs >= 1e12 || abs < 1e-9)) {
+  if (abs >= 1e12 || abs < 1e-9 || Number(abs.toFixed(maxDecimals)) === 0) {
     return normalized.toExponential(Math.min(8, maxDecimals)).replace(/(\.\d*?[1-9])0+e/, '$1e').replace(/\.0+e/, 'e');
   }
   const fixed = Number(normalized.toPrecision(12));
@@ -1236,38 +1239,46 @@ export function calculatePercentage(
   if (!Number.isFinite(a) || !Number.isFinite(b)) {
     throw new Error('Both inputs must be valid numbers.');
   }
+  const exactA = numberToFraction(a);
+  const exactB = numberToFraction(b);
+  const hundred = wholeFraction(100n);
   if (mode === 'percentOf') {
-    const val = (a / 100) * b;
+    const part = divideFractions(multiplyFractions(exactA, exactB), hundred);
+    const val = fractionToNumber(part);
     return {
       mode,
       primaryValue: val,
       summary: `${formatCleanNumber(a)}% of ${formatCleanNumber(b)} = ${formatCleanNumber(val)}`,
       percentOfValue: val,
-      addedValue: b + val,
-      subtractedValue: b - val
+      addedValue: fractionToNumber(addFractions(exactB, part)),
+      subtractedValue: fractionToNumber(subtractFractions(exactB, part))
     };
   }
   if (mode === 'whatPercent') {
     if (b === 0) throw new Error('Total value cannot be 0.');
-    const pct = (a / b) * 100;
+    const pct = fractionToNumber(divideFractions(multiplyFractions(exactA, hundred), exactB));
     return {
       mode,
       primaryValue: pct,
       summary: `${formatCleanNumber(a)} is ${formatCleanNumber(pct)}% of ${formatCleanNumber(b)}`,
       percentOfValue: pct,
-      addedValue: b + a,
-      subtractedValue: b - a
+      addedValue: fractionToNumber(addFractions(exactB, exactA)),
+      subtractedValue: fractionToNumber(subtractFractions(exactB, exactA))
     };
   }
+  if (mode !== 'percentBase') {
+    throw new Error(`Unknown percentage mode "${mode}": use percentOf, whatPercent or percentBase.`);
+  }
   if (b === 0) throw new Error('Percentage cannot be 0.');
-  const whole = (a * 100) / b;
+  const exactWhole = divideFractions(multiplyFractions(exactA, hundred), exactB);
+  const whole = fractionToNumber(exactWhole);
   return {
     mode,
     primaryValue: whole,
     summary: `${formatCleanNumber(a)} is ${formatCleanNumber(b)}% of ${formatCleanNumber(whole)}`,
     percentOfValue: a,
-    addedValue: whole + a,
-    subtractedValue: whole - a
+    addedValue: fractionToNumber(addFractions(exactWhole, exactA)),
+    subtractedValue: fractionToNumber(subtractFractions(exactWhole, exactA))
   };
 }
 
@@ -1278,10 +1289,16 @@ export function calculatePercentageChange(from: number, to: number): PercentageC
   if (from === 0) {
     throw new Error('Initial value cannot be 0 when computing percentage change.');
   }
-  const absoluteChange = to - from;
-  const percentChange = (absoluteChange / Math.abs(from)) * 100;
-  const denom = (Math.abs(from) + Math.abs(to)) / 2;
-  const symmetricDifference = denom === 0 ? 0 : (Math.abs(to - from) / denom) * 100;
+  const exactFrom = numberToFraction(from);
+  const exactTo = numberToFraction(to);
+  const size = numberToFraction(Math.abs(from));
+  const change = subtractFractions(exactTo, exactFrom);
+  const distance = change.numerator < 0n ? negateFraction(change) : change;
+  const absoluteChange = fractionToNumber(change);
+  const percentChange = fractionToNumber(divideFractions(multiplyFractions(change, wholeFraction(100n)), size));
+  const symmetricDifference = fractionToNumber(
+    divideFractions(multiplyFractions(distance, wholeFraction(200n)), addFractions(size, numberToFraction(Math.abs(to))))
+  );
   const direction = absoluteChange > 0 ? 'increase' : absoluteChange < 0 ? 'decrease' : 'no change';
   return {
     from,
@@ -1289,8 +1306,10 @@ export function calculatePercentageChange(from: number, to: number): PercentageC
     absoluteChange,
     percentChange,
     symmetricDifference,
-    multiplier: to / from,
-    direction
+    multiplier: from < 0 ? null : fractionToNumber(divideFractions(exactTo, exactFrom)),
+    direction,
+    warnings:
+      from < 0 ? ['The start value is negative: the percentage is relative to its absolute value, and no multiplier is given.'] : []
   };
 }
 
