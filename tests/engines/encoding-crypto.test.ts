@@ -62,3 +62,43 @@ describe('half surrogate pairs', () => {
     expect(() => crypto.digestText('a\ud83c', 'sha256')).toThrow(/surrogate/);
   });
 });
+
+describe('checksumFile', () => {
+  let dir: string;
+  let abc: string;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'jellykit-crypto-'));
+    abc = join(dir, 'abc é.txt');
+    writeFileSync(abc, 'abc');
+  });
+  afterAll(() => rmSync(dir, { recursive: true }));
+
+  it('hashes the bytes of a file', async () => {
+    for (const a of algorithms) expect(await crypto.checksumFile(abc, a)).toMatchObject({ algorithm: a, hex: ABC[a], bytes: 3, match: null });
+  });
+  it('streams a file larger than one chunk', async () => {
+    const big = join(dir, 'million.txt');
+    writeFileSync(big, 'a'.repeat(1_000_000));
+    // FIPS 180-4 example: one million times "a"
+    expect((await crypto.checksumFile(big, 'sha256')).hex).toBe('cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0');
+  });
+  it('keeps the byte order mark and line ends', async () => {
+    const windows = join(dir, 'windows.txt');
+    writeFileSync(windows, '\ufeffabc');
+    expect((await crypto.checksumFile(windows, 'sha256')).hex).toBe('1c28dc3f1f804a1ad9c9b4b4cf5e2658d16ad4ed08e3020d04a8d2865018947c');
+  });
+  it('compares with an expected hash, ignoring case and outer spaces', async () => {
+    expect((await crypto.checksumFile(abc, 'sha256', `  ${ABC.sha256.toUpperCase()}\r\n`)).match).toBe(true);
+    expect((await crypto.checksumFile(abc, 'sha256', ABC.sha256.replace(/^b/, 'c'))).match).toBe(false);
+  });
+  it('refuses an expected hash that cannot belong to the algorithm', async () => {
+    await expect(crypto.checksumFile(abc, 'sha256', ABC.md5)).rejects.toThrow(/64 hex/);
+    await expect(crypto.checksumFile(abc, 'md5', 'z'.repeat(32))).rejects.toThrow(/32 hex/);
+    await expect(crypto.checksumFile(abc, 'md5', '')).rejects.toThrow(/32 hex/);
+  });
+  it('refuses a folder, a missing file and an unknown algorithm', async () => {
+    await expect(crypto.checksumFile(dir, 'md5')).rejects.toThrow(/not a regular file/);
+    await expect(crypto.checksumFile(join(dir, 'none'), 'md5')).rejects.toThrow(/ENOENT/);
+    await expect(crypto.checksumFile(abc, 'crc32' as 'md5')).rejects.toThrow(/md5, sha1/);
+  });
+});

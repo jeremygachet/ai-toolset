@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 
 /**
  * Pure TypeScript + Web Crypto API engine for hashing, HMAC, and JWT operations.
@@ -315,6 +317,36 @@ export function digestText(
   }
   const digest = createHash(algorithm).update(utf8ToBytes(text)).digest(digestFormat);
   return { algorithm, digestFormat, digest, warnings: weakHashWarnings(algorithm) };
+}
+
+/** Streams a file through node:crypto, so its size does not matter. */
+export async function hashFile(path: string, algorithm: DigestAlgorithm): Promise<{ hex: string; bytes: number }> {
+  checkAlgorithm(algorithm);
+  if (!(await stat(path)).isFile()) {
+    throw new Error(`"${path}" is not a regular file. Give the path of a file.`);
+  }
+  const hash = createHash(algorithm);
+  let bytes = 0;
+  for await (const chunk of createReadStream(path)) {
+    hash.update(chunk as Buffer);
+    bytes += (chunk as Buffer).length;
+  }
+  return { hex: hash.digest('hex'), bytes };
+}
+
+/** `match` is null when no expected hash is given. */
+export async function checksumFile(
+  path: string,
+  algorithm: DigestAlgorithm,
+  expectedHash?: string
+): Promise<{ algorithm: DigestAlgorithm; hex: string; bytes: number; match: boolean | null; warnings: string[] }> {
+  checkAlgorithm(algorithm);
+  const expected = expectedHash?.trim().toLowerCase();
+  if (expected !== undefined && (expected.length !== DIGEST_HEX_LENGTH[algorithm] || !/^[0-9a-f]+$/.test(expected))) {
+    throw new Error(`The expected hash does not fit ${algorithm}: it must be ${DIGEST_HEX_LENGTH[algorithm]} hex digits.`);
+  }
+  const { hex, bytes } = await hashFile(path, algorithm);
+  return { algorithm, hex, bytes, match: expected === undefined ? null : hex === expected, warnings: weakHashWarnings(algorithm) };
 }
 
 export async function computeAllHashes(input: string | Uint8Array): Promise<HashDigestResult[]> {
