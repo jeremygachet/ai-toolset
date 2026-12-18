@@ -1,3 +1,12 @@
+import {
+  decimalToFraction,
+  fractionToDecimalString,
+  fractionToNumber,
+  numberToFraction,
+  simplifyFraction,
+  type FractionValue
+} from './math-calculators';
+
 export type UnitFamilyId =
   | 'length'
   | 'weight'
@@ -16,6 +25,8 @@ export interface UnitDefinition {
   family: UnitFamilyId;
   /** Factor relative to the family's base unit (1 unit = factor * baseUnit). Omitted for affine temperature units. */
   toBaseFactor?: number;
+  /** Exact factor as [numerator, denominator] where toBaseFactor is a rounded quotient. */
+  toBaseRatio?: readonly [number, number];
   standard?: 'si' | 'iec' | 'imperial' | 'metric' | 'scientific';
 }
 
@@ -154,10 +165,10 @@ export const UNIT_FAMILIES: Record<UnitFamilyId, UnitFamilySpec> = {
     presets: [1, 10, 60, 100, 343],
     units: [
       { id: 'mps', symbol: 'm/s', label: 'Meters per Second', family: 'speed', toBaseFactor: 1, standard: 'metric' },
-      { id: 'kph', symbol: 'km/h', label: 'Kilometers per Hour', family: 'speed', toBaseFactor: 1 / 3.6, standard: 'metric' },
+      { id: 'kph', symbol: 'km/h', label: 'Kilometers per Hour', family: 'speed', toBaseFactor: 1 / 3.6, toBaseRatio: [5, 18], standard: 'metric' },
       { id: 'mph', symbol: 'mph', label: 'Miles per Hour', family: 'speed', toBaseFactor: 0.44704, standard: 'imperial' },
       { id: 'fps', symbol: 'ft/s', label: 'Feet per Second', family: 'speed', toBaseFactor: 0.3048, standard: 'imperial' },
-      { id: 'knot', symbol: 'kn', label: 'Knot', family: 'speed', toBaseFactor: 1852 / 3600, standard: 'scientific' },
+      { id: 'knot', symbol: 'kn', label: 'Knot', family: 'speed', toBaseFactor: 1852 / 3600, toBaseRatio: [463, 900], standard: 'scientific' },
       { id: 'mach', symbol: 'Ma', label: 'Mach (Sea Level)', family: 'speed', toBaseFactor: 343, standard: 'scientific' },
       { id: 'c', symbol: 'c', label: 'Speed of Light', family: 'speed', toBaseFactor: 299792458, standard: 'scientific' }
     ]
@@ -202,6 +213,7 @@ export function formatPrecisionNumber(value: number, decimals: number | 'auto' =
     return fixed;
   }
 
+  if (Number.isSafeInteger(value)) return String(value);
   const abs = Math.abs(value);
   if (abs >= 1e15 || (abs > 0 && abs < 1e-8)) {
     return value.toExponential(6).replace(/(?:\.0+|(\.\d+?)0+)e/, '$1e');
@@ -217,46 +229,73 @@ export function formatPrecisionNumber(value: number, decimals: number | 'auto' =
 }
 
 export function getUnitDefinition(family: UnitFamilyId, unitId: string): UnitDefinition {
+  if (!Object.hasOwn(UNIT_FAMILIES, family)) {
+    throw new Error(`Unknown unit category "${family}". Use one of: ${Object.keys(UNIT_FAMILIES).join(', ')}.`);
+  }
   const spec = UNIT_FAMILIES[family];
   const found = spec.units.find((u) => u.id === unitId);
   if (!found) {
-    throw new Error(`Unknown unit "${unitId}" in family "${family}"`);
+    throw new Error(`Unknown unit "${unitId}" in family "${family}". Use one of: ${spec.units.map((u) => u.id).join(', ')}.`);
   }
   return found;
 }
 
-function toCelsius(value: number, fromUnitId: string): number {
-  switch (fromUnitId) {
-    case 'C':
-      return value;
-    case 'F':
-      return ((value - 32) * 5) / 9;
-    case 'K':
-      return value - 273.15;
-    case 'R':
-      return ((value - 491.67) * 5) / 9;
-    case 'Re':
-      return (value * 5) / 4;
-    default:
-      throw new Error(`Unsupported temperature unit: ${fromUnitId}`);
-  }
+/** base = (value + offset) * numerator / denominator, with kelvin as the base for temperatures. */
+interface ExactScale {
+  offset: FractionValue;
+  numerator: bigint;
+  denominator: bigint;
 }
 
-function fromCelsius(celsius: number, toUnitId: string): number {
-  switch (toUnitId) {
-    case 'C':
-      return celsius;
-    case 'F':
-      return (celsius * 9) / 5 + 32;
-    case 'K':
-      return celsius + 273.15;
-    case 'R':
-      return ((celsius + 273.15) * 9) / 5;
-    case 'Re':
-      return (celsius * 4) / 5;
-    default:
-      throw new Error(`Unsupported temperature unit: ${toUnitId}`);
+const KELVIN_SCALES: Record<string, { offset: string; numerator: bigint; denominator: bigint }> = {
+  C: { offset: '273.15', numerator: 1n, denominator: 1n },
+  F: { offset: '459.67', numerator: 5n, denominator: 9n },
+  K: { offset: '0', numerator: 1n, denominator: 1n },
+  R: { offset: '0', numerator: 5n, denominator: 9n },
+  Re: { offset: '218.52', numerator: 5n, denominator: 4n }
+};
+
+function getExactScale(family: UnitFamilyId, unitId: string): ExactScale {
+  const unit = getUnitDefinition(family, unitId);
+  if (family === 'temperature') {
+    const scale = KELVIN_SCALES[unit.id];
+    return { ...scale, offset: decimalToFraction(scale.offset) };
   }
+  const factor = unit.toBaseRatio
+    ? { numerator: BigInt(unit.toBaseRatio[0]), denominator: BigInt(unit.toBaseRatio[1]) }
+    : numberToFraction(unit.toBaseFactor!);
+  return { offset: { numerator: 0n, denominator: 1n }, ...factor };
+}
+
+function toExactBase(value: FractionValue, { offset, numerator, denominator }: ExactScale): FractionValue {
+  return simplifyFraction({
+    numerator: (value.numerator * offset.denominator + offset.numerator * value.denominator) * numerator,
+    denominator: value.denominator * offset.denominator * denominator
+  });
+}
+
+/**
+ * Converts with exact fractions and rounds once. Pass the value as a string to keep digits a number cannot hold.
+ * "exact" has every digit, or is null when the decimal form does not end.
+ */
+export function convertUnitExact(
+  value: number | string,
+  family: UnitFamilyId,
+  fromUnitId: string,
+  toUnitId: string
+): { value: number; exact: string | null } {
+  const from = getExactScale(family, fromUnitId);
+  const to = getExactScale(family, toUnitId);
+  const base = toExactBase(typeof value === 'string' ? decimalToFraction(value) : numberToFraction(value), from);
+  if (family === 'temperature' && base.numerator < 0n) {
+    throw new Error(`${value} ${getUnitDefinition(family, fromUnitId).symbol} is below absolute zero (0 K = -273.15 °C = -459.67 °F).`);
+  }
+  // Inverse of toExactBase: base * denominator / numerator - offset
+  const result = simplifyFraction({
+    numerator: base.numerator * to.denominator * to.offset.denominator - to.offset.numerator * base.denominator * to.numerator,
+    denominator: base.denominator * to.numerator * to.offset.denominator
+  });
+  return { value: fractionToNumber(result), exact: fractionToDecimalString(result) };
 }
 
 export function convertUnitValue(
@@ -265,20 +304,7 @@ export function convertUnitValue(
   fromUnitId: string,
   toUnitId: string
 ): number {
-  if (!Number.isFinite(value)) {
-    throw new Error('Input must be a finite number.');
-  }
-  if (fromUnitId === toUnitId) return value;
-
-  if (family === 'temperature') {
-    const c = toCelsius(value, fromUnitId);
-    return fromCelsius(c, toUnitId);
-  }
-
-  const fromUnit = getUnitDefinition(family, fromUnitId);
-  const toUnit = getUnitDefinition(family, toUnitId);
-  const baseValue = value * (fromUnit.toBaseFactor ?? 1);
-  return baseValue / (toUnit.toBaseFactor ?? 1);
+  return convertUnitExact(value, family, fromUnitId, toUnitId).value;
 }
 
 export function convertToAllUnits(
@@ -318,7 +344,7 @@ export function describeUnitFormula(family: UnitFamilyId, fromUnitId: string, to
 
 export function isBelowAbsoluteZero(value: number, unitId: string): boolean {
   if (!Number.isFinite(value)) return false;
-  return toCelsius(value, unitId) < -273.150000001;
+  return toExactBase(numberToFraction(value), getExactScale('temperature', unitId)).numerator < 0n;
 }
 
 // ============================================================================
