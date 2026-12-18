@@ -597,9 +597,31 @@ export interface UnixTimestampResult {
   microseconds: string;
   nanoseconds: string;
   utcIso: string;
+  /** Like utcIso, with all digits of a microsecond or nanosecond value. */
+  utcIsoExact: string;
   utcFormatted: string;
   localFormatted: string;
   relative: string;
+}
+
+const NANOSECONDS_PER_UNIT = {
+  seconds: 1_000_000_000n,
+  milliseconds: 1_000_000n,
+  microseconds: 1000n,
+  nanoseconds: 1n
+} as const;
+
+const FIRST_TIMESTAMP_NS = BigInt(utcDate(1, 0, 1).getTime()) * 1_000_000n;
+const END_TIMESTAMP_NS = BigInt(Date.UTC(10000, 0, 1)) * 1_000_000n;
+
+function isInTimestampRange(ns: bigint): boolean {
+  return ns >= FIRST_TIMESTAMP_NS && ns < END_TIMESTAMP_NS;
+}
+
+/** BigInt division rounded down, also for negative values. */
+function floorDivide(value: bigint, divisor: bigint): bigint {
+  const quotient = value / divisor;
+  return value % divisor < 0n ? quotient - 1n : quotient;
 }
 
 export function convertUnixTimestamp(
@@ -608,42 +630,41 @@ export function convertUnixTimestamp(
   referenceNowMs = Date.now()
 ): UnixTimestampResult {
   const trimmed = rawValue.trim();
-  if (!trimmed) throw new Error('Enter a Unix timestamp or ISO date.');
+  if (!/^-?\d+$/.test(trimmed)) {
+    throw new Error('A Unix timestamp is digits only, with an optional leading minus. To convert a date, format it instead.');
+  }
+  const value = BigInt(trimmed);
 
-  let ms: number;
-  let detectedUnit: Exclude<TimestampUnit, 'auto'> = 'seconds';
-
-  if (/^-?\d+(\.\d+)?$/.test(trimmed)) {
-    const num = Number(trimmed);
-    if (!Number.isFinite(num)) throw new Error('Timestamp must be a finite number.');
-
-    if (unit === 'auto') {
-      const abs = Math.abs(num);
-      if (abs >= 1e17) detectedUnit = 'nanoseconds';
-      else if (abs >= 1e14) detectedUnit = 'microseconds';
-      else if (abs >= 1e11) detectedUnit = 'milliseconds';
-      else detectedUnit = 'seconds';
-    } else {
-      detectedUnit = unit;
-    }
-
-    if (detectedUnit === 'seconds') ms = num * 1000;
-    else if (detectedUnit === 'milliseconds') ms = num;
-    else if (detectedUnit === 'microseconds') ms = num / 1000;
-    else ms = num / 1_000_000;
+  let detectedUnit: Exclude<TimestampUnit, 'auto'>;
+  if (unit === 'auto') {
+    const abs = value < 0n ? -value : value;
+    if (abs >= 10n ** 17n) detectedUnit = 'nanoseconds';
+    else if (abs >= 10n ** 14n) detectedUnit = 'microseconds';
+    else if (abs >= 10n ** 11n) detectedUnit = 'milliseconds';
+    else detectedUnit = 'seconds';
+  } else if (Object.hasOwn(NANOSECONDS_PER_UNIT, unit)) {
+    detectedUnit = unit;
   } else {
-    const parsed = new Date(trimmed);
-    if (!Number.isFinite(parsed.getTime())) {
-      throw new Error('Invalid timestamp or date string.');
-    }
-    ms = parsed.getTime();
-    detectedUnit = 'milliseconds';
+    throw new Error(`Unknown unit "${unit}". Use seconds, milliseconds, microseconds or nanoseconds.`);
   }
 
-  const d = new Date(ms);
-  if (!Number.isFinite(d.getTime())) {
-    throw new Error('Timestamp falls outside valid JavaScript Date range.');
+  const ns = value * NANOSECONDS_PER_UNIT[detectedUnit];
+  if (!isInTimestampRange(ns)) {
+    const fitting = Object.entries(NANOSECONDS_PER_UNIT)
+      .filter(([, factor]) => isInTimestampRange(value * factor))
+      .map(([name, factor]) => {
+        const date = new Date(Number(floorDivide(value * factor, 1_000_000n)));
+        return `${name} would give ${toYmdUtc(date)}`;
+      });
+    throw new Error(
+      `Read as ${detectedUnit}, this timestamp falls outside years 0001-9999. ${
+        fitting.length > 0 ? `Check the unit: ${fitting.join(', ')}.` : 'Check the number of digits.'
+      }`
+    );
   }
+  const ms = Number(floorDivide(ns, 1_000_000n));
+  const subMs = ns - BigInt(ms) * 1_000_000n;
+  const d = new Date(ms);
 
   const utcFormatted = new Intl.DateTimeFormat('en-US', {
     timeZone: 'UTC',
@@ -661,10 +682,11 @@ export function convertUnixTimestamp(
   return {
     detectedUnit,
     seconds: Math.floor(ms / 1000),
-    milliseconds: Math.round(ms),
-    microseconds: `${Math.round(ms) * 1000}`,
-    nanoseconds: `${BigInt(Math.round(ms)) * 1_000_000n}`,
+    milliseconds: ms,
+    microseconds: `${floorDivide(ns, 1000n)}`,
+    nanoseconds: `${ns}`,
     utcIso: d.toISOString(),
+    utcIsoExact: subMs === 0n ? d.toISOString() : d.toISOString().replace('Z', `${String(subMs).padStart(6, '0')}Z`),
     utcFormatted,
     localFormatted,
     relative: rel.primary
@@ -677,6 +699,8 @@ export interface RelativeTimeResult {
   narrow: string;
   direction: 'past' | 'future' | 'now';
   diffSeconds: number;
+  /** True when the wording is rounded. Months count as 30 days and years as 365, so they always are. */
+  approximate: boolean;
   breakdown: string;
 }
 
@@ -686,33 +710,51 @@ export function formatRelativeTime(
   locale = 'en'
 ): RelativeTimeResult {
   const diffMs = targetMs - referenceMs;
-  const diffSeconds = Math.round(diffMs / 1000);
+  // Rounds the size, not the signed value, so that past and future agree. "+ 0" avoids -0.
+  const roundSigned = (n: number): number => Math.sign(n) * Math.round(Math.abs(n)) + 0;
+  const diffSeconds = roundSigned(diffMs / 1000);
   const absSeconds = Math.abs(diffSeconds);
 
-  const rtfLong = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'long' });
-  const rtfShort = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' });
-  const rtfNarrow = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'narrow' });
+  let supported: string[] = [];
+  try {
+    supported = Intl.RelativeTimeFormat.supportedLocalesOf(locale);
+  } catch {
+    // Malformed tag: reported below.
+  }
+  if (supported.length === 0) {
+    throw new Error(`The language "${locale}" is not supported. Use a language tag such as "en" or "fr".`);
+  }
+  // "always", because "auto" calls 24 to 36 hours "tomorrow" whatever the calendar day is.
+  const rtfLong = new Intl.RelativeTimeFormat(locale, { numeric: 'always', style: 'long' });
+  const rtfShort = new Intl.RelativeTimeFormat(locale, { numeric: 'always', style: 'short' });
+  const rtfNarrow = new Intl.RelativeTimeFormat(locale, { numeric: 'always', style: 'narrow' });
 
   let value: number;
   let unit: Intl.RelativeTimeFormatUnit;
+  let unitSeconds = 1;
 
   if (absSeconds < 60) {
     value = diffSeconds;
     unit = 'second';
   } else if (absSeconds < 3600) {
-    value = Math.round(diffSeconds / 60);
+    unitSeconds = 60;
+    value = roundSigned(diffSeconds / unitSeconds);
     unit = 'minute';
   } else if (absSeconds < 86400) {
-    value = Math.round(diffSeconds / 3600);
+    unitSeconds = 3600;
+    value = roundSigned(diffSeconds / unitSeconds);
     unit = 'hour';
   } else if (absSeconds < 86400 * 30) {
-    value = Math.round(diffSeconds / 86400);
+    unitSeconds = 86400;
+    value = roundSigned(diffSeconds / unitSeconds);
     unit = 'day';
   } else if (absSeconds < 86400 * 365) {
-    value = Math.round(diffSeconds / (86400 * 30));
+    unitSeconds = 86400 * 30;
+    value = roundSigned(diffSeconds / unitSeconds);
     unit = 'month';
   } else {
-    value = Math.round(diffSeconds / (86400 * 365));
+    unitSeconds = 86400 * 365;
+    value = roundSigned(diffSeconds / unitSeconds);
     unit = 'year';
   }
 
@@ -732,6 +774,7 @@ export function formatRelativeTime(
     narrow: rtfNarrow.format(value, unit),
     direction: diffSeconds === 0 ? 'now' : diffSeconds > 0 ? 'future' : 'past',
     diffSeconds,
+    approximate: unit === 'month' || unit === 'year' || value * unitSeconds * 1000 !== diffMs,
     breakdown: parts.join(' ')
   };
 }

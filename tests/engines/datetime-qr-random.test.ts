@@ -279,3 +279,75 @@ describe('durations', () => {
     expect(() => engine.calculateTimeArithmetic([{ op: 'subtract' as 'sub', value: '01:00:00' }])).toThrow(/"add" or "sub"/);
   });
 });
+
+describe('Unix timestamps', () => {
+  it('converts the catalogue examples', () => {
+    expect(engine.convertUnixTimestamp('1700000000', 'seconds').utcIso).toBe('2023-11-14T22:13:20.000Z');
+    expect(engine.convertUnixTimestamp('1700000000000', 'milliseconds')).toMatchObject({ utcIso: '2023-11-14T22:13:20.000Z', seconds: 1700000000 });
+  });
+
+  it('keeps every digit of nanosecond and microsecond values', () => {
+    expect(engine.convertUnixTimestamp('1700000000123456789', 'nanoseconds')).toMatchObject({
+      seconds: 1700000000, milliseconds: 1700000000123, microseconds: '1700000000123456', nanoseconds: '1700000000123456789',
+      utcIso: '2023-11-14T22:13:20.123Z', utcIsoExact: '2023-11-14T22:13:20.123456789Z'
+    });
+    expect(engine.convertUnixTimestamp('1700000000123456', 'microseconds').nanoseconds).toBe('1700000000123456000');
+  });
+
+  it('rounds times before 1970 down, the same in every field', () => {
+    expect(engine.convertUnixTimestamp('-1', 'nanoseconds')).toMatchObject({
+      seconds: -1, milliseconds: -1, microseconds: '-1', nanoseconds: '-1', utcIso: '1969-12-31T23:59:59.999Z', utcIsoExact: '1969-12-31T23:59:59.999999999Z'
+    });
+  });
+
+  it('rejects dates, decimals, signs and other text', () => {
+    for (const bad of ['2023-11-14', '1700000000.5', '1e9', '+5', '0x10', '12 000', '--5', '']) {
+      expect(() => engine.convertUnixTimestamp(bad, 'seconds'), bad).toThrow(/digits/);
+    }
+  });
+
+  it('rejects an unknown unit', () => {
+    expect(() => engine.convertUnixTimestamp('5', 'minutes' as 'seconds')).toThrow(/unit/i);
+  });
+
+  it('rejects a result outside years 0001-9999 and suggests the fitting unit', () => {
+    expect(() => engine.convertUnixTimestamp('1700000000000', 'seconds')).toThrow(/0001-9999.*milliseconds.*2023-11-14/);
+    expect(() => engine.convertUnixTimestamp('9'.repeat(40), 'seconds')).toThrow(/0001-9999/);
+    // Python: 9999-12-31T23:59:59Z is 253402300799, 0001-01-01T00:00:00Z is -62135596800.
+    expect(engine.convertUnixTimestamp('253402300799', 'seconds').utcIso).toBe('9999-12-31T23:59:59.000Z');
+    expect(() => engine.convertUnixTimestamp('253402300800', 'seconds')).toThrow(/0001-9999/);
+    expect(engine.convertUnixTimestamp('-62135596800', 'seconds').utcIso).toBe('0001-01-01T00:00:00.000Z');
+    expect(() => engine.convertUnixTimestamp('-62135596801', 'seconds')).toThrow(/0001-9999/);
+  });
+});
+
+describe('relative time', () => {
+  const now = Date.UTC(2026, 11, 28);
+  const hour = 3_600_000;
+
+  it('says the catalogue example in French', () => {
+    expect(engine.formatRelativeTime(Date.UTC(2026, 11, 31), now, 'fr')).toMatchObject({ primary: 'dans 3 jours', diffSeconds: 259200 });
+  });
+
+  it('counts days instead of naming tomorrow or yesterday', () => {
+    expect(engine.formatRelativeTime(now + 30 * hour, now, 'fr').primary).toBe('dans 1 jour');
+    expect(engine.formatRelativeTime(now - 24 * hour, now, 'en').primary).toBe('1 day ago');
+  });
+
+  it('rejects an unsupported or malformed language', () => {
+    expect(() => engine.formatRelativeTime(now, now, 'xx')).toThrow(/language/i);
+    expect(() => engine.formatRelativeTime(now, now, 'not a language')).toThrow(/language/i);
+  });
+
+  it('marks rounded answers as approximate and keeps the exact difference', () => {
+    expect(engine.formatRelativeTime(now + 45 * 24 * hour, now, 'en')).toMatchObject({ primary: 'in 2 months', approximate: true, diffSeconds: 3888000, breakdown: '45d' });
+    expect(engine.formatRelativeTime(now + 30 * hour, now, 'en')).toMatchObject({ approximate: true, breakdown: '1d 6h' });
+    expect(engine.formatRelativeTime(now + 72 * hour, now, 'en').approximate).toBe(false);
+    expect(engine.formatRelativeTime(now + 400, now, 'en').approximate).toBe(true);
+  });
+
+  it('rounds past and future the same way', () => {
+    expect(engine.formatRelativeTime(now + 36 * hour, now, 'en').primary).toBe('in 2 days');
+    expect(engine.formatRelativeTime(now - 36 * hour, now, 'en').primary).toBe('2 days ago');
+  });
+});
