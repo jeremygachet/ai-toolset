@@ -80,8 +80,11 @@ const times = (a: Exact, b: Exact): Exact => ({ n: a.n * b.n, d: a.d * b.d });
 const over = (a: Exact, b: Exact): Exact => ({ n: a.n * b.d, d: a.d * b.n });
 const HUNDRED = toExact(100);
 
-/** Rounds half away from zero, or up for a positive amount. Throws when a number cannot hold that many digits. */
-function roundExact(value: Exact, decimals: number, mode: 'nearest' | 'up' = 'nearest'): number {
+/**
+ * Rounds half away from zero, or up for a positive amount. Throws when a number cannot hold that many digits:
+ * give `tooLarge` when the value is not an amount in the decimals the caller chose.
+ */
+function roundExact(value: Exact, decimals: number, mode: 'nearest' | 'up' = 'nearest', tooLarge?: string): number {
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 20) {
     throw new Error('decimals must be a whole number from 0 to 20.');
   }
@@ -94,7 +97,8 @@ function roundExact(value: Exact, decimals: number, mode: 'nearest' | 'up' = 'ne
   // Near the limit the nearest number can print as a neighbouring cent
   const shown = toExact(size);
   if (units > BigInt(Number.MAX_SAFE_INTEGER) || shown.n * 10n ** BigInt(decimals) !== units * shown.d) {
-    throw new Error(`The amount is too large to be exact to ${decimals} decimals. Use fewer decimals or smaller values.`);
+    const advice = decimals > 0 ? 'Use fewer decimals or smaller values.' : 'Use smaller values.';
+    throw new Error(tooLarge ?? `The amount is too large to be exact to ${decimals} decimals. ${advice}`);
   }
   return negative ? -size : size;
 }
@@ -130,7 +134,8 @@ const settle = (value: bigint): Exact => ({
   n: value > 0n ? value + FINE_NOISE : value < 0n ? value - FINE_NOISE : 0n,
   d: ONE
 });
-const roundFine = (value: bigint, decimals: number): number => roundExact(settle(value), decimals);
+const roundFine = (value: bigint, decimals: number, tooLarge?: string): number =>
+  roundExact(settle(value), decimals, 'nearest', tooLarge);
 
 /** e to the power x */
 function fineExp(x: bigint): bigint {
@@ -232,15 +237,20 @@ function moneyDecimals(decimals = 2): number {
 }
 
 /** Rounds a quantity, unit price or percentage, but keeps at least 3 significant digits so that a small one never shows as 0. */
-function roundSmall(value: Exact, decimals: number): number {
+function roundSmall(
+  value: Exact,
+  decimals: number,
+  tooLarge = 'A result is too large to show exactly. Use less extreme values.'
+): number {
   const size = value.n < 0n ? -value.n : value.n;
   let places = decimals;
   while (size > 0n && places < 20 && size * 10n ** BigInt(places) < 100n * value.d) places++;
-  return roundExact(value, places);
+  return roundExact(value, places, 'nearest', tooLarge);
 }
 
 /** A fine ratio as a percentage */
-const roundPercent = (ratio: bigint, decimals: number): number => roundSmall(settle(ratio * 100n), decimals);
+const roundPercent = (ratio: bigint, decimals: number, tooLarge?: string): number =>
+  roundSmall(settle(ratio * 100n), decimals, tooLarge);
 
 /** percent % of amount, rounded from the exact product */
 function percentOf(amount: number, percent: number, decimals: number): number {
@@ -256,17 +266,18 @@ function requireOneOf(field: string, value: string, allowed: readonly string[]):
 /** A schedule row before rounding */
 type FineRow = { [K in keyof ScheduleRow]: K extends 'label' ? string : K extends 'period' ? number : bigint };
 
-function roundSchedule(rows: readonly FineRow[], decimals: number): ScheduleRow[] {
+function roundSchedule(rows: readonly FineRow[], decimals: number, tooLarge?: string): ScheduleRow[] {
+  const round = (value: bigint) => roundFine(value, decimals, tooLarge);
   return rows.map((row) => ({
     period: row.period,
     label: row.label,
-    openingBalance: roundFine(row.openingBalance, decimals),
-    contributionOrPayment: roundFine(row.contributionOrPayment, decimals),
-    principalPart: roundFine(row.principalPart, decimals),
-    interestPart: roundFine(row.interestPart, decimals),
-    endingBalance: roundFine(row.endingBalance, decimals),
-    cumulativeInterest: roundFine(row.cumulativeInterest, decimals),
-    cumulativePrincipal: roundFine(row.cumulativePrincipal, decimals)
+    openingBalance: round(row.openingBalance),
+    contributionOrPayment: round(row.contributionOrPayment),
+    principalPart: round(row.principalPart),
+    interestPart: round(row.interestPart),
+    endingBalance: round(row.endingBalance),
+    cumulativeInterest: round(row.cumulativeInterest),
+    cumulativePrincipal: round(row.cumulativePrincipal)
   }));
 }
 
@@ -303,9 +314,12 @@ function compound(rate: bigint, periods: number): { growth: bigint; annuity: big
 }
 
 function wholeMonths(years: number): number {
-  const months = Math.round(years * 12);
-  if (months < 1 || Math.abs(years * 12 - months) > 1e-9) {
-    throw new Error(`${years} years is not a whole number of months. Use a duration such as 2.5 years (30 months).`);
+  const months = Math.max(1, Math.round(years * 12));
+  if (Math.abs(years * 12 - months) > 1e-9) {
+    const value = Number((months / 12).toFixed(10));
+    throw new Error(
+      `${years} years is not a whole number of months. For ${months} ${months === 1 ? 'month' : 'months'} use ${value} (months / 12, to 10 decimals).`
+    );
   }
   return months;
 }
@@ -1299,8 +1313,16 @@ export function calculateCagr(input: CagrInput): CagrResult {
   }
 
   return {
-    cagrPercent: roundPercent(cagr, 3),
-    totalGrowthPercent: roundPercent(fineOver(end - start, start), 2),
+    cagrPercent: roundPercent(
+      cagr,
+      3,
+      'The yearly growth rate is too large to show exactly. Use a longer period or closer start and end values.'
+    ),
+    totalGrowthPercent: roundPercent(
+      fineOver(end - start, start),
+      2,
+      'The total growth is too large to show exactly. Use closer start and end values.'
+    ),
     absoluteGain: addMoney(decimals, endValue, -startValue),
     doublingYears: logGrowth > 0n ? roundSmall(settle((fineLn(2n * ONE) * duration) / logGrowth), 2) : null,
     yearlySchedule: roundSchedule(yearlySchedule, decimals)
@@ -1372,7 +1394,11 @@ export function calculateInflation(input: InflationInput): InflationResult {
     adjustedAmount: direction === 'future-cost' ? futureCostEquivalent : purchasingPowerOfOriginal,
     purchasingPowerOfOriginal,
     futureCostEquivalent,
-    cumulativeInflationPercent: roundPercent(factor - ONE, 2),
+    cumulativeInflationPercent: roundPercent(
+      factor - ONE,
+      2,
+      'The cumulative inflation is too large to show exactly. Use a lower rate or a shorter period.'
+    ),
     valueLost: roundFine(start - purchasingPower, decimals),
     yearlySchedule: roundSchedule(yearlySchedule, decimals)
   };
@@ -1418,7 +1444,7 @@ function growthSchedule(principal: number, rate: bigint, years: number): Schedul
       cumulativePrincipal: start
     });
   }
-  return roundSchedule(rows, 2);
+  return roundSchedule(rows, 2, 'The growth is too large to show exactly. Use a smaller principal or a lower rate (a longer target).');
 }
 
 export function calculateRuleOf72(input: RuleOf72Input): RuleOf72Result {
@@ -1442,7 +1468,7 @@ export function calculateRuleOf72(input: RuleOf72Input): RuleOf72Result {
       rule693Years: roundSmall(settle(fineOver(toFine(69.3), ratePercent)), 2),
       exactDoublingYears: roundMoney(targetYears, 2),
       exactTriplingYears: roundSmall(settle(fineOver(fineLn(3n * ONE), fineLn(ONE + rate))), 2),
-      requiredRateExact: roundPercent(rate, 3),
+      requiredRateExact: roundPercent(rate, 3, 'The required rate is too large to show exactly. Use a longer target.'),
       requiredRateRule72: roundSmall(settle(fineOver(72n * ONE, target)), 3),
       differenceYears: 0,
       yearlySchedule: growthSchedule(principal, rate, Math.min(40, Math.ceil(targetYears)))
@@ -1458,7 +1484,11 @@ export function calculateRuleOf72(input: RuleOf72Input): RuleOf72Result {
   const logGrowth = fineLn(ONE + rate);
   const rule72Years = fineOver(72n * ONE, percent);
   const doublingYears = fineOver(fineLn(2n * ONE), logGrowth);
-  const exactDoublingYears = roundSmall(settle(doublingYears), 2);
+  const exactDoublingYears = roundSmall(
+    settle(doublingYears),
+    2,
+    'The doubling time is too large to show exactly. Use a higher rate.'
+  );
   const difference = rule72Years - doublingYears;
 
   return {

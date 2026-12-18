@@ -204,6 +204,7 @@ describe('calculateCompoundInterest', () => {
     [{ ...base, frequency: 'annually' }, 1628.89],
     [{ ...base, years: 3, frequency: 'annually' }, 1157.63], // exactly 1157.625
     [{ ...base, principal: 100.5, annualRatePercent: 1, years: 1, frequency: 'annually' }, 101.51], // exactly 101.505
+    [{ ...base, frequency: 'semi-annually' }, 1638.62], // 1000 * 1.025 ** 20
     [{ ...base, frequency: 'daily' }, 1648.66],
     [{ ...base, frequency: 'continuous' }, 1648.72],
     [{ ...base, frequency: 'monthly', monthlyContribution: 100 }, 17175.24]
@@ -272,6 +273,29 @@ describe('calculateSip', () => {
 
   it('refuses a duration that is not a whole number of months', () => {
     expect(() => calculateSip({ monthlyInvestment: 100, annualReturnPercent: 5, years: 1.3 })).toThrow(/whole number of months/);
+  });
+});
+
+describe('durations in years', () => {
+  it.each([
+    [0.583333333, 7, 0.5833333333], // 7 / 12 = 0.58333...
+    [0.5833, 7, 0.5833333333],
+    [0.58, 7, 0.5833333333],
+    [0.0833, 1, 0.0833333333],
+    [0.01, 1, 0.0833333333], // nearer to 0 months, but 1 is the least
+    [1.3, 16, 1.3333333333],
+    [49.99, 600, 50]
+  ])('%d years: the error names the nearest whole month, and its value works', (years, months, value) => {
+    const advice = `For ${months} month${months === 1 ? '' : 's'} use ${value} (`;
+    const run = [
+      (y: number) => calculateSip({ monthlyInvestment: 100, annualReturnPercent: 5, years: y }),
+      (y: number) => calculateCompoundInterest({ principal: 1000, annualRatePercent: 5, years: y, frequency: 'monthly' }),
+      (y: number) => calculateMortgage({ homePrice: 1000, downPayment: 0, annualRatePercent: 5, termYears: y })
+    ];
+    for (const calculate of run) {
+      expect(() => calculate(years)).toThrow(advice);
+      expect(calculate(value).monthlySchedule).toHaveLength(months);
+    }
   });
 });
 
@@ -362,6 +386,27 @@ describe('calculateCagr, calculateInflation and calculateRuleOf72', () => {
 
   it('refuse an overflowing result instead of returning 0', () => {
     expect(() => calculateCagr({ startValue: 1, endValue: 1e10, years: 0.01 })).toThrow(/not a finite number/);
+  });
+
+  it('name a percentage or a time that is too large, with advice that works', () => {
+    // Python: 2 ** 100 * 100 = 1.27e32 %; 1.6 ** 60 * 100 = 1.77e14 %; 1e15 * 100 = 1e17 %
+    const cagr = { startValue: 1000, endValue: 2000, years: 0.01 };
+    const inflation = { amount: 1, annualInflationPercent: 60, years: 60, direction: 'purchasing-power' } as const;
+    for (const decimals of [0, 2]) {
+      expect(() => calculateCagr({ ...cagr, decimals })).toThrow(/^The yearly growth rate is too large.*longer period/);
+      expect(() => calculateCagr({ startValue: 0.01, endValue: 1e13, years: 10, decimals })).toThrow(/^The total growth is too large.*closer/);
+      expect(() => calculateInflation({ ...inflation, decimals })).toThrow(/^The cumulative inflation is too large.*lower rate/);
+    }
+    expect(calculateCagr({ ...cagr, years: 1 }).cagrPercent).toBe(100);
+    expect(() => calculateRuleOf72({ annualRatePercent: 1e-14 })).toThrow(/^The doubling time is too large.*higher rate/);
+    // 2 ** 100 * 100 %; 2 ** (1 / 0.03) * 10000 = 1.08e14, more than 2 decimals can hold
+    expect(() => calculateRuleOf72({ annualRatePercent: 8, solveFor: 'rate', targetYears: 0.01 })).toThrow(/^The required rate is too large.*longer target/);
+    expect(() => calculateRuleOf72({ annualRatePercent: 8, solveFor: 'rate', targetYears: 0.03 })).toThrow(/^The growth is too large.*smaller principal/);
+  });
+
+  it('do not advise fewer decimals when there are none', () => {
+    expect(() => roundMoney(1e17, 0)).toThrow(/Use smaller values/);
+    expect(() => roundMoney(1e17, 2)).toThrow(/Use fewer decimals or smaller values/);
   });
 
   it('refuse an unknown direction or solveFor instead of picking one', () => {
@@ -456,6 +501,18 @@ describe('calculateTip', () => {
   it('does not round a whole share up by one', () => {
     // 8.80 + 15 % + 10 % = 11.00 exactly
     expect(calculateTip({ billAmount: 8.8, tipPercent: 15, taxPercent: 10, splitCount: 1, roundPerPerson: 'up' }).perPersonTotal).toBe(11);
+  });
+
+  it('takes the tip on the bill before or after tax', () => {
+    // tax 10: 15 % of 100 = 15, or 15 % of 110 = 16.50
+    const tip = { billAmount: 100, taxPercent: 10, tipPercent: 15, splitCount: 1 };
+    const tipAndTotal = (tipOnPreTax?: boolean) => {
+      const t = calculateTip({ ...tip, tipOnPreTax });
+      return [t.tipAmount, t.totalBill];
+    };
+    expect(tipAndTotal(false)).toEqual([16.5, 126.5]);
+    expect(tipAndTotal(true)).toEqual([15, 125]);
+    expect(tipAndTotal()).toEqual([15, 125]);
   });
 
   it('bill plus tax plus tip equals the total', () => {
@@ -555,6 +612,18 @@ describe('calculateFuelCost', () => {
   it('matches the reference', () => {
     const r = calculateFuelCost(base);
     expect([r.litersNeeded, r.totalCost]).toEqual([6, 10.8]);
+  });
+
+  it('doubles a round trip', () => {
+    // 930 km * 6.5 / 100 = 60.45 L; * 1.789 = 108.14505
+    const r = calculateFuelCost({ ...base, distance: 465, efficiency: 6.5, fuelPrice: 1.789, roundTrip: true });
+    expect([r.totalDistanceKm, r.litersNeeded, r.totalCost]).toEqual([930, 60.45, 108.15]);
+  });
+
+  it('divides the distance by kilometres per litre', () => {
+    // 100 / 15 = 6.67 L; * 1.80 = 12.00
+    const r = calculateFuelCost({ ...base, efficiency: 15, efficiencyUnit: 'km_per_l' });
+    expect([r.litersNeeded, r.totalCost]).toEqual([6.67, 12]);
   });
 
   it('keeps US and UK gallons apart', () => {
