@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
 import { diffLines, createTwoFilesPatch } from 'diff';
 import {
   AlreadyEncryptedError,
@@ -23,7 +25,7 @@ import {
 import * as pdfjsLib from 'pdfjs-dist';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { resolveAssetUrl } from '../utils/assets';
-import { getVisiblePage, loadReadablePdf, namesEncryption } from './pdf-assembly';
+import { getVisiblePage, loadReadablePdf, namesEncryption, parsePageRange } from './pdf-assembly';
 
 interface PromiseWithResolversPolyfill<T> {
   promise: Promise<T>;
@@ -89,20 +91,30 @@ export async function openPdfJsDocument(
   pdfBytes: Uint8Array,
   password?: string
 ): Promise<PDFDocumentProxy> {
+  if (pdfBytes.length === 0) throw new Error('The PDF file is empty (0 bytes). Give a complete PDF file.');
   configurePdfJsWorker();
   const isNodeNoWorker = typeof Worker === 'undefined';
+  // Outside a browser there is no site to fetch from: use the installed package.
+  const assetUrl = (folder: string) =>
+    isNodeNoWorker
+      ? `${dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json')).replaceAll('\\', '/')}/${folder}/`
+      : resolveAssetUrl(`/pdfjs/${folder}/`);
   const initParams: Record<string, unknown> = {
     data: pdfBytes.slice(0),
-    cMapUrl: resolveAssetUrl('/pdfjs/cmaps/'),
+    cMapUrl: assetUrl('cmaps'),
     cMapPacked: true,
-    standardFontDataUrl: resolveAssetUrl('/pdfjs/standard_fonts/'),
-    wasmUrl: resolveAssetUrl('/pdfjs/wasm/')
+    standardFontDataUrl: assetUrl('standard_fonts'),
+    wasmUrl: assetUrl('wasm'),
+    // Without this, a damaged page comes back empty and looks like a page without text.
+    stopAtErrors: true
   };
   if (password !== undefined) {
     initParams.password = password;
   }
   if (isNodeNoWorker) {
     initParams.useWorkerFetch = false;
+    // pdf.js writes its warnings to standard output. Errors are still thrown.
+    initParams.verbosity = 0;
   }
 
   try {
@@ -116,8 +128,11 @@ export async function openPdfJsDocument(
         isIncorrect ? 'INCORRECT_PASSWORD' : 'NEED_PASSWORD',
         isIncorrect
           ? 'Incorrect PDF password. Please verify the password and try again.'
-          : 'This PDF is password-protected. Enter the password to unlock it.'
+          : 'This PDF is protected by a password and cannot be read. Give an unprotected copy of the file.'
       );
+    }
+    if (err && typeof err === 'object' && 'name' in err && err.name === 'InvalidPDFException') {
+      throw new Error('This file is damaged or not a PDF. Give an intact PDF file.');
     }
     throw err;
   }
@@ -662,6 +677,8 @@ export async function compressPdf(
 
 export interface PageTextMetrics {
   pageNumber: number;
+  /** Number of pages in the document, whichever pages were read. */
+  pageCount: number;
   text: string;
   words: number;
   characters: number;
@@ -678,46 +695,96 @@ export interface PdfWordCountReport {
   totalLines: number;
   readingTimeLabel: string;
   pages: PageTextMetrics[];
+  /** Pages on which no text was found, such as scans. */
+  pagesWithoutText: number[];
   fullText: string;
 }
 
 function formatReadingTime(totalWords: number): string {
-  const seconds = Math.max(1, Math.round((totalWords / 200) * 60));
+  const seconds = totalWords === 0 ? 0 : Math.max(1, Math.round((totalWords / 200) * 60));
   if (seconds < 60) return `${seconds} sec`;
   const mins = Math.floor(seconds / 60);
   const rem = seconds % 60;
   return rem === 0 ? `${mins} min` : `${mins}m ${rem}s`;
 }
 
+interface TextPiece {
+  str: string;
+  dir: string;
+  transform: number[];
+  width: number;
+  height: number;
+  hasEOL: boolean;
+}
+
+/**
+ * pdf.js already turns gaps into spaces from the positions of the characters.
+ * What it leaves open is a jump back to a place before the previous piece.
+ */
+function jumpsBack(previous: TextPiece, next: TextPiece): boolean {
+  const [a, b, , , x, y] = previous.transform;
+  const scale = Math.hypot(a, b);
+  if (!scale || !previous.width || !next.width) return false;
+  const start = ((next.transform[4] - x) * a + (next.transform[5] - y) * b) / scale;
+  const gap = -(start + next.width);
+  if (gap < -0.1 * scale) return false;
+  // In right-to-left text, the next piece of the same word is on the left.
+  return !(previous.dir === 'rtl' && next.dir === 'rtl' && gap < 0.15 * scale);
+}
+
+function joinTextPieces(pieces: TextPiece[]): string {
+  let text = '';
+  let previous: TextPiece | null = null;
+  for (const piece of pieces) {
+    if (previous && piece.str && !/\s$/.test(text) && !/^\s/.test(piece.str) && jumpsBack(previous, piece)) {
+      text += ' ';
+    }
+    text += piece.str;
+    if (piece.str) previous = piece;
+    if (piece.hasEOL) {
+      text += '\n';
+      previous = null;
+    }
+  }
+  return text;
+}
+
+/** Characters as a reader sees them: an accented letter or an emoji is one. */
+function countCharacters(text: string): number {
+  return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].length;
+}
+
 export async function extractPdfPagesText(
   pdfBytes: Uint8Array,
-  password?: string
+  password?: string,
+  options: { pages?: string } = {}
 ): Promise<PageTextMetrics[]> {
   const pdfDoc = await openPdfJsDocument(pdfBytes, password);
   try {
     const pages: PageTextMetrics[] = [];
-    for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
-      const page = await pdfDoc.getPage(pageNum);
-      const content = await page.getTextContent();
-      const chunks: string[] = [];
-      for (const item of content.items) {
-        if ('str' in item) {
-          chunks.push(item.str);
-          if (item.hasEOL) chunks.push('\n');
-          else chunks.push(' ');
-        }
+    for (const index of parsePageRange(options.pages ?? 'all', pdfDoc.numPages).indices) {
+      const pageNum = index + 1;
+      let pieces: TextPiece[];
+      try {
+        const page = await pdfDoc.getPage(pageNum);
+        const content = await page.getTextContent({ disableNormalization: true } as Parameters<typeof page.getTextContent>[0]);
+        pieces = content.items.filter((item) => 'str' in item);
+      } catch (error) {
+        throw new Error(
+          `The text of page ${pageNum} cannot be read: the file is damaged (${error instanceof Error ? error.message : String(error)}). Give an intact PDF file.`
+        );
       }
-      const text = chunks
-        .join('')
+      const text = joinTextPieces(pieces)
         .replace(/[ \t]+\n/g, '\n')
         .replace(/[ \t]{2,}/g, ' ')
         .trim();
       const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
-      const characters = text.length;
-      const charactersNoSpaces = text.replace(/\s+/g, '').length;
+      const characters = countCharacters(text);
+      const charactersNoSpaces = countCharacters(text.replace(/\s+/g, ''));
       const lines = text ? text.split(/\r?\n/).length : 0;
       pages.push({
         pageNumber: pageNum,
+        pageCount: pdfDoc.numPages,
         text,
         words,
         characters,
@@ -726,10 +793,20 @@ export async function extractPdfPagesText(
         readingTimeSec: Math.round((words / 200) * 60)
       });
     }
+    // pdf.js reads a page whose content is missing or unreadable as an empty page. pdf-lib can tell them apart.
+    const empty = listPagesWithoutText(pages);
+    if (empty.length > 0 && !namesEncryption(pdfBytes)) {
+      const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
+      for (const pageNumber of empty) readPageContent(doc, pageNumber);
+    }
     return pages;
   } finally {
     await pdfDoc.destroy();
   }
+}
+
+function listPagesWithoutText(pages: PageTextMetrics[]): number[] {
+  return pages.filter((page) => !page.text).map((page) => page.pageNumber);
 }
 
 export async function inspectPdfWords(pdfBytes: Uint8Array): Promise<PdfWordCountReport> {
@@ -747,6 +824,7 @@ export async function inspectPdfWords(pdfBytes: Uint8Array): Promise<PdfWordCoun
     totalLines,
     readingTimeLabel: formatReadingTime(totalWords),
     pages,
+    pagesWithoutText: listPagesWithoutText(pages),
     fullText
   };
 }
@@ -764,6 +842,8 @@ export interface PdfTextCompareResult {
   addedLines: number;
   removedLines: number;
   unchangedLines: number;
+  leftPagesWithoutText: number[];
+  rightPagesWithoutText: number[];
   patch: string;
 }
 
@@ -775,8 +855,15 @@ export async function comparePdfText(
     extractPdfPagesText(leftBytes),
     extractPdfPagesText(rightBytes)
   ]);
-  const leftText = left.map((p) => p.text).join('\n');
-  const rightText = right.map((p) => p.text).join('\n');
+  const empty = [left, right].flatMap((pages, i) => (pages.some((p) => p.text) ? [] : [i === 0 ? 'first' : 'second']));
+  if (empty.length > 0) {
+    throw new Error(
+      `The ${empty.join(' and the ')} file ${empty.length > 1 ? 'have' : 'has'} no text to compare; it may be a scan. Run text recognition (OCR) on it first.`
+    );
+  }
+  // Both texts end with a line break, so that an added line does not change the one before it.
+  const leftText = `${left.map((p) => p.text).join('\n')}\n`;
+  const rightText = `${right.map((p) => p.text).join('\n')}\n`;
   const raw = diffLines(leftText, rightText);
 
   let addedLines = 0;
@@ -803,6 +890,8 @@ export async function comparePdfText(
     addedLines,
     removedLines,
     unchangedLines,
+    leftPagesWithoutText: listPagesWithoutText(left),
+    rightPagesWithoutText: listPagesWithoutText(right),
     patch: createTwoFilesPatch('left.pdf.txt', 'right.pdf.txt', leftText, rightText, '', '')
   };
 }
@@ -1145,29 +1234,22 @@ function extractColorSpaceName(doc: PDFDocument, val: unknown): string {
   return 'Custom';
 }
 
-function decodeContentText(doc: PDFDocument, contents: unknown): string {
-  if (!contents) return '';
-  const resolved = doc.context.lookup(contents as PDFRef);
-  const decodeOne = (s: PDFStream): string => {
-    try {
-      if (s instanceof PDFRawStream) {
-        return new TextDecoder('latin1').decode(decodePDFRawStream(s).decode());
-      }
-      return new TextDecoder('latin1').decode(s.getContents());
-    } catch {
-      return '';
-    }
-  };
-  if (resolved instanceof PDFStream) return decodeOne(resolved);
-  if (resolved instanceof PDFArray) {
-    let out = '';
-    for (let i = 0; i < resolved.size(); i++) {
-      const item = doc.context.lookup(resolved.get(i));
-      if (item instanceof PDFStream) out += '\n' + decodeOne(item);
-    }
-    return out;
+function decodeStream(stream: PDFStream): string {
+  const bytes = stream instanceof PDFRawStream ? decodePDFRawStream(stream).decode() : stream.getContents();
+  return new TextDecoder('latin1').decode(bytes);
+}
+
+/** The drawing commands of a page, or an error if they cannot be read. */
+function readPageContent(doc: PDFDocument, pageNumber: number): string {
+  const contents = doc.getPage(pageNumber - 1).node.Contents();
+  const streams = contents instanceof PDFArray ? contents.asArray().map((ref) => doc.context.lookup(ref)) : [contents];
+  try {
+    return streams.map((item) => (item instanceof PDFStream ? decodeStream(item) : '')).join('\n');
+  } catch (error) {
+    throw new Error(
+      `The content of page ${pageNumber} cannot be read: the file is damaged (${error instanceof Error ? error.message : String(error)}). Give an intact PDF file.`
+    );
   }
-  return '';
 }
 
 export async function inspectPdfColorSpaces(pdfBytes: Uint8Array): Promise<PdfColorSpaceEntry[]> {
@@ -1202,7 +1284,7 @@ export async function inspectPdfColorSpaces(pdfBytes: Uint8Array): Promise<PdfCo
       }
     }
 
-    const ops = decodeContentText(doc, page.node.get(PDFName.of('Contents')));
+    const ops = readPageContent(doc, pageNum);
     if (/\b(?:rg|RG)\b/.test(ops)) recordColorSpace(map, 'DeviceRGB', 'Vector Operator', pageNum);
     if (/\b(?:k|K)\b/.test(ops)) recordColorSpace(map, 'DeviceCMYK', 'Vector Operator', pageNum);
     if (/\b(?:g|G)\b/.test(ops)) recordColorSpace(map, 'DeviceGray', 'Vector Operator', pageNum);
