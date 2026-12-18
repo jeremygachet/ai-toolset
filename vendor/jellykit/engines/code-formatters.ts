@@ -2,6 +2,13 @@ import { XMLBuilder, XMLParser, XMLValidator } from 'fast-xml-parser';
 import * as yaml from 'js-yaml';
 import Papa from 'papaparse';
 import { format as sqlFormatterLib, type KeywordCase, type SqlLanguage } from 'sql-formatter';
+import {
+  parseJsonNodes,
+  renderJsonNode,
+  sortJsonNode,
+  type JsonEntry,
+  type JsonNode
+} from './csv-json-engine';
 
 export type SqlInsertDialect = 'standard' | 'postgresql' | 'mysql' | 'sqlite' | 'sqlserver';
 export type SqlFormatLanguage =
@@ -45,6 +52,12 @@ function parseJsonStrict(input: string): unknown {
   }
 }
 
+function jsonIndent(indent: IndentOption = 2): string {
+  const valid = typeof indent === 'number' ? Number.isInteger(indent) && indent >= 0 && indent <= 10 : /^[ \t]*$/.test(indent);
+  if (!valid) throw new Error(`The indent must be a whole number from 0 to 10, or spaces or tabs, not ${JSON.stringify(indent)}.`);
+  return typeof indent === 'number' ? ' '.repeat(indent) : indent;
+}
+
 function isPlainObject(val: unknown): val is Record<string, unknown> {
   return typeof val === 'object' && val !== null && !Array.isArray(val);
 }
@@ -61,143 +74,122 @@ export function escapeJsonString(input: string, options: { wrapQuotes?: boolean 
 }
 
 export function unescapeJsonString(input: string): string {
-  const trimmed = input.trim();
-  if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
-    try {
-      const parsed = JSON.parse(trimmed);
-      if (typeof parsed === 'string') return parsed;
-    } catch (err) {
-      throw new Error(`Invalid JSON string literal: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
+  // Editors end a file with a line break that is not part of the escaped text.
+  const source = input.replace(/\r?\n$/, '');
+  const trimmed = source.trim();
+  const isLiteral = trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"');
+  let text: string;
   try {
-    const parsed = JSON.parse(`"${input}"`);
-    if (typeof parsed === 'string') return parsed;
-    throw new Error('Input did not evaluate to a string.');
+    text = JSON.parse(isLiteral ? trimmed : `"${source}"`) as string;
   } catch (err) {
     throw new Error(`Invalid escaped JSON string: ${err instanceof Error ? err.message : String(err)}`);
   }
+  const half = /\p{Surrogate}/u.exec(text);
+  if (half) {
+    throw new Error(`The text holds half of a surrogate pair (\\u${half[0].charCodeAt(0).toString(16)}), which is not a character and cannot be saved.`);
+  }
+  return text;
 }
 
 // ---------------------------------------------------------------------------
 // 2. JSON Flatten & Unflatten
 // ---------------------------------------------------------------------------
 
+const jsonEntry = (key: string, value: JsonNode): JsonEntry => ({ key, rawKey: JSON.stringify(key), value });
+
 export function flattenJson(
   input: string,
   options: { delimiter?: string; indent?: IndentOption } = {}
 ): string {
   const delimiter = options.delimiter ?? '.';
-  if (!delimiter) {
-    throw new Error('Delimiter cannot be empty.');
-  }
-  const parsed = parseJsonStrict(input);
-  if (!isPlainObject(parsed) && !Array.isArray(parsed)) {
-    return JSON.stringify(parsed, null, options.indent ?? 2);
-  }
+  if (!delimiter) throw new Error('The separator cannot be empty.');
+  const root = parseJsonNodes(input);
+  if (root.kind === 'scalar') throw new Error('Only an object or an array can be flattened.');
 
-  const out: Record<string, unknown> = {};
-
-  function walk(node: unknown, prefix: string): void {
-    if (Array.isArray(node)) {
-      if (node.length === 0) {
-        if (prefix) out[prefix] = [];
-        return;
+  const entries: JsonEntry[] = [];
+  const walk = (node: JsonNode, path: string[]) => {
+    let children: Array<[string, JsonNode]> = [];
+    if (node.kind === 'object') children = node.entries.map((e) => [e.key, e.value]);
+    else if (node.kind === 'array') children = node.items.map((item, i) => [String(i), item]);
+    if (children.length === 0 && path.length > 0) {
+      const name = path.join(delimiter);
+      const back = name.split(delimiter);
+      if (back.length !== path.length || back.some((part, i) => part !== path[i])) {
+        const key = path.find((part) => part.includes(delimiter)) ?? name;
+        throw new Error(
+          `The key ${JSON.stringify(key)} clashes with the separator ${JSON.stringify(delimiter)}, so the result would be ambiguous. Choose another separator.`
+        );
       }
-      for (let i = 0; i < node.length; i++) {
-        const nextKey = prefix ? `${prefix}${delimiter}${i}` : String(i);
-        walk(node[i], nextKey);
-      }
+      entries.push(jsonEntry(name, node));
       return;
     }
-    if (isPlainObject(node)) {
-      const entries = Object.entries(node);
-      if (entries.length === 0) {
-        if (prefix) out[prefix] = {};
-        return;
-      }
-      for (const [k, v] of entries) {
-        const nextKey = prefix ? `${prefix}${delimiter}${k}` : k;
-        walk(v, nextKey);
-      }
-      return;
-    }
-    out[prefix] = node;
-  }
-
-  walk(parsed, '');
-  if (Array.isArray(parsed) && parsed.length === 0) {
-    return '[]';
-  }
-  return JSON.stringify(out, null, options.indent ?? 2);
+    for (const [key, child] of children) walk(child, [...path, key]);
+  };
+  walk(root, []);
+  if (root.kind === 'array' && root.items.length === 0) return '[]';
+  return renderJsonNode({ kind: 'object', entries }, jsonIndent(options.indent));
 }
+
+type FlatBranch = Map<string, FlatBranch | JsonNode>;
 
 export function unflattenJson(
   input: string,
   options: { delimiter?: string; indent?: IndentOption } = {}
 ): string {
+  return unflattenJsonWithWarnings(input, options).output;
+}
+
+export function unflattenJsonWithWarnings(
+  input: string,
+  options: { delimiter?: string; indent?: IndentOption } = {}
+): { output: string; warnings: string[] } {
   const delimiter = options.delimiter ?? '.';
-  if (!delimiter) {
-    throw new Error('Delimiter cannot be empty.');
-  }
-  const parsed = parseJsonStrict(input);
-  if (!isPlainObject(parsed)) {
-    return JSON.stringify(parsed, null, options.indent ?? 2);
-  }
+  if (!delimiter) throw new Error('The separator cannot be empty.');
+  const flat = parseJsonNodes(input);
+  if (flat.kind !== 'object') throw new Error('Only an object with flat keys can be unflattened.');
 
-  const entries = Object.entries(parsed);
-  if (entries.length === 0) {
-    return '{}';
-  }
-
-  const isIndexSegment = (seg: string) => /^(0|[1-9]\d*)$/.test(seg);
-  const allTopNumeric = entries.every(([k]) => isIndexSegment(k.split(delimiter)[0]));
-  const root: Record<string, unknown> | unknown[] = allTopNumeric ? [] : {};
-
-  for (const [flatKey, value] of entries) {
+  const root: FlatBranch = new Map();
+  for (const { key: flatKey, value } of flat.entries) {
     const parts = flatKey.split(delimiter);
-    for (const seg of parts) {
-      if (UNSAFE_KEYS.has(seg)) {
-        throw new Error(`Unsafe property key "${seg}" is not allowed.`);
-      }
-    }
-
-    let curr: Record<string, unknown> | unknown[] = root;
-    for (let i = 0; i < parts.length; i++) {
-      const part = parts[i];
+    const unsafe = parts.find((part) => UNSAFE_KEYS.has(part));
+    if (unsafe) throw new Error(`Unsafe property key "${unsafe}" is not allowed.`);
+    let branch = root;
+    parts.forEach((part, i) => {
+      const existing = branch.get(part);
       const isLast = i === parts.length - 1;
-      const nextPart = isLast ? undefined : parts[i + 1];
-
-      if (isLast) {
-        if (Array.isArray(curr) && isIndexSegment(part)) {
-          curr[Number(part)] = value;
-        } else {
-          (curr as Record<string, unknown>)[part] = value;
-        }
-      } else {
-        const containerKey = Array.isArray(curr) && isIndexSegment(part) ? Number(part) : part;
-        const existing = (curr as Record<string | number, unknown>)[containerKey];
-        if (!isPlainObject(existing) && !Array.isArray(existing)) {
-          const shouldBeArray = nextPart !== undefined && isIndexSegment(nextPart);
-          const created: Record<string, unknown> | unknown[] = shouldBeArray ? [] : {};
-          (curr as Record<string | number, unknown>)[containerKey] = created;
-          curr = created;
-        } else if (Array.isArray(existing) && nextPart !== undefined && !isIndexSegment(nextPart)) {
-          // Convert array to plain object when a non-numeric subkey appears
-          const obj: Record<string, unknown> = {};
-          existing.forEach((v, idx) => {
-            if (v !== undefined) obj[String(idx)] = v;
-          });
-          (curr as Record<string | number, unknown>)[containerKey] = obj;
-          curr = obj;
-        } else {
-          curr = existing as Record<string, unknown> | unknown[];
-        }
+      if (existing !== undefined && (isLast || !(existing instanceof Map))) {
+        const name = JSON.stringify(parts.slice(0, i + 1).join(delimiter));
+        throw new Error(`${name} is used as a value and also as the parent of other keys. Remove one of the two.`);
       }
-    }
+      if (isLast) {
+        branch.set(part, value);
+      } else if (existing instanceof Map) {
+        branch = existing;
+      } else {
+        const created: FlatBranch = new Map();
+        branch.set(part, created);
+        branch = created;
+      }
+    });
   }
 
-  return JSON.stringify(root, null, options.indent ?? 2);
+  const warnings: string[] = [];
+  const build = (branch: FlatBranch, path: string[]): JsonNode => {
+    const children = new Map<string, JsonNode>();
+    for (const [key, child] of branch) children.set(key, child instanceof Map ? build(child, [...path, key]) : child);
+    const keys = Array.from(children.keys());
+    if (keys.length > 0 && keys.every((key) => /^(0|[1-9]\d*)$/.test(key))) {
+      const place = path.length > 0 ? JSON.stringify(path.join(delimiter)) : 'at the top level';
+      const missing = keys.findIndex((_, i) => !children.has(String(i)));
+      if (missing < 0) return { kind: 'array', items: keys.map((_, i) => children.get(String(i)) as JsonNode) };
+      if (missing > 0) {
+        throw new Error(`The list ${place} has a gap: the missing position is ${missing}. Add it, or renumber the keys.`);
+      }
+      warnings.push(`The number keys ${path.length > 0 ? `of ${place}` : place} do not start at 0, so they became an object and not a list.`);
+    }
+    return { kind: 'object', entries: Array.from(children, ([key, node]) => jsonEntry(key, node)) };
+  };
+  return { output: renderJsonNode(build(root, []), jsonIndent(options.indent)), warnings };
 }
 
 // ---------------------------------------------------------------------------
@@ -205,37 +197,14 @@ export function unflattenJson(
 // ---------------------------------------------------------------------------
 
 export function minifyJson(input: string): string {
-  const parsed = parseJsonStrict(input);
-  return JSON.stringify(parsed);
+  return renderJsonNode(parseJsonNodes(input));
 }
 
 export function sortJsonKeys(
   input: string,
   options: { order?: 'asc' | 'desc'; deep?: boolean; indent?: IndentOption } = {}
 ): string {
-  const parsed = parseJsonStrict(input);
-  const order = options.order ?? 'asc';
-  const deep = options.deep ?? true;
-
-  function sortNode(node: unknown, depth: number): unknown {
-    if (Array.isArray(node)) {
-      return deep ? node.map((item) => sortNode(item, depth + 1)) : node;
-    }
-    if (isPlainObject(node)) {
-      const keys = Object.keys(node).sort((a, b) => {
-        const cmp = a < b ? -1 : a > b ? 1 : 0;
-        return order === 'desc' ? -cmp : cmp;
-      });
-      const sorted: Record<string, unknown> = {};
-      for (const key of keys) {
-        sorted[key] = deep ? sortNode(node[key], depth + 1) : node[key];
-      }
-      return sorted;
-    }
-    return node;
-  }
-
-  return JSON.stringify(sortNode(parsed, 0), null, options.indent ?? 2);
+  return renderJsonNode(sortJsonNode(parseJsonNodes(input), options.order ?? 'asc', options.deep ?? true), jsonIndent(options.indent));
 }
 
 // ---------------------------------------------------------------------------
