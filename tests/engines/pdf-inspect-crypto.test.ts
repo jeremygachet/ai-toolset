@@ -1,5 +1,7 @@
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
 import { PDFDocument, PDFName, StandardFonts, degrees } from 'pdf-lib';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import * as engine from '../../vendor/jellykit/engines/pdf-inspect-crypto';
 
@@ -387,4 +389,34 @@ describe('metadata, attachments and the full report', () => {
     expect(report.attachments).toEqual([]);
     expect(report.warnings).toEqual([]);
   });
+});
+
+describe('standard output in Node', () => {
+  // Plain Node, as a server runs it. The hook only adds the .ts that a bundler would resolve.
+  const script = `
+    import { registerHooks } from 'node:module';
+    registerHooks({ resolve(name, context, next) {
+      if (process.env.WITHOUT_CANVAS && name === '@napi-rs/canvas') throw new Error('not installed');
+      try { return next(name, context); } catch (error) {
+        if (!name.startsWith('.')) throw error;
+        return next(name + '.ts', context);
+      }
+    } });
+    const assembly = await import('./vendor/jellykit/engines/pdf-assembly.ts');
+    const inspect = await import('./vendor/jellykit/engines/pdf-inspect-crypto.ts');
+    const sample = await assembly.generateSamplePdf('with-form');
+    const thumbnails = await assembly.renderPdfThumbnails(sample);
+    const { bytes } = await assembly.flattenPdfForms(sample);
+    const pages = await inspect.extractPdfPagesText(await assembly.mergePdfs([{ bytes }, { bytes }]));
+    await inspect.inspectPdfOverview(sample);
+    const bad = Buffer.from(Buffer.from(sample).toString('latin1').replace(/startxref\\s+\\d+/, 'startxref 7'), 'latin1');
+    await inspect.extractPdfPagesText(new Uint8Array(bad)).catch(() => {});
+    await inspect.extractPdfPagesText(sample.slice(0, 900)).catch(() => {});
+    console.error('READ ' + pages.length + ' ' + thumbnails.length + ' ' + pages[0].text.includes('Ada Lovelace'));
+  `;
+  it.each([['with', {}], ['without', { WITHOUT_CANVAS: '1' }]])('stays empty while both engines load and run, %s the optional canvas package', async (_name, env) => {
+    const child = await promisify(execFile)(process.execPath, ['--input-type=module', '--eval', script], { env: { ...process.env, ...env } });
+    expect(child.stderr).toContain('READ 4 2 true');
+    expect(child.stdout).toBe('');
+  }, 30_000);
 });

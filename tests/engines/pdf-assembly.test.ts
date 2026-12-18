@@ -1,6 +1,6 @@
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
 import { PDFDict, PDFDocument, PDFName, PDFString, StandardFonts, degrees } from 'pdf-lib';
-import * as pdfjs from 'pdfjs-dist';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it } from 'vitest';
 import * as engine from '../../vendor/jellykit/engines/pdf-assembly';
 

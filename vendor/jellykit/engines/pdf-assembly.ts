@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   PDFArray,
   PDFBool,
@@ -18,8 +20,22 @@ import {
   type PDFPage
 } from 'pdf-lib';
 import { zipSync } from 'fflate';
-import * as pdfjsLib from 'pdfjs-dist';
 import { resolveAssetUrl } from '../utils/assets';
+
+/**
+ * pdf.js, in the build meant for Node. While it loads, it writes warnings such as
+ * a missing canvas package to standard output, where they would corrupt the
+ * messages of a stdio server. They go to standard error instead.
+ */
+export const pdfjsLib = await (async () => {
+  const log = console.log;
+  console.log = console.error;
+  try {
+    return await import('pdfjs-dist/legacy/build/pdf.mjs');
+  } finally {
+    console.log = log;
+  }
+})();
 
 export type PdfUnit = 'pt' | 'mm' | 'in';
 
@@ -71,26 +87,33 @@ export interface PdfThumbnailItem {
   dataUrl: string;
 }
 
+/** True outside a browser: there is no site to fetch pdf.js files from, so the installed package is used. */
+const isNodeNoWorker = typeof Worker === 'undefined';
+
 export function getPdfjsAssetConfig() {
+  const packageUrl = isNodeNoWorker
+    ? new URL('.', pathToFileURL(createRequire(import.meta.url).resolve('pdfjs-dist/package.json')))
+    : null;
+  // pdf.js imports its worker by URL, but reads the other files by path.
+  const folder = (name: string) =>
+    packageUrl ? fileURLToPath(new URL(`${name}/`, packageUrl)).replaceAll('\\', '/') : resolveAssetUrl(`/pdfjs/${name}/`);
   return {
-    workerSrc: resolveAssetUrl('/pdfjs/pdf.worker.min.mjs'),
-    cMapUrl: resolveAssetUrl('/pdfjs/cmaps/'),
+    workerSrc: packageUrl
+      ? new URL('legacy/build/pdf.worker.mjs', packageUrl).href
+      : resolveAssetUrl('/pdfjs/pdf.worker.min.mjs'),
+    cMapUrl: folder('cmaps'),
     cMapPacked: true as const,
-    standardFontDataUrl: resolveAssetUrl('/pdfjs/standard_fonts/'),
-    wasmUrl: resolveAssetUrl('/pdfjs/wasm/')
+    standardFontDataUrl: folder('standard_fonts'),
+    wasmUrl: folder('wasm'),
+    // pdf.js writes its warnings to standard output. Errors are still thrown.
+    ...(packageUrl ? { useWorkerFetch: false, verbosity: 0 } : {})
   };
 }
 
 export async function openPdfJsDocument(pdfBytes: Uint8Array) {
-  const cfg = getPdfjsAssetConfig();
-  pdfjsLib.GlobalWorkerOptions.workerSrc = cfg.workerSrc;
-  const initParams = {
-    data: pdfBytes.slice(0),
-    cMapUrl: cfg.cMapUrl,
-    cMapPacked: cfg.cMapPacked,
-    standardFontDataUrl: cfg.standardFontDataUrl,
-    wasmUrl: cfg.wasmUrl
-  } as Parameters<typeof pdfjsLib.getDocument>[0];
+  const { workerSrc, ...config } = getPdfjsAssetConfig();
+  pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
+  const initParams = { data: pdfBytes.slice(0), ...config } as Parameters<typeof pdfjsLib.getDocument>[0];
   return pdfjsLib.getDocument(initParams).promise;
 }
 

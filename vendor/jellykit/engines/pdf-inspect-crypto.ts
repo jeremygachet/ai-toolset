@@ -1,5 +1,3 @@
-import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { diffLines, createTwoFilesPatch } from 'diff';
 import {
   AlreadyEncryptedError,
@@ -22,10 +20,8 @@ import {
   decodePDFRawStream,
   rgb
 } from 'pdf-lib';
-import * as pdfjsLib from 'pdfjs-dist';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
-import { resolveAssetUrl } from '../utils/assets';
-import { getVisiblePage, loadReadablePdf, namesEncryption, parsePageRange } from './pdf-assembly';
+import { getPdfjsAssetConfig, getVisiblePage, loadReadablePdf, namesEncryption, parsePageRange, pdfjsLib } from './pdf-assembly';
 
 interface PromiseWithResolversPolyfill<T> {
   promise: Promise<T>;
@@ -82,9 +78,7 @@ export const DEFAULT_PDF_PERMISSIONS: PdfPermissionsOptions = {
 };
 
 export function configurePdfJsWorker(): void {
-  if (typeof Worker !== 'undefined') {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = resolveAssetUrl('/pdfjs/pdf.worker.min.mjs');
-  }
+  pdfjsLib.GlobalWorkerOptions.workerSrc = getPdfjsAssetConfig().workerSrc;
 }
 
 export async function openPdfJsDocument(
@@ -93,28 +87,15 @@ export async function openPdfJsDocument(
 ): Promise<PDFDocumentProxy> {
   if (pdfBytes.length === 0) throw new Error('The PDF file is empty (0 bytes). Give a complete PDF file.');
   configurePdfJsWorker();
-  const isNodeNoWorker = typeof Worker === 'undefined';
-  // Outside a browser there is no site to fetch from: use the installed package.
-  const assetUrl = (folder: string) =>
-    isNodeNoWorker
-      ? `${dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json')).replaceAll('\\', '/')}/${folder}/`
-      : resolveAssetUrl(`/pdfjs/${folder}/`);
+  const { workerSrc: _set, ...config } = getPdfjsAssetConfig();
   const initParams: Record<string, unknown> = {
     data: pdfBytes.slice(0),
-    cMapUrl: assetUrl('cmaps'),
-    cMapPacked: true,
-    standardFontDataUrl: assetUrl('standard_fonts'),
-    wasmUrl: assetUrl('wasm'),
+    ...config,
     // Without this, a damaged page comes back empty and looks like a page without text.
     stopAtErrors: true
   };
   if (password !== undefined) {
     initParams.password = password;
-  }
-  if (isNodeNoWorker) {
-    initParams.useWorkerFetch = false;
-    // pdf.js writes its warnings to standard output. Errors are still thrown.
-    initParams.verbosity = 0;
   }
 
   try {
