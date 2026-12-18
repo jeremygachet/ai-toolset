@@ -221,14 +221,17 @@ export interface QuadraticResult {
   b: number;
   c: number;
   isLinear: boolean;
-  discriminant: number;
+  /** null when it is outside the range of a number; the roots are still right. */
+  discriminant: number | null;
   nature: 'Two distinct real roots' | 'One repeated real root' | 'Two complex conjugate roots' | 'Linear equation (a = 0)';
   root1Text: string;
   root2Text: string;
   realRoots: number[];
   complexParts: { real: number; imag: number } | null;
+  /** null for a linear equation, and when a coordinate is outside the range of a number. */
   vertex: { x: number; y: number } | null;
   yIntercept: number;
+  warnings: string[];
 }
 
 export interface AverageStatsResult {
@@ -296,9 +299,11 @@ export function formatCleanNumber(value: number, maxDecimals = 10): string {
   const normalized = value === 0 ? 0 : value;
   if (Number.isSafeInteger(normalized)) return String(normalized);
   const abs = Math.abs(normalized);
-  if (abs >= 1e12 || abs < 1e-9 || Number(abs.toFixed(maxDecimals)) === 0) {
+  if (abs >= 1e12 || abs < 1e-6) {
     return normalized.toExponential(Math.min(8, maxDecimals)).replace(/(\.\d*?[1-9])0+e/, '$1e').replace(/\.0+e/, 'e');
   }
+  // Below 1, leading zeros do not count as kept digits
+  if (abs < 1) return String(Number(normalized.toPrecision(Math.max(1, maxDecimals))));
   const fixed = Number(normalized.toPrecision(12));
   if (Number.isInteger(fixed)) return String(fixed);
   const rounded = Number(fixed.toFixed(maxDecimals));
@@ -470,6 +475,13 @@ function bigIntSqrt(n: bigint): bigint {
   }
 }
 
+/** Square root of a fraction above 0, right to at least 38 digits */
+function closeSqrt({ numerator, denominator }: FractionValue): FractionValue {
+  const product = numerator * denominator;
+  const shift = BigInt(Math.max(0, Math.ceil((256 - bitLength(product)) / 2)));
+  return { numerator: bigIntSqrt(product << (2n * shift)), denominator: denominator << shift };
+}
+
 /** Square root when it is a rational number, otherwise null. */
 function exactSqrt({ numerator, denominator }: FractionValue): FractionValue | null {
   if (numerator < 0n) return null;
@@ -503,6 +515,21 @@ function limitSize(v: FractionValue): ExactOrRounded {
   return Math.max(bitLength(v.numerator), bitLength(v.denominator)) > MAX_EXACT_BITS ? fractionToNumber(v) : v;
 }
 
+/** v - 1 when an exact v is within 0.1 of 1, otherwise null. Rounding v first would lose the digits after 1.000... */
+function offsetFromOne(v: ExactOrRounded): number | null {
+  if (typeof v === 'number') return null;
+  const offset = subtractFractions(v, wholeFraction(1n));
+  const size = offset.numerator < 0n ? -offset.numerator : offset.numerator;
+  return 10n * size < offset.denominator ? fractionToNumber(offset) : null;
+}
+
+/** Math.log, Math.log10 or Math.log2 of v > 0, also accurate close to 1 */
+function logarithm(v: ExactOrRounded, log: (x: number) => number = Math.log): number {
+  const offset = offsetFromOne(v);
+  if (offset === null) return log(toNumber(v));
+  return Math.log1p(offset) / (log === Math.log10 ? Math.LN10 : log === Math.log2 ? Math.LN2 : 1);
+}
+
 function raiseToPower(base: ExactOrRounded, exponent: ExactOrRounded): ExactOrRounded {
   if (typeof base !== 'number' && typeof exponent !== 'number' && exponent.denominator === 1n) {
     const exact = exactPower(base, exponent.numerator);
@@ -511,14 +538,21 @@ function raiseToPower(base: ExactOrRounded, exponent: ExactOrRounded): ExactOrRo
   const x = toNumber(base);
   const y = toNumber(exponent);
   if (x === 0 && y < 0) throw new Error('Division by zero: 0 raised to a negative power is undefined.');
-  if (x < 0 && !Number.isInteger(y)) throw new Error('A negative base with a fractional exponent has no real result.');
-  // Close to 1, rounding the base first would be magnified by a large exponent
-  const offset = typeof base === 'number' ? null : subtractFractions(base, wholeFraction(1n));
-  const value =
-    offset && offset.numerator !== 0n && Math.abs(x - 1) < 0.1
-      ? Math.exp(y * Math.log1p(fractionToNumber(offset)))
-      : Math.pow(x, y);
-  return checkRange(value, x === 0);
+  let sign = 1;
+  if (x < 0) {
+    // The exact exponent decides: beyond 2^53 its rounded value is always even
+    if (typeof exponent === 'number' ? !Number.isInteger(y) : exponent.denominator !== 1n) {
+      throw new Error('A negative base with a fractional exponent has no real result.');
+    }
+    if (typeof exponent === 'number' && !Number.isSafeInteger(y)) {
+      throw new Error('A negative base needs an exact exponent, otherwise the sign is unknown.');
+    }
+    if ((typeof exponent === 'number' ? BigInt(y) : exponent.numerator) % 2n !== 0n) sign = -1;
+  }
+  const size = x < 0 && typeof base !== 'number' ? negateFraction(base) : base;
+  const offset = offsetFromOne(size);
+  const value = offset === null ? Math.pow(Math.abs(x), y) : Math.exp(y * Math.log1p(offset));
+  return checkRange(sign * value, x === 0);
 }
 
 const MAX_EXPRESSION_FACTORIAL = 1000n;
@@ -579,8 +613,8 @@ export function tokenizeExpression(input: string): ExprToken[] {
 
   if (!cleaned) throw new Error('Enter a mathematical expression.');
   if (cleaned.length > 500) throw new Error('Expression exceeds 500 character limit.');
-  if (/\S%\s*[+-]/.test(cleaned)) {
-    throw new Error('"%" is modulo, not percent: write 10/100 for 10 percent, or put spaces around % for modulo.');
+  if (/%\s*[+-]/.test(cleaned)) {
+    throw new Error('"%" is modulo, not percent: write 10/100 for 10 percent, or 7 % (-3) for modulo with a signed number.');
   }
 
   const tokens: ExprToken[] = [];
@@ -695,6 +729,12 @@ export function tokenizeExpression(input: string): ExprToken[] {
   return expanded;
 }
 
+/** Pi / 2 to 80 decimals, enough for angles up to 1e40 radians */
+const EXACT_QUARTER_TURN: FractionValue = {
+  numerator: 314159265358979323846264338327950288419716939937510582097494459230781640628620899n,
+  denominator: 2n * 10n ** 80n
+};
+
 const SINE_IN_DEGREES: Record<number, number> = { 0: 0, 30: 0.5, 90: 1, 150: 0.5, 180: 0, 210: -0.5, 270: -1, 330: -0.5 };
 const TANGENT_IN_DEGREES: Record<number, number> = { 0: 0, 45: 1, 135: -1, 180: 0, 225: 1, 315: -1 };
 
@@ -720,8 +760,9 @@ export function evaluateExpression(
     requireAngleMode(name);
     let rad: number;
     if (angleMode === 'DEG') {
-      const rest = toNumber(modulo(angle, wholeFraction(360n)));
-      if (Number.isInteger(rest)) {
+      const exactRest = modulo(angle, wholeFraction(360n));
+      const rest = toNumber(exactRest);
+      if (typeof exactRest === 'number' ? Number.isInteger(rest) : exactRest.denominator === 1n) {
         const turn = (rest + (name === 'cos' ? 450 : 360)) % 360;
         if (name === 'tan' && turn % 180 === 90) throw new Error('tan() is undefined at odd multiples of 90°.');
         const known = (name === 'tan' ? TANGENT_IN_DEGREES : SINE_IN_DEGREES)[turn];
@@ -731,13 +772,65 @@ export function evaluateExpression(
     } else {
       rad = toNumber(angle);
     }
+    if (typeof angle !== 'number') return trigOfExactAngle(name, angle);
     // A rounded angle such as pi hides a true zero behind its own rounding error
-    const size = Math.abs(toNumber(angle)) * (angleMode === 'DEG' ? Math.PI / 180 : 1);
-    const noise = typeof angle === 'number' ? Math.min(size * 2 ** -52, 1e-10) : 0;
+    const size = Math.abs(angle) * (angleMode === 'DEG' ? Math.PI / 180 : 1);
+    const noise = Math.min(size * 2 ** -52, 1e-10);
     if (name === 'tan' && Math.abs(Math.cos(rad)) <= noise) throw new Error('tan() is undefined at odd multiples of 90°.');
     const value = name === 'cos' ? Math.cos(rad) : Math.sin(rad);
     if (Math.abs(value) <= noise) return 0;
     return name === 'tan' ? Math.tan(rad) : value;
+  }
+
+  /** Starts from the exact distance to the nearest quarter turn, where rounding the angle would be magnified */
+  function trigOfExactAngle(name: 'sin' | 'cos' | 'tan', angle: FractionValue): number {
+    const quarter = angleMode === 'DEG' ? wholeFraction(90n) : EXACT_QUARTER_TURN;
+    const turns = floorFraction(addFractions(divideFractions(angle, quarter), { numerator: 1n, denominator: 2n }));
+    if (angleMode === 'RAD' && bitLength(turns) > 132) {
+      throw new Error(`${name}() needs an angle below 1e40 radians: a larger one has no reliable position on the circle.`);
+    }
+    const rest = fractionToNumber(subtractFractions(angle, multiplyFractions(quarter, wholeFraction(turns))));
+    const rad = angleMode === 'DEG' ? (rest * Math.PI) / 180 : rest;
+    const quadrant = Number(((turns % 4n) + 4n) % 4n);
+    if (name === 'tan') return quadrant % 2 === 0 ? Math.tan(rad) : -1 / Math.tan(rad);
+    // cos(x) = sin(x + a quarter turn)
+    const shifted = (quadrant + (name === 'cos' ? 1 : 0)) % 4;
+    const size = shifted % 2 === 0 ? Math.sin(rad) : Math.cos(rad);
+    return shifted < 2 ? size : -size;
+  }
+
+  /** The functions that magnify the rounding of their argument, from an exact argument; null for any other case */
+  function sensitiveFunction(name: string, x: FractionValue): number | null {
+    const one = wholeFraction(1n);
+    const isNegative = x.numerator < 0n;
+    const belowOne = subtractFractions(one, isNegative ? negateFraction(x) : x);
+    switch (name) {
+      case 'ln':
+      case 'log':
+      case 'log10':
+      case 'log2':
+        if (x.numerator <= 0n) return null;
+        return logarithm(x, name === 'ln' ? Math.log : name === 'log2' ? Math.log2 : Math.log10);
+      case 'acosh': {
+        if (isNegative || belowOne.numerator > 0n) throw new Error('acosh() requires x >= 1.');
+        const offset = offsetFromOne(x);
+        return offset === null ? null : Math.log1p(offset + Math.sqrt(offset * (2 + offset)));
+      }
+      case 'atanh':
+        if (belowOne.numerator <= 0n) throw new Error('atanh() requires -1 < x < 1.');
+        return logarithm(divideFractions(addFractions(one, x), subtractFractions(one, x))) / 2;
+      case 'asin':
+      case 'acos': {
+        if (belowOne.numerator < 0n) throw new Error(`${name}() domain is [-1, 1].`);
+        const distance = fractionToNumber(belowOne);
+        if (distance >= 0.5) return null;
+        const fromOne = 2 * Math.asin(Math.sqrt(distance / 2));
+        if (name === 'acos') return fromRad(isNegative ? Math.PI - fromOne : fromOne);
+        return fromRad(isNegative ? fromOne - Math.PI / 2 : Math.PI / 2 - fromOne);
+      }
+      default:
+        return null;
+    }
   }
 
   function modulo(a: ExactOrRounded, b: ExactOrRounded): ExactOrRounded {
@@ -871,7 +964,8 @@ export function evaluateExpression(
         }
         break;
     }
-    return checkRange(callRealFunction(name, exactArgs.map(toNumber), requireArgs), true);
+    const sensitive = exactArgs.length === 1 && typeof first !== 'number' ? sensitiveFunction(name, first) : null;
+    return checkRange(sensitive ?? callRealFunction(name, exactArgs.map(toNumber), requireArgs), true);
   }
 
   function callRealFunction(name: string, args: number[], requireArgs: (count: number) => void): number {
@@ -1518,7 +1612,7 @@ export function calculateExponent(base: number, exponent: number): ExponentResul
     formatted: exactDecimal ?? formatCleanNumber(value, 10),
     scientific: value === 0 ? '0' : value.toExponential(6),
     reciprocal: value !== 0 && Number.isFinite(1 / value) ? 1 / value : null,
-    naturalExp: base > 0 ? formatCleanNumber(exponent * Math.log(base), 6) : 'N/A',
+    naturalExp: base > 0 ? formatCleanNumber(exponent * logarithm(numberToFraction(base)), 6) : 'N/A',
     table,
     exact,
     warnings
@@ -1742,18 +1836,19 @@ export function calculateLogarithm(value: number, base: number): LogarithmResult
   if (!Number.isFinite(base) || base <= 0 || base === 1) {
     throw new Error('Base b must be greater than 0 and not equal to 1.');
   }
-  const lnValue = Math.log(value);
-  const log10Value = Math.log10(value);
-  const log2Value = Math.log2(value);
-  let result = base === 10 ? log10Value : base === 2 ? log2Value : lnValue / Math.log(base);
+  const exactValue = numberToFraction(value);
+  const lnValue = logarithm(exactValue);
+  const log10Value = logarithm(exactValue, Math.log10);
+  const log2Value = logarithm(exactValue, Math.log2);
+  const lnBase = logarithm(numberToFraction(base));
+  let result = base === 10 ? log10Value : base === 2 ? log2Value : lnValue / lnBase;
   // ln(125) / ln(5) is 3.0000000000000004: take the whole number when it gives the value back
   const nearest = Math.round(result);
   if (nearest !== result && Math.abs(nearest - result) < 1e-9 * Math.max(1, Math.abs(result))) {
     const power = exactPower(numberToFraction(base), BigInt(nearest));
-    const exactValue = numberToFraction(value);
     if (power?.numerator === exactValue.numerator && power.denominator === exactValue.denominator) result = nearest;
   }
-  const antilog = Math.pow(base, result);
+  const antilog = Math.abs(base - 1) < 0.1 ? Math.exp(result * lnBase) : Math.pow(base, result);
 
   return {
     value,
@@ -2053,7 +2148,8 @@ export function solveQuadratic(a: number, b: number, c: number): QuadraticResult
       realRoots: [root],
       complexParts: null,
       vertex: null,
-      yIntercept: c
+      yIntercept: c,
+      warnings: []
     };
   }
 
@@ -2064,79 +2160,66 @@ export function solveQuadratic(a: number, b: number, c: number): QuadraticResult
     multiplyFractions(exactB, exactB),
     multiplyFractions(fourA, numberToFraction(c))
   );
-  const discriminant = fractionToNumber(exactDiscriminant);
-  const vx = fractionToNumber(divideFractions(negateFraction(exactB), twoA));
-  const vy = fractionToNumber(divideFractions(negateFraction(exactDiscriminant), fourA));
-
-  if (discriminant === 0) {
-    const r = vx;
-    const fmt = formatCleanNumber(r, 8);
-    return {
-      a,
-      b,
-      c,
-      isLinear: false,
-      discriminant: 0,
-      nature: 'One repeated real root',
-      root1Text: fmt,
-      root2Text: fmt,
-      realRoots: [r],
-      complexParts: null,
-      vertex: { x: vx, y: vy },
-      yIntercept: c
-    };
-  }
-
-  if (discriminant > 0) {
-    const exactRoot = exactSqrt(exactDiscriminant);
-    let r1: number;
-    let r2: number;
-    if (exactRoot) {
-      r1 = fractionToNumber(divideFractions(subtractFractions(exactRoot, exactB), twoA));
-      r2 = fractionToNumber(divideFractions(negateFraction(addFractions(exactRoot, exactB)), twoA));
-    } else {
-      // Add numbers of the same sign only; the other root follows from r1 * r2 = c / a
-      const q = -(b + (b < 0 ? -1 : 1) * Math.sqrt(discriminant)) / 2;
-      const large = checkRange(q / a, false);
-      const small = b === 0 ? -large : checkRange(c / q, false);
-      [r1, r2] = b < 0 ? [large, small] : [small, large];
+  const inRange = (value: FractionValue): number | null => {
+    try {
+      return fractionToNumber(value);
+    } catch {
+      return null;
     }
-    return {
-      a,
-      b,
-      c,
-      isLinear: false,
-      discriminant,
-      nature: 'Two distinct real roots',
-      root1Text: formatCleanNumber(r1, 8),
-      root2Text: formatCleanNumber(r2, 8),
-      realRoots: [r1, r2],
-      complexParts: null,
-      vertex: { x: vx, y: vy },
-      yIntercept: c
-    };
-  }
-
-  const real = vx;
-  const imag = checkRange(Math.abs(Math.sqrt(-discriminant) / (2 * a)), false);
-  const realStr = formatCleanNumber(real, 6);
-  const imagStr = formatCleanNumber(imag, 6);
-  const root1Text = real === 0 ? `${imagStr}i` : `${realStr} + ${imagStr}i`;
-  const root2Text = real === 0 ? `-${imagStr}i` : `${realStr} - ${imagStr}i`;
-
-  return {
+  };
+  const exactVertexX = divideFractions(negateFraction(exactB), twoA);
+  const vx = inRange(exactVertexX);
+  const vy = inRange(divideFractions(negateFraction(exactDiscriminant), fourA));
+  const discriminant = inRange(exactDiscriminant);
+  const common = {
     a,
     b,
     c,
     isLinear: false,
     discriminant,
+    vertex: vx === null || vy === null ? null : { x: vx, y: vy },
+    yIntercept: c,
+    warnings:
+      discriminant === null || vx === null || vy === null
+        ? ['The discriminant or the vertex is outside the range of a number (5e-324 to 1.8e308) and is left out; the roots are right.']
+        : []
+  };
+
+  if (exactDiscriminant.numerator === 0n) {
+    const r = fractionToNumber(exactVertexX);
+    const fmt = formatCleanNumber(r, 8);
+    return { ...common, nature: 'One repeated real root', root1Text: fmt, root2Text: fmt, realRoots: [r], complexParts: null };
+  }
+
+  if (exactDiscriminant.numerator > 0n) {
+    const rootOfD = exactSqrt(exactDiscriminant) ?? closeSqrt(exactDiscriminant);
+    // Add numbers of the same sign only; the other root follows from r1 * r2 = c / a
+    const sum = negateFraction(b < 0 ? subtractFractions(exactB, rootOfD) : addFractions(exactB, rootOfD));
+    const large = fractionToNumber(divideFractions(sum, twoA));
+    const small = fractionToNumber(divideFractions(multiplyFractions(wholeFraction(2n), numberToFraction(c)), sum));
+    const [r1, r2] = b < 0 ? [large, small] : [small, large];
+    return {
+      ...common,
+      nature: 'Two distinct real roots',
+      root1Text: formatCleanNumber(r1, 8),
+      root2Text: formatCleanNumber(r2, 8),
+      realRoots: [r1, r2],
+      complexParts: null
+    };
+  }
+
+  const real = fractionToNumber(exactVertexX);
+  const imag = Math.abs(fractionToNumber(divideFractions(closeSqrt(negateFraction(exactDiscriminant)), twoA)));
+  const realStr = formatCleanNumber(real, 6);
+  const imagStr = formatCleanNumber(imag, 6);
+
+  return {
+    ...common,
     nature: 'Two complex conjugate roots',
-    root1Text,
-    root2Text,
+    root1Text: real === 0 ? `${imagStr}i` : `${realStr} + ${imagStr}i`,
+    root2Text: real === 0 ? `-${imagStr}i` : `${realStr} - ${imagStr}i`,
     realRoots: [],
-    complexParts: { real, imag },
-    vertex: { x: vx, y: vy },
-    yIntercept: c
+    complexParts: { real, imag }
   };
 }
 

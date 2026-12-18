@@ -39,7 +39,7 @@
     "clause": "'%' is modulo, say so in the description",
     "status": "tool-layer",
     "test": "evaluateExpression > rejects a percentage in front of + or -, which would be read as modulo",
-    "note": "Description text is for the tool. The engine also rejects 10% + 5 and 50%-10, which upstream read as 10 mod 5 and 50 mod -10."
+    "note": "Description text is for the tool. The engine also rejects % directly before + or -, with or without spaces: 200 * 10 % + 5 was read as 10 mod 5. Modulo with a signed number needs parentheses: 7 % (-3)."
   },
   {
     "slug": "scientific-calculator",
@@ -61,6 +61,27 @@
     "status": "tool-layer",
     "test": null,
     "note": "Description text; the engine comment states it."
+  },
+  {
+    "slug": "scientific-calculator",
+    "clause": "Review: a negative base close to -1 gives wrong digits, and the wrong sign for an exponent beyond 2^53",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > stays accurate for a negative base close to -1, with the sign of the exact exponent",
+    "note": "The sign follows the parity of the exact exponent."
+  },
+  {
+    "slug": "scientific-calculator",
+    "clause": "Review: ln, log10 and log2 close to 1 are wrong from the 8th digit",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > stays accurate where a function magnifies the rounding of its argument",
+    "note": "Same cause and fix for acosh, atanh, asin and acos, and for sin, cos and tan close to a quarter turn. An exact angle above about 1e40 radians is an error."
+  },
+  {
+    "slug": "scientific-calculator",
+    "clause": "Review: small results are shown with 1 or 2 digits",
+    "status": "engine-fixed",
+    "test": "formatCleanNumber > keeps the digits of a small number",
+    "note": ""
   },
   {
     "slug": "scientific-calculator-pro",
@@ -102,7 +123,7 @@
     "clause": "'%' is modulo, say so in the description",
     "status": "tool-layer",
     "test": "evaluateExpression > rejects a percentage in front of + or -, which would be read as modulo",
-    "note": "Description text is for the tool. The engine also rejects 10% + 5 and 50%-10, which upstream read as 10 mod 5 and 50 mod -10."
+    "note": "Description text is for the tool. The engine also rejects % directly before + or -, with or without spaces: 200 * 10 % + 5 was read as 10 mod 5. Modulo with a signed number needs parentheses: 7 % (-3)."
   },
   {
     "slug": "scientific-calculator-pro",
@@ -124,6 +145,27 @@
     "status": "tool-layer",
     "test": null,
     "note": "Description text; the engine comment states it."
+  },
+  {
+    "slug": "scientific-calculator-pro",
+    "clause": "Review: a negative base close to -1 gives wrong digits, and the wrong sign for an exponent beyond 2^53",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > stays accurate for a negative base close to -1, with the sign of the exact exponent",
+    "note": "The sign follows the parity of the exact exponent."
+  },
+  {
+    "slug": "scientific-calculator-pro",
+    "clause": "Review: ln, log10 and log2 close to 1 are wrong from the 8th digit",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > stays accurate where a function magnifies the rounding of its argument",
+    "note": "Same cause and fix for acosh, atanh, asin and acos, and for sin, cos and tan close to a quarter turn. An exact angle above about 1e40 radians is an error."
+  },
+  {
+    "slug": "scientific-calculator-pro",
+    "clause": "Review: small results are shown with 1 or 2 digits",
+    "status": "engine-fixed",
+    "test": "formatCleanNumber > keeps the digits of a small number",
+    "note": ""
   },
   {
     "slug": "aspect-ratio",
@@ -196,6 +238,13 @@
     "note": ""
   },
   {
+    "slug": "exponent-calculator",
+    "clause": "Review: a negative base close to -1 gives wrong digits",
+    "status": "engine-fixed",
+    "test": "calculateExponent > explains a negative base with a fractional exponent",
+    "note": ""
+  },
+  {
     "slug": "factorial-calculator",
     "clause": "scientific is cut, not rounded, 30! shows 2.652528 instead of 2.652529: round it or omit it",
     "status": "engine-fixed",
@@ -228,6 +277,13 @@
     "clause": "A comma decimal is an error",
     "status": "already-correct",
     "test": "calculateFractions > rejects a comma decimal and a zero denominator",
+    "note": ""
+  },
+  {
+    "slug": "fraction-calculator",
+    "clause": "Review: a small decimal or percent is cut to 1 or 2 digits, up to 10% off",
+    "status": "engine-fixed",
+    "test": "formatCleanNumber > keeps the digits of a small number",
     "note": ""
   },
   {
@@ -285,6 +341,13 @@
     "status": "engine-fixed",
     "test": "calculateLogarithm > returns whole results for exact powers",
     "note": "Compared exactly with fractions, so 0.1 and 1/5 powers work too."
+  },
+  {
+    "slug": "logarithm-calculator",
+    "clause": "Review: a value or base close to 1 is wrong from the 8th digit",
+    "status": "engine-fixed",
+    "test": "calculateLogarithm close to 1 > uses the decimal value and base, not their rounded form",
+    "note": ""
   },
   {
     "slug": "modulo-calculator",
@@ -467,6 +530,13 @@
     "status": "tool-layer",
     "test": null,
     "note": ""
+  },
+  {
+    "slug": "quadratic-solver",
+    "clause": "Review: 1, 1e-200, 0 is refused although its roots fit in a number",
+    "status": "engine-fixed",
+    "test": "solveQuadratic > solves equations whose discriminant is outside the number range",
+    "note": "The roots come from the exact discriminant. A discriminant or vertex outside the number range is null, with a warning."
   },
   {
     "slug": "ratio-calculator",

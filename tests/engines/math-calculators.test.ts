@@ -142,6 +142,52 @@ describe('evaluateExpression', () => {
     expect(value('1.000000001^1000000000') / 2.7182818271) .toBeCloseTo(1, 12);
   });
 
+  it('stays accurate for a negative base close to -1, with the sign of the exact exponent', () => {
+    // Python decimal, 80 digits
+    expect(value('(-1.000000001)^1000000000') / 2.7182818270999043).toBeCloseTo(1, 12);
+    expect(value('(-1.000000001)^1000000001') / -2.7182818298181861).toBeCloseTo(1, 12);
+    expect(value('(-1.0000001)^10000000') / 2.718281692544966).toBeCloseTo(1, 12);
+    // 9007199254740993 is odd; as a double it becomes the even 9007199254740992
+    expect(value('(-0.9999999999999999)^9007199254740993') / -0.4062770652213174).toBeCloseTo(1, 12);
+    expect(() => value('(-1.5)^(9007199254740993 + 1/2)')).toThrow(/negative base/i);
+    expect(() => value('(-0.9999999999999999)^(9007199254740992.5)')).toThrow(/negative base/i);
+    expect(value('(-8)^3')).toBe(-512);
+  });
+
+  it('stays accurate where a function magnifies the rounding of its argument', () => {
+    // Python decimal, 80 digits
+    const cases: Array<[string, number]> = [
+      ['ln(1.000000001)', 9.9999999950000000033e-10],
+      ['ln(0.999999999)', -1.0000000005000000003e-9],
+      ['log10(1.000000001)', 4.3429448168610458e-10],
+      ['log(0.999999999)', -4.3429448212039907e-10],
+      ['log2(1.000000001)', 1.4426950401676159e-9],
+      ['acosh(1.000000001)', 4.4721359546269014e-5],
+      ['atanh(0.999999999999)', 14.162084148243997],
+      ['atanh(-0.999999999999)', -14.162084148243997]
+    ];
+    for (const [expression, expected] of cases) expect(value(expression) / expected, expression).toBeCloseTo(1, 13);
+    expect(value('ln(1)')).toBe(0);
+    expect(value('acosh(1)')).toBe(0);
+    expect(() => value('ln(0)')).toThrow(/x > 0/);
+    expect(() => value('acosh(0.9999999999999999999)')).toThrow(/x >= 1/);
+    expect(() => value('atanh(1)')).toThrow(/-1 < x < 1/);
+    const angles: Array<[string, 'DEG' | 'RAD', number]> = [
+      ['cos(89.9999999999)', 'DEG', 1.7453292519943296e-12],
+      ['tan(89.9999999999)', 'DEG', 572957795130.8232],
+      ['sin(180.0000000001)', 'DEG', -1.7453292519943296e-12],
+      ['cos(-269.9999999999)', 'DEG', -1.7453292519943296e-12],
+      ['sin(3.14159265358979)', 'RAD', 3.2384626433832795e-15],
+      ['tan(1.5707963267948)', 'RAD', 10349906393588.6805],
+      ['acos(0.9999999999999)', 'RAD', 4.4721359549996167e-7],
+      ['acos(0.9999999999999)', 'DEG', 2.5623451563018588e-5]
+    ];
+    for (const [expression, mode, expected] of angles) expect(value(expression, mode) / expected, expression).toBeCloseTo(1, 13);
+    expect(value('asin(1)', 'DEG')).toBe(90);
+    expect(value('acos(0.5)', 'DEG')).toBeCloseTo(60, 12);
+    expect(value('acos(-1)', 'DEG')).toBe(180);
+  });
+
   it('returns whole roots as whole numbers', () => {
     expect(value('root(125, 3)')).toBe(5);
     expect(value('root(-125, 3)')).toBe(-5);
@@ -160,10 +206,12 @@ describe('evaluateExpression', () => {
   });
 
   it('rejects a percentage in front of + or -, which would be read as modulo', () => {
-    for (const bad of ['200 * 10% + 5', '50%-10', '(5)% - 1']) {
+    const spaced = ['200 * 10 % + 5', '200 * 10\u00a0% + 5', '200 * 10\u202f% + 5', '200 - 10 % - 5', '200 - 10 % \u2212 5', '7 % -3'];
+    for (const bad of ['200 * 10% + 5', '50%-10', '(5)% - 1', ...spaced]) {
       expect(() => evaluateExpression(bad), bad).toThrow(/modulo/);
     }
-    expect(value('7 % -3')).toBe(1);
+    expect(value('7 % (-3)')).toBe(1);
+    expect(value('-7 % 3 + 5')).toBe(4);
     expect(value('7%3')).toBe(1);
   });
 
@@ -186,6 +234,20 @@ describe('formatCleanNumber', () => {
     expect(formatCleanNumber(1.5e-9, 6)).toBe('1.5e-9');
     expect(formatCleanNumber(0)).toBe('0');
     expect(formatCleanNumber(-0)).toBe('0');
+  });
+
+  it('keeps the digits of a small number', () => {
+    expect(formatCleanNumber(1 / 3e8)).toBe('3.33333333e-9');
+    expect(formatCleanNumber(1 / 3e5, 6)).toBe('0.00000333333');
+    expect(formatCleanNumber(-1 / 3e5, 6)).toBe('-0.00000333333');
+    expect(formatCleanNumber(0.1 + 0.2)).toBe('0.3');
+    expect(formatCleanNumber(1 / 3)).toBe('0.3333333333');
+    expect(formatCleanNumber(0.00005)).toBe('0.00005');
+    expect(evaluateExpression('pi / 10^9').formatted).toBe('3.14159265e-9');
+    // ln(1 + 1e-6) = 1e-6 - 5e-13 + 3.3e-19
+    expect(evaluateExpression('ln(1.000001)').formatted).toBe('9.999995e-7');
+    expect(calculateFractions('1/30000000', '1', '*').percent).toBe('0.00000333333%');
+    expect(calculateFractions('1/300000000', '1', '*').decimal).toBe('3.33333333e-9');
   });
 
   it('shows whole numbers up to 2^53 with all their digits', () => {
@@ -315,6 +377,7 @@ describe('gcdNumber', () => {
 describe('calculateExponent', () => {
   it('explains a negative base with a fractional exponent', () => {
     expect(() => calculateExponent(-8, 0.5)).toThrow(/negative base/i);
+    expect(calculateExponent(-1.000000001, 1e9).value / 2.7182818270999043).toBeCloseTo(1, 12);
     expect(() => calculateExponent(10, 400)).toThrow(/too large/i);
   });
 
@@ -376,6 +439,21 @@ describe('calculateLogarithm', () => {
     expect(calculateLogarithm(50, 7).result).toBeCloseTo(2.0103821378018543, 14);
     expect(calculateLogarithm(10, Math.E).result).toBe(2.302585092994046);
     expect(calculateLogarithm(1e300, 1.0000001).result).toBeGreaterThan(6.9e9);
+  });
+});
+
+describe('calculateLogarithm close to 1', () => {
+  it('uses the decimal value and base, not their rounded form', () => {
+    // Python decimal, 80 digits
+    expect(calculateLogarithm(2, 1.000000001).result / 693147180.9065189).toBeCloseTo(1, 13);
+    expect(calculateLogarithm(1.0000001, 1.00000001).result / 9.99999955000003).toBeCloseTo(1, 13);
+    const near = calculateLogarithm(1.000000001, 10);
+    expect(near.result / 4.3429448168610458e-10).toBeCloseTo(1, 13);
+    expect(near.lnValue / 9.9999999950000000033e-10).toBeCloseTo(1, 13);
+    expect(near.log2Value / 1.4426950401676159e-9).toBeCloseTo(1, 13);
+    expect(calculateLogarithm(2, 1.000000001).antilog).toBeCloseTo(2, 12);
+    // 5e11 * ln(1.000000001) = 499.99999975; with the rounded base it was 500.000041
+    expect(calculateExponent(1.000000001, 5e11).naturalExp).toBe('500');
   });
 });
 
@@ -538,8 +616,25 @@ describe('solveQuadratic', () => {
   });
 
   it('reports overflow and underflow', () => {
-    expect(() => solveQuadratic(1, 1e200, 1)).toThrow(/too large/i);
-    expect(() => solveQuadratic(1e-200, 1e-200, 1e-201)).toThrow(/too small/i);
+    expect(() => solveQuadratic(1e-200, 1e200, 1)).toThrow(/too large/i); // a root of -1e400
+    expect(() => solveQuadratic(1e200, 1e-200, 0)).toThrow(/too small/i); // a root of -1e-400
+  });
+
+  it('solves equations whose discriminant is outside the number range', () => {
+    const tiny = solveQuadratic(1, 1e-200, 0);
+    expect(tiny.realRoots).toEqual([0, -1e-200]);
+    expect(tiny).toMatchObject({ nature: 'Two distinct real roots', discriminant: null, vertex: null });
+    expect(tiny.warnings.join(' ')).toMatch(/discriminant/);
+    // x^2 + 1e200 x + 1 = 0: the roots are -1e-200 and -1e200
+    const huge = solveQuadratic(1, 1e200, 1);
+    expect(huge.realRoots).toEqual([-1e-200, -1e200]);
+    // The same equation as x^2 + x + 0.1 = 0: (-1 +- sqrt(0.6)) / 2
+    const scaled = solveQuadratic(1e-200, 1e-200, 1e-201).realRoots;
+    expect(scaled[0]).toBeCloseTo(-0.1127016653792583, 15);
+    expect(scaled[1]).toBeCloseTo(-0.8872983346207417, 15);
+    // x^2 + 1e-400 = 0
+    expect(solveQuadratic(1e200, 0, 1e-200)).toMatchObject({ complexParts: { real: 0, imag: 1e-200 }, discriminant: -4, warnings: [] });
+    expect(solveQuadratic(1, -3, 2).warnings).toEqual([]);
   });
 
   it('solves the usual cases without a negative zero', () => {
