@@ -579,6 +579,9 @@ export function tokenizeExpression(input: string): ExprToken[] {
 
   if (!cleaned) throw new Error('Enter a mathematical expression.');
   if (cleaned.length > 500) throw new Error('Expression exceeds 500 character limit.');
+  if (/\S%\s*[+-]/.test(cleaned)) {
+    throw new Error('"%" is modulo, not percent: write 10/100 for 10 percent, or put spaces around % for modulo.');
+  }
 
   const tokens: ExprToken[] = [];
   let i = 0;

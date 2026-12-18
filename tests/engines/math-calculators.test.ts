@@ -159,6 +159,14 @@ describe('evaluateExpression', () => {
     expect(() => evaluateExpression('constructor')).toThrow(/Unknown identifier/);
   });
 
+  it('rejects a percentage in front of + or -, which would be read as modulo', () => {
+    for (const bad of ['200 * 10% + 5', '50%-10', '(5)% - 1']) {
+      expect(() => evaluateExpression(bad), bad).toThrow(/modulo/);
+    }
+    expect(value('7 % -3')).toBe(1);
+    expect(value('7%3')).toBe(1);
+  });
+
   it('keeps precedence, rounding and comparison functions', () => {
     expect(value('2 + 3 * 4^2')).toBe(50);
     expect(value('2^3^2')).toBe(512);
