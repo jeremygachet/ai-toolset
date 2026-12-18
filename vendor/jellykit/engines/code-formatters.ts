@@ -66,6 +66,21 @@ function isPlainObject(val: unknown): val is Record<string, unknown> {
   return typeof val === 'object' && val !== null && !Array.isArray(val);
 }
 
+/** Turns white space that JSON does not allow, such as a pasted no-break space, into spaces around the document. Positions stay the same. */
+function plainEdges(input: string): string {
+  const text = input.replace(/^\uFEFF/, '');
+  const start = text.length - text.trimStart().length;
+  const end = Math.max(start, text.trimEnd().length);
+  const plain = (edge: string) => edge.replace(/[^ \t\r\n]/g, ' ');
+  return plain(text.slice(0, start)) + text.slice(start, end) + plain(text.slice(end));
+}
+
+/** The first ten places, and how many more there are. */
+function listPlaces(places: string[]): string {
+  const more = places.length > 10 ? ` and ${places.length - 10} more` : '';
+  return places.slice(0, 10).join(', ') + more;
+}
+
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 // ---------------------------------------------------------------------------
@@ -114,19 +129,18 @@ export function flattenJsonWithWarnings(
 ): { output: string; warnings: string[] } {
   const delimiter = options.delimiter ?? '.';
   if (!delimiter) throw new Error('The separator cannot be empty.');
-  const root = parseJsonNodes(input);
+  const root = parseJsonNodes(plainEdges(input));
   if (root.kind === 'scalar') throw new Error('Only an object or an array can be flattened.');
 
   const entries: JsonEntry[] = [];
-  const warnings: string[] = [];
+  const listLike: string[] = [];
   const walk = (node: JsonNode, path: string[]) => {
     let children: Array<[string, JsonNode]> = [];
     if (node.kind === 'object') {
       children = node.entries.map((e) => [e.key, e.value]);
       const keys = new Set(node.entries.map((e) => e.key));
       if (keys.size > 0 && node.entries.every((_, i) => keys.has(String(i)))) {
-        const place = path.length > 0 ? JSON.stringify(path.join(delimiter)) : 'at the top level';
-        warnings.push(`The object ${place} has the keys 0 to ${keys.size - 1}, so its flat keys look like those of a list and unflattening makes it a list.`);
+        listLike.push(path.length > 0 ? JSON.stringify(path.join(delimiter)) : 'the top level');
       }
     }
     else if (node.kind === 'array') children = node.items.map((item, i) => [String(i), item]);
@@ -145,6 +159,10 @@ export function flattenJsonWithWarnings(
     for (const [key, child] of children) walk(child, [...path, key]);
   };
   walk(root, []);
+  const warnings =
+    listLike.length > 0
+      ? [`The number keys of ${listPlaces(listLike)} run from 0 without a gap, so the flat keys look like those of a list and unflattening makes a list.`]
+      : [];
   if (root.kind === 'array' && root.items.length === 0) return { output: '[]', warnings };
   return { output: renderJsonNode({ kind: 'object', entries }, jsonIndent(options.indent)), warnings };
 }
@@ -164,7 +182,7 @@ export function unflattenJsonWithWarnings(
 ): { output: string; warnings: string[]; assumptions: string[] } {
   const delimiter = options.delimiter ?? '.';
   if (!delimiter) throw new Error('The separator cannot be empty.');
-  const flat = parseJsonNodes(input);
+  const flat = parseJsonNodes(plainEdges(input));
   if (flat.kind !== 'object') throw new Error('Only an object with flat keys can be unflattened.');
 
   const root: FlatBranch = new Map();
@@ -192,29 +210,30 @@ export function unflattenJsonWithWarnings(
     });
   }
 
-  const warnings: string[] = [];
+  const notLists: string[] = [];
   const lists: string[] = [];
   const build = (branch: FlatBranch, path: string[]): JsonNode => {
     const children = new Map<string, JsonNode>();
     for (const [key, child] of branch) children.set(key, child instanceof Map ? build(child, [...path, key]) : child);
     const keys = Array.from(children.keys());
     if (keys.length > 0 && keys.every((key) => /^(0|[1-9]\d*)$/.test(key))) {
-      const place = path.length > 0 ? JSON.stringify(path.join(delimiter)) : 'at the top level';
+      const place = path.length > 0 ? JSON.stringify(path.join(delimiter)) : 'the top level';
       const missing = keys.findIndex((_, i) => !children.has(String(i)));
       if (missing < 0) {
         lists.push(place);
         return { kind: 'array', items: keys.map((_, i) => children.get(String(i)) as JsonNode) };
       }
       if (missing > 0) {
-        throw new Error(`The list ${place} has a gap: the missing position is ${missing}. Add it, or renumber the keys.`);
+        throw new Error(`The list ${path.length > 0 ? place : 'at the top level'} has a gap: the missing position is ${missing}. Add it, or renumber the keys.`);
       }
-      warnings.push(`The number keys ${path.length > 0 ? `of ${place}` : place} do not start at 0, so they became an object and not a list.`);
+      notLists.push(place);
     }
     return { kind: 'object', entries: Array.from(children, ([key, node]) => jsonEntry(key, node)) };
   };
   const output = renderJsonNode(build(root, []), jsonIndent(options.indent));
-  const more = lists.length > 10 ? ` and ${lists.length - 10} more` : '';
-  const assumptions = lists.length > 0 ? [`Number keys from 0 without a gap were read as a list: ${lists.slice(0, 10).join(', ')}${more}.`] : [];
+  const warnings =
+    notLists.length > 0 ? [`The number keys of ${listPlaces(notLists)} do not start at 0, so they became an object and not a list.`] : [];
+  const assumptions = lists.length > 0 ? [`Number keys from 0 without a gap were read as a list: ${listPlaces(lists)}.`] : [];
   return { output, warnings, assumptions };
 }
 
@@ -223,14 +242,14 @@ export function unflattenJsonWithWarnings(
 // ---------------------------------------------------------------------------
 
 export function minifyJson(input: string): string {
-  return renderJsonNode(parseJsonNodes(input));
+  return renderJsonNode(parseJsonNodes(plainEdges(input)));
 }
 
 export function sortJsonKeys(
   input: string,
   options: { order?: 'asc' | 'desc'; deep?: boolean; indent?: IndentOption } = {}
 ): string {
-  return renderJsonNode(sortJsonNode(parseJsonNodes(input), options.order ?? 'asc', options.deep ?? true), jsonIndent(options.indent));
+  return renderJsonNode(sortJsonNode(parseJsonNodes(plainEdges(input)), options.order ?? 'asc', options.deep ?? true), jsonIndent(options.indent));
 }
 
 // ---------------------------------------------------------------------------
@@ -264,6 +283,12 @@ type Logical =
   | { op: 'exists'; query: PathQuery }
   | { op: 'match'; query: PathQuery; regex: RegExp }
   | { op: 'compare'; operator: string; left: Operand; right: Operand };
+
+/**
+ * RFC 9535 allows these in a name after a dot, but there they are almost always pasted by accident: white space and
+ * invisible characters, and comparison signs. The joiners U+200C and U+200D are part of words and emoji.
+ */
+const STRAY_IN_NAME = /[\s\u0080-\u009F\u00AD\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F≠≤≥]/;
 
 function parseJsonPath(expression: string): PathSegment[] {
   let src = expression.trim();
@@ -367,6 +392,15 @@ function parseJsonPath(expression: string): PathSegment[] {
         }
         const name =
           takeRe(/[A-Za-z_\u0080-\u{10FFFF}][-\w\u0080-\u{10FFFF}]*/uy) ?? fail('a name or *; other names need brackets and quotes');
+        const stray = STRAY_IN_NAME.exec(name);
+        if (stray) {
+          const code = `U+${stray[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`;
+          const label = stray[0] === '\u00A0' ? `a no-break space (${code})` : /[≠≤≥]/.test(stray[0]) ? `${stray[0]} (${code})` : `the invisible character ${code}`;
+          throw new Error(
+            `JSONPath ${JSON.stringify(src)}, character ${i - name.length + stray.index + 1}: the name after the dot contains ${label}. ` +
+              'Use a normal space and operators such as != or >=, or put the name in brackets and quotes if the character belongs to it.'
+          );
+        }
         if (src[i] === '(') fail('no function, because functions such as length() are not supported');
         out.push({ descend, selectors: [{ kind: 'name', name }] });
       } else {
@@ -469,49 +503,63 @@ function sliceItems(items: unknown[], { start, end, step }: { start?: number; en
   return out;
 }
 
-function applySelector(node: unknown, selector: Selector, root: unknown): unknown[] {
+/** What the selector picks from each node. */
+function applySelector(nodes: unknown[], selector: Selector, root: unknown): unknown[][] {
   switch (selector.kind) {
     case 'name':
-      return isPlainObject(node) && Object.hasOwn(node, selector.name) ? [node[selector.name]] : [];
+      return nodes.map((node) => (isPlainObject(node) && Object.hasOwn(node, selector.name) ? [node[selector.name]] : []));
     case 'wildcard':
-      return childValues(node);
-    case 'index': {
-      if (!Array.isArray(node)) return [];
-      const index = selector.index < 0 ? node.length + selector.index : selector.index;
-      return index >= 0 && index < node.length ? [node[index]] : [];
-    }
+      return nodes.map(childValues);
+    case 'index':
+      return nodes.map((node) => {
+        if (!Array.isArray(node)) return [];
+        const index = selector.index < 0 ? node.length + selector.index : selector.index;
+        return index >= 0 && index < node.length ? [node[index]] : [];
+      });
     case 'slice':
-      return Array.isArray(node) ? sliceItems(node, selector) : [];
+      return nodes.map((node) => (Array.isArray(node) ? sliceItems(node, selector) : []));
     case 'filter': {
-      const children = childValues(node);
-      const keep = evaluateFilter(selector.test, children, root);
-      return children.filter((_, i) => keep[i]);
+      const children = nodes.map(childValues);
+      const keep = evaluateFilter(selector.test, children.flat(), root);
+      let i = 0;
+      return children.map((list) => list.filter(() => keep[i++]));
     }
   }
 }
 
-function runSegments(segments: PathSegment[], start: unknown, root: unknown): unknown[] {
-  let nodes: unknown[] = [start];
+/** Follows the path from every start at once and gives one result list per start, so that each pattern runs only once. */
+function runSegments(segments: PathSegment[], starts: unknown[], root: unknown): unknown[][] {
+  let lists = starts.map((start) => [start]);
   for (const segment of segments) {
-    let inputs = nodes;
-    if (segment.descend) {
-      inputs = [];
-      for (const node of nodes) collectDescendants(node, inputs);
-    }
-    nodes = [];
-    for (const node of inputs) {
-      for (const selector of segment.selectors) {
-        for (const value of applySelector(node, selector, root)) nodes.push(value);
+    const inputs = segment.descend
+      ? lists.map((nodes) => {
+          const all: unknown[] = [];
+          for (const node of nodes) collectDescendants(node, all);
+          return all;
+        })
+      : lists;
+    const nodes = inputs.flat();
+    const picked = segment.selectors.map((selector) => applySelector(nodes, selector, root));
+    let i = 0;
+    lists = inputs.map((list) => {
+      const out: unknown[] = [];
+      for (const end = i + list.length; i < end; i++) {
+        for (const results of picked) for (const value of results[i]) out.push(value);
       }
-    }
+      return out;
+    });
   }
-  return nodes;
+  return lists;
 }
 
 /** Judges all items at once, so that a pattern runs over them with one time limit. */
 function evaluateFilter(test: Logical, items: unknown[], root: unknown): boolean[] {
   if (items.length === 0) return [];
-  const run = (query: PathQuery, item: unknown) => runSegments(query.segments, query.absolute ? root : item, root);
+  const run = ({ absolute, segments }: PathQuery): unknown[][] => {
+    if (!absolute) return runSegments(segments, items, root);
+    const [same] = runSegments(segments, [root], root);
+    return items.map(() => same);
+  };
   switch (test.op) {
     case 'or':
     case 'and': {
@@ -521,15 +569,18 @@ function evaluateFilter(test: Logical, items: unknown[], root: unknown): boolean
     case 'not':
       return evaluateFilter(test.part, items, root).map((value) => !value);
     case 'exists':
-      return items.map((item) => run(test.query, item).length > 0);
+      return run(test.query).map((found) => found.length > 0);
     case 'match': {
-      const values = items.map((item) => run(test.query, item)[0]);
-      const matches = testPattern(test.regex, values.map((v) => (typeof v === 'string' ? v : '')));
-      return values.map((v, i) => typeof v === 'string' && matches[i]);
+      const values = run(test.query).map((found) => found[0]);
+      const texts = values.filter((value) => typeof value === 'string');
+      const matches = texts.length > 0 ? testPattern(test.regex, texts) : [];
+      let i = 0;
+      return values.map((value) => typeof value === 'string' && matches[i++]);
     }
     case 'compare': {
-      const read = (operand: Operand, item: unknown) => ('query' in operand ? run(operand.query, item) : [operand.literal]);
-      return items.map((item) => compareNodes(test.operator, read(test.left, item), read(test.right, item)));
+      const read = (operand: Operand): unknown[][] => ('query' in operand ? run(operand.query) : items.map(() => [operand.literal]));
+      const [left, right] = [read(test.left), read(test.right)];
+      return items.map((_, i) => compareNodes(test.operator, left[i], right[i]));
     }
   }
 }
@@ -560,8 +611,8 @@ export function evaluateJsonPath(
   options: { indent?: IndentOption } = {}
 ): { matches: unknown[]; formatted: string; count: number } {
   const segments = parseJsonPath(expression);
-  const root = parseJsonExact(input);
-  const matches = runSegments(segments, root, root);
+  const root = parseJsonExact(plainEdges(input));
+  const [matches] = runSegments(segments, [root], root);
   return { matches, formatted: JSON.stringify(matches, null, jsonIndent(options.indent)), count: matches.length };
 }
 
@@ -571,7 +622,8 @@ export function evaluateJsonPath(
 
 function toPascalCase(raw: string): string {
   const cleaned = raw
-    .replace(/[^\p{L}\p{M}\p{Nd}]+/gu, ' ')
+    .replace(/[\uFE0E\uFE0F]/g, '') // choose how an emoji looks, invisible in a name
+    .replace(/(?:[^\p{L}\p{M}\p{Nd}]|\P{ID_Continue})+/gu, ' ')
     .trim()
     .split(/\s+/)
     .filter(Boolean)
@@ -583,7 +635,7 @@ function toPascalCase(raw: string): string {
 // Names TypeScript has already taken: a declaration with one of them does not compile.
 const TS_RESERVED_NAMES = new Set(
   (
-    'any unknown never void null undefined string number boolean symbol object bigint ' +
+    'any as unknown never void null undefined string number boolean symbol object bigint ' +
     'break case catch class const continue debugger default delete do else enum export extends false finally for function if import in ' +
     'instanceof new return super switch this throw true try typeof var while with implements interface let package private protected ' +
     'public static yield await'
@@ -603,7 +655,7 @@ export function jsonToTypeScript(
     optionalNullables?: boolean;
   } = {}
 ): string {
-  parseJsonNodes(input); // stops on duplicate keys
+  parseJsonNodes(plainEdges(input)); // stops on duplicate keys
   const root = parseJsonStrict(input);
   const rootName = options.rootName ?? 'Root';
   if (!/^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(rootName) || TS_RESERVED_NAMES.has(rootName)) {

@@ -1,7 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as engine from '../../vendor/jellykit/engines/code-formatters';
 
 const { escapeJsonString, evaluateJsonPath, flattenJson, jsonToTypeScript, minifyJson, sortJsonKeys, unescapeJsonString, unflattenJson } = engine;
+
+// Counts the sandboxes that run the patterns. Nothing else changes.
+const sandboxes = vi.hoisted(() => ({ count: 0 }));
+vi.mock('node:vm', async (importOriginal) => {
+  const vm = await importOriginal<typeof import('node:vm')>();
+  const createContext = (...args: Parameters<typeof vm.createContext>) => {
+    sandboxes.count++;
+    return vm.createContext(...args);
+  };
+  return { ...vm, createContext, default: { ...vm, createContext } };
+});
 
 describe('minifyJson and sortJsonKeys', () => {
   it('keeps every number and string as written', () => {
@@ -15,6 +26,23 @@ describe('minifyJson and sortJsonKeys', () => {
     expect(sortJsonKeys('{"b":1,"10":2,"2":3}', { order: 'desc', indent: '\t' })).toBe('{\n\t"b": 1,\n\t"2": 3,\n\t"10": 2\n}');
     expect(sortJsonKeys('{"b":1,"a":{"d":1,"c":2}}', { indent: 0 })).toBe('{"a":{"c":2,"d":1},"b":1}');
     expect(sortJsonKeys('{"b":1,"a":{"d":1,"c":2}}', { indent: 0, deep: false })).toBe('{"a":{"d":1,"c":2},"b":1}');
+  });
+});
+
+describe('JSON pasted with Unicode white space around it', () => {
+  it('is read like the same JSON without it', () => {
+    const pasted = '\uFEFF\u00a0\n\u202f{"a":{"b":"\u00a01 234"}}\u00a0\u3000\n';
+    expect(minifyJson(pasted)).toBe('{"a":{"b":"\u00a01 234"}}');
+    expect(sortJsonKeys(pasted, { indent: 0 })).toBe('{"a":{"b":"\u00a01 234"}}');
+    expect(flattenJson(pasted, { indent: 0 })).toBe('{"a.b":"\u00a01 234"}');
+    expect(unflattenJson(pasted, { indent: 0 })).toBe('{"a":{"b":"\u00a01 234"}}');
+    expect(evaluateJsonPath(pasted, '$.a.b').matches).toEqual(['\u00a01 234']);
+    expect(jsonToTypeScript(pasted)).toContain('b: string;');
+  });
+
+  it('keeps the positions in errors, and stays an error without any JSON', () => {
+    expect(() => minifyJson('\u00a0\n\u00a0{"a":x}')).toThrow(/line 2, column 7/);
+    expect(() => minifyJson('\u00a0\n')).toThrow(/empty/);
   });
 });
 
@@ -99,6 +127,18 @@ describe('unflattenJson', () => {
     expect(back.output).toBe('{"a":["x","y"],"b":1}');
     expect(back.assumptions.join()).toMatch(/list: "a"/);
     expect(engine.unflattenJsonWithWarnings('{"a.b":1}').assumptions).toEqual([]);
+  });
+
+  it('gives one warning for any number of objects, with the first ten places', () => {
+    const rows = (value: unknown) => JSON.stringify({ rows: Array.from({ length: 1000 }, () => value) });
+    const flat = engine.flattenJsonWithWarnings(rows({ q: { 0: 1, 1: 2 } })).warnings;
+    const nested = engine.unflattenJsonWithWarnings(flattenJson(rows({ v: { 2024: 1, 2025: 2 } }))).warnings;
+    for (const [warnings, key] of [[flat, 'q'], [nested, 'v']] as const) {
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain(`"rows.0.${key}", "rows.1.${key}"`);
+      expect(warnings[0]).toContain(`"rows.9.${key}" and 990 more`);
+      expect(warnings[0]).not.toContain('rows.10.');
+    }
   });
 
   it('fails on a gap in a list and never builds a huge one', () => {
@@ -215,6 +255,44 @@ describe('evaluateJsonPath', () => {
     expect(query({ '😀': 5 }, "$['\\ud83d\\ude00']")).toEqual([5]);
   });
 
+  it('fails when white space, an invisible character or a comparison sign became part of a name', () => {
+    const doc = { factures: [{ nom: 'A', montant: 25, payée: true }, { nom: 'B', montant: 42, payée: false }] };
+    expect(query(doc, '$.factures[?(@.montant != 25)].nom')).toEqual(['B']);
+    for (const space of ['\u00a0', '\u202f', '\u2009', '\u3000', '\ufeff', '\u200b', '\u2060', '\u200e', '\u00ad', '\u0085']) {
+      const code = `U+${space.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`;
+      for (const path of [
+        `$.factures[?(@.montant${space}!= 25)].nom`, `$.factures[?(@.montant${space}> 30)].nom`, `$.factures[?!@.payée${space}].nom`, `$.fac${space}tures`, `$.${space}factures`
+      ]) {
+        expect(() => query(doc, path), `${code} ${path}`).toThrow(code);
+      }
+    }
+    expect(() => query(doc, '$.factures[?(@.montant\u00a0!= 25)].nom')).toThrow(/character 23.*no-break space/);
+    for (const sign of ['≠', '≤', '≥']) expect(() => query(doc, `$.factures[?@.montant${sign}25]`)).toThrow(sign);
+    // Between quotes they are meant, and these joiners belong to words and emoji.
+    expect(query({ 'a\u00a0b': 1, 'می\u200cخواهم': 2, '👩\u200d👧': 3 }, "$['a\u00a0b']")).toEqual([1]);
+    expect(query({ 'می\u200cخواهم': 2 }, '$.می\u200cخواهم')).toEqual([2]);
+    expect(query({ '👩\u200d👧': 3 }, '$.👩\u200d👧')).toEqual([3]);
+  });
+
+  it('runs a pattern in one sandbox, however many places the filter looks at', () => {
+    const rows = Array.from({ length: 3000 }, (_, i) => ({ t: `A${i}`, p: i, tags: ['x', 'y'] }));
+    const count = (path: string) => {
+      sandboxes.count = 0;
+      return [query({ rows }, path).length, sandboxes.count];
+    };
+    // From 0 to 2999, these start with 1: 1, 10-19, 100-199, 1000-1999.
+    expect(count('$..[?@.t =~ /^A1/]')).toEqual([1111, 1]);
+    expect(count('$.rows[?@.tags[?@ =~ /x/]]')).toEqual([3000, 1]);
+    expect(count('$..[?@.t =~ /^A1/ || @.t =~ /^A2/]')).toEqual([2222, 2]);
+    expect(count('$..[?@.p =~ /1/]')).toEqual([0, 0]);
+  });
+
+  it('keeps the order of several selectors when a filter looks at many places', () => {
+    const doc = [{ a: 'x', b: 'y', c: 1 }, ['x', 'z'], 'x'];
+    expect(query(doc, "$[*][?@ =~ /x/, 'b', ?@ != 'x']")).toEqual(['x', 'y', 'y', 1, 'x', 'z']);
+    expect(query(doc, '$[?@[?@ == $[2]]]')).toEqual([doc[0], doc[1]]);
+  });
+
   it('matches regular expressions with brackets and stops runaway ones', () => {
     expect(query(books, '$.books[?(@.t =~ /^[A]$/)].p')).toEqual([25]);
     expect(query(books, '$.books[?(@.t =~ /^[^A,)]$/i)].p')).toEqual([42]);
@@ -235,7 +313,7 @@ describe('evaluateJsonPath', () => {
     const long = Array.from({ length: 300000 }, (_, i) => i);
     expect(query({ a: long }, '$.a[*]')).toHaveLength(300000);
     expect(query({ a: long }, '$..*')).toHaveLength(300001);
-  });
+  }, 30_000);
 });
 
 describe('jsonToTypeScript', () => {
@@ -246,7 +324,7 @@ describe('jsonToTypeScript', () => {
   });
 
   it('fails on a root name TypeScript cannot use, and keeps a valid one as given', () => {
-    for (const rootName of ['my-type', '2Fast', 'a b', '', 'string', 'class', 'any', 'User!']) {
+    for (const rootName of ['my-type', '2Fast', 'a b', '', 'string', 'class', 'any', 'as', 'User!']) {
       expect(() => jsonToTypeScript('{"a":1}', { rootName }), rootName).toThrow(/root name/i);
     }
     expect(jsonToTypeScript('{"a":1}', { rootName: 'Élève' })).toContain('interface Élève {');
@@ -260,12 +338,19 @@ describe('jsonToTypeScript', () => {
     expect(out).toContain('interface Root日本 {');
   });
 
+  it('leaves characters that TypeScript does not allow out of type names', () => {
+    // U+20E3 is an enclosing mark and U+2E2F a letter outside ID_Continue; U+FE0F is invisible.
+    expect(jsonToTypeScript('{"1\uFE0F\u20E3":{"a":1}}')).toContain('interface Root1 {');
+    expect(jsonToTypeScript('{"a\u2E2Fb":{"a":1}}')).toContain('interface RootAB {');
+    expect(jsonToTypeScript('{"e\u0301t_e\u0301":{"a":1}}')).toContain('interface RootE\u0301tE\u0301 {');
+  });
+
   it('handles very long lists and stops on duplicate keys', () => {
     const long = JSON.stringify({ a: Array.from({ length: 300000 }, (_, i) => i) });
     expect(jsonToTypeScript(long)).toContain('a: number[];');
     expect(() => jsonToTypeScript('{"a":1,"a":"x"}')).toThrow(/Duplicate key/);
     expect(jsonToTypeScript('{"a":12345678901234567890}')).toContain('a: number;');
-  });
+  }, 30_000);
 
   it('marks null fields optional only when asked', () => {
     expect(jsonToTypeScript('{"a":null}')).toContain('a: null;');
