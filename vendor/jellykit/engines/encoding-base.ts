@@ -580,17 +580,20 @@ export interface UrlOptions {
 
 export function encodeUrl(input: string, options: UrlOptions = {}): string {
   const { mode = 'component', plusForSpace = false } = options;
+  if (mode === 'full' && plusForSpace && input.includes('+')) {
+    throw new Error('The text holds a "+", which full mode keeps, so it could not be told from a space. Turn off plusForSpace or use component mode.');
+  }
   const encoded = mode === 'full' ? encodeURI(input) : encodeURIComponent(input);
   return plusForSpace ? encoded.replace(/%20/g, '+') : encoded;
 }
 
 export function decodeUrl(input: string, options: UrlOptions = {}): string {
-  const { mode = 'component', plusForSpace = true } = options;
+  const { mode = 'component', plusForSpace = false } = options;
   const normalized = plusForSpace ? input.replace(/\+/g, '%20') : input;
   try {
     return mode === 'full' ? decodeURI(normalized) : decodeURIComponent(normalized);
   } catch {
-    throw new Error('Malformed percent-encoded URL sequence');
+    throw new Error('Malformed percent-encoded URL sequence: every % needs two hex digits, and the bytes must be UTF-8 text');
   }
 }
 
@@ -1080,7 +1083,7 @@ export function runM41Conversion(slug: string, input: string, opts: M41RunOption
     case 'url-decoder':
       return direction === 'encode'
         ? encodeUrl(input, { mode: opts.urlMode ?? 'component', plusForSpace: opts.urlPlusSpace })
-        : decodeUrl(input, { mode: opts.urlMode ?? 'component', plusForSpace: opts.urlPlusSpace || slug === 'url-decoder' });
+        : decodeUrl(input, { mode: opts.urlMode ?? 'component', plusForSpace: opts.urlPlusSpace });
     case 'morse-code':
       return direction === 'encode' ? encodeMorse(input) : decodeMorse(input);
     case 'rot13':
