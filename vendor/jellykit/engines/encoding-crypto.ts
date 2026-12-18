@@ -443,7 +443,7 @@ function formatDeltaSeconds(deltaSec: number): string {
     }
   }
   const span = parts.join(' ');
-  return deltaSec >= 0 ? `in ${span}` : `${span} ago`;
+  return deltaSec > 0 ? `in ${span}` : `${span} ago`;
 }
 
 function formatEpochClaim(val: unknown, nowSec: number): string | undefined {
@@ -558,7 +558,7 @@ export function parseJwtStructure(rawToken: string, nowMs = Date.now()): JwtStru
   const header = headerParsed as Record<string, unknown>;
   const payload = payloadParsed as Record<string, unknown>;
   const algorithm = typeof header.alg === 'string' ? header.alg : 'unknown';
-  const nowSec = Math.floor(nowMs / 1000);
+  const nowSec = nowMs / 1000;
 
   const headerText = inspectJson(headerRaw, 'header');
   const payloadText = inspectJson(payloadRaw, 'payload');
@@ -568,6 +568,20 @@ export function parseJwtStructure(rawToken: string, nowMs = Date.now()): JwtStru
   }
   if (!sigB64 && algorithm.toLowerCase() !== 'none') {
     warnings.push('JWT has an empty signature segment.');
+  }
+  try {
+    base64UrlToBytes(sigB64);
+  } catch {
+    warnings.push('The signature segment is not valid Base64URL.');
+  }
+  for (const key of ['exp', 'nbf', 'iat']) {
+    if (!Object.hasOwn(payload, key)) continue;
+    const value = payload[key];
+    if (typeof value !== 'number') {
+      warnings.push(`${key} is not a number, so this date was not checked.`);
+    } else if (Number.isNaN(new Date(value * 1000).getTime())) {
+      warnings.push(`${key} is outside the range of dates that can be shown.`);
+    }
   }
 
   const exp = typeof payload.exp === 'number' ? payload.exp : undefined;
@@ -579,7 +593,8 @@ export function parseJwtStructure(rawToken: string, nowMs = Date.now()): JwtStru
     warnings.push(`Token expired ${formatDeltaSeconds(exp - nowSec)}.`);
   }
   if (isNotYetValid) {
-    warnings.push(`Token not valid until ${new Date(nbf * 1000).toISOString()}.`);
+    const start = new Date(nbf * 1000);
+    warnings.push(Number.isNaN(start.getTime()) ? 'Token not valid yet (nbf).' : `Token not valid until ${start.toISOString()}.`);
   }
 
   const claims: JwtClaimInfo[] = Object.entries(payload).map(([key, value]) => {

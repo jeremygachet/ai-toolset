@@ -146,3 +146,25 @@ describe('JWT numbers and keys', () => {
     expect(crypto.parseJwtStructure(jwt('{"constructor":"x"}'), NOW).claims[0].label).toBe('Custom Claim');
   });
 });
+
+describe('JWT dates', () => {
+  it('warns, and does not throw, when a date is too large to show', () => {
+    const r = crypto.parseJwtStructure(jwt('{"nbf":1e20}'), NOW);
+    expect(r.isNotYetValid).toBe(true);
+    expect(r.warnings.join()).toMatch(/nbf/);
+    expect(crypto.parseJwtStructure(jwt('{"exp":1e20}'), NOW).warnings.join()).toMatch(/exp/);
+  });
+  it('warns when a date is not a number, so expiry was not checked', () => {
+    const r = crypto.parseJwtStructure(jwt('{"exp":"1516239022"}'), NOW);
+    expect(r.isExpired).toBe(false);
+    expect(r.warnings.join()).toMatch(/exp.*not a number/);
+  });
+  it('compares fractions of a second', () => {
+    expect(crypto.parseJwtStructure(jwt('{"exp":100.5}'), 100_900).isExpired).toBe(true);
+    expect(crypto.parseJwtStructure(jwt('{"nbf":100.5}'), 100_900).isNotYetValid).toBe(false);
+    expect(crypto.parseJwtStructure(jwt('{"exp":100}'), 100_000).warnings.join()).toMatch(/expired 0s ago/);
+  });
+  it('warns about a signature that is not Base64URL', () => {
+    expect(crypto.parseJwtStructure(jwt('{}', undefined, '!!!'), NOW).warnings.join()).toMatch(/signature/i);
+  });
+});
