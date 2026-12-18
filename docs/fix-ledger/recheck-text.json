@@ -1,0 +1,110 @@
+[
+  {
+    "finding": "extractEmails: ann@x.fr%2Cbob@y.fr gave 2Cbob@y.fr",
+    "status": "engine-fixed",
+    "test": "separates addresses joined by a percent-encoded separator",
+    "note": "Percent codes right after an address are removed. Codes that continue a domain (%2E, %c3) leave the address out."
+  },
+  {
+    "finding": "extractEmails: %20bob@y.fr was returned as an address",
+    "status": "engine-fixed",
+    "test": "says so when an address contains or follows a percent code",
+    "note": "Same cause. The address is cut at a coded space, comma or bracket, with a notice. jo%2Btag@x.fr is returned as written, with a notice."
+  },
+  {
+    "finding": "extractMentions: the domain of 用户@example.com was returned as a mention",
+    "status": "engine-fixed",
+    "test": "does not take the domain of an address for a mention",
+    "note": "联系@paul.martin is left out as well, because it cannot be told apart from an address. extractMentions now returns notices, and the tool must pass them on."
+  },
+  {
+    "finding": "extractHashtags: the emoji #️⃣ counted as a tag",
+    "status": "engine-fixed",
+    "test": "does not take the marks of an emoji for a tag",
+    "note": "Same cause: a tag right after ❤️ was lost."
+  },
+  {
+    "finding": "extractHashtags: a tag was cut at a zero-width non-joiner",
+    "status": "engine-fixed",
+    "test": "does not cut a tag at a joiner inside a word",
+    "note": "Found while fixing the record above. Persian words contain U+200C."
+  },
+  {
+    "finding": "extractEmails: addresses separated by U+200B were left out",
+    "status": "engine-fixed",
+    "test": "separates addresses at a zero-width space, and says when a word touches one",
+    "note": "A notice names an address that a word touches through U+200B, because U+200B may also stand inside the address."
+  },
+  {
+    "finding": "extractUrls: links joined by ; , | or Markdown brackets were one item",
+    "status": "engine-fixed",
+    "test": "separates links that touch",
+    "note": "A link also ends at a closing bracket or quote that it did not open, and at a backslash."
+  },
+  {
+    "finding": "extractUrls: nom;https://x.com/a;12 is ambiguous",
+    "status": "engine-fixed",
+    "test": "says where the end of a link is uncertain",
+    "note": "Returned as https://x.com/a;12 with a notice, also when ; or , is in the query. extractUrls now returns notices, and the tool must pass them on."
+  },
+  {
+    "finding": "extractUrls: links were cut at an apostrophe",
+    "status": "engine-fixed",
+    "test": "keeps characters that belong to a link",
+    "note": "A quoted link still ends at the apostrophe, with a notice if a letter follows. A link that ends with 's gets a notice."
+  },
+  {
+    "finding": "extractEmails: jean‑paul@x.fr (U+2011, U+2010) gave paul@x.fr",
+    "status": "engine-fixed",
+    "test": "does not shorten an address at a typographic hyphen",
+    "note": "Left out, with a notice."
+  },
+  {
+    "finding": "extractEmails: anne–marie@x.fr (en dash) gave marie@x.fr",
+    "status": "engine-fixed",
+    "test": "says so when a dash joins an address to a word",
+    "note": "Still returned as marie@x.fr, because a dash is also a separator, but now with a notice. Other long dashes are treated the same."
+  },
+  {
+    "finding": "extractEmails: \\n written as two characters gave nann@y.fr",
+    "status": "engine-fixed",
+    "test": "handles the escapes of a JSON file",
+    "note": "Removed when it follows an address or another escape. Otherwise njo@x.fr is returned with a notice. \\u003c and other \\u escapes are decoded."
+  },
+  {
+    "finding": "Averages were rounded down at a half",
+    "status": "engine-fixed",
+    "test": "rounds averages and percentages half up from whole numbers",
+    "note": "Percentages use the same helper."
+  },
+  {
+    "finding": "extractHashtags: (https://x.com)#tag gave nothing",
+    "status": "engine-fixed",
+    "test": "finds a tag or a mention right after a link or an escaped line break",
+    "note": ""
+  },
+  {
+    "finding": "extractEmails: a@b@c.fr, jo@mon‑site.fr and 山田@example.co.jp were left out without a notice",
+    "status": "engine-fixed",
+    "test": "names addresses in other scripts and with two @ signs",
+    "note": "jo@mon‑site.fr is covered by \"does not shorten an address at a typographic hyphen\"."
+  },
+  {
+    "finding": "analyzeText: \"English\" was accepted as a language tag",
+    "status": "engine-fixed",
+    "test": "refuses the name of a language",
+    "note": ""
+  },
+  {
+    "finding": "visualizeWhitespace: direction marks and U+0085 stayed invisible",
+    "status": "engine-fixed",
+    "test": "shows direction marks and the next-line character",
+    "note": "New counter directionMarks, not part of totalWhitespace. U+0085 counts in otherSpaces."
+  },
+  {
+    "finding": "extractMentions: @anna-b gives @anna",
+    "status": "known-limit",
+    "test": null,
+    "note": "Not in the review; also in upstream. Handles have letters, digits, _ and dots only. The tool description must say so."
+  }
+]

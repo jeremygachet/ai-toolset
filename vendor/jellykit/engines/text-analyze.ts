@@ -139,7 +139,7 @@ export interface WhitespaceOptions {
 
 export type WhitespaceTokenKind =
   | 'text' | 'space' | 'tab' | 'lf' | 'crlf' | 'cr' | 'nbsp' | 'zw'
-  | 'narrow-nbsp' | 'other-space' | 'soft-hyphen';
+  | 'narrow-nbsp' | 'other-space' | 'soft-hyphen' | 'direction-mark';
 
 export interface WhitespaceToken {
   kind: WhitespaceTokenKind;
@@ -161,6 +161,8 @@ export interface WhitespaceStats {
   otherSpaces: number;
   /** U+00AD. Not part of totalWhitespace, because it stands for a hyphen. */
   softHyphens: number;
+  /** Invisible marks for left-to-right and right-to-left text. Not part of totalWhitespace. */
+  directionMarks: number;
   trailingWhitespaceLines: number;
   totalWhitespace: number;
 }
@@ -182,7 +184,7 @@ export interface ExtractResult {
   uniqueCount: number;
   items: string[];
   counts: Record<string, number>;
-  /** Uncertain items and items left out, for the caller to pass on. Set by extractEmails only. */
+  /** Uncertain items and items left out, for the caller to pass on. Set by extractEmails, extractMentions and extractUrls. */
   notices?: string[];
 }
 
@@ -282,6 +284,12 @@ function assertWholeInRange(label: string, value: number, min: number, max = Num
   }
 }
 
+/** Rounds half up. toFixed rounds 1.15 down, because it is stored as slightly less. */
+function roundedRatio(sum: number, count: number, digits: number): number {
+  const scale = 10 ** digits;
+  return Math.round((sum * scale) / count) / scale;
+}
+
 export function countCharacters(text: string): CharacterStats {
   text = withoutBom(text);
   const graphemes = segmentGraphemes(text);
@@ -353,7 +361,7 @@ export function countWords(text: string): WordStats {
   return {
     total: tokens.length,
     unique: uniqueSet.size,
-    avgLength: Number((totalLen / tokens.length).toFixed(2)),
+    avgLength: roundedRatio(totalLen, tokens.length, 2),
     longestWord,
     longestLength,
     singleCharWords
@@ -388,8 +396,8 @@ export function countSentences(text: string): SentenceStats {
 
   return {
     total: sentences.length,
-    avgWords: Number((wordSum / sentences.length).toFixed(1)),
-    avgChars: Number((charSum / sentences.length).toFixed(1)),
+    avgWords: roundedRatio(wordSum, sentences.length, 1),
+    avgChars: roundedRatio(charSum, sentences.length, 1),
     shortestWords: shortestWords === Infinity ? 0 : shortestWords,
     longestWords
   };
@@ -434,9 +442,9 @@ export function countParagraphs(text: string, singleNewline = false): ParagraphS
 
   return {
     total: paragraphs.length,
-    avgWords: Number((wordSum / paragraphs.length).toFixed(1)),
-    avgSentences: Number((sentenceSum / paragraphs.length).toFixed(1)),
-    avgChars: Number((charSum / paragraphs.length).toFixed(1)),
+    avgWords: roundedRatio(wordSum, paragraphs.length, 1),
+    avgSentences: roundedRatio(sentenceSum, paragraphs.length, 1),
+    avgChars: roundedRatio(charSum, paragraphs.length, 1),
     longestParagraphWords
   };
 }
@@ -497,7 +505,7 @@ export function countLines(text: string): LineStats {
     empty,
     whitespaceOnly,
     maxLength,
-    avgLength: Number((sumLength / lines.length).toFixed(1)),
+    avgLength: roundedRatio(sumLength, lines.length, 1),
     lineEnding,
     trailingNewline
   };
@@ -572,10 +580,12 @@ export function estimateSyllables(word: string): number {
 function isEnglish(language: string | undefined): boolean {
   if (language === undefined) return false;
   try {
-    return new Intl.Locale(language).language === 'en';
+    // Intl.Locale takes any word of 5 to 8 letters for a language, "english" included.
+    if (/^[a-z]{2,3}(?:-|$)/i.test(language)) return new Intl.Locale(language).language === 'en';
   } catch {
-    throw new Error(`"${language}" is not a language tag. Use one such as "en" or "fr".`);
+    // The error below.
   }
+  throw new Error(`"${language}" is not a language tag. Use one such as "en" or "fr".`);
 }
 
 export function analyzeText(text: string, options: TextAnalysisOptions = {}): TextAnalysisResult {
@@ -603,7 +613,7 @@ export function analyzeText(text: string, options: TextAnalysisOptions = {}): Te
     .map(([label, count]) => ({
       label,
       count,
-      percent: words.total > 0 ? Number(((count / words.total) * 100).toFixed(1)) : 0
+      percent: words.total > 0 ? roundedRatio(count * 100, words.total, 1) : 0
     }));
 
   const charFreq = new Map<string, number>();
@@ -620,11 +630,11 @@ export function analyzeText(text: string, options: TextAnalysisOptions = {}): Te
     .map(([label, count]) => ({
       label,
       count,
-      percent: nonWsChars > 0 ? Number(((count / nonWsChars) * 100).toFixed(1)) : 0
+      percent: nonWsChars > 0 ? roundedRatio(count * 100, nonWsChars, 1) : 0
     }));
 
   const lexicalDiversity =
-    words.total > 0 ? Number(((words.unique / words.total) * 100).toFixed(1)) : 0;
+    words.total > 0 ? roundedRatio(words.unique * 100, words.total, 1) : 0;
 
   let fleschReadingEase: number | null = null;
   let fleschKincaidGrade: number | null = null;
@@ -686,7 +696,7 @@ export function findDuplicateWords(
     .map(([label, count]) => ({
       label,
       count,
-      percent: tokens.length > 0 ? Number(((count / tokens.length) * 100).toFixed(1)) : 0
+      percent: tokens.length > 0 ? roundedRatio(count * 100, tokens.length, 1) : 0
     }));
 
   const duplicateOccurrences = items.reduce((sum, item) => sum + item.count, 0);
@@ -752,7 +762,7 @@ export function findRepeatedPhrases(
       phrase,
       n: meta.n,
       count: meta.count,
-      percent: totalCandidates > 0 ? Number(((meta.count / totalCandidates) * 100).toFixed(2)) : 0
+      percent: totalCandidates > 0 ? roundedRatio(meta.count * 100, totalCandidates, 2) : 0
     }));
 
   return {
@@ -763,7 +773,8 @@ export function findRepeatedPhrases(
 }
 
 const ZERO_WIDTH_RE = /^[\u200B\u200C\u200D\u2060\uFEFF]$/;
-const OTHER_SPACE_RE = /^[\u000B\u000C\u1680\u2000-\u200A\u2028\u2029\u205F\u3000]$/;
+const DIRECTION_MARK_RE = /^[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]$/;
+const OTHER_SPACE_RE = /^[\u000B\u000C\u0085\u1680\u2000-\u200A\u2028\u2029\u205F\u3000]$/;
 
 function codePointLabel(ch: string): string {
   return `[U+${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}]`;
@@ -791,13 +802,14 @@ export function visualizeWhitespace(
     narrowNbsp: 0,
     otherSpaces: 0,
     softHyphens: 0,
+    directionMarks: 0,
     trailingWhitespaceLines: 0,
     totalWhitespace: 0
   };
 
   if (text.length > 0) {
     for (const line of text.split(/\r\n|\r|\n/)) {
-      if (/[^\S\uFEFF]$/.test(line)) {
+      if (/(?:[^\S\uFEFF]|\u0085)$/.test(line)) {
         stats.trailingWhitespaceLines++;
       }
     }
@@ -858,6 +870,10 @@ export function visualizeWhitespace(
       flushText();
       stats.softHyphens++;
       tokens.push({ kind: 'soft-hyphen', raw: ch, display: showZeroWidth ? codePointLabel(ch) : ch });
+    } else if (DIRECTION_MARK_RE.test(ch)) {
+      flushText();
+      stats.directionMarks++;
+      tokens.push({ kind: 'direction-mark', raw: ch, display: showZeroWidth ? codePointLabel(ch) : ch });
     } else if (ZERO_WIDTH_RE.test(ch)) {
       flushText();
       stats.zeroWidth++;
@@ -910,16 +926,96 @@ function finalizeExtracted(rawMatches: string[], options: ExtractOptions = {}): 
   };
 }
 
-const WEB_LINK_RE = /(?:https?:\/\/|(?<![\w.])www\.)[^\s<>"'`]+/gi;
+const CLOSING_TO_OPENING: Record<string, string> = {
+  ')': '(', ']': '[', '}': '{', '»': '«', '›': '‹', '”': '“', '）': '（', '】': '【', '」': '「', '』': '『', '》': '《'
+};
+const OPENING_MARKS = new Set(Object.values(CLOSING_TO_OPENING));
+const CLOSING_QUOTE: Record<string, string> = { "'": "'", '‘': '’' };
+
+interface FoundLink {
+  start: number;
+  end: number;
+  /** The link was ended at a character that could also belong to it. */
+  maybeCut: boolean;
+}
+
+/**
+ * Links start with http://, https:// or www. A link ends at a character that is not allowed in one, at a
+ * closing bracket that it did not open, or at a separator that another link follows.
+ */
+function findLinks(text: string, includeWww = true): FoundLink[] {
+  const startRe = includeWww ? /https?:\/\/|(?:(?<![\w.])|(?<=\\[nrt]))www\./gi : /https?:\/\//gi;
+  const nextLinkRe = /['“«‘([{]{0,3}(?:https?:\/\/|www\.)/iy;
+  const links: FoundLink[] = [];
+  for (let m = startRe.exec(text); m; m = startRe.exec(text)) {
+    const start = m.index;
+    const before = text[start - 1] ?? '';
+    const open: Record<string, number> = {};
+    let afterHost = false;
+    let maybeCut = false;
+    let end = start + m[0].length;
+    for (; end < text.length; end++) {
+      const ch = text[end];
+      const next = text[end + 1] ?? '';
+      if (/[\s<>"`]/.test(ch)) break;
+      if (ch === '|') {
+        // A table cell, or a Slack link such as <https://example.com|Example>.
+        maybeCut = !/[|<]/.test(before) && /\S/.test(next);
+        break;
+      }
+      if (ch === '\\') {
+        maybeCut = /[^\s"'nrtu\\]/.test(next);
+        break;
+      }
+      if (ch === "'" || ch === '’') {
+        const inner = afterHost && /[\p{L}\p{N}%/_-]/u.test(next);
+        if (!inner || CLOSING_QUOTE[before] === ch) {
+          maybeCut = inner;
+          break;
+        }
+      } else if (CLOSING_TO_OPENING[ch]) {
+        const opening = CLOSING_TO_OPENING[ch];
+        if (!open[opening]) {
+          maybeCut = before !== opening && /[\p{L}\p{N}]/u.test(next);
+          break;
+        }
+        open[opening]--;
+      } else if (OPENING_MARKS.has(ch)) {
+        open[ch] = (open[ch] ?? 0) + 1;
+      } else if (/[;,，；、]/.test(ch)) {
+        nextLinkRe.lastIndex = end + 1;
+        if (nextLinkRe.test(text)) {
+          maybeCut = text.slice(start, end).includes('?');
+          break;
+        }
+      } else if (/[/?#]/.test(ch)) {
+        afterHost = true;
+      }
+    }
+    startRe.lastIndex = end;
+    // Punctuation of the sentence, and the Markdown mark that also stands before the link.
+    while (end > start && (/[.,;:!?…，。；、！？：“«‘]/.test(text[end - 1]) || (/[*_~]/.test(before) && text[end - 1] === before))) end--;
+    links.push({ start, end, maybeCut });
+  }
+  return links;
+}
 
 /** Matches of `regex` that are not part of a web link, such as https://example.com/#section. */
-function matchesOutsideLinks(text: string, regex: RegExp): RegExpMatchArray[] {
-  const links = [...text.matchAll(WEB_LINK_RE)].map((m) => [m.index, m.index + m[0].length]);
+function matchesOutsideLinks(text: string, regex: RegExp): RegExpExecArray[] {
+  const links = findLinks(text);
   let next = 0;
   return [...text.matchAll(regex)].filter((m) => {
-    while (next < links.length && links[next][1] <= m.index) next++;
-    return next === links.length || m.index < links[next][0];
+    while (next < links.length && links[next].end <= m.index) next++;
+    return next === links.length || m.index < links[next].start;
   });
+}
+
+/** One notice that names up to 10 of the items found, or none. */
+function listNotice(message: string, found: string[]): string[] {
+  const distinct = [...new Set(found)].map((item) => (item.length > 100 ? `${item.slice(0, 100)}…` : item));
+  if (distinct.length === 0) return [];
+  const more = distinct.length - 10;
+  return [`${message}: ${distinct.slice(0, 10).join(', ')}${more > 0 ? ` and ${more} more` : ''}`];
 }
 
 /**
@@ -927,84 +1023,165 @@ function matchesOutsideLinks(text: string, regex: RegExp): RegExpMatchArray[] {
  * Text in other scripts, such as Chinese or Thai, may touch an address or a mention without a space.
  */
 const WORD_CHARS = String.raw`\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\u0300-\u036f0-9`;
-const INVISIBLE = String.raw`\u00ad\u200b-\u200d\u2060\ufeff`;
+/** The zero-width space U+200B is not one of them: it separates words. */
+const INVISIBLE = String.raw`\u00ad\u200c\u200d\u2060\ufeff`;
+/** Hyphens that Word and PDF files use in place of "-". */
+const HYPHENS = String.raw`\u2010\u2011`;
+/** These separate an address from a word, but they may also have replaced a "-" or been put inside it. */
+const JOINERS = String.raw`\u200b\u2012-\u2015\u2212\ufe63\uff0d`;
+/** A letter, mark, digit or underscore in any script, but not the marks that make an emoji of #, 1 or ❤. */
+const ANY_WORD_CHAR = String.raw`(?![\ufe0e\ufe0f\u20e3])[\p{L}\p{M}\p{N}_]`;
+
+const LOCAL_CHARS = String.raw`${WORD_CHARS}${INVISIBLE}${HYPHENS}.!#$%&'’ʼ+^_~\-`;
+const DOMAIN_CHARS = String.raw`${WORD_CHARS}${INVISIBLE}${HYPHENS}._~\-`;
+/** Percent codes that continue a domain: a dot, hyphen, underscore, digit, letter, @ or a byte above 7F. */
+const PERCENT_IN_DOMAIN = '%(?:[89A-Fa-f][0-9A-Fa-f]|2[DEde]|3[0-9]|[46][0-9A-Fa-f]|5[0-9AFaf]|7[0-9Aa])';
 
 /**
  * Matches whole runs of characters, so that an invalid address is left out and never shortened, and
  * the scan stays linear. Group 1 is the domain. Group 2 is set when the domain goes on after the run:
- * a label in another script, a second @, or an escaped character.
+ * a label in another script, a second @, or an escaped character. Group 3 is a domain whose @ follows
+ * another script, or a domain that has an @ in it.
  */
 const EMAIL_RUN_RE = new RegExp(
-  String.raw`[${WORD_CHARS}${INVISIBLE}.!#$%&'’ʼ+^_~\\\-]+(?:@([${WORD_CHARS}${INVISIBLE}._~\-]+)` +
-    String.raw`(?:(?=((?<=[^.]\.)\p{L}|(?:(?!\p{Script=Latin})[\p{L}\p{M}])+\.[\p{L}\p{N}]|@[\p{L}\p{N}]|\\[._\-]+[\p{L}\p{N}]|%[89A-F]))|))?`,
+  String.raw`[${LOCAL_CHARS}\\]+(?:@([${DOMAIN_CHARS}]*)` +
+    String.raw`(?:(?=((?<=[^.]\.)\p{L}|(?:(?!\p{Script=Latin})[\p{L}\p{M}])+\.[\p{L}\p{N}]|@[\p{L}\p{N}]|\\[._\-]+[\p{L}\p{N}]|\\u0(?:0[c-fC-F]|[1-5])|${PERCENT_IN_DOMAIN}))|))?` +
+    `|(?<=${ANY_WORD_CHAR})@([${DOMAIN_CHARS}]+)`,
   'gu'
 );
 const EMAIL_LOCAL_RE = /^(?!\.)(?!.*\.\.)[a-zA-Z0-9.!#$%&'’ʼ+^_~-]{1,64}(?<![.'’ʼ])$/;
 const EMAIL_DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{0,58}[a-z0-9])$/i;
-const DOMAIN_END_RE = new RegExp(String.raw`[${INVISIBLE}._~\-]`, 'u');
-const QUOTE_OR_INVISIBLE_RE = new RegExp(`['’ʼ${INVISIBLE}]`, 'u');
-const CLOSING_MARKS_RE = new RegExp(String.raw`^['’ʼ${INVISIBLE}._~*\-]*`, 'u');
+const DOMAIN_ENDING_RE = /\.[^.]*\p{L}{2}/u;
+const DOMAIN_END_RE = new RegExp(String.raw`[${INVISIBLE}${HYPHENS}._~\-]`, 'u');
+const OPENING_RE = new RegExp(`['’ʼ${INVISIBLE}${HYPHENS}]`, 'u');
+const CLOSING_MARKS_RE = new RegExp(String.raw`^['’ʼ${INVISIBLE}${HYPHENS}._~*\-]*`, 'u');
+const LOCAL_CHAR_RE = new RegExp(`[${LOCAL_CHARS}]`, 'u');
+/** Group 1 is the joiner. */
+const JOINED_BEFORE_RE = new RegExp(String.raw`[${WORD_CHARS}._\-]([${JOINERS}]+)$`, 'u');
+/** Group 1 is the text behind the joiner, unless that is the start of another address. */
+const JOINED_AFTER_RE = new RegExp(
+  String.raw`^[${JOINERS}]+(?=\.?[${WORD_CHARS}])(?![${LOCAL_CHARS}]+@)([${DOMAIN_CHARS}]+)`,
+  'u'
+);
+/** Percent codes of characters that end an address, such as a space, a comma or a bracket. */
+const PERCENT_SEPARATOR_RE = /%(?:[01][0-9a-f]|2[0289acf]|3[a-f]|5[b-d]|60|7[bcdf])/i;
+
+interface LocalPart {
+  local: string;
+  /** The text started with \n, \r or \t, or was cut at a percent code, and that may be wrong. */
+  doubt?: 'escape' | 'percent';
+}
 
 /** Removes opening quotes, and Markdown marks that `after`, the text behind the domain, closes again. */
-function cleanLocalPart(raw: string, after: string, followsAddress: boolean): string {
+function cleanLocalPart(raw: string, after: string, followsAddress: boolean): LocalPart {
+  let doubt: LocalPart['doubt'];
+  // Escapes of a JSON file. Text that ends at a line break is cut there, below.
+  let local = raw
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => {
+      const ch = String.fromCharCode(parseInt(hex, 16));
+      return LOCAL_CHAR_RE.test(ch) ? ch : '\n';
+    })
+    .replace(/(?:\\[nrt]){2,}/g, '\n');
+  if (followsAddress) local = local.replace(/^(?:\\[nrt]|%[0-9a-fA-F]{2})+/, '');
+
+  const decoded = local.split(PERCENT_SEPARATOR_RE);
+  if (decoded.length > 1 && !followsAddress) doubt = 'percent';
+  local = decoded.pop()!;
+
   // A backslash before a letter belongs to a path or to \n; before a mark it is a Markdown escape.
-  const local = raw.split(/\\(?=[\p{L}\p{N}])/u).pop()!;
+  const head = /^[^]*(?:\n|\\(?=[\p{L}\p{N}]))/u.exec(local)?.[0] ?? '';
+  local = local.slice(head.length);
+  if (head.endsWith('\\') && /^[nrt]/.test(local)) doubt = 'escape';
+
   const closing = CLOSING_MARKS_RE.exec(after)![0];
   const closed: Record<string, number> = { _: closing.split('_').length - 1, '~': closing.split('~').length - 1 };
   let start = 0;
   for (; start < local.length; start++) {
     const ch = local[start];
-    if (QUOTE_OR_INVISIBLE_RE.test(ch)) continue;
+    if (OPENING_RE.test(ch)) continue;
     if (closed[ch] > 0) closed[ch]--;
     else if (!followsAddress || !/[!#$%&+^]/.test(ch)) break;
   }
-  return local.slice(start).replace(/\\/g, '');
+  local = local.slice(start).replace(/\\/g, '');
+  if (/%[0-9a-f]{2}/i.test(local)) doubt ??= 'percent';
+  return { local, doubt };
 }
 
 /** An address is returned whole or left out. `notices` names uncertain addresses and those left out. */
 export function extractEmails(text: string, options: ExtractOptions = {}): ExtractResult {
   const matches: string[] = [];
   const leftOut: string[] = [];
-  let previousEnd = -1;
+  const joined: string[] = [];
+  const doubtful = { escape: [] as string[], percent: [] as string[] };
+  let previous = { run: '', end: -1, leftOut: false };
   for (const m of text.matchAll(EMAIL_RUN_RE)) {
-    const [run, rawDomain, goesOn] = m;
-    if (rawDomain === undefined) continue;
+    const [run, rawDomain, goesOn, lateDomain] = m;
+    const followsAddress = m.index === previous.end;
+    if (lateDomain !== undefined) {
+      if (DOMAIN_ENDING_RE.test(lateDomain) && !(followsAddress && previous.leftOut)) {
+        const word = /[\p{L}\p{M}\p{N}._-]*$/u.exec(text.slice(Math.max(0, m.index - 64), m.index))![0];
+        leftOut.push((followsAddress ? previous.run : word) + run);
+      }
+      previous = { run, end: m.index + run.length, leftOut: true };
+      continue;
+    }
+    if (!rawDomain && !goesOn) continue;
+
     const at = run.indexOf('@');
     let domain = rawDomain.split('...')[0];
     let end = domain.length;
     while (end > 0 && DOMAIN_END_RE.test(domain[end - 1])) end--;
     domain = domain.slice(0, end);
     const domainEnd = m.index + at + 1 + end;
-    const local = cleanLocalPart(run.slice(0, at), text.slice(domainEnd, domainEnd + 20), m.index === previousEnd);
-    previousEnd = m.index + run.length;
-    if (!goesOn && EMAIL_LOCAL_RE.test(local) && EMAIL_DOMAIN_RE.test(domain)) {
-      matches.push(`${local}@${domain}`);
-    } else if (local && /\.[^.]*\p{L}{2}/u.test(domain)) {
-      leftOut.push(`${local}@${domain}${goesOn ? '…' : ''}`);
+    const after = text.slice(domainEnd, domainEnd + 70);
+    const raw = run.slice(0, at);
+    const { local, doubt } = cleanLocalPart(raw, after, followsAddress);
+    const joinedAfter = JOINED_AFTER_RE.exec(after)?.[1];
+    const email = `${local}@${domain}`;
+    const valid = !goesOn && EMAIL_LOCAL_RE.test(local) && EMAIL_DOMAIN_RE.test(domain);
+    let isLeftOut = false;
+    if (valid) {
+      matches.push(email);
+      if (doubt) doubtful[doubt].push(email);
+      const joiner = JOINED_BEFORE_RE.exec(text.slice(Math.max(0, m.index - 10), m.index))?.[1];
+      const joinedBefore = joiner && raw.startsWith(local) && m.index - joiner.length !== previous.end;
+      if (joinedBefore || joinedAfter) joined.push(email);
+    } else if (local && (goesOn?.includes('.') || DOMAIN_ENDING_RE.test(domain + (joinedAfter ?? '')))) {
+      isLeftOut = true;
+      leftOut.push(goesOn ? `${local}@${rawDomain}${goesOn}…` : joinedAfter ? `${email}…` : email);
     }
+    previous = { run, end: m.index + run.length, leftOut: isLeftOut };
   }
 
-  const notices: string[] = [];
-  const notify = (found: string[], message: string): void => {
-    const distinct = [...new Set(found)].map((item) => (item.length > 100 ? `${item.slice(0, 100)}…` : item));
-    if (distinct.length === 0) return;
-    const more = distinct.length - 10;
-    notices.push(`${message}: ${distinct.slice(0, 10).join(', ')}${more > 0 ? ` and ${more} more` : ''}`);
-  };
-  notify(
-    matches.filter((email) => /['’ʼ]/.test(email)),
-    "Addresses with an apostrophe are returned as written, but the part before it may be a word: in French text, d'anna@x.fr may mean anna@x.fr. Check"
-  );
-  notify(
-    matches.filter((email) => /^[_~]/.test(email)),
-    'Addresses that start with _ or ~ are returned as written, but the mark may be Markdown. Check'
-  );
-  notify(leftOut, 'Left out, because they are not valid e-mail addresses as written');
+  const notices = [
+    ...listNotice(
+      "Addresses with an apostrophe are returned as written, but the part before it may be a word: in French text, d'anna@x.fr may mean anna@x.fr. Check",
+      matches.filter((email) => /['’ʼ]/.test(email))
+    ),
+    ...listNotice(
+      'Addresses that start with _ or ~ are returned as written, but the mark may be Markdown. Check',
+      matches.filter((email) => /^[_~]/.test(email))
+    ),
+    ...listNotice(
+      'The first letter of these addresses follows a backslash and may belong to a line break or tab written as \\n, \\r or \\t. Check',
+      doubtful.escape
+    ),
+    ...listNotice('These addresses contain or follow a percent code such as %20, and may be wrong. Check', doubtful.percent),
+    ...listNotice(
+      'These addresses were ended at a long dash or a zero-width space that touches another word, and may be incomplete. Check',
+      joined
+    ),
+    ...listNotice('Left out, because they are not valid e-mail addresses as written', leftOut)
+  ];
   return { ...finalizeExtracted(matches, options), notices };
 }
 
 export function extractHashtags(text: string, options: ExtractOptions = {}): ExtractResult {
-  const regex = /(?<![\p{L}\p{M}\p{N}_&])#([\p{L}\p{M}\p{N}_]+)/gu;
+  const regex = new RegExp(
+    String.raw`(?:(?<!${ANY_WORD_CHAR}|&)|(?<=\\[nrt]))#([\p{L}\p{N}_](?:${ANY_WORD_CHAR}|[\u200c\u200d](?=\p{L}))*)`,
+    'gu'
+  );
+  // A zero-width joiner or non-joiner between two letters is part of a Persian or Hindi word.
   const matches: string[] = [];
   // NFC, so that a tag typed with separate accents equals the same tag typed with composed letters.
   for (const m of matchesOutsideLinks(text.normalize('NFC'), regex)) {
@@ -1016,14 +1193,21 @@ export function extractHashtags(text: string, options: ExtractOptions = {}): Ext
 export function extractMentions(text: string, options: ExtractOptions = {}): ExtractResult {
   // The end check drops "@zoé" instead of returning "@zo".
   const regex = new RegExp(
-    String.raw`(?<![${WORD_CHARS}_.])@([a-zA-Z0-9_](?:[a-zA-Z0-9_.]*[a-zA-Z0-9_])?)(?!\.*[${WORD_CHARS}_])`,
+    String.raw`(?:(?<![${WORD_CHARS}_.])|(?<=\\[nrt]))@([a-zA-Z0-9_](?:[a-zA-Z0-9_.]*[a-zA-Z0-9_])?)(?!\.*[${WORD_CHARS}_])`,
     'gu'
   );
+  // After a letter of another script, @example.com is the end of an address.
+  const addressEndRe = new RegExp(String.raw`(?<=${ANY_WORD_CHAR})@(?:[a-zA-Z0-9_${HYPHENS}\-]+\.)+[a-zA-Z]{2,}`, 'uy');
   const matches: string[] = [];
+  const leftOut: string[] = [];
   for (const m of matchesOutsideLinks(text, regex)) {
-    matches.push(`@${m[1]}`);
+    addressEndRe.lastIndex = m.index;
+    const addressEnd = addressEndRe.exec(text);
+    if (addressEnd) leftOut.push(addressEnd[0]);
+    else matches.push(`@${m[1]}`);
   }
-  return finalizeExtracted(matches, options);
+  const notices = listNotice('Left out, because the text before them makes them look like the end of an e-mail address', leftOut);
+  return { ...finalizeExtracted(matches, options), notices };
 }
 
 export function extractNumbers(
@@ -1093,37 +1277,25 @@ export function extractPhoneNumbers(text: string, options: ExtractOptions = {}):
   return finalizeExtracted(matches, { ...options, caseSensitive: true });
 }
 
-function cleanTrailingUrlPunctuation(raw: string): string {
-  // Closing minus opening brackets, counted once and updated while cutting.
-  const surplus = { ')': 0, ']': 0 };
-  for (const ch of raw) {
-    if (ch === ')' || ch === ']') surplus[ch]++;
-    else if (ch === '(') surplus[')']--;
-    else if (ch === '[') surplus[']']--;
-  }
-  let end = raw.length;
-  while (end > 0) {
-    const last = raw[end - 1];
-    if ((last === ')' || last === ']') && surplus[last] > 0) surplus[last]--;
-    else if (!/[.,;:!?…»›”’]/.test(last)) break;
-    end--;
-  }
-  return raw.slice(0, end);
-}
-
 export function extractUrls(text: string, options: UrlExtractOptions = {}): ExtractResult {
-  const includeWww = options.includeWww ?? true;
-  const regex = includeWww ? WEB_LINK_RE : /https?:\/\/[^\s<>"'`]+/gi;
-
   const matches: string[] = [];
-  for (const m of text.matchAll(regex)) {
-    const cleaned = cleanTrailingUrlPunctuation(m[0]);
-    if (/^(?:https?:\/\/|www\.)[^/?#]/i.test(cleaned)) {
-      matches.push(cleaned);
-    }
+  const cut: string[] = [];
+  for (const { start, end, maybeCut } of findLinks(text, options.includeWww ?? true)) {
+    const link = text.slice(start, end);
+    if (!/^(?:https?:\/\/|www\.)[^/?#]/i.test(link)) continue;
+    matches.push(link);
+    if (maybeCut) cut.push(link);
   }
+  const notices = [
+    ...listNotice(
+      "These links contain a comma or semicolon, or end with 's, and may contain text that follows them, such as the next column of a CSV file. Check",
+      // Without HTML entities such as &amp;.
+      matches.filter((link) => /[;,，。；、]|['’]s$/.test(link.replace(/&#?\w+;/g, '')))
+    ),
+    ...listNotice('These links were ended at a bracket, quote, comma, semicolon, | or \\ that may belong to them. Check', cut)
+  ];
   // Paths are case-sensitive: /Ab and /ab are two links.
-  return finalizeExtracted(matches, { ...options, caseSensitive: true });
+  return { ...finalizeExtracted(matches, { ...options, caseSensitive: true }), notices };
 }
 
 function csvEscape(value: string | number): string {
