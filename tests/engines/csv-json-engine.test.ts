@@ -228,3 +228,128 @@ describe('jsonToCsv', () => {
     expect(jsonToCsv('[{"a":-5,"b":"+33 6 12"}]').warnings).toEqual([]);
   });
 });
+
+describe('validateJsonSchema', () => {
+  const check = (data: unknown, schema: unknown, draft?: 'draft-07' | '2020-12') =>
+    engine.validateJsonSchema(JSON.stringify(data), JSON.stringify(schema), draft ? { draft } : {});
+
+  it('gives the worked example', () => {
+    const res = check({ age: 'x' }, { type: 'object', properties: { age: { type: 'integer' } } }, '2020-12');
+    expect(res.valid).toBe(false);
+    expect(res.errors.map((e) => [e.instancePath, e.keyword])).toEqual([['/age', 'type']]);
+    expect(res.draft).toBe('2020-12');
+  });
+
+  it('fails on a bad pattern instead of ignoring it', () => {
+    expect(() => check('abc', { pattern: '(' })).toThrow(/schema/i);
+    expect(() => check({ a: 1 }, { patternProperties: { '(': {} } })).toThrow(/schema/i);
+  });
+
+  it('fails on keywords and formats it does not know', () => {
+    expect(() => check(1, { minimun: 5 })).toThrow(/minimun/);
+    expect(() => check(null, { type: 'string', nullable: true })).toThrow(/nullable/);
+    expect(() => check('x', { format: 'colour' })).toThrow(/colour/);
+    expect(() => check('x', { type: 'strin' })).toThrow(/schema/i);
+  });
+
+  it('checks values nested deeper than 40 levels', () => {
+    let data: unknown = 'not a number';
+    let schema: unknown = { type: 'number' };
+    for (let i = 0; i < 60; i++) {
+      data = { a: data };
+      schema = { properties: { a: schema } };
+    }
+    expect(check(data, schema).valid).toBe(false);
+  });
+
+  it('uses the rules of the chosen draft', () => {
+    const tuple = { prefixItems: [{ type: 'string' }], items: false };
+    expect(check(['a', 1], tuple, '2020-12').valid).toBe(false);
+    expect(() => check(['a', 1], tuple, 'draft-07')).toThrow(/prefixItems/);
+    expect(check({ a: 1, b: 2 }, { properties: { a: true }, unevaluatedProperties: false }, '2020-12').valid).toBe(false);
+    // Draft-07 ignores everything next to $ref.
+    const ref = { definitions: { s: { type: 'string' } }, properties: { x: { $ref: '#/definitions/s', maxLength: 1 } } };
+    expect(check({ x: 'abc' }, ref, 'draft-07').valid).toBe(true);
+  });
+
+  it('takes the draft from $schema and refuses a contradiction or another draft', () => {
+    const d7 = 'http://json-schema.org/draft-07/schema#';
+    expect(check(1, { $schema: d7, type: 'integer' }).draft).toBe('draft-07');
+    expect(() => check(1, { $schema: d7 }, '2020-12')).toThrow(/draft/);
+    expect(() => check(1, { $schema: 'http://json-schema.org/draft-04/schema#' })).toThrow(/draft-04/);
+  });
+
+  it('does not fetch a remote reference', () => {
+    expect(() => check(1, { $ref: 'https://example.com/x.json' })).toThrow(/example\.com/);
+  });
+
+  it('requires own properties, also for names every object inherits', () => {
+    expect(check({}, { required: ['toString'] }).valid).toBe(false);
+    expect(() => engine.validateJsonSchema('{"__proto__":1}', '{"properties":{"__proto__":{"type":"string"}}}')).toThrow(/__proto__/);
+  });
+
+  it('computes multipleOf in decimals', () => {
+    expect(check(0.3, { multipleOf: 0.1 }).valid).toBe(true);
+    expect(check(19.99, { multipleOf: 0.01 }).valid).toBe(true);
+    expect(check(1.0000000001, { multipleOf: 1 }).valid).toBe(false);
+  });
+
+  it('refuses inexact numbers and duplicate keys in either document', () => {
+    expect(() => engine.validateJsonSchema('9007199254740993', '{"maximum":9007199254740992}')).toThrow(/Data JSON.*exactly/);
+    expect(() => engine.validateJsonSchema('1', '{"type":"string","type":"integer"}')).toThrow(/Schema JSON.*Duplicate/);
+  });
+
+  it('counts string length in characters', () => {
+    expect(check('👍', { maxLength: 1 }).valid).toBe(true);
+  });
+});
+
+describe('inferJsonSchema', () => {
+  const infer = (data: unknown) => engine.inferJsonSchema(JSON.stringify(data)).schema;
+
+  it('keeps every item type of a list', () => {
+    const { $schema, ...body } = infer({ a: [[1], ['x']] });
+    expect($schema).toBe('https://json-schema.org/draft/2020-12/schema');
+    expect(body).toEqual({
+      type: 'object',
+      properties: { a: { type: 'array', items: { type: 'array', items: { type: ['integer', 'string'] } } } },
+      required: ['a']
+    });
+  });
+
+  it('keeps the properties when objects are mixed with other types', () => {
+    expect(infer([{ id: 1 }, null, { id: 2.5, n: 'x' }, 'text'])).toMatchObject({
+      type: 'array',
+      items: {
+        type: ['object', 'null', 'string'],
+        properties: { id: { type: 'number' }, n: { type: 'string' } },
+        required: ['id']
+      }
+    });
+  });
+
+  it('names a format only when every value passes it', () => {
+    expect(infer(['2025-01-31', '2025-02-28']).items).toEqual({ type: 'string', format: 'date' });
+    expect(infer(['2025-13-45']).items).toEqual({ type: 'string' });
+    expect(infer(['a@x.com', 'b']).items).toEqual({ type: 'string' });
+  });
+
+  it('accepts its own sample in both drafts', () => {
+    const samples: unknown[] = [
+      [1, 2.5, null, { a: [] }, { a: [[], [{}]] }, 'x', true],
+      { date: '2025-01-31T10:00:00', url: 'https://exa mple.com', mail: 'a@b.c', when: '2025-01-31T10:00:00Z' },
+      [], {}, 'x', null, { constructor: 1, '2': 3 }
+    ];
+    for (const draft of ['draft-07', '2020-12'] as const) {
+      for (const sample of samples) {
+        const text = JSON.stringify(sample);
+        expect(engine.validateJsonSchema(text, engine.inferJsonSchema(text, draft).schemaText).errors).toEqual([]);
+      }
+    }
+  });
+
+  it('refuses a number it cannot hold and duplicate keys', () => {
+    expect(() => engine.inferJsonSchema('[9007199254740992.5]')).toThrow(/exactly/);
+    expect(() => engine.inferJsonSchema('{"a":1,"a":"x"}')).toThrow(/Duplicate/);
+  });
+});

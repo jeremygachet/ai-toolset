@@ -1,3 +1,6 @@
+import Ajv, { type Options as AjvOptions } from 'ajv';
+import Ajv2020 from 'ajv/dist/2020.js';
+import addFormats from 'ajv-formats';
 import Papa from 'papaparse';
 import { diffJson as diffJsonLib, diffLines } from 'diff';
 import { dump as yamlDump, load as yamlLoad } from 'js-yaml';
@@ -1562,6 +1565,14 @@ export function parseJsonExact(input: string): unknown {
   return JSON.parse(text);
 }
 
+function parseNamedJson(name: string, input: string): unknown {
+  try {
+    return parseJsonExact(input);
+  } catch (err) {
+    throw new Error(`${name} JSON: ${(err as Error).message}`);
+  }
+}
+
 /** One spelling per value: sign, significant digits, exponent. 1.0, 1 and 10e-1 give the same text. */
 function canonicalNumber(text: string): string {
   const match = /^([+-]?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(text);
@@ -1577,6 +1588,27 @@ function canonicalNumber(text: string): string {
 export function isExactNumber(text: string): boolean {
   const n = Number(text);
   return Number.isFinite(n) && canonicalNumber(text) === canonicalNumber(String(n));
+}
+
+/** An exact decimal: digits x 10^-scale. */
+export interface Decimal {
+  digits: bigint;
+  scale: number;
+}
+
+/** Reads a plain decimal or scientific number exactly. Returns null for anything else, or an exponent beyond +/-400. */
+export function parseDecimal(text: string): Decimal | null {
+  const match = /^([+-]?\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(text);
+  const exponent = Number(match?.[3] ?? 0);
+  if (!match || Math.abs(exponent) > 400) return null;
+  const fraction = match[2] ?? '';
+  const scale = fraction.length - exponent;
+  const digits = BigInt(match[1] + fraction);
+  return scale >= 0 ? { digits, scale } : { digits: digits * 10n ** BigInt(-scale), scale: 0 };
+}
+
+function digitsAtScale(value: Decimal, scale: number): bigint {
+  return value.digits * 10n ** BigInt(scale - value.scale);
 }
 
 /** Writes nodes back as JSON. An empty indent gives one line without spaces. */
@@ -2007,15 +2039,8 @@ export function diffJson(
 
   const ignoreKeyOrder = opts.ignoreKeyOrder ?? true;
   const ignoreArrayOrder = opts.ignoreArrayOrder ?? false;
-  const exact = (side: string, raw: string): unknown => {
-    try {
-      return parseJsonExact(raw);
-    } catch (err) {
-      throw new Error(`${side} JSON: ${(err as Error).message}`);
-    }
-  };
-  const normLeft = canonicalSortForDiff(exact('Left', leftRaw), ignoreKeyOrder, ignoreArrayOrder);
-  const normRight = canonicalSortForDiff(exact('Right', rightRaw), ignoreKeyOrder, ignoreArrayOrder);
+  const normLeft = canonicalSortForDiff(parseNamedJson('Left', leftRaw), ignoreKeyOrder, ignoreArrayOrder);
+  const normRight = canonicalSortForDiff(parseNamedJson('Right', rightRaw), ignoreKeyOrder, ignoreArrayOrder);
 
   const items: JsonDiffItem[] = [];
   collectStructuralDiff(normLeft, normRight, '$', items);
@@ -2064,82 +2089,74 @@ export interface JsonSchemaValidationResult {
   valid: boolean;
   errors: SchemaValidationError[];
   checkedNodes: number;
+  /** The draft whose rules were applied. */
+  draft?: JsonSchemaDraft;
+  /** Parts of the schema that the draft tells a validator to ignore. */
+  warnings?: string[];
   error?: string;
 }
 
-function getJsonTypeName(val: unknown): string {
-  if (val === null) return 'null';
-  if (Array.isArray(val)) return 'array';
-  if (typeof val === 'number') return Number.isInteger(val) ? 'integer' : 'number';
-  return typeof val;
+export type JsonSchemaDraft = 'draft-07' | '2020-12';
+
+function resolveSchemaDraft(schema: unknown, asked?: JsonSchemaDraft): JsonSchemaDraft {
+  if (asked !== undefined) assertOneOf('draft', asked, ['draft-07', '2020-12']);
+  const declared = typeof schema === 'object' && schema !== null ? (schema as Record<string, unknown>).$schema : undefined;
+  if (declared === undefined) return asked ?? '2020-12';
+  const match = /^https?:\/\/json-schema\.org\/(?:(draft-07)\/schema|draft\/(2020-12)\/schema)#?$/.exec(String(declared));
+  if (!match) throw new Error(`The $schema ${JSON.stringify(declared)} is not supported. Use draft-07 or 2020-12.`);
+  const found = (match[1] ?? match[2]) as JsonSchemaDraft;
+  if (asked && asked !== found) throw new Error(`The draft ${asked} contradicts the $schema of the document, which says ${found}.`);
+  return found;
 }
 
-function matchesSchemaType(val: unknown, expected: string): boolean {
-  const actual = getJsonTypeName(val);
-  if (expected === 'number') return actual === 'number' || actual === 'integer';
-  return actual === expected;
-}
-
-function deepEqualJson(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (typeof a !== typeof b || a === null || b === null) return false;
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((item, idx) => deepEqualJson(item, b[idx]));
-  }
-  if (!Array.isArray(a) && !Array.isArray(b) && typeof a === 'object' && typeof b === 'object') {
-    const ka = Object.keys(a as object);
-    const kb = Object.keys(b as object);
-    if (ka.length !== kb.length) return false;
-    return ka.every((k) => k in (b as object) && deepEqualJson((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
-  }
-  return false;
-}
-
-function checkStringFormat(val: string, fmt: string): boolean {
-  switch (fmt) {
-    case 'email':
-      return EMAIL_RE.test(val);
-    case 'uri':
-    case 'url':
-      try {
-        new URL(val);
-        return true;
-      } catch {
-        return false;
-      }
-    case 'uuid':
-      return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val);
-    case 'date':
-      return /^\d{4}-\d{2}-\d{2}$/.test(val) && !Number.isNaN(Date.parse(val));
-    case 'date-time':
-      return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(val) && !Number.isNaN(Date.parse(val));
-    case 'ipv4':
-      return /^(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)$/.test(val);
-    case 'ipv6':
-      return /^([0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}$/i.test(val);
-    default:
-      return true;
-  }
-}
-
-function resolvePointer(root: Record<string, unknown>, ref: string): unknown {
-  if (!ref.startsWith('#/')) return undefined;
-  const parts = ref
-    .slice(2)
-    .split('/')
-    .map((p) => p.replace(/~1/g, '/').replace(/~0/g, '~'));
-  let curr: unknown = root;
-  for (const part of parts) {
-    if (curr && typeof curr === 'object' && part in (curr as Record<string, unknown>)) {
-      curr = (curr as Record<string, unknown>)[part];
-    } else {
-      return undefined;
+function createSchemaValidator(draft: JsonSchemaDraft, warnings: string[]): Ajv {
+  const options: AjvOptions = {
+    allErrors: true,
+    ownProperties: true,
+    strict: true,
+    strictTypes: false,
+    strictTuples: false,
+    strictRequired: false,
+    // Draft-07 says that everything next to $ref is ignored; 2020-12 applies it.
+    ignoreKeywordsWithRef: draft === 'draft-07',
+    logger: { log: () => {}, warn: (message) => warnings.push(String(message)), error: (message) => warnings.push(String(message)) }
+  };
+  const ajv = draft === 'draft-07' ? new Ajv(options) : new Ajv2020(options);
+  addFormats(ajv as Ajv);
+  // "nullable" is OpenAPI, not JSON Schema: without it the strict mode reports the word as unknown.
+  ajv.removeKeyword('nullable');
+  // Ajv divides binary fractions, so 0.3 would not be a multiple of 0.1.
+  ajv.removeKeyword('multipleOf');
+  ajv.addKeyword({
+    keyword: 'multipleOf',
+    type: 'number',
+    schemaType: 'number',
+    error: { message: 'must be a multiple of the number in "multipleOf"' },
+    validate: (step: number, value: number) => {
+      const a = parseDecimal(String(value));
+      const b = parseDecimal(String(step));
+      if (!a || !b) return false;
+      const scale = Math.max(a.scale, b.scale);
+      return digitsAtScale(a, scale) % digitsAtScale(b, scale) === 0n;
     }
-  }
-  return curr;
+  });
+  return ajv as Ajv;
 }
 
-export function validateJsonSchema(dataRaw: string, schemaRaw: string): JsonSchemaValidationResult {
+function hasProtoKey(node: JsonNode): boolean {
+  if (node.kind === 'array') return node.items.some(hasProtoKey);
+  return node.kind === 'object' && node.entries.some((entry) => entry.key === '__proto__' || hasProtoKey(entry.value));
+}
+
+/**
+ * Validates with Ajv in strict mode. Anything in the schema that could not be applied (an unknown keyword
+ * or format, a bad pattern, a remote $ref) throws, so "valid" always means that the whole schema was checked.
+ */
+export function validateJsonSchema(
+  dataRaw: string,
+  schemaRaw: string,
+  opts: { draft?: JsonSchemaDraft } = {}
+): JsonSchemaValidationResult {
   const dataParsed = validateJson(dataRaw);
   const schemaParsed = validateJson(schemaRaw);
   if (!dataParsed.valid || !schemaParsed.valid) {
@@ -2149,332 +2166,106 @@ export function validateJsonSchema(dataRaw: string, schemaRaw: string): JsonSche
     return { valid: false, errors: [], checkedNodes: 0, error: msgs.join(' | ') };
   }
 
-  const rootSchema = schemaParsed.value;
-  if (typeof rootSchema !== 'boolean' && (rootSchema === null || typeof rootSchema !== 'object' || Array.isArray(rootSchema))) {
+  const data = parseNamedJson('Data', dataRaw);
+  const schema = parseNamedJson('Schema', schemaRaw);
+  if (typeof schema !== 'boolean' && (schema === null || typeof schema !== 'object' || Array.isArray(schema))) {
     return { valid: false, errors: [], checkedNodes: 0, error: 'Root schema must be a JSON object or boolean.' };
   }
+  if (hasProtoKey(parseJsonNodes(schemaRaw))) {
+    throw new Error('The schema uses the key "__proto__", which the validator would ignore. Rename it.');
+  }
 
-  let checkedNodes = 0;
+  const draft = resolveSchemaDraft(schema, opts.draft);
+  const warnings: string[] = [];
+  const ajv = createSchemaValidator(draft, warnings);
+  if (typeof schema === 'object') delete (schema as Record<string, unknown>).$schema; // already applied as the draft
+  let validate;
+  try {
+    validate = ajv.compile(schema as Record<string, unknown> | boolean);
+  } catch (err) {
+    throw new Error(`The schema cannot be applied as ${draft}: ${(err as Error).message}`);
+  }
+  const valid = validate(data) as boolean;
+  const errors = (validate.errors ?? []).map(({ instancePath, schemaPath, keyword, message, params }) => ({
+    instancePath,
+    schemaPath,
+    keyword,
+    message: `${message ?? keyword}${keyword === 'additionalProperties' ? ` (found ${JSON.stringify(params.additionalProperty)})` : ''}`
+  }));
+  return { valid, errors, checkedNodes: dataParsed.metrics.nodeCount, draft, warnings };
+}
 
-  const validateNode = (
-    val: unknown,
-    schemaNode: unknown,
-    rootObj: Record<string, unknown>,
-    instancePath: string,
-    schemaPath: string,
-    depth: number
-  ): SchemaValidationError[] => {
-    if (depth > 40) return [];
-    checkedNodes++;
-    if (typeof schemaNode === 'boolean') {
-      return schemaNode
-        ? []
-        : [{ instancePath, schemaPath, keyword: 'boolean', message: 'Value disallowed by false schema.' }];
-    }
-    if (!schemaNode || typeof schemaNode !== 'object' || Array.isArray(schemaNode)) return [];
-
-    const s = schemaNode as Record<string, unknown>;
-    const errs: SchemaValidationError[] = [];
-
-    if (typeof s.$ref === 'string') {
-      const target = resolvePointer(rootObj, s.$ref);
-      if (target !== undefined) {
-        errs.push(...validateNode(val, target, rootObj, instancePath, `${schemaPath}/$ref`, depth + 1));
-      } else {
-        errs.push({ instancePath, schemaPath: `${schemaPath}/$ref`, keyword: '$ref', message: `Unresolved $ref: ${s.$ref}` });
-      }
-    }
-
-    if (s.nullable === true && val === null) {
-      return errs;
-    }
-
-    if (s.type !== undefined) {
-      const allowed = Array.isArray(s.type) ? s.type.map(String) : [String(s.type)];
-      if (!allowed.some((t) => matchesSchemaType(val, t))) {
-        errs.push({
-          instancePath,
-          schemaPath: `${schemaPath}/type`,
-          keyword: 'type',
-          message: `Expected ${allowed.join(' | ')}, got ${getJsonTypeName(val)}.`
-        });
-      }
-    }
-
-    if (Array.isArray(s.enum)) {
-      if (!s.enum.some((item) => deepEqualJson(val, item))) {
-        errs.push({
-          instancePath,
-          schemaPath: `${schemaPath}/enum`,
-          keyword: 'enum',
-          message: `Value must match one of enum values (${s.enum.map((x) => JSON.stringify(x)).join(', ')}).`
-        });
-      }
-    }
-
-    if ('const' in s && !deepEqualJson(val, s.const)) {
-      errs.push({
-        instancePath,
-        schemaPath: `${schemaPath}/const`,
-        keyword: 'const',
-        message: `Value must equal ${JSON.stringify(s.const)}.`
-      });
-    }
-
-    if (typeof val === 'string') {
-      if (typeof s.minLength === 'number' && val.length < s.minLength) {
-        errs.push({ instancePath, schemaPath: `${schemaPath}/minLength`, keyword: 'minLength', message: `String length ${val.length} < minLength ${s.minLength}.` });
-      }
-      if (typeof s.maxLength === 'number' && val.length > s.maxLength) {
-        errs.push({ instancePath, schemaPath: `${schemaPath}/maxLength`, keyword: 'maxLength', message: `String length ${val.length} > maxLength ${s.maxLength}.` });
-      }
-      if (typeof s.pattern === 'string' && s.pattern.length <= 300) {
-        try {
-          if (!new RegExp(s.pattern).test(val)) {
-            errs.push({ instancePath, schemaPath: `${schemaPath}/pattern`, keyword: 'pattern', message: `String does not match pattern /${s.pattern}/.` });
-          }
-        } catch {
-          // Ignore invalid schema regex
-        }
-      }
-      if (typeof s.format === 'string' && !checkStringFormat(val, s.format)) {
-        errs.push({ instancePath, schemaPath: `${schemaPath}/format`, keyword: 'format', message: `String fails "${s.format}" format check.` });
-      }
-    }
-
-    if (typeof val === 'number') {
-      if (typeof s.minimum === 'number') {
-        const exclusive = s.exclusiveMinimum === true;
-        if (exclusive ? val <= s.minimum : val < s.minimum) {
-          errs.push({ instancePath, schemaPath: `${schemaPath}/minimum`, keyword: 'minimum', message: `Value ${val} must be ${exclusive ? '>' : '>='} ${s.minimum}.` });
-        }
-      }
-      if (typeof s.exclusiveMinimum === 'number' && val <= s.exclusiveMinimum) {
-        errs.push({ instancePath, schemaPath: `${schemaPath}/exclusiveMinimum`, keyword: 'exclusiveMinimum', message: `Value ${val} must be > ${s.exclusiveMinimum}.` });
-      }
-      if (typeof s.maximum === 'number') {
-        const exclusive = s.exclusiveMaximum === true;
-        if (exclusive ? val >= s.maximum : val > s.maximum) {
-          errs.push({ instancePath, schemaPath: `${schemaPath}/maximum`, keyword: 'maximum', message: `Value ${val} must be ${exclusive ? '<' : '<='} ${s.maximum}.` });
-        }
-      }
-      if (typeof s.exclusiveMaximum === 'number' && val >= s.exclusiveMaximum) {
-        errs.push({ instancePath, schemaPath: `${schemaPath}/exclusiveMaximum`, keyword: 'exclusiveMaximum', message: `Value ${val} must be < ${s.exclusiveMaximum}.` });
-      }
-      if (typeof s.multipleOf === 'number' && s.multipleOf > 0) {
-        const rem = Math.abs(val / s.multipleOf - Math.round(val / s.multipleOf));
-        if (rem > 1e-9) {
-          errs.push({ instancePath, schemaPath: `${schemaPath}/multipleOf`, keyword: 'multipleOf', message: `Value ${val} is not a multiple of ${s.multipleOf}.` });
-        }
-      }
-    }
-
-    if (Array.isArray(val)) {
-      if (typeof s.minItems === 'number' && val.length < s.minItems) {
-        errs.push({ instancePath, schemaPath: `${schemaPath}/minItems`, keyword: 'minItems', message: `Array has ${val.length} items, minimum is ${s.minItems}.` });
-      }
-      if (typeof s.maxItems === 'number' && val.length > s.maxItems) {
-        errs.push({ instancePath, schemaPath: `${schemaPath}/maxItems`, keyword: 'maxItems', message: `Array has ${val.length} items, maximum is ${s.maxItems}.` });
-      }
-      if (s.uniqueItems === true) {
-        for (let i = 0; i < val.length; i++) {
-          for (let j = i + 1; j < val.length; j++) {
-            if (deepEqualJson(val[i], val[j])) {
-              errs.push({ instancePath: `${instancePath}/${j}`, schemaPath: `${schemaPath}/uniqueItems`, keyword: 'uniqueItems', message: `Duplicate array item at index ${j}.` });
-              break;
-            }
-          }
-        }
-      }
-      if (Array.isArray(s.prefixItems)) {
-        val.forEach((item, i) => {
-          if (i < (s.prefixItems as unknown[]).length) {
-            errs.push(...validateNode(item, (s.prefixItems as unknown[])[i], rootObj, `${instancePath}/${i}`, `${schemaPath}/prefixItems/${i}`, depth + 1));
-          } else if (s.items !== undefined) {
-            errs.push(...validateNode(item, s.items, rootObj, `${instancePath}/${i}`, `${schemaPath}/items`, depth + 1));
-          }
-        });
-      } else if (Array.isArray(s.items)) {
-        val.forEach((item, i) => {
-          if (i < (s.items as unknown[]).length) {
-            errs.push(...validateNode(item, (s.items as unknown[])[i], rootObj, `${instancePath}/${i}`, `${schemaPath}/items/${i}`, depth + 1));
-          } else if (s.additionalItems !== undefined) {
-            errs.push(...validateNode(item, s.additionalItems, rootObj, `${instancePath}/${i}`, `${schemaPath}/additionalItems`, depth + 1));
-          }
-        });
-      } else if (s.items !== undefined) {
-        val.forEach((item, i) => {
-          errs.push(...validateNode(item, s.items, rootObj, `${instancePath}/${i}`, `${schemaPath}/items`, depth + 1));
-        });
-      }
-      if (s.contains !== undefined) {
-        const matched = val.some((item) => validateNode(item, s.contains, rootObj, instancePath, `${schemaPath}/contains`, depth + 1).length === 0);
-        if (!matched) {
-          errs.push({ instancePath, schemaPath: `${schemaPath}/contains`, keyword: 'contains', message: 'Array contains no item matching the "contains" schema.' });
-        }
-      }
-    }
-
-    if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
-      const obj = val as Record<string, unknown>;
-      const keys = Object.keys(obj);
-      if (typeof s.minProperties === 'number' && keys.length < s.minProperties) {
-        errs.push({ instancePath, schemaPath: `${schemaPath}/minProperties`, keyword: 'minProperties', message: `Object has ${keys.length} properties, minimum is ${s.minProperties}.` });
-      }
-      if (typeof s.maxProperties === 'number' && keys.length > s.maxProperties) {
-        errs.push({ instancePath, schemaPath: `${schemaPath}/maxProperties`, keyword: 'maxProperties', message: `Object has ${keys.length} properties, maximum is ${s.maxProperties}.` });
-      }
-      if (Array.isArray(s.required)) {
-        for (const reqKey of s.required) {
-          if (!(String(reqKey) in obj)) {
-            errs.push({ instancePath, schemaPath: `${schemaPath}/required`, keyword: 'required', message: `Missing required property "${String(reqKey)}".` });
-          }
-        }
-      }
-      const props = (s.properties && typeof s.properties === 'object' ? s.properties : {}) as Record<string, unknown>;
-      const patProps = (s.patternProperties && typeof s.patternProperties === 'object' ? s.patternProperties : {}) as Record<string, unknown>;
-      for (const k of keys) {
-        let matchedKey = false;
-        if (k in props) {
-          matchedKey = true;
-          errs.push(...validateNode(obj[k], props[k], rootObj, `${instancePath}/${k}`, `${schemaPath}/properties/${k}`, depth + 1));
-        }
-        for (const [pat, patSchema] of Object.entries(patProps)) {
-          try {
-            if (new RegExp(pat).test(k)) {
-              matchedKey = true;
-              errs.push(...validateNode(obj[k], patSchema, rootObj, `${instancePath}/${k}`, `${schemaPath}/patternProperties`, depth + 1));
-            }
-          } catch {
-            // Skip bad pattern
-          }
-        }
-        if (!matchedKey && s.additionalProperties !== undefined) {
-          if (s.additionalProperties === false) {
-            errs.push({ instancePath: `${instancePath}/${k}`, schemaPath: `${schemaPath}/additionalProperties`, keyword: 'additionalProperties', message: `Additional property "${k}" is not allowed.` });
-          } else if (typeof s.additionalProperties === 'object') {
-            errs.push(...validateNode(obj[k], s.additionalProperties, rootObj, `${instancePath}/${k}`, `${schemaPath}/additionalProperties`, depth + 1));
-          }
-        }
-      }
-    }
-
-    if (Array.isArray(s.allOf)) {
-      s.allOf.forEach((sub, idx) => {
-        errs.push(...validateNode(val, sub, rootObj, instancePath, `${schemaPath}/allOf/${idx}`, depth + 1));
-      });
-    }
-    if (Array.isArray(s.anyOf)) {
-      const ok = s.anyOf.some((sub, idx) => validateNode(val, sub, rootObj, instancePath, `${schemaPath}/anyOf/${idx}`, depth + 1).length === 0);
-      if (!ok) {
-        errs.push({ instancePath, schemaPath: `${schemaPath}/anyOf`, keyword: 'anyOf', message: 'Value does not match any schema in anyOf.' });
-      }
-    }
-    if (Array.isArray(s.oneOf)) {
-      const matches = s.oneOf.filter((sub, idx) => validateNode(val, sub, rootObj, instancePath, `${schemaPath}/oneOf/${idx}`, depth + 1).length === 0).length;
-      if (matches !== 1) {
-        errs.push({ instancePath, schemaPath: `${schemaPath}/oneOf`, keyword: 'oneOf', message: `Value matched ${matches} schemas in oneOf (expected exactly 1).` });
-      }
-    }
-    if (s.not !== undefined) {
-      if (validateNode(val, s.not, rootObj, instancePath, `${schemaPath}/not`, depth + 1).length === 0) {
-        errs.push({ instancePath, schemaPath: `${schemaPath}/not`, keyword: 'not', message: 'Value must not match the "not" schema.' });
-      }
-    }
-    if (s.if !== undefined) {
-      const condOk = validateNode(val, s.if, rootObj, instancePath, `${schemaPath}/if`, depth + 1).length === 0;
-      if (condOk && s.then !== undefined) {
-        errs.push(...validateNode(val, s.then, rootObj, instancePath, `${schemaPath}/then`, depth + 1));
-      } else if (!condOk && s.else !== undefined) {
-        errs.push(...validateNode(val, s.else, rootObj, instancePath, `${schemaPath}/else`, depth + 1));
-      }
-    }
-
-    return errs;
+/** The first of these formats that every text passes, judged by the same checks validateJsonSchema uses. */
+function commonStringFormat(texts: string[]): string | undefined {
+  const passes = (name: 'email' | 'uri' | 'uuid' | 'date-time' | 'date', text: string): boolean => {
+    const format = addFormats.get(name);
+    if (format instanceof RegExp) return format.test(text);
+    if (typeof format === 'function') return format(text);
+    const check = typeof format === 'object' && 'validate' in format ? format.validate : undefined;
+    return check instanceof RegExp ? check.test(text) : typeof check === 'function' && Boolean((check as (t: string) => unknown)(text));
   };
-
-  const errors = validateNode(
-    dataParsed.value,
-    rootSchema,
-    typeof rootSchema === 'object' && rootSchema ? (rootSchema as Record<string, unknown>) : {},
-    '$',
-    '#',
-    0
+  return (['email', 'uri', 'uuid', 'date-time', 'date'] as const).find((name) =>
+    texts.every((text) => (name !== 'uri' || URL_RE.test(text)) && passes(name, text))
   );
-
-  return { valid: errors.length === 0, errors, checkedNodes };
 }
 
-function inferSchemaNode(val: unknown): Record<string, unknown> {
-  if (val === null) return { type: 'null' };
-  if (typeof val === 'boolean') return { type: 'boolean' };
-  if (typeof val === 'number') return { type: Number.isInteger(val) ? 'integer' : 'number' };
-  if (typeof val === 'string') {
-    const out: Record<string, unknown> = { type: 'string' };
-    if (EMAIL_RE.test(val)) out.format = 'email';
-    else if (URL_RE.test(val)) out.format = 'uri';
-    else if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val)) out.format = 'uuid';
-    else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(val)) out.format = 'date-time';
-    else if (/^\d{4}-\d{2}-\d{2}$/.test(val)) out.format = 'date';
-    return out;
+/** One schema for all samples: each keyword only concerns its own type, so mixed types can share it. */
+function inferSchemaNode(samples: unknown[]): Record<string, unknown> {
+  if (samples.length === 0) return {};
+  const texts = samples.filter((v) => typeof v === 'string');
+  const lists = samples.filter((v) => Array.isArray(v));
+  const objects = samples.filter((v): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v));
+  const allIntegers = samples.every((v) => typeof v !== 'number' || Number.isInteger(v));
+  const types = Array.from(
+    new Set(
+      samples.map((v) => {
+        if (v === null) return 'null';
+        if (Array.isArray(v)) return 'array';
+        if (typeof v === 'number') return allIntegers ? 'integer' : 'number';
+        return typeof v;
+      })
+    )
+  );
+  const schema: Record<string, unknown> = { type: types.length === 1 ? types[0] : types };
+  if (texts.length > 0) {
+    const format = commonStringFormat(texts);
+    if (format) schema.format = format;
   }
-  if (Array.isArray(val)) {
-    if (val.length === 0) return { type: 'array', items: {} };
-    const itemSchemas = val.map(inferSchemaNode);
-    const merged = itemSchemas.reduce((acc, cur) => mergeInferredSchemas(acc, cur));
-    return { type: 'array', items: merged };
-  }
-  const obj = val as Record<string, unknown>;
-  const properties: Record<string, unknown> = {};
-  const required = Object.keys(obj);
-  for (const k of required) {
-    properties[k] = inferSchemaNode(obj[k]);
-  }
-  return { type: 'object', properties, required, additionalProperties: false };
-}
-
-function mergeInferredSchemas(a: Record<string, unknown>, b: Record<string, unknown>): Record<string, unknown> {
-  if (a.type === 'object' && b.type === 'object') {
-    const propsA = (a.properties ?? {}) as Record<string, Record<string, unknown>>;
-    const propsB = (b.properties ?? {}) as Record<string, Record<string, unknown>>;
-    const allKeys = Array.from(new Set([...Object.keys(propsA), ...Object.keys(propsB)]));
-    const properties: Record<string, unknown> = {};
-    for (const k of allKeys) {
-      if (propsA[k] && propsB[k]) properties[k] = mergeInferredSchemas(propsA[k], propsB[k]);
-      else properties[k] = propsA[k] ?? propsB[k];
+  if (objects.length > 0) {
+    const byKey = new Map<string, unknown[]>();
+    for (const object of objects) {
+      for (const [key, value] of Object.entries(object)) {
+        const values = byKey.get(key);
+        if (values) values.push(value);
+        else byKey.set(key, [value]);
+      }
     }
-    const reqA = new Set((a.required as string[]) ?? []);
-    const reqB = new Set((b.required as string[]) ?? []);
-    const required = allKeys.filter((k) => reqA.has(k) && reqB.has(k));
-    return { type: 'object', properties, required, additionalProperties: false };
+    schema.properties = Object.fromEntries(Array.from(byKey, ([key, values]) => [key, inferSchemaNode(values)]));
+    schema.required = Array.from(byKey).filter(([, values]) => values.length === objects.length).map(([key]) => key);
   }
-  if (a.type === b.type) {
-    if (a.type === 'string' && a.format !== b.format) return { type: 'string' };
-    return a;
-  }
-  if ((a.type === 'integer' && b.type === 'number') || (a.type === 'number' && b.type === 'integer')) {
-    return { type: 'number' };
-  }
-  const typesA = Array.isArray(a.type) ? a.type : a.type ? [a.type] : [];
-  const typesB = Array.isArray(b.type) ? b.type : b.type ? [b.type] : [];
-  const union = Array.from(new Set([...typesA, ...typesB]));
-  return union.length ? { type: union } : {};
+  if (lists.length > 0) schema.items = inferSchemaNode(lists.flat());
+  return schema;
 }
 
-export function inferJsonSchema(dataRaw: string, draft: 'draft-07' | '2020-12' = '2020-12') {
+export function inferJsonSchema(dataRaw: string, draft: JsonSchemaDraft = '2020-12') {
+  assertOneOf('draft', draft, ['draft-07', '2020-12']);
   const check = validateJson(dataRaw);
   if (!check.valid) {
     return { schemaText: '', schema: {} as Record<string, unknown>, error: check.error?.message ?? 'Invalid JSON' };
   }
-  const body = inferSchemaNode(check.value);
   const schema: Record<string, unknown> = {
     $schema:
       draft === 'draft-07'
         ? 'http://json-schema.org/draft-07/schema#'
         : 'https://json-schema.org/draft/2020-12/schema',
-    ...body
+    ...inferSchemaNode([parseJsonExact(dataRaw)])
   };
-  return { schema, schemaText: JSON.stringify(schema, null, 2) };
+  const schemaText = JSON.stringify(schema, null, 2);
+  const proof = validateJsonSchema(dataRaw, schemaText);
+  if (!proof.valid) {
+    throw new Error(`The inferred schema does not accept its own sample: ${proof.errors[0]?.instancePath} ${proof.errors[0]?.message}`);
+  }
+  return { schema, schemaText };
 }
 
 export type JsonTokenType = 'plain' | 'key' | 'string' | 'number' | 'boolean' | 'null' | 'punct';
