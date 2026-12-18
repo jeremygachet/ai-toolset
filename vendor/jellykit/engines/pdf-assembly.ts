@@ -15,11 +15,13 @@ import {
   PDFRawStream,
   PDFRef,
   PDFStream,
+  PDFTextField,
   PageSizes,
   StandardFonts,
   decodePDFRawStream,
   degrees,
   rgb,
+  type PDFField,
   type PDFFont,
   type PDFPage
 } from 'pdf-lib';
@@ -1546,16 +1548,75 @@ export async function createBookletPdf(
   };
 }
 
+/** Removes every object that nothing in the file refers to any more, so that its content is not stored in the output. */
+async function dropUnusedObjects(doc: PDFDocument): Promise<void> {
+  // New fonts are only written on request; until then, references to them lead nowhere.
+  await doc.flush();
+  const { context } = doc;
+  const used = new Set<unknown>();
+  const queue: unknown[] = Object.values(context.trailerInfo);
+  while (queue.length > 0) {
+    const value = queue.pop();
+    if (used.has(value)) continue;
+    used.add(value);
+    if (value instanceof PDFRef) queue.push(context.lookup(value));
+    else if (value instanceof PDFArray) for (const item of value.asArray()) queue.push(item);
+    else if (value instanceof PDFStream) queue.push(value.dict);
+    else if (value instanceof PDFDict) for (const [, entry] of value.entries()) queue.push(entry);
+  }
+  for (const [ref] of context.enumerateIndirectObjects()) {
+    if (!used.has(ref)) context.delete(ref);
+  }
+}
+
+export interface FieldLeftOut {
+  name: string;
+  /** hidden: readers do not show it on screen. password: readers show it masked. */
+  reason: 'hidden' | 'password';
+  /** True when the same field is also drawn in another place, where it was visible. */
+  shownElsewhere: boolean;
+}
+
+/** Annotation flags Hidden (bit 2) and NoView (bit 6), ISO 32000-1, table 165. */
+const NOT_ON_SCREEN = 2 | 32;
+
+/** Takes the places of a field that readers do not show in clear off the pages, without drawing them. */
+function leaveOutUnshown(doc: PDFDocument, field: PDFField): FieldLeftOut | null {
+  const isPassword = field instanceof PDFTextField && field.isPassword();
+  const widgets = field.acroField.getWidgets();
+  const unshown = new Set(widgets.filter((widget) => isPassword || widget.getFlags() & NOT_ON_SCREEN).map((w) => w.dict));
+  if (unshown.size === 0) return null;
+  const left: FieldLeftOut = {
+    name: field.getName(),
+    reason: isPassword ? 'password' : 'hidden',
+    shownElsewhere: unshown.size < widgets.length
+  };
+  const takeOut = (list: PDFArray | undefined) => {
+    for (let i = (list?.size() ?? 0) - 1; i >= 0; i--) {
+      if (unshown.has(list!.lookup(i) as PDFDict)) list!.remove(i);
+    }
+  };
+  for (const page of doc.getPages()) takeOut(page.node.Annots());
+  if (left.shownElsewhere) takeOut(field.acroField.Kids());
+  else doc.getForm().acroForm.removeField(field.acroField);
+  return left;
+}
+
 export async function flattenPdfForms(bytes: Uint8Array): Promise<{
   bytes: Uint8Array;
+  /** Fields that are now drawn on the page in at least one place. */
   flattenedFieldCount: number;
   hadForms: boolean;
+  /** Fields that were not drawn, in at least one place, because readers do not show their value. */
+  fieldsLeftOut: FieldLeftOut[];
 }> {
   const doc = await openForPages(bytes);
   checkPages(doc, doc.getPageIndices());
   let flattenedFieldCount = 0;
+  let fieldsLeftOut: FieldLeftOut[] = [];
   try {
     const form = doc.getForm();
+    fieldsLeftOut = form.getFields().flatMap((field) => leaveOutUnshown(doc, field) ?? []);
     const fields = form.getFields();
     flattenedFieldCount = fields.length;
     const needsRedraw = doc.catalog
@@ -1569,7 +1630,7 @@ export async function flattenPdfForms(bytes: Uint8Array): Promise<{
       `This form cannot be flattened: ${error instanceof Error ? error.message : String(error)}. Nothing was changed.`
     );
   }
-  if (flattenedFieldCount === 0) {
+  if (flattenedFieldCount === 0 && fieldsLeftOut.length === 0) {
     throw new Error('This PDF has no form fields to flatten.');
   }
   // pdf-lib deletes the fields but leaves references to them on the pages.
@@ -1579,10 +1640,12 @@ export async function flattenPdfForms(bytes: Uint8Array): Promise<{
       if (!annotations!.lookup(i)) annotations!.remove(i);
     }
   }
+  await dropUnusedObjects(doc);
   return {
     bytes: await doc.save(),
     flattenedFieldCount,
-    hadForms: true
+    hadForms: true,
+    fieldsLeftOut
   };
 }
 

@@ -1,6 +1,6 @@
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
-import { deflateSync } from 'node:zlib';
-import { PDFDict, PDFDocument, PDFName, PDFString, StandardFonts, degrees } from 'pdf-lib';
+import { deflateSync, inflateSync } from 'node:zlib';
+import { PDFDict, PDFDocument, PDFName, PDFRawStream, PDFString, StandardFonts, degrees } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it } from 'vitest';
 import * as engine from '../../vendor/jellykit/engines/pdf-assembly';
@@ -172,6 +172,20 @@ function secondPage(content: string, resources = '', extra: string[] = [], page 
     content,
     ...extra
   ]);
+}
+
+/** Everything stored in a file, whether a page uses it or not: plain objects, unpacked streams, and hexadecimal strings as text. */
+async function everythingIn(bytes: Uint8Array): Promise<string> {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  return doc.context
+    .enumerateIndirectObjects()
+    .map(([, object]) => {
+      if (!(object instanceof PDFRawStream)) return object.toString();
+      const packed = object.dict.lookup(PDFName.of('Filter')) === PDFName.of('FlateDecode');
+      return object.dict.toString() + latin1(packed ? inflateSync(object.contents) : object.contents);
+    })
+    .join('\n')
+    .replace(/<([0-9A-Fa-f]+)>/g, (_, hex: string) => `(${Buffer.from(hex, 'hex').toString('latin1')})`);
 }
 
 describe('damaged pages', () => {
@@ -591,6 +605,64 @@ describe('flattenPdfForms', () => {
       f.acroForm.addField(ref);
     });
     await expect(engine.flattenPdfForms(unsigned)).rejects.toThrow(/cannot be flattened/i);
+  });
+  it('leaves out hidden and password values, says which, and stores them nowhere', async () => {
+    const source = await form((f, page, doc) => {
+      const add = (name: string, value: string, options = {}) => {
+        const field = f.createTextField(name);
+        field.setText(value);
+        field.addToPage(page, { x: 10, y: 10 + 30 * f.getFields().length, width: 200, height: 20, ...options });
+        return field;
+      };
+      add('a.shown', 'SHOWN');
+      add('a.hidden', 'HIDDENVAL', { hidden: true });
+      const setFlag = (field: ReturnType<typeof add>, flag: number) =>
+        field.acroField.getWidgets()[0].dict.set(PDFName.of('F'), doc.context.obj(flag));
+      // ISO 32000-1, table 165: bit 6 (32) is NoView, bit 3 (4) is Print.
+      setFlag(add('noview', 'NOVIEWVAL'), 36);
+      add('secret', 'hunter2').enablePassword();
+    });
+    expect(await everythingIn(source)).toMatch(/HIDDENVAL[\s\S]*hunter2|hunter2[\s\S]*HIDDENVAL/);
+    const out = await engine.flattenPdfForms(source);
+    expect((await positions(out.bytes)).flat().map((i) => i.text)).toEqual(['SHOWN']);
+    expect(out.flattenedFieldCount).toBe(1);
+    expect(out.fieldsLeftOut).toEqual([
+      { name: 'a.hidden', reason: 'hidden', shownElsewhere: false },
+      { name: 'noview', reason: 'hidden', shownElsewhere: false },
+      { name: 'secret', reason: 'password', shownElsewhere: false }
+    ]);
+    const stored = await everythingIn(out.bytes);
+    expect(stored).toContain('SHOWN');
+    for (const value of ['HIDDENVAL', 'NOVIEWVAL', 'hunter2']) expect(stored).not.toContain(value);
+    expect((await PDFDocument.load(out.bytes)).getPage(0).node.Annots()?.size() ?? 0).toBe(0);
+  });
+  it('draws a field in the place where it shows, and leaves out its hidden copy', async () => {
+    const out = await engine.flattenPdfForms(
+      await form((f, page) => {
+        const field = f.createTextField('twice');
+        field.setText('Ada');
+        field.addToPage(page, { x: 10, y: 10, width: 200, height: 20 });
+        field.addToPage(page, { x: 10, y: 200, width: 200, height: 20, hidden: true });
+      })
+    );
+    const [texts] = await positions(out.bytes);
+    expect(texts.map((i) => i.text)).toEqual(['Ada']);
+    expect(texts[0].y).toBeLessThan(30);
+    expect(out).toMatchObject({ flattenedFieldCount: 1, fieldsLeftOut: [{ name: 'twice', reason: 'hidden', shownElsewhere: true }] });
+  });
+  it('leaves out a hidden field that has no picture, and reads flags and passwords that a group passes on', async () => {
+    const source = secondPage(stream('0 g'), '', [
+      '<< /T (group) /FT /Tx /Ff 8192 /Kids [9 0 R] >>',
+      '<< /T (pin) /Parent 8 0 R /V (4711) /Type /Annot /Subtype /Widget /Rect [0 0 50 9] >>',
+      '<< /T (bare) /FT /Tx /V (BAREVAL) /Type /Annot /Subtype /Widget /F 2 /Rect [0 0 50 9] >>'
+    ], '/Annots [9 0 R 10 0 R]');
+    const withForm = bytesOf(latin1(source).replace('/Type /Catalog', '/Type /Catalog /AcroForm << /Fields [8 0 R 10 0 R] >>'));
+    const out = await engine.flattenPdfForms(withForm);
+    expect(out.fieldsLeftOut.map((f) => [f.name, f.reason])).toEqual([['group.pin', 'password'], ['bare', 'hidden']]);
+    expect(await everythingIn(out.bytes)).not.toMatch(/4711|BAREVAL/);
+  });
+  it('lists no field when every field is drawn', async () => {
+    expect((await engine.flattenPdfForms(await textField('Ada', true))).fieldsLeftOut).toEqual([]);
   });
   it('refuses a file without form fields', async () => {
     await expect(engine.flattenPdfForms(await numbered(1))).rejects.toThrow(/no form fields/i);
