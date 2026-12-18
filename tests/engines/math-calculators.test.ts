@@ -370,3 +370,96 @@ describe('calculateLogarithm', () => {
     expect(calculateLogarithm(1e300, 1.0000001).result).toBeGreaterThan(6.9e9);
   });
 });
+
+describe('calculateFractions', () => {
+  it('rejects an unknown operator instead of dividing', () => {
+    expect(() => calculateFractions('1/2', '1/3', 'x' as never)).toThrow(/operator/i);
+  });
+
+  it('shows every digit of a decimal result that ends', () => {
+    expect(calculateFractions('123456789012345678901', '1', '*').decimal).toBe('123456789012345678901');
+    expect(calculateFractions('0.00000000000000000001', '3', '*').decimal).toBe('0.00000000000000000003');
+    expect(calculateFractions('1/2', '1/3', '+').decimal).toBe('0.8333333333');
+  });
+
+  it('gives a decimal for very long numerators and denominators', () => {
+    const big = `1${'0'.repeat(400)}`;
+    expect(calculateFractions(`${big}/3`, big, '/').decimal).toBe('0.3333333333');
+  });
+
+  it('computes mixed numbers, decimals and signs', () => {
+    expect(calculateFractions('1/2', '1/3', '+').improper).toBe('5/6');
+    expect(calculateFractions('1 1/2', '0.75', '+').mixed).toBe('2 1/4');
+    expect(calculateFractions('-0 1/2', '1/4', '-').improper).toBe('-3/4');
+    expect(calculateFractions('-7/3', '1', '*').mixed).toBe('-2 1/3');
+  });
+
+  it('rejects a comma decimal and a zero denominator', () => {
+    expect(() => calculateFractions('0,75', '1', '+')).toThrow(/Invalid fraction/);
+    expect(() => calculateFractions('1/0', '1', '+')).toThrow(/Denominator/);
+    expect(() => calculateFractions('1/2', '0', '/')).toThrow(/zero/);
+  });
+});
+
+describe('calculateGcdLcm', () => {
+  it('computes exact values beyond 2^53', () => {
+    expect(calculateGcdLcm('48,180')).toMatchObject({ gcd: 12n, lcm: 720n });
+    expect(calculateGcdLcm('9007199254740993,3')).toMatchObject({ gcd: 3n, lcm: 9007199254740993n });
+    expect(calculateGcdLcm('-48,180').gcd).toBe(12n);
+    expect(calculateGcdLcm('0,5')).toMatchObject({ gcd: 5n, lcm: 0n });
+  });
+
+  it('needs at least two integers', () => {
+    expect(() => calculateGcdLcm('48')).toThrow(/two/);
+    expect(() => calculateGcdLcm('48,1.5')).toThrow(/not a valid integer/);
+  });
+
+  it('limits how many integers and digits it accepts', () => {
+    expect(() => calculateGcdLcm(Array(101).fill('2').join(','))).toThrow(/100 integers/);
+    expect(() => calculateGcdLcm(`${'9'.repeat(1001)},3`)).toThrow(/1000 digits/);
+  });
+
+  it('says when the list of Euclidean steps is cut', () => {
+    // Consecutive Fibonacci numbers need the most steps: F(41) and F(40)
+    const long = calculateGcdLcm('165580141,102334155');
+    expect(long.euclideanSteps).toHaveLength(25);
+    expect(long.euclideanStepsTruncated).toBe(true);
+    expect(calculateGcdLcm('48,180').euclideanStepsTruncated).toBe(false);
+  });
+});
+
+describe('calculateModulo', () => {
+  const mod = (a: string, b: string) => {
+    const r = calculateModulo(a, b);
+    return [r.quotientTrunc, r.remainderTrunc, r.quotientFloor, r.remainderFloor, r.euclideanMod];
+  };
+
+  it('gives truncated, floored and Euclidean results for every sign', () => {
+    // Floored columns from Python divmod
+    expect(mod('7', '3')).toEqual(['2', '1', '2', '1', '1']);
+    expect(mod('-7', '3')).toEqual(['-2', '-1', '-3', '2', '2']);
+    expect(mod('7', '-3')).toEqual(['-2', '1', '-3', '-2', '1']);
+    expect(mod('-7', '-3')).toEqual(['2', '-1', '2', '-1', '2']);
+    expect(mod('6', '-3')).toEqual(['-2', '0', '-2', '0', '0']);
+  });
+
+  it('computes decimals exactly', () => {
+    expect(mod('0.3', '0.1')).toEqual(['3', '0', '3', '0', '0']);
+    expect(calculateModulo('0.3', '0.1').divisible).toBe(true);
+    // Python fractions: 5.5 // -2 = -3, 5.5 % -2 = -0.5
+    expect(mod('5.5', '-2')).toEqual(['-2', '1.5', '-3', '-0.5', '1.5']);
+    expect(calculateModulo('0.0000000000000000001', '1')).toMatchObject({ remainderTrunc: '0.0000000000000000001', divisible: false });
+    expect(calculateModulo('9007199254740993.5', '2').remainderTrunc).toBe('1.5');
+  });
+
+  it('accepts plain decimals only', () => {
+    for (const bad of ['0x10', '1e3', 'Infinity', '1,5', '.', '1 000']) expect(() => calculateModulo(bad, '3'), bad).toThrow(/decimal/i);
+    expect(() => calculateModulo('5', '0.0')).toThrow(/cannot be 0/);
+    expect(calculateModulo('.5', '2').remainderTrunc).toBe('0.5');
+  });
+
+  it('keeps the modular inverse for whole numbers', () => {
+    expect(calculateModulo('3', '11').modularInverse).toBe('4');
+    expect(calculateModulo('0.5', '11').modularInverse).toBeNull();
+  });
+});

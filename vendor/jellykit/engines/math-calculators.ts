@@ -169,6 +169,8 @@ export interface GcdLcmResult {
   lcm: bigint;
   areCoprime: boolean;
   euclideanSteps: string[];
+  /** True when the first pair needs more steps than the 25 listed. */
+  euclideanStepsTruncated: boolean;
   factorizations: Array<{ value: string; factors: string }>;
 }
 
@@ -190,6 +192,8 @@ export interface ModuloResult {
   quotientTrunc: string;
   remainderTrunc: string;
   quotientFloor: string;
+  /** Remainder with the sign of the divisor, as in Python and Excel MOD. */
+  remainderFloor: string;
   euclideanMod: string;
   divisible: boolean;
   modularInverse: string | null;
@@ -1624,6 +1628,7 @@ export function calculateFractions(
   rightInput: string,
   op: '+' | '-' | '*' | '/'
 ): FractionCalcResult {
+  if (!['+', '-', '*', '/'].includes(op)) throw new Error(`Unknown operator "${op}": use +, -, * or /.`);
   const left = parseFractionString(leftInput);
   const right = parseFractionString(rightInput);
   let raw: FractionValue;
@@ -1654,9 +1659,10 @@ export function calculateFractions(
   const result = simplifyFraction(raw);
   const improper = result.denominator === 1n ? result.numerator.toString() : `${result.numerator}/${result.denominator}`;
   const mixed = formatMixedFraction(result);
-  const decNum = Number(result.numerator) / Number(result.denominator);
-  const decimal = Number.isFinite(decNum) ? formatCleanNumber(decNum, 10) : 'Precision overflow';
-  const percent = Number.isFinite(decNum) ? `${formatCleanNumber(decNum * 100, 6)}%` : 'N/A';
+  const exactDecimal = fractionToDecimalString(result);
+  const decimal = exactDecimal ?? formatCleanNumber(fractionToNumber(result), 10);
+  const hundredfold = multiplyFractions(result, wholeFraction(100n));
+  const percent = `${exactDecimal === null ? formatCleanNumber(fractionToNumber(hundredfold), 6) : fractionToDecimalString(hundredfold)}%`;
 
   return { op, left, right, result, improper, mixed, decimal, percent, steps };
 }
@@ -1680,9 +1686,8 @@ export function parseBigIntList(raw: string): bigint[] {
 export function calculateGcdLcm(rawInput: string): GcdLcmResult {
   const values = parseBigIntList(rawInput);
   if (values.length < 2) throw new Error('Enter at least two integers separated by spaces or commas.');
-  if (values.some((v) => v === 0n)) {
-    // GCD is well-defined, LCM with 0 is 0
-  }
+  if (values.length > 100) throw new Error('Enter at most 100 integers.');
+  if (values.some((v) => bitLength(v) > 3322)) throw new Error('Each integer can have at most 1000 digits.');
 
   let g = values[0] < 0n ? -values[0] : values[0];
   let l = values[0] < 0n ? -values[0] : values[0];
@@ -1721,6 +1726,7 @@ export function calculateGcdLcm(rawInput: string): GcdLcmResult {
     lcm: l,
     areCoprime: g === 1n,
     euclideanSteps,
+    euclideanStepsTruncated: y !== 0n,
     factorizations
   };
 }
@@ -1778,61 +1784,44 @@ export function calculateModulo(dividendRaw: string, divisorRaw: string): Modulo
   const bStr = divisorRaw.trim();
   if (!aStr || !bStr) throw new Error('Enter both dividend and divisor.');
 
-  if (/^[+-]?\d+$/.test(aStr) && /^[+-]?\d+$/.test(bStr)) {
-    const a = BigInt(aStr);
-    const b = BigInt(bStr);
-    if (b === 0n) throw new Error('Divisor cannot be 0.');
-
-    const qTrunc = a / b;
-    const rTrunc = a % b;
-    const absB = b < 0n ? -b : b;
-    const eucMod = ((a % absB) + absB) % absB;
-    const qFloor = (a - eucMod) / b;
-
-    let modularInverse: string | null = null;
-    if (absB > 1n) {
-      const { g, x } = extendedGcdBigInt(((a % absB) + absB) % absB, absB);
-      if (g === 1n) {
-        modularInverse = (((x % absB) + absB) % absB).toString();
-      }
-    }
-
-    return {
-      dividend: a.toString(),
-      divisor: b.toString(),
-      isBigInt: true,
-      quotientTrunc: qTrunc.toString(),
-      remainderTrunc: rTrunc.toString(),
-      quotientFloor: qFloor.toString(),
-      euclideanMod: eucMod.toString(),
-      divisible: rTrunc === 0n,
-      modularInverse
-    };
+  const plainDecimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+  if (!plainDecimal.test(aStr) || !plainDecimal.test(bStr)) {
+    throw new Error('Dividend and divisor must be plain decimal numbers such as -7 or 0.25.');
   }
+  const isBigInt = /^[+-]?\d+$/.test(aStr) && /^[+-]?\d+$/.test(bStr);
+  const dividend = decimalToFraction(aStr);
+  const divisor = decimalToFraction(bStr);
+  if (divisor.numerator === 0n) throw new Error('Divisor cannot be 0.');
 
-  const a = Number(aStr);
-  const b = Number(bStr);
-  if (!Number.isFinite(a) || !Number.isFinite(b)) {
-    throw new Error('Dividend and divisor must be valid numbers.');
-  }
-  if (b === 0) throw new Error('Divisor cannot be 0.');
-
-  const qTrunc = Math.trunc(a / b);
+  // Both as whole multiples of 1 / scale
+  const scale = lcmBigInt(dividend.denominator, divisor.denominator);
+  const a = dividend.numerator * (scale / dividend.denominator);
+  const b = divisor.numerator * (scale / divisor.denominator);
+  const absB = b < 0n ? -b : b;
   const rTrunc = a % b;
-  const absB = Math.abs(b);
-  const eucMod = ((a % absB) + absB) % absB;
-  const qFloor = Math.floor(a / b);
+  const rFloor = rTrunc !== 0n && rTrunc < 0n !== b < 0n ? rTrunc + b : rTrunc;
+  const eucMod = rTrunc < 0n ? rTrunc + absB : rTrunc;
+  const unscale = (n: bigint) => fractionToDecimalString({ numerator: n, denominator: scale })!;
+
+  let modularInverse: string | null = null;
+  if (isBigInt && absB > 1n) {
+    const { g, x } = extendedGcdBigInt(eucMod, absB);
+    if (g === 1n) {
+      modularInverse = (((x % absB) + absB) % absB).toString();
+    }
+  }
 
   return {
-    dividend: formatCleanNumber(a),
-    divisor: formatCleanNumber(b),
-    isBigInt: false,
-    quotientTrunc: String(qTrunc),
-    remainderTrunc: formatCleanNumber(rTrunc),
-    quotientFloor: String(qFloor),
-    euclideanMod: formatCleanNumber(eucMod),
-    divisible: Math.abs(rTrunc) < 1e-12,
-    modularInverse: null
+    dividend: unscale(a),
+    divisor: unscale(b),
+    isBigInt,
+    quotientTrunc: (a / b).toString(),
+    remainderTrunc: unscale(rTrunc),
+    quotientFloor: ((a - rFloor) / b).toString(),
+    remainderFloor: unscale(rFloor),
+    euclideanMod: unscale(eucMod),
+    divisible: rTrunc === 0n,
+    modularInverse
   };
 }
 
