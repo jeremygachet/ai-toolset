@@ -12,6 +12,9 @@ export interface ExpressionEvalResult {
   formatted: string;
   scientific: string;
   tokens: string[];
+  /** Exact result as a decimal or a fraction n/d; null when the result is rounded or the text would be long. */
+  exact: string | null;
+  warnings: string[];
 }
 
 export interface BmiResult {
@@ -329,35 +332,205 @@ export function lcmBigInt(a: bigint, b: bigint): bigint {
   return (absA / gcdBigInt(absA, absB)) * absB;
 }
 
-function intFactorialNumber(n: number): number {
-  if (!Number.isInteger(n) || n < 0) {
-    throw new Error('Factorial requires a non-negative integer.');
-  }
-  if (n > 170) return Infinity;
-  let acc = 1;
-  for (let i = 2; i <= n; i++) acc *= i;
-  return acc;
+// ============================================================================
+// EXACT DECIMAL ARITHMETIC (FractionValue holds an exact rational number)
+// ============================================================================
+
+const MAX_EXACT_BITS = 10_000;
+const ROUNDED_VALUE_WARNING = '"value" is rounded to about 16 significant digits; "exact" holds every digit.';
+const INEXACT_VALUE_WARNING = 'The result is above 2^53 and not exact: only about 15 significant digits are reliable.';
+
+function bitLength(n: bigint): number {
+  const hex = (n < 0n ? -n : n).toString(16);
+  return hex.length * 4 - 4 + (32 - Math.clz32(parseInt(hex[0], 16)));
 }
 
-function nCr(n: number, r: number): number {
-  if (!Number.isInteger(n) || !Number.isInteger(r) || n < 0 || r < 0 || r > n) {
-    throw new Error('nCr requires integers with 0 <= r <= n.');
-  }
-  const k = Math.min(r, n - r);
-  let res = 1;
-  for (let i = 1; i <= k; i++) {
-    res = (res * (n - k + i)) / i;
-  }
-  return Math.round(res);
+/** Reads a decimal such as "-12.5" or "1.5e-3" without rounding. */
+export function decimalToFraction(raw: string): FractionValue {
+  const match = /^([+-]?)(\d*)\.?(\d*)(?:[eE]([+-]?\d+))?$/.exec(raw.trim());
+  if (!match || !(match[2] || match[3])) throw new Error(`"${raw}" is not a valid decimal number.`);
+  const exponent = Number(match[4] ?? 0);
+  if (Math.abs(exponent) > 1000) throw new Error(`The exponent of "${raw}" is out of range.`);
+  const digits = BigInt(match[2] + match[3]) * (match[1] === '-' ? -1n : 1n);
+  const shift = exponent - match[3].length;
+  return shift >= 0
+    ? { numerator: digits * 10n ** BigInt(shift), denominator: 1n }
+    : simplifyFraction({ numerator: digits, denominator: 10n ** BigInt(-shift) });
 }
 
-function nPr(n: number, r: number): number {
-  if (!Number.isInteger(n) || !Number.isInteger(r) || n < 0 || r < 0 || r > n) {
-    throw new Error('nPr requires integers with 0 <= r <= n.');
+/** The decimal number as it is written, so 0.1 becomes 1/10. */
+export function numberToFraction(value: number): FractionValue {
+  if (!Number.isFinite(value)) throw new Error('Input must be a finite number.');
+  return Number.isInteger(value) && Math.abs(value) < 1e21
+    ? { numerator: BigInt(value), denominator: 1n }
+    : decimalToFraction(String(value));
+}
+
+function checkRange(value: number, isZero: boolean): number {
+  if (Number.isNaN(value)) throw new Error('The result is not a real number.');
+  if (!Number.isFinite(value)) throw new Error('The result is too large for a number (limit about 1.8e308).');
+  if (value === 0 && !isZero) throw new Error('The result is too small for a number (limit about 5e-324).');
+  return value === 0 ? 0 : value;
+}
+
+/** Nearest double. Throws when the value is outside the range of a double. */
+export function fractionToNumber({ numerator, denominator }: FractionValue): number {
+  const n = numerator < 0n ? -numerator : numerator;
+  // 66 or more quotient bits; the lowest one records a remainder so that rounding stays correct
+  const shift = Math.max(0, 66 + bitLength(denominator) - bitLength(n));
+  const scaled = n << BigInt(shift);
+  const quotient = scaled / denominator;
+  const rounded = Number(scaled % denominator === 0n ? quotient : quotient | 1n);
+  const half = Math.floor(shift / 2);
+  const value = rounded * 2 ** -half * 2 ** -(shift - half);
+  return checkRange(numerator < 0n ? -value : value, numerator === 0n);
+}
+
+/** All digits of a fraction whose decimal form ends, otherwise null. */
+export function fractionToDecimalString(fraction: FractionValue): string | null {
+  const { numerator, denominator } = simplifyFraction(fraction);
+  let rest = denominator;
+  let twos = 0;
+  let fives = 0;
+  while (rest % 2n === 0n) {
+    rest /= 2n;
+    twos++;
   }
-  let res = 1;
-  for (let i = 0; i < r; i++) res *= n - i;
-  return res;
+  while (rest % 5n === 0n) {
+    rest /= 5n;
+    fives++;
+  }
+  if (rest !== 1n) return null;
+  const places = Math.max(twos, fives);
+  const abs = numerator < 0n ? -numerator : numerator;
+  const digits = ((abs * 10n ** BigInt(places)) / denominator).toString().padStart(places + 1, '0');
+  const text = places === 0 ? digits : `${digits.slice(0, -places)}.${digits.slice(-places)}`;
+  return numerator < 0n ? `-${text}` : text;
+}
+
+/** Whole numbers in full; decimals and fractions only while they stay readable. */
+function shortExactText(fraction: FractionValue): string | null {
+  const text = fractionToDecimalString(fraction) ?? `${fraction.numerator}/${fraction.denominator}`;
+  return fraction.denominator === 1n || text.length <= 50 ? text : null;
+}
+
+const isExactInteger = (value: number, fraction: FractionValue): boolean =>
+  fraction.denominator === 1n && BigInt(value) === fraction.numerator;
+
+const wholeFraction = (n: bigint): FractionValue => ({ numerator: n, denominator: 1n });
+
+function addFractions(a: FractionValue, b: FractionValue): FractionValue {
+  return simplifyFraction({
+    numerator: a.numerator * b.denominator + b.numerator * a.denominator,
+    denominator: a.denominator * b.denominator
+  });
+}
+
+const negateFraction = (a: FractionValue): FractionValue => ({ numerator: -a.numerator, denominator: a.denominator });
+
+const subtractFractions = (a: FractionValue, b: FractionValue): FractionValue => addFractions(a, negateFraction(b));
+
+function multiplyFractions(a: FractionValue, b: FractionValue): FractionValue {
+  return simplifyFraction({ numerator: a.numerator * b.numerator, denominator: a.denominator * b.denominator });
+}
+
+function divideFractions(a: FractionValue, b: FractionValue): FractionValue {
+  if (b.numerator === 0n) throw new Error('Division by zero.');
+  return simplifyFraction({ numerator: a.numerator * b.denominator, denominator: a.denominator * b.numerator });
+}
+
+function floorFraction({ numerator, denominator }: FractionValue): bigint {
+  const quotient = numerator / denominator;
+  return numerator < 0n && quotient * denominator !== numerator ? quotient - 1n : quotient;
+}
+
+function bigIntSqrt(n: bigint): bigint {
+  if (n < 2n) return n;
+  let x = 1n << BigInt(Math.ceil(bitLength(n) / 2));
+  while (true) {
+    const next = (x + n / x) >> 1n;
+    if (next >= x) return x;
+    x = next;
+  }
+}
+
+/** Square root when it is a rational number, otherwise null. */
+function exactSqrt({ numerator, denominator }: FractionValue): FractionValue | null {
+  if (numerator < 0n) return null;
+  const n = bigIntSqrt(numerator);
+  const d = bigIntSqrt(denominator);
+  return n * n === numerator && d * d === denominator ? { numerator: n, denominator: d } : null;
+}
+
+/** Exact power for a whole exponent, or null when the result would be very long. */
+function exactPower(base: FractionValue, exponent: bigint): FractionValue | null {
+  if (base.numerator === 0n) {
+    if (exponent < 0n) throw new Error('Division by zero: 0 raised to a negative power is undefined.');
+    return wholeFraction(exponent === 0n ? 1n : 0n);
+  }
+  if (base.denominator === 1n && (base.numerator === 1n || base.numerator === -1n)) {
+    return wholeFraction(exponent % 2n === 0n ? 1n : base.numerator);
+  }
+  const size = exponent < 0n ? -exponent : exponent;
+  const bits = Math.max(bitLength(base.numerator), bitLength(base.denominator));
+  if (size > BigInt(MAX_EXACT_BITS) || bits * Number(size) > MAX_EXACT_BITS) return null;
+  const power = { numerator: base.numerator ** size, denominator: base.denominator ** size };
+  return exponent < 0n ? divideFractions(wholeFraction(1n), power) : power;
+}
+
+/** A number here is the rounded result of a floating-point step; a fraction is exact. */
+type ExactOrRounded = number | FractionValue;
+
+const toNumber = (v: ExactOrRounded): number => (typeof v === 'number' ? v : fractionToNumber(v));
+
+function limitSize(v: FractionValue): ExactOrRounded {
+  return Math.max(bitLength(v.numerator), bitLength(v.denominator)) > MAX_EXACT_BITS ? fractionToNumber(v) : v;
+}
+
+function raiseToPower(base: ExactOrRounded, exponent: ExactOrRounded): ExactOrRounded {
+  if (typeof base !== 'number' && typeof exponent !== 'number' && exponent.denominator === 1n) {
+    const exact = exactPower(base, exponent.numerator);
+    if (exact) return exact;
+  }
+  const x = toNumber(base);
+  const y = toNumber(exponent);
+  if (x === 0 && y < 0) throw new Error('Division by zero: 0 raised to a negative power is undefined.');
+  if (x < 0 && !Number.isInteger(y)) throw new Error('A negative base with a fractional exponent has no real result.');
+  // Close to 1, rounding the base first would be magnified by a large exponent
+  const offset = typeof base === 'number' ? null : subtractFractions(base, wholeFraction(1n));
+  const value =
+    offset && offset.numerator !== 0n && Math.abs(x - 1) < 0.1
+      ? Math.exp(y * Math.log1p(fractionToNumber(offset)))
+      : Math.pow(x, y);
+  return checkRange(value, x === 0);
+}
+
+const MAX_EXPRESSION_FACTORIAL = 1000n;
+
+function factorialBigInt(n: bigint): bigint {
+  if (n < 0n) throw new Error('Factorial requires a non-negative integer.');
+  if (n > MAX_EXPRESSION_FACTORIAL) throw new Error('The factorial is too large: the limit is 1000!.');
+  let product = 1n;
+  for (let i = 2n; i <= n; i++) product *= i;
+  return product;
+}
+
+// Beyond these loop counts every result is above 1.8e308
+function nCr(n: bigint, r: bigint): bigint {
+  if (n < 0n || r < 0n || r > n) throw new Error('nCr requires integers with 0 <= r <= n.');
+  const k = r < n - r ? r : n - r;
+  if (k > 1000n) throw new Error('The nCr result is too large for a number.');
+  let result = 1n;
+  for (let i = 1n; i <= k; i++) result = (result * (n - k + i)) / i;
+  return result;
+}
+
+function nPr(n: bigint, r: bigint): bigint {
+  if (n < 0n || r < 0n || r > n) throw new Error('nPr requires integers with 0 <= r <= n.');
+  if (r > 1000n) throw new Error('The nPr result is too large for a number.');
+  let result = 1n;
+  for (let i = 0n; i < r; i++) result *= n - i;
+  return result;
 }
 
 // ============================================================================
@@ -429,8 +602,19 @@ export function tokenizeExpression(input: string): ExprToken[] {
         }
       }
       const raw = cleaned.slice(start, i);
+      const previous = tokens[tokens.length - 1];
+      if (previous?.type === 'num') {
+        throw new Error(
+          `Two adjacent numbers, "${previous.raw}" and "${raw}": write the digits without spaces, or put an operator between them.`
+        );
+      }
+      if (previous?.type === 'comma' && cleaned[start - 1] === ',' && /^0\d/.test(raw)) {
+        throw new Error(`",${raw}" looks like a thousands separator: write the number without commas.`);
+      }
       const value = Number(raw);
-      if (!Number.isFinite(value)) throw new Error(`Invalid number "${raw}".`);
+      if (!Number.isFinite(value) || (value === 0 && /[1-9]/.test(raw.split(/e/i)[0]))) {
+        throw new Error(`Invalid number "${raw}": it is outside the range of a number.`);
+      }
       tokens.push({ type: 'num', value, raw });
       continue;
     }
@@ -478,7 +662,7 @@ export function tokenizeExpression(input: string): ExprToken[] {
         prev.type === 'num' ||
         prev.type === 'rparen' ||
         (prev.type === 'op' && prev.op === '!') ||
-        (prev.type === 'ident' && prev.name in EXPR_CONSTANTS) ||
+        (prev.type === 'ident' && Object.hasOwn(EXPR_CONSTANTS, prev.name)) ||
         (prev.type === 'ident' && prev.name === 'ans');
       const currStartsValue =
         curr.type === 'num' || curr.type === 'lparen' || curr.type === 'ident';
@@ -492,44 +676,187 @@ export function tokenizeExpression(input: string): ExprToken[] {
   return expanded;
 }
 
+const SINE_IN_DEGREES: Record<number, number> = { 0: 0, 30: 0.5, 90: 1, 150: 0.5, 180: 0, 210: -0.5, 270: -1, 330: -0.5 };
+const TANGENT_IN_DEGREES: Record<number, number> = { 0: 0, 45: 1, 135: -1, 180: 0, 225: 1, 315: -1 };
+
+/** Evaluates with exact fractions where possible. % is modulo (sign of the dividend) and log() is log10(). */
 export function evaluateExpression(
   expression: string,
   options: { angleMode?: AngleMode; ans?: number } = {}
 ): ExpressionEvalResult {
   const angleMode: AngleMode = options.angleMode ?? 'DEG';
-  const ansValue = options.ans ?? 0;
+  if (angleMode !== 'DEG' && angleMode !== 'RAD') throw new Error('Angle mode must be DEG or RAD.');
+  if (options.ans !== undefined && !Number.isFinite(options.ans)) throw new Error('"ans" must be a finite number.');
   const tokens = tokenizeExpression(expression);
 
   let pos = 0;
   let depth = 0;
   const MAX_DEPTH = 64;
 
-  const toRad = (x: number) => (angleMode === 'DEG' ? (x * Math.PI) / 180 : x);
+  const requireAngleMode = (name: string) => {
+    if (!options.angleMode) throw new Error(`${name}() needs an angle mode: DEG or RAD.`);
+  };
+
+  function trig(name: 'sin' | 'cos' | 'tan', angle: ExactOrRounded): ExactOrRounded {
+    requireAngleMode(name);
+    let rad: number;
+    if (angleMode === 'DEG') {
+      const rest = toNumber(modulo(angle, wholeFraction(360n)));
+      if (Number.isInteger(rest)) {
+        const turn = (rest + (name === 'cos' ? 450 : 360)) % 360;
+        if (name === 'tan' && turn % 180 === 90) throw new Error('tan() is undefined at odd multiples of 90°.');
+        const known = (name === 'tan' ? TANGENT_IN_DEGREES : SINE_IN_DEGREES)[turn];
+        if (known !== undefined) return typeof angle === 'number' ? known : numberToFraction(known);
+      }
+      rad = (rest * Math.PI) / 180;
+    } else {
+      rad = toNumber(angle);
+    }
+    // A rounded angle such as pi hides a true zero behind its own rounding error
+    const size = Math.abs(toNumber(angle)) * (angleMode === 'DEG' ? Math.PI / 180 : 1);
+    const noise = typeof angle === 'number' ? Math.min(size * 2 ** -52, 1e-10) : 0;
+    if (name === 'tan' && Math.abs(Math.cos(rad)) <= noise) throw new Error('tan() is undefined at odd multiples of 90°.');
+    const value = name === 'cos' ? Math.cos(rad) : Math.sin(rad);
+    if (Math.abs(value) <= noise) return 0;
+    return name === 'tan' ? Math.tan(rad) : value;
+  }
+
+  function modulo(a: ExactOrRounded, b: ExactOrRounded): ExactOrRounded {
+    if (typeof a === 'number' || typeof b === 'number') {
+      if (toNumber(b) === 0) throw new Error('Modulo by zero.');
+      return toNumber(a) % toNumber(b);
+    }
+    if (b.numerator === 0n) throw new Error('Modulo by zero.');
+    const quotient = divideFractions(a, b);
+    const whole = wholeFraction(quotient.numerator / quotient.denominator);
+    return subtractFractions(a, multiplyFractions(b, whole));
+  }
+
+  function arithmetic(op: '+' | '-' | '*' | '/', a: ExactOrRounded, b: ExactOrRounded): ExactOrRounded {
+    if (typeof a !== 'number' && typeof b !== 'number') {
+      if (op === '+') return limitSize(addFractions(a, b));
+      if (op === '-') return limitSize(subtractFractions(a, b));
+      return limitSize(op === '*' ? multiplyFractions(a, b) : divideFractions(a, b));
+    }
+    const x = toNumber(a);
+    const y = toNumber(b);
+    if (op === '+') return checkRange(x + y, true);
+    if (op === '-') return checkRange(x - y, true);
+    if (op === '*') return checkRange(x * y, x === 0 || y === 0);
+    if (y === 0) throw new Error('Division by zero.');
+    return checkRange(x / y, x === 0);
+  }
+
+  function toWhole(v: ExactOrRounded, name: string): bigint {
+    if (typeof v !== 'number' && v.denominator === 1n) return v.numerator;
+    if (typeof v === 'number' && Number.isSafeInteger(v)) return BigInt(v);
+    throw new Error(`${name} requires whole numbers.`);
+  }
+
+  function root(x: ExactOrRounded, degreeArg: ExactOrRounded): ExactOrRounded {
+    const value = toNumber(x);
+    const degree = toNumber(degreeArg);
+    if (degree === 0) throw new Error('root() degree cannot be 0.');
+    if (value < 0 && Math.abs(degree % 2) !== 1) throw new Error('Even root of a negative number is not real.');
+    if (value === 0 && degree < 0) throw new Error('Division by zero.');
+    const size = degree === 3 ? Math.cbrt(Math.abs(value)) : Math.pow(Math.abs(value), 1 / degree);
+    const result = checkRange(value < 0 ? -size : size, value === 0);
+    const nearest = Math.round(result);
+    if (typeof x !== 'number' && x.denominator === 1n && degree > 0 && Number.isInteger(degree) && Number.isSafeInteger(nearest)) {
+      const whole = wholeFraction(BigInt(nearest));
+      if (exactPower(whole, BigInt(degree))?.numerator === x.numerator) return whole;
+    }
+    return result;
+  }
+
+  function smallestOrLargest(sign: 1 | -1, args: ExactOrRounded[]): ExactOrRounded {
+    return args.reduce((best, v) => {
+      const difference = arithmetic('-', v, best);
+      const order = typeof difference === 'number' ? difference : Number(difference.numerator > 0n) - Number(difference.numerator < 0n);
+      return order * sign > 0 ? v : best;
+    });
+  }
+
   const fromRad = (x: number) => (angleMode === 'DEG' ? (x * 180) / Math.PI : x);
 
   const peek = () => tokens[pos];
   const consume = () => tokens[pos++];
 
-  function callFunction(name: string, args: number[]): number {
+  function callFunction(name: string, exactArgs: ExactOrRounded[]): ExactOrRounded {
     const requireArgs = (count: number) => {
-      if (args.length !== count) {
-        throw new Error(`${name}() expects ${count} argument${count === 1 ? '' : 's'}, got ${args.length}.`);
+      if (exactArgs.length !== count) {
+        throw new Error(`${name}() expects ${count} argument${count === 1 ? '' : 's'}, got ${exactArgs.length}.`);
       }
     };
+    const first = exactArgs[0];
     switch (name) {
       case 'sin':
-        requireArgs(1);
-        return Math.sin(toRad(args[0]));
       case 'cos':
+      case 'tan':
         requireArgs(1);
-        return Math.cos(toRad(args[0]));
-      case 'tan': {
+        return trig(name, first);
+      case 'asin':
+      case 'acos':
+      case 'atan':
         requireArgs(1);
-        const rad = toRad(args[0]);
-        const c = Math.cos(rad);
-        if (Math.abs(c) < 1e-15) throw new Error('tan() is undefined at odd multiples of 90°.');
-        return Math.tan(rad);
+        requireAngleMode(name);
+        break;
+      case 'sqrt': {
+        requireArgs(1);
+        const exact = typeof first === 'number' ? null : exactSqrt(first);
+        if (exact) return exact;
+        break;
       }
+      case 'cbrt':
+        requireArgs(1);
+        return root(first, wholeFraction(3n));
+      case 'root':
+        requireArgs(2);
+        return root(first, exactArgs[1]);
+      case 'pow':
+        requireArgs(2);
+        return raiseToPower(first, exactArgs[1]);
+      case 'fact':
+        requireArgs(1);
+        return wholeFraction(factorialBigInt(toWhole(first, 'Factorial')));
+      case 'ncr':
+        requireArgs(2);
+        return wholeFraction(nCr(toWhole(first, 'nCr'), toWhole(exactArgs[1], 'nCr')));
+      case 'npr':
+        requireArgs(2);
+        return wholeFraction(nPr(toWhole(first, 'nPr'), toWhole(exactArgs[1], 'nPr')));
+      case 'min':
+      case 'max':
+        if (exactArgs.length === 0) throw new Error(`${name}() requires at least 1 argument.`);
+        return smallestOrLargest(name === 'max' ? 1 : -1, exactArgs);
+      case 'abs':
+        requireArgs(1);
+        if (typeof first !== 'number') return first.numerator < 0n ? negateFraction(first) : first;
+        break;
+      case 'sign':
+        requireArgs(1);
+        if (typeof first !== 'number') return wholeFraction(BigInt(Number(first.numerator > 0n) - Number(first.numerator < 0n)));
+        break;
+      case 'floor':
+        requireArgs(1);
+        if (typeof first !== 'number') return wholeFraction(floorFraction(first));
+        break;
+      case 'ceil':
+        requireArgs(1);
+        if (typeof first !== 'number') return wholeFraction(-floorFraction(negateFraction(first)));
+        break;
+      case 'round':
+        requireArgs(1);
+        if (typeof first !== 'number') {
+          return wholeFraction(floorFraction(addFractions(first, { numerator: 1n, denominator: 2n })));
+        }
+        break;
+    }
+    return checkRange(callRealFunction(name, exactArgs.map(toNumber), requireArgs), true);
+  }
+
+  function callRealFunction(name: string, args: number[], requireArgs: (count: number) => void): number {
+    switch (name) {
       case 'asin':
         requireArgs(1);
         if (args[0] < -1 || args[0] > 1) throw new Error('asin() domain is [-1, 1].');
@@ -565,9 +892,6 @@ export function evaluateExpression(
         requireArgs(1);
         if (args[0] < 0) throw new Error('sqrt() requires a non-negative input.');
         return Math.sqrt(args[0]);
-      case 'cbrt':
-        requireArgs(1);
-        return Math.cbrt(args[0]);
       case 'abs':
         requireArgs(1);
         return Math.abs(args[0]);
@@ -586,7 +910,7 @@ export function evaluateExpression(
         return Math.log2(args[0]);
       case 'exp':
         requireArgs(1);
-        return Math.exp(args[0]);
+        return checkRange(Math.exp(args[0]), false);
       case 'floor':
         requireArgs(1);
         return Math.floor(args[0]);
@@ -599,38 +923,12 @@ export function evaluateExpression(
       case 'sign':
         requireArgs(1);
         return Math.sign(args[0]);
-      case 'fact':
-        requireArgs(1);
-        return intFactorialNumber(args[0]);
-      case 'pow':
-        requireArgs(2);
-        return Math.pow(args[0], args[1]);
-      case 'root':
-        requireArgs(2);
-        if (args[1] === 0) throw new Error('root() degree cannot be 0.');
-        if (args[0] < 0 && Math.abs(args[1] % 2) === 1) {
-          return -Math.pow(-args[0], 1 / args[1]);
-        }
-        if (args[0] < 0) throw new Error('Even root of a negative number is not real.');
-        return Math.pow(args[0], 1 / args[1]);
-      case 'ncr':
-        requireArgs(2);
-        return nCr(args[0], args[1]);
-      case 'npr':
-        requireArgs(2);
-        return nPr(args[0], args[1]);
-      case 'min':
-        if (args.length === 0) throw new Error('min() requires at least 1 argument.');
-        return Math.min(...args);
-      case 'max':
-        if (args.length === 0) throw new Error('max() requires at least 1 argument.');
-        return Math.max(...args);
       default:
         throw new Error(`Unknown function "${name}".`);
     }
   }
 
-  function parseExpression(): number {
+  function parseExpression(): ExactOrRounded {
     depth++;
     if (depth > MAX_DEPTH) throw new Error('Expression nesting is too deep.');
     try {
@@ -640,7 +938,7 @@ export function evaluateExpression(
         if (t?.type === 'op' && (t.op === '+' || t.op === '-')) {
           consume();
           const right = parseTerm();
-          left = t.op === '+' ? left + right : left - right;
+          left = arithmetic(t.op, left, right);
         } else {
           break;
         }
@@ -651,21 +949,14 @@ export function evaluateExpression(
     }
   }
 
-  function parseTerm(): number {
+  function parseTerm(): ExactOrRounded {
     let left = parseUnary();
     while (true) {
       const t = peek();
       if (t?.type === 'op' && (t.op === '*' || t.op === '/' || t.op === '%')) {
         consume();
         const right = parseUnary();
-        if (t.op === '*') left *= right;
-        else if (t.op === '/') {
-          if (right === 0) throw new Error('Division by zero.');
-          left /= right;
-        } else {
-          if (right === 0) throw new Error('Modulo by zero.');
-          left %= right;
-        }
+        left = t.op === '%' ? modulo(left, right) : arithmetic(t.op, left, right);
       } else {
         break;
       }
@@ -673,34 +964,39 @@ export function evaluateExpression(
     return left;
   }
 
-  function parseUnary(): number {
+  function parseUnary(): ExactOrRounded {
     const t = peek();
     if (t?.type === 'op' && (t.op === '+' || t.op === '-')) {
       consume();
       const val = parseUnary();
-      return t.op === '-' ? -val : val;
+      if (t.op === '+') return val;
+      return typeof val === 'number' ? -val : negateFraction(val);
     }
     return parsePower();
   }
 
-  function parsePower(): number {
+  function parsePower(): ExactOrRounded {
     const base = parsePostfix();
     const t = peek();
     if (t?.type === 'op' && t.op === '^') {
       consume();
       const exp = parseUnary();
-      return Math.pow(base, exp);
+      return raiseToPower(base, exp);
     }
     return base;
   }
 
-  function parsePostfix(): number {
+  function parsePostfix(): ExactOrRounded {
     let val = parsePrimary();
     while (true) {
       const t = peek();
       if (t?.type === 'op' && t.op === '!') {
         consume();
-        val = intFactorialNumber(val);
+        const next = peek();
+        if (next?.type === 'op' && next.op === '!') {
+          throw new Error('"!!" is ambiguous: write (n!)! for the factorial of a factorial.');
+        }
+        val = wholeFraction(factorialBigInt(toWhole(val, 'Factorial')));
       } else {
         break;
       }
@@ -708,13 +1004,13 @@ export function evaluateExpression(
     return val;
   }
 
-  function parsePrimary(): number {
+  function parsePrimary(): ExactOrRounded {
     const t = peek();
     if (!t) throw new Error('Unexpected end of expression.');
 
     if (t.type === 'num') {
       consume();
-      return t.value;
+      return decimalToFraction(t.raw);
     }
 
     if (t.type === 'ident') {
@@ -722,7 +1018,7 @@ export function evaluateExpression(
       const next = peek();
       if (next?.type === 'lparen') {
         consume();
-        const args: number[] = [];
+        const args: ExactOrRounded[] = [];
         if (peek()?.type !== 'rparen') {
           args.push(parseExpression());
           while (peek()?.type === 'comma') {
@@ -736,8 +1032,11 @@ export function evaluateExpression(
         consume();
         return callFunction(t.name, args);
       }
-      if (t.name === 'ans') return ansValue;
-      if (t.name in EXPR_CONSTANTS) return EXPR_CONSTANTS[t.name];
+      if (t.name === 'ans') {
+        if (options.ans === undefined) throw new Error('"ans" has no value: write the number itself.');
+        return Number.isInteger(options.ans) && !Number.isSafeInteger(options.ans) ? options.ans : numberToFraction(options.ans);
+      }
+      if (Object.hasOwn(EXPR_CONSTANTS, t.name)) return EXPR_CONSTANTS[t.name];
       throw new Error(`Unknown identifier "${t.name}".`);
     }
 
@@ -754,21 +1053,28 @@ export function evaluateExpression(
     throw new Error('Unexpected token in expression.');
   }
 
-  const rawValue = parseExpression();
+  const result = parseExpression();
+  if (peek()?.type === 'comma') {
+    throw new Error('Unexpected comma: use a dot for decimals and no thousands separator.');
+  }
   if (pos < tokens.length) {
     throw new Error('Unexpected trailing expression tokens.');
   }
-  if (!Number.isFinite(rawValue)) {
-    throw new Error('Expression evaluated to a non-finite number.');
+  const normalized = checkRange(toNumber(result), true);
+  const exact = typeof result === 'number' ? null : shortExactText(result);
+  const warnings: string[] = [];
+  if (Math.abs(normalized) > Number.MAX_SAFE_INTEGER) {
+    if (exact === null) warnings.push(INEXACT_VALUE_WARNING);
+    else if (!isExactInteger(normalized, result as FractionValue)) warnings.push(ROUNDED_VALUE_WARNING);
   }
-
-  const normalized = Math.abs(rawValue) < 1e-14 ? 0 : rawValue;
   return {
     expression,
     angleMode,
     value: normalized,
-    formatted: formatCleanNumber(normalized, 10),
+    formatted: exact !== null && !exact.includes('/') ? exact : formatCleanNumber(normalized, 10),
     scientific: normalized === 0 ? '0' : normalized.toExponential(6),
+    exact,
+    warnings,
     tokens: tokens.map((tok) =>
       tok.type === 'num'
         ? tok.raw
