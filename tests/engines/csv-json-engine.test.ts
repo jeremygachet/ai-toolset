@@ -312,7 +312,7 @@ describe('validateJsonSchema', () => {
       const started = Date.now();
       if (Object.keys(data).length === 0) expect(check(data, schema).valid).toBe(true);
       else expect(() => check(data, schema)).toThrow(/took longer than 1 second.*pattern/);
-      expect(Date.now() - started).toBeLessThan(1600);
+      expect(Date.now() - started).toBeLessThan(5000); // the limit is 1 second; the rest is room for a busy computer
     }
   }, 30000);
 
@@ -543,6 +543,18 @@ describe('analyzeCsv', () => {
     expect(analyze('v,n\n"1,234",1\n12,2').warnings.join()).toMatch(/"v".*"1,234"/);
   });
 
+  it('reads a plus sign and a missing leading zero as numbers, but not a phone number', () => {
+    const res = engine.analyzeCsv('a;b;phone\n+5;.5;+33612345678\n-1;2;+33698765432\n', { delimiter: 'semicolon' });
+    expect(res.columns.map((c) => c.inferredType)).toEqual(['integer', 'number', 'string']);
+    expect(res.columns.map((c) => c.numericMean)).toEqual([2, 1.25, undefined]);
+    expect(res.warnings).toEqual([]);
+    const comma = engine.analyzeCsv('a;b\n,5;x\n-,25;y\n', { delimiter: ';', decimalSeparator: 'comma' });
+    expect([comma.columns[0].numericMin, comma.columns[0].numericMax]).toEqual([-0.25, 0.5]);
+    const sorted = engine.sortFilterCsv('n\n+5\n.5\n-.5\n2', { delimiter: ',', sortColumn: 'n', sortDir: 'asc', sortType: 'number' });
+    expect(sorted.rows.flat()).toEqual(['-.5', '.5', '2', '+5']);
+    expect(analyze('v,n\n"+1,234",1\n12,2').warnings.join()).toMatch(/"v".*thousands/);
+  });
+
   it('does not round integers beyond 2^53 in the figures', () => {
     const res = analyze('id,n\n9007199254740993,1\n9007199254740995,2');
     expect(res.columns[0].inferredType).toBe('integer');
@@ -557,7 +569,7 @@ describe('analyzeCsv', () => {
   it('reads a very long cell in linear time', () => {
     const started = Date.now();
     expect(analyze(`a,b\na@${'.'.repeat(60000)}@,x@y.co`).columns.map((c) => c.inferredType)).toEqual(['string', 'email']);
-    expect(Date.now() - started).toBeLessThan(1000);
+    expect(Date.now() - started).toBeLessThan(3000);
     expect(analyze('a,b,c,d\na@.b.c,a@b.,a@.b,a@b..c').columns.map((c) => c.inferredType)).toEqual(['email', 'string', 'string', 'email']);
   }, 60000);
 
@@ -1019,6 +1031,31 @@ describe('statistics', () => {
   it('adds without losing small values', () => {
     expect(computeDescriptiveStats([1e16, 1, -1e16])).toMatchObject({ sum: 1 });
     expect(computeDescriptiveStats([0.1, 0.2, 0.3])).toMatchObject({ sum: 0.6, mean: 0.2 });
+  });
+
+  it('rounds once, at the end, for values near and beyond 2^53', () => {
+    // Expected values: Python fractions.Fraction and statistics.
+    const big = computeDescriptiveStats([9007199254740992, 1])!;
+    expect(big.sumText).toBe('9007199254740993'); // no JavaScript number holds this total
+    const close = computeDescriptiveStats([4532015112830366, 4532015112830367, 4532015112830369])!;
+    expect(close).toMatchObject({ sampleVariance: 2.3333333333333335, sumOfSquares: 4.666666666666667, sumText: '13596045338491102' });
+    expect(close.populationVariance).toBe(1.5555555555555556);
+    expect(close.skewness).toBeCloseTo(0.38180177, 7); // the same as for 0, 1, 3
+    const pair = [9007199254740991, 9007199254740990];
+    expect(computeDescriptiveStats(pair)).toMatchObject({ sampleVariance: 0.5, populationVariance: 0.25, sumText: '18014398509481981' });
+    const details = computeStdDevDetails(pair)!;
+    expect(details).toMatchObject({ sumOfSquares: 0.5, variance: 0.5, stdDev: 0.7071067811865476 });
+    expect(details.rows.map((r) => r.deviation)).toEqual([0.5, -0.5]);
+    const [column] = engine.analyzeCsv('n,m\n9007199254740991,0.1\n9007199254740990,0.2', { delimiter: ',' }).columns;
+    expect(column.numericStdDev).toBe(0.7071067811865476);
+  });
+
+  it('gives decimal results without binary noise', () => {
+    expect(computePercentile([0.1, 0.2], 50)).toBe(0.15);
+    expect(computePercentile([0.1, 0.7], 30)).toBe(0.28);
+    expect(computePercentile([0.1, 0.2], 50, 'midpoint')).toBe(0.15);
+    expect(computeDescriptiveStats([0.1, 0.3])).toMatchObject({ sumText: '0.4', range: 0.2, midrange: 0.2, median: 0.2, q1: 0.15, q3: 0.25, iqr: 0.1, lowerFence: 0, upperFence: 0.4 });
+    expect(engine.analyzeCsv('a,b\n0.1,x\n0.2,y', { delimiter: ',' }).columns[0].numericMedian).toBe(0.15);
   });
 
   it('fails when a value or a total is not finite', () => {

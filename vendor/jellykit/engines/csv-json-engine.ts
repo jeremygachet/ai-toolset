@@ -485,8 +485,8 @@ export interface CsvAnalysisReport {
   warnings: string[];
 }
 
-const STRICT_NUM_RE = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
-const INT_RE = /^-?\d+$/;
+const STRICT_NUM_RE = /^[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
+const INT_RE = /^[+-]?\d+$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@][^\s@.]*\.[^\s@]+$/; // [^\s@]+\. would take quadratic time on long cells
 const URL_RE = /^https?:\/\/[^\s/$.?#].[^\s]*$/i;
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
@@ -524,21 +524,22 @@ export type CsvDecimalSeparator = 'point' | 'comma';
 
 /** The exact value of a cell, or null when it is not a plain number with this decimal separator. */
 function parseCellNumber(cell: string, separator: CsvDecimalSeparator): Decimal | null {
-  const text = cell.trim();
-  if (separator === 'comma' && text.includes('.')) return null;
-  const normal = separator === 'comma' ? text.replace(',', '.') : text;
+  if (separator === 'comma' && cell.includes('.')) return null;
+  const normal = normalNumberText(cell, separator);
   return STRICT_NUM_RE.test(normal) ? parseDecimal(normal) : null;
 }
 
+/** With a decimal point, and .5 as 0.5. */
 const normalNumberText = (cell: string, separator: CsvDecimalSeparator) =>
-  separator === 'comma' ? cell.trim().replace(',', '.') : cell.trim();
+  (separator === 'comma' ? cell.trim().replace(',', '.') : cell.trim()).replace(/^[+-]?(?=\.\d)/, (sign) => `${sign}0`);
 
 /** A number written with thousands separators or the other decimal separator. */
 const SEPARATED_NUMBER_RE = /^[+-]?\d{1,3}(?:[ .,'\u00a0\u202f\u2019]\d{3})*(?:[.,]\d+)?$|^[+-]?\d+[.,]\d+$/;
 
 function inferCsvColumnType(nonNullValues: string[], separator: CsvDecimalSeparator): CsvColumnType {
   if (nonNullValues.length === 0) return 'empty';
-  const isCode = nonNullValues.some((v) => /^-?0\d/.test(v.trim())); // 02134 is a code, not the number 2134
+  // 02134 is a code, not the number 2134, and +33612345678 is a phone number.
+  const isCode = nonNullValues.some((v) => /^[+-]?0\d|^\+\d{7,}$/.test(v.trim()));
   if (!isCode && nonNullValues.every((v) => INT_RE.test(v.trim()))) return 'integer';
   if (!isCode && nonNullValues.every((v) => parseCellNumber(v, separator) !== null)) return 'number';
   if (nonNullValues.every((v) => /^(true|false|yes|no|0|1)$/i.test(v.trim()))) return 'boolean';
@@ -612,15 +613,15 @@ export function analyzeCsv(
       }
       const nums = texts.map(Number);
       const sorted = [...nums].sort((a, b) => a - b);
-      const sum = sumDecimals(texts.map((t) => parseDecimal(t) as Decimal));
-      const mean = Number(divideDecimal(sum, nums.length, sum.scale + 25));
-      const mid = Math.floor(sorted.length / 2);
       profile.numericMin = sorted[0];
       profile.numericMax = sorted[sorted.length - 1];
-      profile.numericMean = mean;
-      profile.numericMedian = sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
-      if (nums.length > 1) {
-        profile.numericStdDev = Math.sqrt(nums.reduce((acc, n) => acc + (n - mean) ** 2, 0) / (nums.length - 1));
+      profile.numericMedian = computePercentile(sorted, 50);
+      try {
+        const { mean, sampleVariance } = exactMoments(nums);
+        profile.numericMean = mean;
+        if (sampleVariance !== null) profile.numericStdDev = Math.sqrt(sampleVariance);
+      } catch (err) {
+        warnings.push(`Column ${JSON.stringify(name)} has no mean and no standard deviation. ${(err as Error).message}`);
       }
     } else if (inferredType === 'string') {
       const separated = nonNull.find((v) => parseCellNumber(v, separator) === null);
@@ -1997,7 +1998,7 @@ function sumDecimals(values: Decimal[]): Decimal {
 }
 
 /** value / divisor as decimal text, rounded half away from zero, without trailing zeros. */
-function divideDecimal(value: Decimal, divisor: number, decimals: number): string {
+function divideDecimal(value: Decimal, divisor: number | bigint, decimals: number): string {
   const negative = value.digits < 0n;
   const numerator = (negative ? -value.digits : value.digits) * 10n ** BigInt(decimals);
   const denominator = BigInt(divisor) * 10n ** BigInt(value.scale);
@@ -2005,6 +2006,23 @@ function divideDecimal(value: Decimal, divisor: number, decimals: number): strin
   const digits = rounded.toString().padStart(decimals + 1, '0');
   const text = decimals === 0 ? digits : `${digits.slice(0, -decimals)}.${digits.slice(-decimals)}`.replace(/\.?0+$/, '');
   return negative && rounded !== 0n ? `-${text}` : text;
+}
+
+const exactDecimal = (value: number) => parseDecimal(String(value)) as Decimal;
+
+/** The JavaScript number nearest to value / divisor, rounded once. */
+function toNumber(value: Decimal, divisor: number | bigint = 1): number {
+  return Number(divideDecimal(value, divisor, value.scale + 25 + String(divisor).length));
+}
+
+/** The exact total of weight x value. */
+function combine(...terms: Array<[weight: number | bigint, value: number]>): Decimal {
+  return sumDecimals(
+    terms.map(([weight, value]) => {
+      const { digits, scale } = exactDecimal(value);
+      return { digits: BigInt(weight) * digits, scale };
+    })
+  );
 }
 
 /** Writes nodes back as JSON. An empty indent gives one line without spaces. */
@@ -2738,12 +2756,33 @@ function requireFinite(values: number[], what = 'value'): void {
   if (index >= 0) throw new Error(`Every ${what} must be a finite number; number ${index + 1} is ${values[index]}.`);
 }
 
-/** The sum and the mean of the decimal values, rounded once at the end. */
-function exactSumAndMean(values: number[]): { sum: number; mean: number } {
-  const total = sumDecimals(values.map((v) => parseDecimal(String(v)) as Decimal));
+const TOO_LARGE = 'The values are too large or too far apart to add up as JavaScript numbers. Divide them by a constant first.';
+
+/** Totals, mean and variances of the decimal values. Each is computed in whole numbers and rounded once at the end. */
+function exactMoments(values: number[]) {
+  const decimals = values.map(exactDecimal);
+  const scale = decimals.reduce((m, d) => Math.max(m, d.scale), 0);
+  const digits = decimals.map((d) => digitsAtScale(d, scale));
+  const n = BigInt(values.length);
+  const total = digits.reduce((sum, d) => sum + d, 0n);
+  // n x (sum of squares) - total^2 is n times the sum of squared deviations.
+  const spread = n * digits.reduce((sum, d) => sum + d * d, 0n) - total * total;
+  const spreadOver = (divisor: bigint) => toNumber({ digits: spread, scale: 2 * scale }, divisor);
+  const sumText = divideDecimal({ digits: total, scale }, 1, scale);
+  const sum = Number(sumText);
+  const sumOfSquares = spreadOver(n);
+  if (!Number.isFinite(sum) || !Number.isFinite(sumOfSquares)) throw new Error(TOO_LARGE);
+  if (spread > 0n && sumOfSquares < 2 ** -1022) {
+    throw new Error('The differences between the values are too small to square as JavaScript numbers. Multiply the values by a constant first.');
+  }
   return {
-    sum: Number(divideDecimal(total, 1, total.scale)),
-    mean: Number(divideDecimal(total, values.length, total.scale + 25))
+    sum,
+    sumText,
+    mean: toNumber({ digits: total, scale }, n),
+    sumOfSquares,
+    populationVariance: spreadOver(n * n),
+    sampleVariance: n > 1n ? spreadOver(n * (n - 1n)) : null,
+    deviations: () => digits.map((d) => toNumber({ digits: n * d - total, scale }, n))
   };
 }
 
@@ -2759,26 +2798,24 @@ export function computePercentile(sortedOrRaw: number[], p: number, method: Perc
   const numerator = digits * BigInt(sorted.length - 1);
   const denominator = 100n * 10n ** BigInt(scale);
   const lo = Number(numerator / denominator);
-  const frac = Number(numerator % denominator) / Number(denominator);
+  const rest = numerator % denominator;
   const low = sorted[lo];
-  const high = frac > 0 ? sorted[lo + 1] : low;
-  const between = (weight: number) => {
-    const gap = high - low;
-    return Number.isFinite(gap) ? low + weight * gap : low * (1 - weight) + high * weight;
-  };
+  const high = rest > 0n ? sorted[lo + 1] : low;
+  const between = (part: bigint, whole: bigint) =>
+    low === high ? low : toNumber(combine([whole - part, low], [part, high]), whole);
 
   switch (method) {
     case 'nearest':
-      return frac >= 0.5 ? high : low;
+      return 2n * rest >= denominator ? high : low;
     case 'lower':
       return low;
     case 'higher':
       return high;
     case 'midpoint':
-      return between(0.5);
+      return between(1n, 2n);
     case 'linear':
     default:
-      return between(frac);
+      return between(rest, denominator);
   }
 }
 
@@ -2812,7 +2849,9 @@ export interface HistogramBin {
 
 export interface DescriptiveStatsResult {
   count: number;
+  /** The JavaScript number nearest to the total; sumText is the exact total. */
   sum: number;
+  sumText: string;
   mean: number;
   geometricMean: number | null;
   harmonicMean: number | null;
@@ -2852,11 +2891,11 @@ export function computeDescriptiveStats(
   requireFinite(values);
   const n = values.length;
   const sorted = [...values].sort((a, b) => a - b);
-  const { sum, mean } = exactSumAndMean(values);
+  const { sum, sumText, mean, sumOfSquares: sumSq, populationVariance, sampleVariance, deviations } = exactMoments(values);
   const min = sorted[0];
   const max = sorted[n - 1];
-  const range = max - min;
-  const midrange = (min + max) / 2;
+  const range = toNumber(combine([1, max], [-1, min]));
+  const midrange = toNumber(combine([1, min], [1, max]), 2);
   const median = computePercentile(sorted, 50, 'linear');
 
   let geometricMean: number | null = null;
@@ -2877,24 +2916,16 @@ export function computeDescriptiveStats(
   }
   const modes = maxFreq > 1 ? Array.from(freq.entries()).filter(([, c]) => c === maxFreq).map(([v]) => v) : [];
 
-  const sumSq = values.reduce((acc, v) => acc + (v - mean) ** 2, 0);
-  if (![sum, range, midrange, sumSq].every(Number.isFinite) || harmonicMean === 0) {
-    throw new Error('The values are too large or too far apart to add up as JavaScript numbers. Divide them by a constant first.');
-  }
-  if (range > 0 && sumSq < 2 ** -1022) {
-    throw new Error('The differences between the values are too small to square as JavaScript numbers. Multiply the values by a constant first.');
-  }
+  if (harmonicMean === 0) throw new Error(TOO_LARGE);
 
-  const populationVariance = sumSq / n;
   const populationStdDev = Math.sqrt(populationVariance);
   let z3 = 0;
   let z4 = 0;
-  for (const v of values) {
-    const z = populationStdDev > 0 ? (v - mean) / populationStdDev : 0;
+  for (const deviation of deviations()) {
+    const z = populationStdDev > 0 ? deviation / populationStdDev : 0;
     z3 += z ** 3;
     z4 += z ** 4;
   }
-  const sampleVariance = n > 1 ? sumSq / (n - 1) : null;
   const sampleStdDev = sampleVariance !== null ? Math.sqrt(sampleVariance) : null;
   const sem = sampleStdDev !== null ? sampleStdDev / Math.sqrt(n) : null;
   const cv = mean !== 0 && sampleStdDev !== null ? (sampleStdDev / Math.abs(mean)) * 100 : null;
@@ -2905,9 +2936,9 @@ export function computeDescriptiveStats(
   const q1 = computePercentile(sorted, 25, 'linear');
   const q2 = median;
   const q3 = computePercentile(sorted, 75, 'linear');
-  const iqr = q3 - q1;
-  const lowerFence = q1 - 1.5 * iqr;
-  const upperFence = q3 + 1.5 * iqr;
+  const iqr = toNumber(combine([1, q3], [-1, q1]));
+  const lowerFence = toNumber(combine([2, q1], [-3, iqr]), 2);
+  const upperFence = toNumber(combine([2, q3], [3, iqr]), 2);
   const outliers = sorted.filter((v) => v < lowerFence || v > upperFence);
 
   const percentileMarks = [1, 5, 10, 25, 50, 75, 90, 95, 99];
@@ -2943,6 +2974,7 @@ export function computeDescriptiveStats(
   return {
     count: n,
     sum,
+    sumText,
     mean,
     geometricMean,
     harmonicMean,
@@ -3007,21 +3039,17 @@ export function computeStdDevDetails(
   requireFinite(values);
   const n = values.length;
   if (mode === 'sample' && n < 2) throw new Error('A sample standard deviation needs at least two values.');
-  const { mean } = exactSumAndMean(values);
-  const sumOfSquares = values.reduce((acc, v) => acc + (v - mean) ** 2, 0);
-  if (!Number.isFinite(mean) || !Number.isFinite(sumOfSquares)) {
-    throw new Error('The values are too large to add up as JavaScript numbers. Divide them by a constant first.');
-  }
-  const denom = mode === 'sample' ? n - 1 : n;
-  const variance = sumOfSquares / denom;
+  const { mean, sumOfSquares, populationVariance, sampleVariance, deviations } = exactMoments(values);
+  const variance = mode === 'sample' ? (sampleVariance as number) : populationVariance;
   const stdDev = Math.sqrt(variance);
   const sem = stdDev / Math.sqrt(n);
 
   let within1 = 0;
   let within2 = 0;
   let within3 = 0;
+  const exactDeviations = deviations();
   const rows: StdDevRowDetail[] = values.map((v, i) => {
-    const deviation = v - mean;
+    const deviation = exactDeviations[i];
     const squaredDeviation = deviation * deviation;
     const zScore = stdDev > 0 ? deviation / stdDev : 0;
     const absZ = Math.abs(zScore);
