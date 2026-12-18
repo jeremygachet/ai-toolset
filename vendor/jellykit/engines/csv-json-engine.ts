@@ -152,7 +152,11 @@ export function encodeDelimiterLabel(delim: string): string {
 export interface CsvParseOptions {
   delimiter?: string;
   hasHeader?: boolean;
-  skipEmptyLines?: boolean;
+  /**
+   * true leaves out every record without a value. 'lines' leaves out empty lines only: records such as "," or ""
+   * stay, and so does an empty line between the values of a one-column file, where it is an empty cell.
+   */
+  skipEmptyLines?: boolean | 'lines';
   trimHeaders?: boolean;
 }
 
@@ -331,7 +335,15 @@ export function parseCsvData(input: string, opts: CsvParseOptions = {}): CsvPars
   const emptyRowIndices = numbered.filter((r) => r.blank).map((r) => r.number);
   // Blank lines above the header are never the header.
   const firstFilled = numbered.findIndex((r) => !r.blank);
-  const kept = numbered.filter((r, idx) => !r.blank || (!skipEmptyLines && !(hasHeader && idx < firstFilled)));
+  const oneColumn = allRecords.every((cells) => cells.length === 1);
+  const end = cleanText.slice(cleanText.trimEnd().length);
+  const emptyLinesAtEnd = end.split(/\r\n?|\n/).length - (/[\r\n]$/.test(end) ? 2 : 1);
+  const isSkipped = (cells: string[], idx: number): boolean => {
+    if (hasHeader && idx < firstFilled) return true;
+    if (skipEmptyLines !== 'lines') return skipEmptyLines;
+    return isEmptyLine(cells) && (!oneColumn || idx >= allRecords.length - emptyLinesAtEnd);
+  };
+  const kept = numbered.filter((r, idx) => !r.blank || !isSkipped(r.cells, idx));
   const keptNumbers = new Set(kept.map((r) => r.number));
   const skippedBlank = emptyRowIndices.filter((n) => !keptNumbers.has(n));
 
@@ -342,10 +354,10 @@ export function parseCsvData(input: string, opts: CsvParseOptions = {}): CsvPars
     : Array.from({ length: colCount }, (_, i) => `col_${i + 1}`);
   const dataRows = hasHeader ? kept.slice(1) : kept;
 
-  // The first record sets the expected width. Blank lines are counted separately.
+  // The first record sets the expected width. Empty lines are counted separately.
   const expected = kept[0]?.cells.length ?? 0;
-  const short = dataRows.filter((r) => !r.blank && r.cells.length < expected).map((r) => r.number);
-  const long = dataRows.filter((r) => !r.blank && r.cells.length > expected).map((r) => r.number);
+  const short = dataRows.filter((r) => !isEmptyLine(r.cells) && r.cells.length < expected).map((r) => r.number);
+  const long = dataRows.filter((r) => r.cells.length > expected).map((r) => r.number);
   const rows = dataRows.map(({ cells }) => Array.from({ length: colCount }, (_, i) => cells[i] ?? ''));
   // fromEntries also keeps a column called __proto__.
   const records = rows.map((row) => Object.fromEntries(headers.map((h, i) => [h, row[i]])) as Record<string, string>);
@@ -1005,7 +1017,7 @@ export function handleCsvMissing(
   const separator = opts.decimalSeparator ?? 'point';
   assertOneOf('decimal separator', separator, ['point', 'comma']);
 
-  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
+  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: 'lines' });
   const warnings = [...parsed.warnings];
 
   // Only empty cells are missing unless the caller names other markers; NA can be a real value.
@@ -1113,6 +1125,8 @@ export function handleCsvMissing(
     missingBefore,
     missingAfter,
     rowsDropped,
+    /** Empty lines left out while reading, which are not in rowsDropped. */
+    blankRowsDropped: parsed.blankRowsSkipped,
     cellsFilled,
     perColumnMissing: parsed.headers.map((column, idx) => ({
       column,

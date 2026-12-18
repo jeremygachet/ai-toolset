@@ -598,6 +598,10 @@ describe('cleanCsv', () => {
     expect(clean('\na,b\n\n1,2', { removeEmptyRows: false }).output).toBe('a,b\n,\n1,2');
   });
 
+  it('names a record of empty cells that is longer than the header', () => {
+    expect(clean('a,b\n1,2\n,,,\n', { removeEmptyRows: false }).warnings.join()).toMatch(/more fields.*: 3\b/);
+  });
+
   it('counts collapsed spaces and keeps cleaned headers distinct', () => {
     const res = clean('a  b,a b\nx  y,2');
     expect(res.output).toBe('a b,a b_2\nx y,2');
@@ -758,6 +762,23 @@ describe('handleCsvMissing', () => {
     const first = run('n,v\na,\nb,y', { strategy: 'ffill', targetColumns: ['v'] });
     expect(first.missingAfter).toBe(1);
     expect(first.warnings.join()).toMatch(/1 cell.*still/);
+  });
+
+  it('fills records that hold only empty cells', () => {
+    const fill = (text: string) => run(text, { strategy: 'fill-value', fillValue: '0' });
+    const one = fill('score\n1\n""\n3\n');
+    expect([one.output, one.missingBefore, one.cellsFilled, one.blankRowsDropped]).toEqual(['score\n1\n0\n3', 1, 1, 0]);
+    expect(fill('score\r\n1\r\n""\r\n').output).toBe('score\n1\n0');
+    const two = fill('a,b\n1,2\n,\n3,4\n');
+    expect([two.output, two.missingBefore, two.cellsFilled]).toEqual(['a,b\n1,2\n0,0\n3,4', 2, 2]);
+    expect(run('a,b\n1,2\n,\n', { strategy: 'drop-row' })).toMatchObject({ output: 'a,b\n1,2', rowsDropped: 1 });
+    expect(fill('a,b,c\n1,2,3\n,\n').warnings.join()).toMatch(/fewer fields.*: 3\b/);
+  });
+
+  it('reads an empty line as a cell only inside a one-column file', () => {
+    const fill = (text: string) => run(text, { strategy: 'fill-value', fillValue: '0' });
+    expect(fill('score\n1\n\n3\n\n\n')).toMatchObject({ output: 'score\n1\n0\n3', cellsFilled: 1, blankRowsDropped: 2 });
+    expect(fill('a,b\n1,\n\n3,4\n')).toMatchObject({ output: 'a,b\n1,0\n3,4', cellsFilled: 1, blankRowsDropped: 1 });
   });
 });
 
