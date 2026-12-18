@@ -463,3 +463,40 @@ describe('calculateModulo', () => {
     expect(calculateModulo('0.5', '11').modularInverse).toBeNull();
   });
 });
+
+describe('prime numbers', () => {
+  it('does not call a 24-digit pseudoprime prime', () => {
+    // Strong pseudoprime to the bases 2 to 37 = 399165290221 x 798330580441
+    expect(isPrimeBigInt(318665857834031151167461n)).toBe(false);
+    const result = checkPrimeNumber('318665857834031151167461');
+    expect(result).toMatchObject({ isPrime: false, divisorCount: 4, factorizationText: '399165290221 × 798330580441' });
+  });
+
+  it('splits products of two large primes', () => {
+    expect(checkPrimeNumber('4611685975477714963')).toMatchObject({ divisorCount: 4, factorizationText: '2147483629 × 2147483647' });
+    expect(checkPrimeNumber('999999999950000000000429').factorizationText).toBe('999999999961 × 999999999989');
+    expect(checkPrimeNumber('999999999978000000000121')).toMatchObject({ divisorCount: 3, factorizationText: '999999999989^2' });
+  }, 30_000);
+
+  it('finds every factor of mixed numbers, in order', () => {
+    expect(checkPrimeNumber('360')).toMatchObject({ factorizationText: '2^3 × 3^2 × 5', divisorCount: 24, previousPrime: '359', nextPrime: '367' });
+    for (let n = 2n; n < 3000n; n++) {
+      const terms = factorizeBigInt(n);
+      expect(terms.reduce((product, t) => product * t.prime ** BigInt(t.power), 1n)).toBe(n);
+      for (const { prime } of terms) {
+        for (let d = 2n; d * d <= prime; d++) expect(prime % d).not.toBe(0n);
+      }
+    }
+  });
+
+  it('gives an error instead of an unfinished factorisation', () => {
+    // Product of the Mersenne primes 2^89 - 1 and 2^107 - 1
+    expect(() => factorizeBigInt((2n ** 89n - 1n) * (2n ** 107n - 1n))).toThrow(/factor/i);
+  }, 60_000);
+
+  it('recognises primes', () => {
+    expect(checkPrimeNumber('2027')).toMatchObject({ isPrime: true, previousPrime: '2017', nextPrime: '2029' });
+    expect(isPrimeBigInt(2n ** 61n - 1n)).toBe(true);
+    expect(isPrimeBigInt(41n * 41n)).toBe(false);
+  });
+});

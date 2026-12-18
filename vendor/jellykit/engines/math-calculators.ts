@@ -1839,23 +1839,21 @@ function modPowBigInt(base: bigint, exp: bigint, mod: bigint): bigint {
 
 export function isPrimeBigInt(n: bigint): boolean {
   if (n < 2n) return false;
-  const smallPrimes = [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n];
-  for (const p of smallPrimes) {
+  const bases = [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n, 41n];
+  for (const p of bases) {
     if (n === p) return true;
     if (n % p === 0n) return false;
   }
-  if (n < 1681n) return true; // 41^2 = 1681
+  if (n < 1849n) return true; // 43^2 = 1849
 
-  // Deterministic Miller-Rabin bases for 64-bit integers and strong probable test beyond
+  // Miller-Rabin: these 13 bases are proven up to 3,317,044,064,679,887,385,961,981 (25 digits); a probable test beyond
   let d = n - 1n;
   let s = 0n;
   while ((d & 1n) === 0n) {
     d >>= 1n;
     s++;
   }
-  const bases = [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n];
   for (const a of bases) {
-    if (a >= n) break;
     let x = modPowBigInt(a, d, n);
     if (x === 1n || x === n - 1n) continue;
     let composite = true;
@@ -1871,43 +1869,69 @@ export function isPrimeBigInt(n: bigint): boolean {
   return true;
 }
 
+// Enough for two 12-digit primes, the hardest case below 25 digits
+const MAX_RHO_STEPS = 2 ** 24;
+
+/** Pollard rho in Brent's form: a proper factor of an odd composite number. */
+function findFactor(n: bigint): bigint {
+  let steps = 0;
+  for (let c = 1n; ; c++) {
+    let y = 2n;
+    let x = y;
+    let batchStart = y;
+    let product = 1n;
+    let g = 1n;
+    for (let length = 1; g === 1n; length *= 2) {
+      x = y;
+      for (let i = 0; i < length; i++) y = (y * y + c) % n;
+      for (let done = 0; done < length && g === 1n; done += 128) {
+        batchStart = y;
+        for (let i = Math.min(128, length - done); i > 0; i--) {
+          y = (y * y + c) % n;
+          product = (product * (x > y ? x - y : y - x)) % n;
+        }
+        g = gcdBigInt(product, n);
+      }
+      steps += 2 * length;
+      if (g === 1n && steps > MAX_RHO_STEPS) {
+        throw new Error(`Could not factor ${n}: its prime factors are too large.`);
+      }
+    }
+    if (g === n) {
+      // The batch met every factor at once: repeat it one step at a time
+      do {
+        batchStart = (batchStart * batchStart + c) % n;
+        g = gcdBigInt(x > batchStart ? x - batchStart : batchStart - x, n);
+      } while (g === 1n);
+    }
+    if (g !== n) return g;
+  }
+}
+
+/** Complete prime factorisation in ascending order; throws when the factors are too large to find. */
 export function factorizeBigInt(n: bigint): PrimeFactorTerm[] {
   if (n < 2n) return [];
-  const terms: PrimeFactorTerm[] = [];
-  let rem = n;
+  const powers = new Map<bigint, number>();
+  const addPrime = (p: bigint) => powers.set(p, (powers.get(p) ?? 0) + 1);
 
-  const pushFactor = (p: bigint) => {
-    let power = 0;
-    while (rem % p === 0n) {
-      rem /= p;
-      power++;
-    }
-    if (power > 0) terms.push({ prime: p, power });
-  };
-
-  pushFactor(2n);
-  pushFactor(3n);
-
-  let i = 5n;
-  // Guard loop for large inputs so UI never freezes
-  let steps = 0;
-  const MAX_TRIAL_STEPS = 250_000;
-  while (i * i <= rem && steps < MAX_TRIAL_STEPS) {
-    pushFactor(i);
-    pushFactor(i + 2n);
-    i += 6n;
-    steps++;
-    if (rem > 1n && isPrimeBigInt(rem)) {
-      terms.push({ prime: rem, power: 1 });
-      rem = 1n;
-      break;
+  let rest = n;
+  for (let p = 2n; p < 1000n && p * p <= rest; p += p === 2n ? 1n : 2n) {
+    while (rest % p === 0n) {
+      addPrime(p);
+      rest /= p;
     }
   }
-
-  if (rem > 1n) {
-    terms.push({ prime: rem, power: 1 });
+  const pending = rest > 1n ? [rest] : [];
+  while (pending.length > 0) {
+    const part = pending.pop()!;
+    if (isPrimeBigInt(part)) {
+      addPrime(part);
+    } else {
+      const factor = findFactor(part);
+      pending.push(factor, part / factor);
+    }
   }
-  return terms;
+  return [...powers].map(([prime, power]) => ({ prime, power })).sort((a, b) => (a.prime < b.prime ? -1 : 1));
 }
 
 export function checkPrimeNumber(raw: string): PrimeCheckResult {
