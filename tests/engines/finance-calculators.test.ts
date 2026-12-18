@@ -438,3 +438,47 @@ describe('compareUnitPrices', () => {
     expect(() => compareUnitPrices([item('a', 1, 1, 'g')])).toThrow(/at least 2/);
   });
 });
+
+describe('calculateElectricityCost', () => {
+  it('matches the reference', () => {
+    const r = calculateElectricityCost({ watts: 1000, hoursPerDay: 1, daysPerMonth: 30, ratePerKwh: 0.25 });
+    expect([r.kwhPerMonth, r.costPerMonth]).toEqual([30, 7.5]);
+  });
+
+  it('a year is 12 of the given months, not 365 days', () => {
+    const r = calculateElectricityCost({ watts: 1000, hoursPerDay: 1, daysPerMonth: 20, ratePerKwh: 0.25 });
+    expect([r.kwhPerMonth, r.kwhPerYear, r.costPerMonth, r.costPerYear]).toEqual([20, 240, 5, 60]);
+  });
+
+  it('does not round a small consumption to 0', () => {
+    // 0.03 W * 0.1 h = 0.000003 kWh a day, 0.00009 a month
+    const r = calculateElectricityCost({ watts: 0.03, hoursPerDay: 0.1, daysPerMonth: 30, ratePerKwh: 0.25 });
+    expect([r.kwhPerHour, r.kwhPerDay, r.kwhPerMonth]).toEqual([0.00003, 0.000003, 0.00009]);
+  });
+});
+
+describe('calculateFuelCost', () => {
+  const base = {
+    distance: 100, distanceUnit: 'km', efficiency: 6, efficiencyUnit: 'l_per_100km', fuelPrice: 1.8, fuelPriceUnit: 'per_liter'
+  } as const;
+
+  it('matches the reference', () => {
+    const r = calculateFuelCost(base);
+    expect([r.litersNeeded, r.totalCost]).toEqual([6, 10.8]);
+  });
+
+  it('keeps US and UK gallons apart', () => {
+    // 100 mi at 40 mpg = 2.5 gallons: 9.4635 L (US) or 11.3652 L (UK); 2.5 US gallons at 4.00 = 10.00
+    const us = calculateFuelCost({ ...base, distanceUnit: 'mi', efficiency: 40, efficiencyUnit: 'mpg_us', fuelPrice: 4, fuelPriceUnit: 'per_gallon_us' });
+    expect([us.litersNeeded, us.totalCost]).toEqual([9.46, 10]);
+    expect(calculateFuelCost({ ...base, distanceUnit: 'mi', efficiency: 40, efficiencyUnit: 'mpg_uk' }).litersNeeded).toBe(11.37);
+  });
+
+  it.each([
+    ['distanceUnit', 'miles'],
+    ['efficiencyUnit', 'mpg'],
+    ['fuelPriceUnit', 'per_gallon_uk']
+  ])('refuses the unknown %s %s', (field, value) => {
+    expect(() => calculateFuelCost({ ...base, [field]: value })).toThrow(new RegExp(field));
+  });
+});

@@ -1829,12 +1829,14 @@ export interface ElectricityCostInput {
   hoursPerDay: number;
   daysPerMonth: number;
   ratePerKwh: number;
+  decimals?: number;
 }
 
 export interface ElectricityCostResult {
   kwhPerHour: number;
   kwhPerDay: number;
   kwhPerMonth: number;
+  /** 12 times the month as given, not 365 days. */
   kwhPerYear: number;
   costPerHour: number;
   costPerDay: number;
@@ -1846,40 +1848,40 @@ export interface ElectricityCostResult {
 
 export function calculateElectricityCost(input: ElectricityCostInput): ElectricityCostResult {
   const { watts, hoursPerDay, daysPerMonth, ratePerKwh } = input;
+  const decimals = moneyDecimals(input.decimals);
   if (!Number.isFinite(watts) || watts <= 0) {
     throw new Error('Power consumption (Watts) must be greater than 0.');
   }
   if (!Number.isFinite(hoursPerDay) || hoursPerDay <= 0 || hoursPerDay > 24) {
-    throw new Error('Hours per day must be between 0.1 and 24.');
+    throw new Error('Hours per day must be more than 0 and at most 24.');
   }
   if (!Number.isFinite(daysPerMonth) || daysPerMonth <= 0 || daysPerMonth > 31) {
-    throw new Error('Days per month must be between 1 and 31.');
+    throw new Error('Days per month must be more than 0 and at most 31.');
   }
   if (!Number.isFinite(ratePerKwh) || ratePerKwh < 0) {
     throw new Error('Electricity rate per kWh cannot be negative.');
   }
 
-  const kw = watts / 1000;
-  const kwhPerDay = kw * hoursPerDay;
-  const kwhPerMonth = kwhPerDay * daysPerMonth;
-  const kwhPerYear = kwhPerDay * 365;
-  const costPerHour = kw * ratePerKwh;
-  const costPerDay = kwhPerDay * ratePerKwh;
-  const costPerWeek = costPerDay * 7;
-  const costPerMonth = kwhPerMonth * ratePerKwh;
-  const costPerYear = kwhPerYear * ratePerKwh;
+  const rate = toExact(ratePerKwh);
+  const kw = over(toExact(watts), toExact(1000));
+  const kwhPerDay = times(kw, toExact(hoursPerDay));
+  const kwhPerMonth = times(kwhPerDay, toExact(daysPerMonth));
+  const kwhPerYear = times(kwhPerMonth, toExact(12));
+  const cost = (kwh: Exact) => roundExact(times(kwh, rate), decimals);
 
   return {
-    kwhPerHour: roundMoney(kw, 4),
-    kwhPerDay: roundMoney(kwhPerDay, 3),
-    kwhPerMonth: roundMoney(kwhPerMonth, 2),
-    kwhPerYear: roundMoney(kwhPerYear, 2),
-    costPerHour: roundMoney(costPerHour, 4),
-    costPerDay: roundMoney(costPerDay, 2),
-    costPerWeek: roundMoney(costPerWeek, 2),
-    costPerMonth: roundMoney(costPerMonth, 2),
-    costPerYear: roundMoney(costPerYear, 2),
-    estimatedCo2KgPerYear: roundMoney(kwhPerYear * 0.4, 1)
+    kwhPerHour: roundSmall(kw, 4),
+    kwhPerDay: roundSmall(kwhPerDay, 3),
+    kwhPerMonth: roundSmall(kwhPerMonth, 2),
+    kwhPerYear: roundSmall(kwhPerYear, 2),
+    costPerHour: roundSmall(times(kw, rate), Math.max(4, decimals)),
+    costPerDay: cost(kwhPerDay),
+    // Assumes use on all 7 days. Do not present it next to fewer days per month.
+    costPerWeek: cost(times(kwhPerDay, toExact(7))),
+    costPerMonth: cost(kwhPerMonth),
+    costPerYear: cost(kwhPerYear),
+    // A fixed guess of 0.4 kg per kWh. Do not present it as a result.
+    estimatedCo2KgPerYear: roundSmall(times(kwhPerYear, toExact(0.4)), 1)
   };
 }
 
@@ -1895,6 +1897,7 @@ export interface FuelCostInput {
   fuelPrice: number;
   fuelPriceUnit: FuelPriceUnit;
   roundTrip?: boolean;
+  decimals?: number;
 }
 
 export interface FuelCostResult {
@@ -1907,9 +1910,9 @@ export interface FuelCostResult {
   costPerMile: number;
 }
 
-const KM_PER_MILE = 1.609344;
-const LITERS_PER_GALLON_US = 3.785411784;
-const LITERS_PER_GALLON_UK = 4.54609;
+const KM_PER_MILE = toExact(1.609344);
+const LITERS_PER_GALLON_US = toExact(3.785411784);
+const LITERS_PER_GALLON_UK = toExact(4.54609);
 
 export function calculateFuelCost(input: FuelCostInput): FuelCostResult {
   const {
@@ -1921,6 +1924,10 @@ export function calculateFuelCost(input: FuelCostInput): FuelCostResult {
     fuelPriceUnit,
     roundTrip = false
   } = input;
+  const decimals = moneyDecimals(input.decimals);
+  requireOneOf('distanceUnit', distanceUnit, ['km', 'mi']);
+  requireOneOf('efficiencyUnit', efficiencyUnit, ['l_per_100km', 'km_per_l', 'mpg_us', 'mpg_uk']);
+  requireOneOf('fuelPriceUnit', fuelPriceUnit, ['per_liter', 'per_gallon_us']);
 
   if (!Number.isFinite(distance) || distance <= 0) {
     throw new Error('Trip distance must be greater than 0.');
@@ -1932,38 +1939,38 @@ export function calculateFuelCost(input: FuelCostInput): FuelCostResult {
     throw new Error('Fuel price cannot be negative.');
   }
 
-  const multiplier = roundTrip ? 2 : 1;
-  const distKm = (distanceUnit === 'mi' ? distance * KM_PER_MILE : distance) * multiplier;
-  const distMiles = distKm / KM_PER_MILE;
+  const oneWay = toExact(distance);
+  const trips = toExact(roundTrip ? 2 : 1);
+  const distKm = times(distanceUnit === 'mi' ? times(oneWay, KM_PER_MILE) : oneWay, trips);
+  const distMiles = over(distKm, KM_PER_MILE);
+  const rating = toExact(efficiency);
 
-  let litersNeeded = 0;
+  let liters: Exact;
   switch (efficiencyUnit) {
     case 'l_per_100km':
-      litersNeeded = (distKm / 100) * efficiency;
+      liters = over(times(distKm, rating), HUNDRED);
       break;
     case 'km_per_l':
-      litersNeeded = distKm / efficiency;
+      liters = over(distKm, rating);
       break;
     case 'mpg_us':
-      litersNeeded = (distMiles / efficiency) * LITERS_PER_GALLON_US;
+      liters = times(over(distMiles, rating), LITERS_PER_GALLON_US);
       break;
     case 'mpg_uk':
-      litersNeeded = (distMiles / efficiency) * LITERS_PER_GALLON_UK;
+      liters = times(over(distMiles, rating), LITERS_PER_GALLON_UK);
       break;
   }
 
-  const gallonsUsNeeded = litersNeeded / LITERS_PER_GALLON_US;
-  const pricePerLiter =
-    fuelPriceUnit === 'per_gallon_us' ? fuelPrice / LITERS_PER_GALLON_US : fuelPrice;
-  const totalCost = litersNeeded * pricePerLiter;
+  const gallonsUs = over(liters, LITERS_PER_GALLON_US);
+  const totalCost = times(fuelPriceUnit === 'per_gallon_us' ? gallonsUs : liters, toExact(fuelPrice));
 
   return {
-    totalDistanceKm: roundMoney(distKm, 2),
-    totalDistanceMiles: roundMoney(distMiles, 2),
-    litersNeeded: roundMoney(litersNeeded, 2),
-    gallonsUsNeeded: roundMoney(gallonsUsNeeded, 2),
-    totalCost: roundMoney(totalCost, 2),
-    costPerKm: roundMoney(totalCost / distKm, 4),
-    costPerMile: roundMoney(totalCost / distMiles, 4)
+    totalDistanceKm: roundSmall(distKm, 2),
+    totalDistanceMiles: roundSmall(distMiles, 2),
+    litersNeeded: roundSmall(liters, 2),
+    gallonsUsNeeded: roundSmall(gallonsUs, 2),
+    totalCost: roundExact(totalCost, decimals),
+    costPerKm: roundSmall(over(totalCost, distKm), Math.max(4, decimals)),
+    costPerMile: roundSmall(over(totalCost, distMiles), Math.max(4, decimals))
   };
 }
