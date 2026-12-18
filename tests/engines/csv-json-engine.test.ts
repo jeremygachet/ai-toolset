@@ -301,6 +301,54 @@ describe('validateJsonSchema', () => {
     expect(() => engine.validateJsonSchema('1', '{"type":"string","type":"integer"}')).toThrow(/Schema JSON.*Duplicate/);
   });
 
+  it('stops runaway patterns wherever the schema uses them', () => {
+    const text = `${'a'.repeat(28)}!`;
+    for (const [data, schema] of [
+      [text, { type: 'string', pattern: '^(a+)+$' }],
+      [{ [text]: 1 }, { patternProperties: { '^(a+)+$': true } }],
+      [{ [text]: 1 }, { propertyNames: { pattern: '^(a+)+$' } }],
+      [{}, { properties: { [text]: true }, patternProperties: { '^(a+)+$': true } }]
+    ] as const) {
+      const started = Date.now();
+      if (Object.keys(data).length === 0) expect(check(data, schema).valid).toBe(true);
+      else expect(() => check(data, schema)).toThrow(/took longer than 1 second.*pattern/);
+      expect(Date.now() - started).toBeLessThan(1600);
+    }
+  }, 30000);
+
+  it('applies properties and patternProperties to the same key', () => {
+    const schema = { properties: { foo: { type: 'integer' } }, patternProperties: { '^f': { minimum: 5 } } };
+    expect([check({ foo: 5 }, schema).valid, check({ foo: 1 }, schema).valid, check({ foo: 'x' }, schema).valid]).toEqual([true, false, false]);
+  });
+
+  it('gives no warnings for a schema without ignored parts', () => {
+    for (const draft of ['draft-07', '2020-12'] as const) {
+      expect(check({ age: 'x' }, { type: 'object', properties: { age: { type: 'integer' } } }, draft).warnings).toEqual([]);
+      expect(check('a', { type: 'string', pattern: '^a', format: 'uri-reference' }, draft).warnings).toEqual([]);
+    }
+  });
+
+  it('accepts $anchor in 2020-12 and applies what it points to', () => {
+    const schema = { $defs: { p: { $anchor: 'p', type: 'string' } }, $ref: '#p' };
+    expect([check('x', schema).valid, check(1, schema).valid]).toEqual([true, false]);
+    expect(() => check(1, { ...schema, $ref: '#q' })).toThrow(/#q/);
+    expect(() => check(1, { $anchor: 'p' }, 'draft-07')).toThrow(/\$anchor/);
+  });
+
+  it('warns about parts that the draft itself ignores', () => {
+    const contains = check([1], { contains: { const: 3 }, minContains: 0 });
+    expect([contains.valid, contains.warnings?.join()]).toEqual([true, expect.stringMatching(/contains.*ignored/)]);
+    const then = check(5, { then: { maximum: 4 } });
+    expect([then.valid, then.warnings?.join()]).toEqual([true, expect.stringMatching(/then.*ignored/)]);
+    expect(check([1], { items: { type: 'integer' }, additionalItems: false }, 'draft-07').warnings?.join()).toMatch(/additionalItems.*ignored/);
+    expect(() => check(1, { ignored: 1 })).toThrow(/unknown keyword.*ignored/);
+  });
+
+  it('refuses contains together with unevaluatedItems, which the validator gets wrong', () => {
+    // 2020-12 core, section 11.2: only the items that match "contains" count as evaluated, so [3, 4] is invalid.
+    expect(() => check([3, 4], { contains: { const: 3 }, unevaluatedItems: false })).toThrow(/contains.*unevaluatedItems/);
+  });
+
   it('counts string length in characters', () => {
     expect(check('👍', { maxLength: 1 }).valid).toBe(true);
   });
@@ -505,6 +553,13 @@ describe('analyzeCsv', () => {
   it('has no standard deviation for one value', () => {
     expect(analyze('a,b\n1,2').columns[0].numericStdDev).toBeUndefined();
   });
+
+  it('reads a very long cell in linear time', () => {
+    const started = Date.now();
+    expect(analyze(`a,b\na@${'.'.repeat(60000)}@,x@y.co`).columns.map((c) => c.inferredType)).toEqual(['string', 'email']);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(analyze('a,b,c,d\na@.b.c,a@b.,a@.b,a@b..c').columns.map((c) => c.inferredType)).toEqual(['email', 'string', 'string', 'email']);
+  }, 60000);
 
   it('does not call an impossible day a date', () => {
     expect(analyze('a,b\n2025-13-45,2025-02-28').columns.map((c) => c.inferredType)).toEqual(['string', 'date']);

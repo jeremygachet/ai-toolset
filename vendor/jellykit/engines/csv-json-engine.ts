@@ -90,40 +90,42 @@ export function compilePattern(pattern: string, flags = ''): RegExp {
   }
 }
 
-/** Runs fixed code over the texts in a context that can be stopped, because some patterns practically never finish. */
-function runWithPattern(code: string, regex: RegExp, values: Record<string, unknown>): unknown {
-  const context = createContext({ ...values, source: regex.source, flags: regex.flags });
+/** Runs a function that can be stopped, because some patterns practically never finish. The timeout of a script also stops what it calls. */
+function withTimeLimit<T>(run: () => T, tooLong: string): T {
   try {
-    return new Script(code).runInContext(context, { timeout: PATTERN_TIME_LIMIT_MS });
+    return new Script('run()').runInContext(createContext({ run }), { timeout: PATTERN_TIME_LIMIT_MS }) as T;
   } catch (err) {
     if ((err as { code?: string }).code !== 'ERR_SCRIPT_EXECUTION_TIMEOUT') throw err;
-    throw new Error(`The pattern /${regex.source}/ took too long and was stopped. Simplify it, for example avoid (a+)+.`);
+    throw new Error(tooLong);
   }
 }
 
+const slowPattern = (regex: RegExp) => `The pattern /${regex.source}/ took too long and was stopped. Simplify it, for example avoid (a+)+.`;
+
 /** regex.test for every text, with one time limit for all of them. */
 export function testPattern(regex: RegExp, texts: string[]): boolean[] {
-  return runWithPattern('const re = new RegExp(source, flags); texts.map((t) => { re.lastIndex = 0; return re.test(t); })', regex, {
-    texts
-  }) as boolean[];
+  const test = (text: string) => {
+    regex.lastIndex = 0;
+    return regex.test(text);
+  };
+  return withTimeLimit(() => texts.map(test), slowPattern(regex));
 }
 
 /** Cuts every text at the first maxParts - 1 matches; the last part keeps the rest exactly as written. */
 function splitByPattern(regex: RegExp, texts: string[], maxParts: number): string[][] {
-  const code = `
-    const re = new RegExp(source, flags + 'g');
-    texts.map((text) => {
-      const parts = [];
-      let start = 0;
-      for (const match of text.matchAll(re)) {
-        if (parts.length === maxParts - 1) break;
-        if (match[0] === '' && (match.index === start || match.index === text.length)) continue;
-        parts.push(text.slice(start, match.index));
-        start = match.index + match[0].length;
-      }
-      return [...parts, text.slice(start)];
-    })`;
-  return (runWithPattern(code, regex, { texts, maxParts }) as string[][]).map((parts) => Array.from(parts));
+  const re = new RegExp(regex.source, `${regex.flags}g`);
+  const split = (text: string) => {
+    const parts: string[] = [];
+    let start = 0;
+    for (const match of text.matchAll(re)) {
+      if (parts.length === maxParts - 1) break;
+      if (match[0] === '' && (match.index === start || match.index === text.length)) continue;
+      parts.push(text.slice(start, match.index));
+      start = match.index + match[0].length;
+    }
+    return [...parts, text.slice(start)];
+  };
+  return withTimeLimit(() => texts.map(split), slowPattern(regex));
 }
 
 /** The name itself, or the name with the first free number. */
@@ -473,7 +475,7 @@ export interface CsvAnalysisReport {
 
 const STRICT_NUM_RE = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 const INT_RE = /^-?\d+$/;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@][^\s@.]*\.[^\s@]+$/; // [^\s@]+\. would take quadratic time on long cells
 const URL_RE = /^https?:\/\/[^\s/$.?#].[^\s]*$/i;
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 
@@ -2490,16 +2492,24 @@ function resolveSchemaDraft(schema: unknown, asked?: JsonSchemaDraft): JsonSchem
 }
 
 function createSchemaValidator(draft: JsonSchemaDraft, warnings: string[]): Ajv {
+  // Strict mode also refuses parts that the draft says to ignore. Only those become warnings; anything unknown still fails.
+  const report = (message: unknown) => {
+    const text = String(message);
+    if (text.startsWith('strict mode: ') && (text.includes('unknown keyword') || !text.includes('ignored'))) throw new Error(text);
+    warnings.push(text);
+  };
   const options: AjvOptions = {
     allErrors: true,
     ownProperties: true,
     strict: true,
+    strictSchema: 'log',
+    allowMatchingProperties: true,
     strictTypes: false,
     strictTuples: false,
     strictRequired: false,
     // Draft-07 says that everything next to $ref is ignored; 2020-12 applies it.
-    ignoreKeywordsWithRef: draft === 'draft-07',
-    logger: { log: () => {}, warn: (message) => warnings.push(String(message)), error: (message) => warnings.push(String(message)) }
+    ...(draft === 'draft-07' && { ignoreKeywordsWithRef: true }),
+    logger: { log: () => {}, warn: report, error: report }
   };
   const ajv = draft === 'draft-07' ? new Ajv(options) : new Ajv2020(options);
   addFormats(ajv as Ajv);
@@ -2520,6 +2530,9 @@ function createSchemaValidator(draft: JsonSchemaDraft, warnings: string[]): Ajv 
       return digitsAtScale(a, scale) % digitsAtScale(b, scale) === 0n;
     }
   });
+  // Ajv resolves $anchor but does not list it as a keyword.
+  if (draft === '2020-12') ajv.addKeyword('$anchor');
+  warnings.length = 0; // notices about the options above, not about the schema
   return ajv as Ajv;
 }
 
@@ -2556,6 +2569,10 @@ export function validateJsonSchema(
   }
 
   const draft = resolveSchemaDraft(schema, opts.draft);
+  const schemaText = JSON.stringify(schema);
+  if (schemaText.includes('"contains":') && schemaText.includes('"unevaluatedItems":')) {
+    throw new Error('The schema uses "contains" together with "unevaluatedItems", which the validator does not support. Check the two in separate schemas.');
+  }
   const warnings: string[] = [];
   const ajv = createSchemaValidator(draft, warnings);
   if (typeof schema === 'object') delete (schema as Record<string, unknown>).$schema; // already applied as the draft
@@ -2565,7 +2582,10 @@ export function validateJsonSchema(
   } catch (err) {
     throw new Error(`The schema cannot be applied as ${draft}: ${(err as Error).message}`);
   }
-  const valid = validate(data) as boolean;
+  const valid = withTimeLimit(
+    () => validate(data) as boolean,
+    'The validation took longer than 1 second and was stopped. Simplify the patterns in the schema, for example avoid (a+)+, or check a smaller document.'
+  );
   const errors = (validate.errors ?? []).map(({ instancePath, schemaPath, keyword, message, params }) => ({
     instancePath,
     schemaPath,
