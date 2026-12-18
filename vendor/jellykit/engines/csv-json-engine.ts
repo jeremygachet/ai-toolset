@@ -35,6 +35,12 @@ export function decodeDelimiterToken(token: string): string {
   return token;
 }
 
+function assertOneOf(name: string, value: string, allowed: readonly string[]): void {
+  if (!allowed.includes(value)) {
+    throw new Error(`Unknown ${name} "${value}". Use one of: ${allowed.join(', ')}.`);
+  }
+}
+
 export function encodeDelimiterLabel(delim: string): string {
   if (delim === '\t') return 'TAB (\\t)';
   if (delim === ',') return 'Comma (,)';
@@ -1327,221 +1333,333 @@ export interface JsonValidationResult {
     offset: number;
     snippet: string;
   };
+  /** Keys that occur more than once in one object. JSON.parse keeps only the last value of each. */
+  duplicateKeys: Array<{ key: string; path: string; line: number; column: number }>;
   metrics: JsonMetrics;
 }
 
-function stripJsonCommentsAndTrailingCommas(raw: string): string {
-  let out = '';
-  let inString = false;
-  let escaped = false;
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw[i];
-    const next = raw[i + 1];
-    if (inString) {
-      out += ch;
-      if (escaped) escaped = false;
-      else if (ch === '\\') escaped = true;
-      else if (ch === '"') inString = false;
-      continue;
-    }
-    if (ch === '"') {
-      inString = true;
-      out += ch;
-      continue;
-    }
-    if (ch === '/' && next === '/') {
-      while (i < raw.length && raw[i] !== '\n') i++;
-      out += '\n';
-      continue;
-    }
-    if (ch === '/' && next === '*') {
-      i += 2;
-      while (i < raw.length && !(raw[i] === '*' && raw[i + 1] === '/')) {
-        if (raw[i] === '\n') out += '\n';
-        i++;
-      }
-      i++;
-      continue;
-    }
-    out += ch;
+/** A parsed document that keeps numbers and strings as written, and every key in its place. */
+export type JsonNode =
+  | { kind: 'object'; entries: JsonEntry[] }
+  | { kind: 'array'; items: JsonNode[] }
+  | { kind: 'scalar'; raw: string; offset: number };
+
+export interface JsonEntry {
+  key: string;
+  rawKey: string;
+  value: JsonNode;
+}
+
+interface JsonScan {
+  text: string;
+  root: JsonNode;
+  duplicates: Array<{ key: string; path: string; offset: number }>;
+  maxDepth: number;
+  objectCount: number;
+  arrayCount: number;
+  keyCount: number;
+  nodeCount: number;
+}
+
+class JsonSyntaxError extends Error {
+  offset: number;
+  constructor(offset: number) {
+    super(`Invalid JSON at offset ${offset}`);
+    this.offset = offset;
   }
-  return out.replace(/,\s*([}\]])/g, '$1');
 }
 
-function computeJsonMetrics(raw: string, parsed: unknown, valid: boolean): JsonMetrics {
-  const base: JsonMetrics = {
-    valid,
-    byteSize: utf8ByteLength(raw),
-    charCount: raw.length,
-    lineCount: raw ? raw.split(/\r?\n/).length : 0,
-    keyCount: 0,
-    maxDepth: 0,
-    nodeCount: 0,
-    objectCount: 0,
-    arrayCount: 0,
-    primitiveCount: 0,
-    rootType: valid ? (Array.isArray(parsed) ? 'array' : parsed === null ? 'null' : typeof parsed) : 'invalid'
+const MAX_JSON_DEPTH = 1000;
+
+function stripBom(text: string): string {
+  return text.startsWith('\uFEFF') ? text.slice(1) : text;
+}
+
+function lineAndColumn(text: string, offset: number): { line: number; column: number } {
+  let line = 1;
+  let lineStart = 0;
+  for (let i = text.indexOf('\n'); i >= 0 && i < offset; i = text.indexOf('\n', i + 1)) {
+    line++;
+    lineStart = i + 1;
+  }
+  return { line, column: offset - lineStart + 1 };
+}
+
+function jsonPathSegment(key: string): string {
+  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? `.${key}` : `[${JSON.stringify(key)}]`;
+}
+
+/** Strict RFC 8259 scan without recursion. Throws JsonSyntaxError at the first character that does not fit. */
+function scanJson(text: string): JsonScan {
+  const stack: Array<{ node: Extract<JsonNode, { kind: 'object' | 'array' }>; keys: Set<string> }> = [];
+  const duplicates: JsonScan['duplicates'] = [];
+  const numberRe = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+  let root: JsonNode | undefined;
+  let pendingKey: { key: string; rawKey: string } = { key: '', rawKey: '""' };
+  let maxDepth = 1;
+  let objectCount = 0;
+  let arrayCount = 0;
+  let keyCount = 0;
+  let nodeCount = 0;
+  let i = 0;
+
+  const skipWs = () => {
+    while (text[i] === ' ' || text[i] === '\t' || text[i] === '\n' || text[i] === '\r') i++;
   };
-
-  if (!valid) return base;
-
-  const walk = (node: unknown, depth: number) => {
-    base.nodeCount++;
-    if (depth > base.maxDepth) base.maxDepth = depth;
-    if (Array.isArray(node)) {
-      base.arrayCount++;
-      for (const item of node) walk(item, depth + 1);
-    } else if (node !== null && typeof node === 'object') {
-      base.objectCount++;
-      const entries = Object.entries(node as Record<string, unknown>);
-      base.keyCount += entries.length;
-      for (const [, val] of entries) walk(val, depth + 1);
-    } else {
-      base.primitiveCount++;
+  const readString = (): string => {
+    const start = i;
+    if (text[i] !== '"') throw new JsonSyntaxError(i);
+    for (i++; ; i++) {
+      const code = text.charCodeAt(i);
+      if (code === 34) return text.slice(start, ++i);
+      if (!(code >= 32)) throw new JsonSyntaxError(i); // control character or end of input
+      if (code === 92) {
+        i++;
+        if (text[i] === 'u') {
+          if (!/^[0-9a-fA-F]{4}$/.test(text.slice(i + 1, i + 5))) throw new JsonSyntaxError(i);
+          i += 4;
+        } else if (i >= text.length || !'"\\/bfnrt'.includes(text[i])) {
+          throw new JsonSyntaxError(i);
+        }
+      }
     }
   };
-  walk(parsed, 1);
-  return base;
-}
-
-function scanJsonSyntaxOffset(raw: string): number {
-  let i = 0;
-  const len = raw.length;
-  const skipWs = () => {
-    while (i < len && (raw[i] === ' ' || raw[i] === '\t' || raw[i] === '\n' || raw[i] === '\r')) i++;
-  };
-  const parseString = (): boolean => {
-    if (raw[i] !== '"') return false;
+  const readKey = () => {
+    skipWs();
+    const offset = i;
+    const rawKey = readString();
+    const key = JSON.parse(rawKey) as string;
+    const { keys } = stack[stack.length - 1];
+    if (keys.has(key)) {
+      let path = '$';
+      for (const { node } of stack.slice(0, -1)) {
+        path += node.kind === 'array' ? `[${node.items.length - 1}]` : jsonPathSegment(node.entries[node.entries.length - 1].key);
+      }
+      duplicates.push({ key, path: path + jsonPathSegment(key), offset });
+    }
+    keys.add(key);
+    keyCount++;
+    pendingKey = { key, rawKey };
+    skipWs();
+    if (text[i] !== ':') throw new JsonSyntaxError(i);
     i++;
-    while (i < len) {
-      const ch = raw[i];
-      if (ch === '\\') {
-        i += 2;
+  };
+  const place = (node: JsonNode) => {
+    nodeCount++;
+    maxDepth = Math.max(maxDepth, stack.length + 1);
+    const parent = stack[stack.length - 1]?.node;
+    if (!parent) root = node;
+    else if (parent.kind === 'array') parent.items.push(node);
+    else parent.entries.push({ ...pendingKey, value: node });
+  };
+
+  for (;;) {
+    skipWs();
+    const ch = text[i];
+    if (ch === '{' || ch === '[') {
+      const node: JsonNode = ch === '{' ? { kind: 'object', entries: [] } : { kind: 'array', items: [] };
+      if (ch === '{') objectCount++;
+      else arrayCount++;
+      place(node);
+      stack.push({ node, keys: new Set() });
+      i++;
+      skipWs();
+      if (text[i] !== (ch === '{' ? '}' : ']')) {
+        if (ch === '{') readKey();
         continue;
       }
+    } else {
+      const offset = i;
       if (ch === '"') {
-        i++;
-        return true;
+        readString();
+      } else {
+        numberRe.lastIndex = i;
+        const literal = ['true', 'false', 'null'].find((word) => text.startsWith(word, offset)) ?? numberRe.exec(text)?.[0];
+        if (!literal) throw new JsonSyntaxError(i);
+        i += literal.length;
       }
-      if (ch.charCodeAt(0) < 0x20) return false;
-      i++;
+      place({ kind: 'scalar', raw: text.slice(offset, i), offset });
     }
-    return false;
-  };
-  const parseValue = (): boolean => {
-    skipWs();
-    if (i >= len) return false;
-    const ch = raw[i];
-    if (ch === '"') return parseString();
-    if (ch === '{') {
-      i++;
+
+    // After a value: close containers until a comma asks for the next one.
+    for (;;) {
       skipWs();
-      if (raw[i] === '}') {
-        i++;
-        return true;
+      const top = stack[stack.length - 1]?.node;
+      if (!top) {
+        if (i < text.length) throw new JsonSyntaxError(i);
+        return { text, root: root as JsonNode, duplicates, maxDepth, objectCount, arrayCount, keyCount, nodeCount };
       }
-      while (i < len) {
-        skipWs();
-        if (!parseString()) return false;
-        skipWs();
-        if (raw[i] !== ':') return false;
+      if (text[i] === (top.kind === 'object' ? '}' : ']')) {
         i++;
-        if (!parseValue()) return false;
-        skipWs();
-        if (raw[i] === ',') {
-          i++;
-          continue;
-        }
-        if (raw[i] === '}') {
-          i++;
-          return true;
-        }
-        return false;
+        stack.pop();
+        continue;
       }
-      return false;
-    }
-    if (ch === '[') {
+      if (text[i] !== ',') throw new JsonSyntaxError(i);
       i++;
-      skipWs();
-      if (raw[i] === ']') {
-        i++;
-        return true;
-      }
-      while (i < len) {
-        if (!parseValue()) return false;
-        skipWs();
-        if (raw[i] === ',') {
-          i++;
-          continue;
-        }
-        if (raw[i] === ']') {
-          i++;
-          return true;
-        }
-        return false;
-      }
-      return false;
+      if (top.kind === 'object') readKey();
+      break;
     }
-    if (raw.startsWith('true', i)) {
-      i += 4;
-      return true;
-    }
-    if (raw.startsWith('false', i)) {
-      i += 5;
-      return true;
-    }
-    if (raw.startsWith('null', i)) {
-      i += 4;
-      return true;
-    }
-    const numMatch = raw.slice(i).match(/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/);
-    if (numMatch) {
-      i += numMatch[0].length;
-      return true;
-    }
-    return false;
-  };
-  parseValue();
-  skipWs();
-  return Math.min(i, Math.max(0, len - 1));
+  }
 }
 
-function locateJsonError(raw: string, message: string) {
-  const posMatch = message.match(/position\s+(\d+)/i);
-  const lineColMatch = message.match(/line\s+(\d+)\s+column\s+(\d+)/i);
-  let offset = posMatch ? Number(posMatch[1]) : -1;
-  let line = lineColMatch ? Number(lineColMatch[1]) : 1;
-  let column = lineColMatch ? Number(lineColMatch[2]) : 1;
+/** Parses JSON into nodes. Throws on invalid JSON, duplicate keys and extreme nesting. */
+export function parseJsonNodes(input: string): JsonNode {
+  return scanJsonStrict(input).root;
+}
 
-  if (offset < 0 && !lineColMatch) {
-    offset = scanJsonSyntaxOffset(raw);
+function scanJsonStrict(input: string): JsonScan {
+  const check = validateJson(input);
+  if (check.error) {
+    throw new Error(`Invalid JSON at line ${check.error.line}, column ${check.error.column}: ${check.error.message}`);
   }
-
-  if (offset >= 0) {
-    line = 1;
-    column = 1;
-    for (let i = 0; i < Math.min(offset, raw.length); i++) {
-      if (raw[i] === '\n') {
-        line++;
-        column = 1;
-      } else {
-        column++;
-      }
-    }
-  } else if (lineColMatch) {
-    const lines = raw.split('\n');
-    offset = 0;
-    for (let i = 0; i < Math.min(line - 1, lines.length); i++) {
-      offset += lines[i].length + 1;
-    }
-    offset += column - 1;
+  if (check.duplicateKeys.length > 0) {
+    const { key, path, line, column } = check.duplicateKeys[0];
+    const more = check.duplicateKeys.length > 1 ? ` ${check.duplicateKeys.length - 1} more duplicate key(s) follow.` : '';
+    throw new Error(`Duplicate key ${JSON.stringify(key)} at line ${line}, column ${column} (${path}). Remove or rename one of them.${more}`);
   }
+  const scan = scanJson(stripBom(input));
+  if (scan.maxDepth > MAX_JSON_DEPTH) {
+    throw new Error(`The JSON is nested ${scan.maxDepth} levels deep; the limit is ${MAX_JSON_DEPTH}.`);
+  }
+  return scan;
+}
 
-  const lines = raw.split(/\r?\n/);
-  const targetLine = lines[line - 1] ?? '';
-  const pointer = `${' '.repeat(Math.max(0, column - 1))}^`;
+/**
+ * JSON.parse that never changes data: duplicate keys are an error, and so is a number
+ * that a JavaScript number cannot hold exactly (9007199254740993, 1e400).
+ */
+export function parseJsonExact(input: string): unknown {
+  const { text, root } = scanJsonStrict(input);
+  const visit = (node: JsonNode) => {
+    if (node.kind === 'array') node.items.forEach(visit);
+    else if (node.kind === 'object') node.entries.forEach((entry) => visit(entry.value));
+    else if (/^[-\d]/.test(node.raw) && !isExactNumber(node.raw)) {
+      const { line, column } = lineAndColumn(text, node.offset);
+      throw new Error(
+        `The number ${node.raw} at line ${line}, column ${column} cannot be kept exactly (it would become ${Number(node.raw)}). Write it as a string.`
+      );
+    }
+  };
+  visit(root);
+  return JSON.parse(text);
+}
+
+/** One spelling per value: sign, significant digits, exponent. 1.0, 1 and 10e-1 give the same text. */
+function canonicalNumber(text: string): string {
+  const match = /^([+-]?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(text);
+  if (!match) return text;
+  const digits = (match[2] + (match[3] ?? '')).replace(/^0+/, '');
+  const significant = digits.replace(/0+$/, '');
+  if (!significant) return '0';
+  const exponent = Number(match[4] ?? 0) - (match[3]?.length ?? 0) + digits.length - significant.length;
+  return `${match[1] === '-' ? '-' : ''}${significant}e${exponent}`;
+}
+
+/** True when the decimal text survives a round trip through a JavaScript number. */
+export function isExactNumber(text: string): boolean {
+  const n = Number(text);
+  return Number.isFinite(n) && canonicalNumber(text) === canonicalNumber(String(n));
+}
+
+/** Writes nodes back as JSON. An empty indent gives one line without spaces. */
+export function renderJsonNode(node: JsonNode, indent = '', lineStart = '\n'): string {
+  if (node.kind === 'scalar') return node.raw;
+  const isObject = node.kind === 'object';
+  const inner = indent ? lineStart + indent : '';
+  const parts = isObject
+    ? node.entries.map((e) => `${e.rawKey}:${indent ? ' ' : ''}${renderJsonNode(e.value, indent, inner)}`)
+    : node.items.map((item) => renderJsonNode(item, indent, inner));
+  const [open, close] = isObject ? '{}' : '[]';
+  if (parts.length === 0) return open + close;
+  return `${open}${inner}${parts.join(`,${inner}`)}${indent ? lineStart : ''}${close}`;
+}
+
+function sortJsonNode(node: JsonNode, order: 'asc' | 'desc', deep: boolean): JsonNode {
+  if (node.kind === 'scalar') return node;
+  if (node.kind === 'array') {
+    return deep ? { kind: 'array', items: node.items.map((item) => sortJsonNode(item, order, deep)) } : node;
+  }
+  const direction = order === 'desc' ? -1 : 1;
+  const entries = [...node.entries].sort((a, b) => (a.key < b.key ? -direction : direction));
+  return { kind: 'object', entries: deep ? entries.map((e) => ({ ...e, value: sortJsonNode(e.value, order, deep) })) : entries };
+}
+
+/** Changes only whitespace and key order; numbers and strings stay exactly as written. */
+export function formatJsonText(
+  input: string,
+  opts: { indent: '2' | '4' | 'tab' | 'none'; sortKeys?: 'asc' | 'desc'; sortDepth?: 'all' | 'top'; trailingNewline?: boolean }
+): string {
+  assertOneOf('indent', opts.indent, ['2', '4', 'tab', 'none']);
+  if (opts.sortKeys !== undefined) assertOneOf('sort order', opts.sortKeys, ['asc', 'desc']);
+  if (opts.sortDepth !== undefined) {
+    assertOneOf('sort depth', opts.sortDepth, ['all', 'top']);
+    if (!opts.sortKeys) throw new Error('A sort depth needs a sort order: give "asc" or "desc" as well.');
+  }
+  let root = parseJsonNodes(input);
+  if (opts.sortKeys) root = sortJsonNode(root, opts.sortKeys, opts.sortDepth !== 'top');
+  const indent = opts.indent === 'none' ? '' : opts.indent === 'tab' ? '\t' : ' '.repeat(Number(opts.indent));
+  return renderJsonNode(root, indent) + (opts.trailingNewline ? '\n' : '');
+}
+
+/** Blanks out comments and trailing commas, so that every other character keeps its position. */
+function maskRelaxedJson(raw: string, allowComments: boolean, allowTrailingCommas: boolean): string {
+  const out = raw.split('');
+  let last = ''; // last characters that are neither space nor comment
+  let beforeLast = '';
+  let lastIndex = -1;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (/\s/.test(ch)) continue;
+    if (allowComments && ch === '/' && (raw[i + 1] === '/' || raw[i + 1] === '*')) {
+      const isLine = raw[i + 1] === '/';
+      const close = isLine ? raw.slice(i).search(/[\r\n]/) : raw.indexOf('*/', i + 2);
+      if (!isLine && close < 0) break; // an unclosed comment stays, and is reported as the error
+      const end = isLine ? (close < 0 ? raw.length : i + close) : close + 2;
+      for (; i < end; i++) if (raw[i] !== '\n' && raw[i] !== '\r') out[i] = ' ';
+      i--;
+      continue;
+    }
+    if (allowTrailingCommas && (ch === ']' || ch === '}') && last === ',' && beforeLast && !'[{,:'.includes(beforeLast)) {
+      out[lastIndex] = ' ';
+    }
+    beforeLast = last;
+    last = ch;
+    lastIndex = i;
+    if (ch === '"') {
+      for (i++; i < raw.length && raw[i] !== '"'; i++) if (raw[i] === '\\') i++;
+    }
+  }
+  return out.join('');
+}
+
+function computeJsonMetrics(raw: string, scan: JsonScan | null): JsonMetrics {
+  return {
+    valid: scan !== null,
+    byteSize: utf8ByteLength(raw),
+    charCount: raw.length,
+    // A final line break ends the last line; it does not start another one.
+    lineCount: raw ? raw.replace(/\r?\n$/, '').split(/\r?\n/).length : 0,
+    keyCount: scan?.keyCount ?? 0,
+    maxDepth: scan?.maxDepth ?? 0,
+    nodeCount: scan?.nodeCount ?? 0,
+    objectCount: scan?.objectCount ?? 0,
+    arrayCount: scan?.arrayCount ?? 0,
+    primitiveCount: scan ? scan.nodeCount - scan.objectCount - scan.arrayCount : 0,
+    rootType: scan ? jsonNodeType(scan.root) : 'invalid'
+  };
+}
+
+function jsonNodeType(node: JsonNode): string {
+  if (node.kind !== 'scalar') return node.kind;
+  const value: unknown = JSON.parse(node.raw);
+  return value === null ? 'null' : typeof value;
+}
+
+function locateJsonError(raw: string, message: string, offset: number) {
+  const { line, column } = lineAndColumn(raw, offset);
+  const targetLine = raw.split(/\r?\n/)[line - 1] ?? '';
+  const pointer = `${' '.repeat(column - 1)}^`;
   const snippet = `${line} | ${targetLine}\n${' '.repeat(String(line).length)} | ${pointer}`;
-
   return { message, line, column, offset, snippet };
 }
 
@@ -1553,22 +1671,40 @@ export function validateJson(
     return {
       valid: false,
       error: { message: 'JSON input is empty.', line: 1, column: 1, offset: 0, snippet: '1 | ' },
-      metrics: computeJsonMetrics(input, undefined, false)
+      duplicateKeys: [],
+      metrics: computeJsonMetrics(input, null)
     };
   }
 
-  const source = opts.allowComments || opts.allowTrailingCommas ? stripJsonCommentsAndTrailingCommas(input) : input;
+  const text = stripBom(input);
+  const source =
+    opts.allowComments || opts.allowTrailingCommas
+      ? maskRelaxedJson(text, opts.allowComments ?? false, opts.allowTrailingCommas ?? false)
+      : text;
+  let scan: JsonScan;
   try {
-    const value = JSON.parse(source);
-    return { valid: true, value, metrics: computeJsonMetrics(input, value, true) };
+    scan = scanJson(source);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Invalid JSON';
+    if (!(err instanceof JsonSyntaxError)) throw err;
+    let message = err.message;
+    try {
+      JSON.parse(source);
+    } catch (nativeError) {
+      message = (nativeError as Error).message;
+    }
     return {
       valid: false,
-      error: locateJsonError(source, msg),
-      metrics: computeJsonMetrics(input, undefined, false)
+      error: locateJsonError(text, message, err.offset),
+      duplicateKeys: [],
+      metrics: computeJsonMetrics(input, null)
     };
   }
+  return {
+    valid: true,
+    value: JSON.parse(source),
+    duplicateKeys: scan.duplicates.map(({ key, path, offset }) => ({ key, path, ...lineAndColumn(text, offset) })),
+    metrics: computeJsonMetrics(input, scan)
+  };
 }
 
 export function sortObjectKeysDeep(value: unknown, order: 'asc' | 'desc' = 'asc'): unknown {
@@ -1590,7 +1726,12 @@ export function sortObjectKeysDeep(value: unknown, order: 'asc' | 'desc' = 'asc'
 
 export function formatJson(
   input: string,
-  opts: { indent?: '2' | '4' | 'tab' | 'min'; sortKeys?: boolean; trailingNewline?: boolean } = {}
+  opts: {
+    indent?: '2' | '4' | 'tab' | 'min';
+    sortKeys?: boolean | 'asc' | 'desc';
+    sortDepth?: 'all' | 'top';
+    trailingNewline?: boolean;
+  } = {}
 ) {
   const check = validateJson(input);
   if (!check.valid) {
@@ -1600,12 +1741,14 @@ export function formatJson(
       metrics: check.metrics
     };
   }
-  const value = opts.sortKeys ? sortObjectKeysDeep(check.value, 'asc') : check.value;
-  const indentChoice = opts.indent ?? '2';
-  const space = indentChoice === 'min' ? undefined : indentChoice === 'tab' ? '\t' : Number(indentChoice);
-  let output = JSON.stringify(value, null, space);
-  if (opts.trailingNewline) output += '\n';
-  return { output, metrics: computeJsonMetrics(output, value, true) };
+  const indent = opts.indent ?? '2';
+  const output = formatJsonText(input, {
+    indent: indent === 'min' ? 'none' : indent,
+    sortKeys: opts.sortKeys === true ? 'asc' : opts.sortKeys || undefined,
+    sortDepth: opts.sortDepth,
+    trailingNewline: opts.trailingNewline
+  });
+  return { output, metrics: computeJsonMetrics(output, scanJson(output)) };
 }
 
 export function jsonToYaml(input: string, opts: { indent?: number; sortKeys?: boolean } = {}) {
