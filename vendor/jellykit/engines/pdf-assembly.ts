@@ -11,7 +11,8 @@ import {
   StandardFonts,
   degrees,
   rgb,
-  type PDFFont
+  type PDFFont,
+  type PDFPage
 } from 'pdf-lib';
 import { zipSync } from 'fflate';
 import * as pdfjsLib from 'pdfjs-dist';
@@ -139,6 +140,41 @@ export async function loadReadablePdf(
     throw new Error(`This PDF is damaged: ${problems.slice(0, 5).join('; ')}. Give an intact PDF file.`);
   }
   return doc;
+}
+
+function assertPageIndices(indices: number[], totalPages: number): void {
+  for (const index of indices) {
+    if (!Number.isInteger(index) || index < 0 || index >= totalPages) {
+      throw new Error(
+        `Page ${index + 1} does not exist: the document has ${totalPages} page${totalPages === 1 ? '' : 's'}.`
+      );
+    }
+  }
+}
+
+function assertQuarterTurn(angle: number): void {
+  if (!Number.isInteger(angle) || angle % 90 !== 0) {
+    throw new Error(`Cannot rotate by ${angle} degrees. Use 90, 180 or 270.`);
+  }
+}
+
+/** The part of a page that readers show: its crop box inside its page box, and its rotation as 0, 90, 180 or 270. */
+export function getVisiblePage(page: PDFPage): {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+} {
+  const media = page.getMediaBox();
+  const crop = page.getCropBox();
+  const x = Math.max(media.x, crop.x);
+  const y = Math.max(media.y, crop.y);
+  const width = Math.min(media.x + media.width, crop.x + crop.width) - x;
+  const height = Math.min(media.y + media.height, crop.y + crop.height) - y;
+  const rotation = ((page.getRotation().angle % 360) + 360) % 360;
+  // A crop box that misses the page is ignored by readers.
+  return width > 0 && height > 0 ? { x, y, width, height, rotation } : { ...media, rotation };
 }
 
 const ENCRYPTED_PDF_MESSAGE =
@@ -498,6 +534,12 @@ export async function rotatePdfPages(
 ): Promise<Uint8Array> {
   const doc = await loadReadablePdf(bytes);
   const pages = doc.getPages();
+  if (typeof perPageDelta === 'number') {
+    assertQuarterTurn(perPageDelta);
+  } else {
+    assertPageIndices(Object.keys(perPageDelta).map(Number), pages.length);
+    Object.values(perPageDelta).forEach(assertQuarterTurn);
+  }
   pages.forEach((page, idx) => {
     const delta = typeof perPageDelta === 'number' ? perPageDelta : (perPageDelta[idx] ?? 0);
     if (delta === 0) return;
@@ -522,25 +564,33 @@ export async function organizePdfPages(
   }
   const src = await loadReadablePdf(bytes);
   const total = src.getPageCount();
-  const firstSize = total > 0 ? src.getPage(0).getSize() : { width: PageSizes.Letter[0], height: PageSizes.Letter[1] };
+  const sourceIndices = items.flatMap((item) => (item.sourceIndex === null ? [] : [item.sourceIndex]));
+  assertPageIndices(sourceIndices, total);
+  for (const item of items) {
+    assertQuarterTurn(item.rotateDelta ?? 0);
+    if (item.sourceIndex === null && item.rotateDelta) {
+      throw new Error('A blank page cannot be rotated. Leave out its rotation.');
+    }
+  }
+  const first = getVisiblePage(src.getPage(0));
+  const blankSize: [number, number] =
+    first.rotation % 180 === 0 ? [first.width, first.height] : [first.height, first.width];
 
   const out = await PDFDocument.create();
+  // One call for all pages, so that shared fonts and images are stored once.
+  const copies = await out.copyPages(src, sourceIndices);
+  let next = 0;
   for (const item of items) {
     if (item.sourceIndex === null) {
-      out.addPage([firstSize.width, firstSize.height]);
+      out.addPage(blankSize);
       continue;
     }
-    if (item.sourceIndex < 0 || item.sourceIndex >= total) continue;
-    const [copied] = await out.copyPages(src, [item.sourceIndex]);
+    const copied = copies[next++];
     if (item.rotateDelta) {
       const current = copied.getRotation().angle;
-      const next = (((current + item.rotateDelta) % 360) + 360) % 360;
-      copied.setRotation(degrees(next));
+      copied.setRotation(degrees((((current + item.rotateDelta) % 360) + 360) % 360));
     }
     out.addPage(copied);
-  }
-  if (out.getPageCount() === 0) {
-    throw new Error('No valid pages remained to save.');
   }
   return out.save();
 }
@@ -555,6 +605,10 @@ export async function reorderPdfPages(bytes: Uint8Array, order0Based: number[]):
 export async function deletePdfPages(bytes: Uint8Array, deleteIndices0Based: number[]): Promise<Uint8Array> {
   const src = await loadReadablePdf(bytes);
   const total = src.getPageCount();
+  if (deleteIndices0Based.length === 0) {
+    throw new Error('Select at least one page to delete.');
+  }
+  assertPageIndices(deleteIndices0Based, total);
   const removeSet = new Set(deleteIndices0Based);
   const kept = Array.from({ length: total }, (_, i) => i).filter((i) => !removeSet.has(i));
   if (kept.length === 0) {
@@ -603,23 +657,29 @@ export async function duplicatePdfPages(
   const src = await loadReadablePdf(bytes);
   const total = src.getPageCount();
   const indices: number[] = [];
+  const readCopies = (value: number | undefined, what: string): number => {
+    if (value === undefined || !Number.isInteger(value) || value < 1 || value > 20) {
+      throw new Error(`${what} must be a whole number from 1 to 20.`);
+    }
+    return value;
+  };
 
   if (options.mode === 'repeat-doc') {
-    const reps = Math.max(1, Math.min(20, Math.floor(options.repeatCount ?? 2)));
+    const reps = readCopies(options.repeatCount, 'The number of copies (repeatCount)');
     for (let r = 0; r < reps; r++) {
       for (let i = 0; i < total; i++) indices.push(i);
     }
   } else {
     const counts = options.pageCopies ?? [];
+    if (counts.length !== total) {
+      throw new Error(`Give one number of copies per page: the document has ${total} pages, but ${counts.length} were given.`);
+    }
     for (let i = 0; i < total; i++) {
-      const copies = Math.max(0, Math.min(20, Math.floor(counts[i] ?? 1)));
+      const copies = readCopies(counts[i], `The number of copies of page ${i + 1}`);
       for (let c = 0; c < copies; c++) indices.push(i);
     }
   }
 
-  if (indices.length === 0) {
-    throw new Error('Total output page count must be at least 1.');
-  }
   return reorderPdfPages(bytes, indices);
 }
 
@@ -640,15 +700,11 @@ export async function interleavePdfs(
 
   const out = await PDFDocument.create();
   const maxLen = Math.max(countA, countB);
+  const copiesA = await out.copyPages(docA, docA.getPageIndices());
+  const copiesB = await out.copyPages(docB, indicesB);
   for (let i = 0; i < maxLen; i++) {
-    if (i < countA) {
-      const [pA] = await out.copyPages(docA, [i]);
-      out.addPage(pA);
-    }
-    if (i < countB) {
-      const [pB] = await out.copyPages(docB, [indicesB[i]]);
-      out.addPage(pB);
-    }
+    if (i < countA) out.addPage(copiesA[i]);
+    if (i < countB) out.addPage(copiesB[i]);
   }
   return out.save();
 }

@@ -1,5 +1,5 @@
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
-import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { PDFDocument, PDFName, StandardFonts, degrees } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import * as engine from '../../vendor/jellykit/engines/pdf-assembly';
 
@@ -147,5 +147,72 @@ describe('encrypted, damaged and empty input', () => {
   it('still reads a valid page that has no content', async () => {
     const file = rawPdf(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 1 /Kids [3 0 R] >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 101 100] >>']);
     expect(await order(await engine.mergePdfs([{ bytes: file }]))).toEqual([1]);
+  });
+});
+
+describe('page lists', () => {
+  const rotations = async (bytes: Uint8Array) => (await PDFDocument.load(bytes)).getPages().map((p) => p.getRotation().angle);
+
+  it('keeps the requested order', async () => {
+    const five = await numbered(5);
+    expect(await order(await engine.reorderPdfPages(five, [4, 0, 1, 2, 3]))).toEqual([5, 1, 2, 3, 4]);
+    expect(await order(await engine.deletePdfPages(five, [1, 3]))).toEqual([1, 3, 5]);
+    expect(await order(await engine.reversePdfPages(five))).toEqual([5, 4, 3, 2, 1]);
+    expect(await order(await engine.extractOddEvenPdf(five, 'even'))).toEqual([2, 4]);
+    expect(await order(await engine.interleavePdfs(await numbered(3), await numbered(3, 110), { reverseB: true }))).toEqual([1, 13, 2, 12, 3, 11]);
+  });
+  it.each([[5], [-1], [1.5], [NaN]])('refuses page index %s of a 5-page file', async (index) => {
+    const five = await numbered(5);
+    for (const run of [
+      () => engine.reorderPdfPages(five, [0, index]),
+      () => engine.extractPdfPages(five, [0, index]),
+      () => engine.deletePdfPages(five, [0, index]),
+      () => engine.rotatePdfPages(five, { 0: 90, [index]: 90 }),
+      () => engine.organizePdfPages(five, [{ sourceIndex: 0 }, { sourceIndex: index }])
+    ]) await expect(run()).rejects.toThrow(/has 5 pages/);
+  });
+  it('refuses an empty delete list', async () => {
+    await expect(engine.deletePdfPages(await numbered(2), [])).rejects.toThrow(/at least one page/);
+  });
+  it.each([45, 1.5, NaN])('refuses to rotate by %s degrees', async (angle) => {
+    await expect(engine.rotatePdfPages(await numbered(1), angle)).rejects.toThrow(/90, 180 or 270/);
+    await expect(engine.organizePdfPages(await numbered(1), [{ sourceIndex: 0, rotateDelta: angle }])).rejects.toThrow(/90, 180 or 270/);
+  });
+  it('adds the rotation to the current one', async () => {
+    const turned = await engine.rotatePdfPages(await numbered(2), { 0: 270 });
+    expect(await rotations(turned)).toEqual([270, 0]);
+    expect(await rotations(await engine.rotatePdfPages(turned, 180))).toEqual([90, 180]);
+  });
+  it('refuses to rotate a blank page instead of ignoring it', async () => {
+    await expect(engine.organizePdfPages(await numbered(1), [{ sourceIndex: null, rotateDelta: 90 }])).rejects.toThrow(/blank/i);
+  });
+  it('gives a blank page the visible size of page 1', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([400, 300]);
+    page.setCropBox(10, 10, 200, 100);
+    page.setRotation(degrees(90));
+    const out = await PDFDocument.load(await engine.organizePdfPages(await doc.save(), [{ sourceIndex: null }]));
+    expect(out.getPage(0).getSize()).toEqual({ width: 100, height: 200 });
+  });
+
+  it('repeats the document or single pages', async () => {
+    const two = await numbered(2);
+    expect(await order(await engine.duplicatePdfPages(two, { mode: 'repeat-doc', repeatCount: 2 }))).toEqual([1, 2, 1, 2]);
+    expect(await order(await engine.duplicatePdfPages(two, { mode: 'per-page-counts', pageCopies: [2, 1] }))).toEqual([1, 1, 2]);
+  });
+  it.each([undefined, 0, 21, -1, 1.5])('refuses repeatCount %s', async (repeatCount) => {
+    await expect(engine.duplicatePdfPages(await numbered(2), { mode: 'repeat-doc', repeatCount })).rejects.toThrow(/from 1 to 20/);
+  });
+  it.each([[[21, 1]], [[0, 1]], [[1.5, 1]], [[2]], [[1, 1, 1]], [undefined]])('refuses pageCopies %j for 2 pages', async (pageCopies) => {
+    await expect(engine.duplicatePdfPages(await numbered(2), { mode: 'per-page-counts', pageCopies })).rejects.toThrow(/2 pages|from 1 to 20/);
+  });
+
+  it('stores a shared resource once, however many pages are copied', async () => {
+    const doc = await PDFDocument.create();
+    const attachment = doc.context.register(doc.context.stream(new Uint8Array(50_000).map((_, i) => (i * 7919) % 251)));
+    for (let i = 0; i < 4; i++) doc.addPage([100, 100]).node.set(PDFName.of('Resources'), doc.context.obj({ Properties: { Shared: attachment } }));
+    const four = await doc.save();
+    expect((await engine.reorderPdfPages(four, [3, 2, 1, 0])).length).toBeLessThan(60_000);
+    expect((await engine.interleavePdfs(four, four)).length).toBeLessThan(110_000);
   });
 });
