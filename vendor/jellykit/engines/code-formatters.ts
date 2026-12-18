@@ -105,15 +105,30 @@ export function flattenJson(
   input: string,
   options: { delimiter?: string; indent?: IndentOption } = {}
 ): string {
+  return flattenJsonWithWarnings(input, options).output;
+}
+
+export function flattenJsonWithWarnings(
+  input: string,
+  options: { delimiter?: string; indent?: IndentOption } = {}
+): { output: string; warnings: string[] } {
   const delimiter = options.delimiter ?? '.';
   if (!delimiter) throw new Error('The separator cannot be empty.');
   const root = parseJsonNodes(input);
   if (root.kind === 'scalar') throw new Error('Only an object or an array can be flattened.');
 
   const entries: JsonEntry[] = [];
+  const warnings: string[] = [];
   const walk = (node: JsonNode, path: string[]) => {
     let children: Array<[string, JsonNode]> = [];
-    if (node.kind === 'object') children = node.entries.map((e) => [e.key, e.value]);
+    if (node.kind === 'object') {
+      children = node.entries.map((e) => [e.key, e.value]);
+      const keys = new Set(node.entries.map((e) => e.key));
+      if (keys.size > 0 && node.entries.every((_, i) => keys.has(String(i)))) {
+        const place = path.length > 0 ? JSON.stringify(path.join(delimiter)) : 'at the top level';
+        warnings.push(`The object ${place} has the keys 0 to ${keys.size - 1}, so its flat keys look like those of a list and unflattening makes it a list.`);
+      }
+    }
     else if (node.kind === 'array') children = node.items.map((item, i) => [String(i), item]);
     if (children.length === 0 && path.length > 0) {
       const name = path.join(delimiter);
@@ -130,8 +145,8 @@ export function flattenJson(
     for (const [key, child] of children) walk(child, [...path, key]);
   };
   walk(root, []);
-  if (root.kind === 'array' && root.items.length === 0) return '[]';
-  return renderJsonNode({ kind: 'object', entries }, jsonIndent(options.indent));
+  if (root.kind === 'array' && root.items.length === 0) return { output: '[]', warnings };
+  return { output: renderJsonNode({ kind: 'object', entries }, jsonIndent(options.indent)), warnings };
 }
 
 type FlatBranch = Map<string, FlatBranch | JsonNode>;
@@ -146,7 +161,7 @@ export function unflattenJson(
 export function unflattenJsonWithWarnings(
   input: string,
   options: { delimiter?: string; indent?: IndentOption } = {}
-): { output: string; warnings: string[] } {
+): { output: string; warnings: string[]; assumptions: string[] } {
   const delimiter = options.delimiter ?? '.';
   if (!delimiter) throw new Error('The separator cannot be empty.');
   const flat = parseJsonNodes(input);
@@ -178,6 +193,7 @@ export function unflattenJsonWithWarnings(
   }
 
   const warnings: string[] = [];
+  const lists: string[] = [];
   const build = (branch: FlatBranch, path: string[]): JsonNode => {
     const children = new Map<string, JsonNode>();
     for (const [key, child] of branch) children.set(key, child instanceof Map ? build(child, [...path, key]) : child);
@@ -185,7 +201,10 @@ export function unflattenJsonWithWarnings(
     if (keys.length > 0 && keys.every((key) => /^(0|[1-9]\d*)$/.test(key))) {
       const place = path.length > 0 ? JSON.stringify(path.join(delimiter)) : 'at the top level';
       const missing = keys.findIndex((_, i) => !children.has(String(i)));
-      if (missing < 0) return { kind: 'array', items: keys.map((_, i) => children.get(String(i)) as JsonNode) };
+      if (missing < 0) {
+        lists.push(place);
+        return { kind: 'array', items: keys.map((_, i) => children.get(String(i)) as JsonNode) };
+      }
       if (missing > 0) {
         throw new Error(`The list ${place} has a gap: the missing position is ${missing}. Add it, or renumber the keys.`);
       }
@@ -193,7 +212,10 @@ export function unflattenJsonWithWarnings(
     }
     return { kind: 'object', entries: Array.from(children, ([key, node]) => jsonEntry(key, node)) };
   };
-  return { output: renderJsonNode(build(root, []), jsonIndent(options.indent)), warnings };
+  const output = renderJsonNode(build(root, []), jsonIndent(options.indent));
+  const more = lists.length > 10 ? ` and ${lists.length - 10} more` : '';
+  const assumptions = lists.length > 0 ? [`Number keys from 0 without a gap were read as a list: ${lists.slice(0, 10).join(', ')}${more}.`] : [];
+  return { output, warnings, assumptions };
 }
 
 // ---------------------------------------------------------------------------

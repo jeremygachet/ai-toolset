@@ -88,6 +88,19 @@ describe('unflattenJson', () => {
     expect(nest('{"a.1":"y","a.0":"x"}')).toBe('{"a":["x","y"]}');
   });
 
+  it('says when number keys from 0 cannot be told apart from a list', () => {
+    const { output, warnings } = engine.flattenJsonWithWarnings('{"a":{"1":"y","0":"x"},"b":[1],"c":{"0":1,"2":2},"d":{}}', { indent: 0 });
+    expect(output).toBe('{"a.1":"y","a.0":"x","b.0":1,"c.0":1,"c.2":2,"d":{}}');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/"a".*list/);
+    expect(engine.flattenJsonWithWarnings('{"0":1}').warnings.join()).toMatch(/top level.*list/);
+    expect(engine.flattenJsonWithWarnings('[{"x":[1]}]').warnings).toEqual([]);
+    const back = engine.unflattenJsonWithWarnings(flattenJson('{"a":{"0":"x","1":"y"},"b":1}'), { indent: 0 });
+    expect(back.output).toBe('{"a":["x","y"],"b":1}');
+    expect(back.assumptions.join()).toMatch(/list: "a"/);
+    expect(engine.unflattenJsonWithWarnings('{"a.b":1}').assumptions).toEqual([]);
+  });
+
   it('fails on a gap in a list and never builds a huge one', () => {
     expect(() => nest('{"a.0":1,"a.2":3}')).toThrow(/"a".*missing.*1/);
     expect(nest('{"a.999999999":1}')).toBe('{"a":{"999999999":1}}');
