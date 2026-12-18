@@ -879,3 +879,59 @@ describe('validateCsv', () => {
     expect(run('a,b\r\n1,2\n3,4\r\n').valid).toBe(true);
   });
 });
+
+describe('statistics', () => {
+  const { computeDescriptiveStats, computePercentile, computePercentileRank, computeStdDevDetails } = engine;
+
+  it('gives the worked examples', () => {
+    expect(computeDescriptiveStats([1, 2, 3, 10])).toMatchObject({ mean: 4, median: 2.5 });
+    const res = computeDescriptiveStats([2, 4, 4, 4, 5, 5, 7, 9])!;
+    expect(res).toMatchObject({ mean: 5, median: 4.5, modes: [4], populationStdDev: 2, q1: 4, q3: 5.5 });
+    expect(res.sampleStdDev).toBeCloseTo(2.138089935299395, 12); // Python statistics.stdev
+    expect(res.skewness).toBeCloseTo(0.65625, 12); // population formulas, Python fractions
+    expect(res.excessKurtosis).toBeCloseTo(-0.21875, 12);
+  });
+
+  it('adds without losing small values', () => {
+    expect(computeDescriptiveStats([1e16, 1, -1e16])).toMatchObject({ sum: 1 });
+    expect(computeDescriptiveStats([0.1, 0.2, 0.3])).toMatchObject({ sum: 0.6, mean: 0.2 });
+  });
+
+  it('fails when a value or a total is not finite', () => {
+    expect(() => computeDescriptiveStats([1, NaN])).toThrow(/finite/);
+    expect(() => computeDescriptiveStats([1, Infinity])).toThrow(/finite/);
+    expect(() => computeDescriptiveStats([1.7e308, 1.7e308])).toThrow(/too large/);
+    expect(() => computeDescriptiveStats([1e200, -1e200])).toThrow(/too large/);
+    expect(() => computeDescriptiveStats([1e-200, 2e-200])).toThrow(/too small/);
+  });
+
+  it('has no sample deviation for a single value', () => {
+    expect(computeDescriptiveStats([5])).toMatchObject({ sampleStdDev: null, populationStdDev: 0 });
+    expect(() => computeStdDevDetails([5])).toThrow(/two values/);
+    expect(computeStdDevDetails([5], { mode: 'population' })!.stdDev).toBe(0);
+  });
+
+  it('fails on a percentile outside 0 to 100', () => {
+    for (const p of [-1, 100.5, NaN]) expect(() => computePercentile([1, 2], p)).toThrow(/0 to 100/);
+    expect(() => computePercentile([1, 2], 50, 'nearest_position' as never)).toThrow(/nearest_position/);
+    expect(() => computePercentile([], 50)).toThrow(/at least one/);
+    expect(() => computePercentile([1, NaN], 50)).toThrow(/finite/);
+  });
+
+  it('interpolates exactly and does not slip to the next position', () => {
+    const data = [15, 20, 35, 40, 50];
+    expect(computePercentile(data, 40)).toBe(29);
+    expect(computePercentile(data, 40, 'nearest')).toBe(35);
+    const hundred = Array.from({ length: 101 }, (_, i) => i);
+    for (const method of ['linear', 'nearest', 'lower', 'higher', 'midpoint'] as const) {
+      expect(computePercentile(hundred, 28, method)).toBe(28);
+    }
+    expect(computePercentile([-1.7e308, 1.7e308], 50)).toBe(0);
+  });
+
+  it('ranks a score, and fails without values or score', () => {
+    expect(computePercentileRank([15, 20, 35, 40, 50], 35)).toMatchObject({ rankInclusive: 50, rankExclusive: 40 });
+    expect(() => computePercentileRank([], 1)).toThrow(/at least one/);
+    expect(() => computePercentileRank([1], NaN)).toThrow(/finite/);
+  });
+});

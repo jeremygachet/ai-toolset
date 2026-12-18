@@ -1992,7 +1992,8 @@ export function renderJsonNode(node: JsonNode, indent = '', lineStart = '\n'): s
   return `${open}${inner}${parts.join(`,${inner}`)}${indent ? lineStart : ''}${close}`;
 }
 
-function sortJsonNode(node: JsonNode, order: 'asc' | 'desc', deep: boolean): JsonNode {
+/** Compares keys by code unit, so number-like keys are sorted as text too. */
+export function sortJsonNode(node: JsonNode, order: 'asc' | 'desc', deep: boolean): JsonNode {
   if (node.kind === 'scalar') return node;
   if (node.kind === 'array') {
     return deep ? { kind: 'array', items: node.items.map((item) => sortJsonNode(item, order, deep)) } : node;
@@ -2687,37 +2688,60 @@ export function parseNumberSeries(input: string): { values: number[]; invalidTok
 
 export type PercentileMethod = 'linear' | 'nearest' | 'lower' | 'higher' | 'midpoint';
 
-export function computePercentile(sortedOrRaw: number[], p: number, method: PercentileMethod = 'linear'): number {
-  if (sortedOrRaw.length === 0) return NaN;
-  const sorted = [...sortedOrRaw].sort((a, b) => a - b);
-  const clamped = Math.max(0, Math.min(100, p));
-  if (sorted.length === 1) return sorted[0];
+function requireFinite(values: number[], what = 'value'): void {
+  const index = values.findIndex((v) => !Number.isFinite(v));
+  if (index >= 0) throw new Error(`Every ${what} must be a finite number; number ${index + 1} is ${values[index]}.`);
+}
 
-  const pos = (clamped / 100) * (sorted.length - 1);
-  const lo = Math.floor(pos);
-  const hi = Math.ceil(pos);
-  const frac = pos - lo;
+/** The sum and the mean of the decimal values, rounded once at the end. */
+function exactSumAndMean(values: number[]): { sum: number; mean: number } {
+  const total = sumDecimals(values.map((v) => parseDecimal(String(v)) as Decimal));
+  return {
+    sum: Number(divideDecimal(total, 1, total.scale)),
+    mean: Number(divideDecimal(total, values.length, total.scale + 25))
+  };
+}
+
+export function computePercentile(sortedOrRaw: number[], p: number, method: PercentileMethod = 'linear'): number {
+  assertOneOf('percentile method', method, ['linear', 'nearest', 'lower', 'higher', 'midpoint']);
+  if (!(p >= 0 && p <= 100)) throw new Error(`The percentile must be from 0 to 100, not ${p}.`);
+  if (sortedOrRaw.length === 0) throw new Error('A percentile needs at least one value.');
+  requireFinite(sortedOrRaw);
+  const sorted = [...sortedOrRaw].sort((a, b) => a - b);
+
+  // In whole numbers, because 28 / 100 * 100 is 28.000000000000004 in binary fractions.
+  const { digits, scale } = parseDecimal(String(p)) as Decimal;
+  const numerator = digits * BigInt(sorted.length - 1);
+  const denominator = 100n * 10n ** BigInt(scale);
+  const lo = Number(numerator / denominator);
+  const frac = Number(numerator % denominator) / Number(denominator);
+  const low = sorted[lo];
+  const high = frac > 0 ? sorted[lo + 1] : low;
+  const between = (weight: number) => {
+    const gap = high - low;
+    return Number.isFinite(gap) ? low + weight * gap : low * (1 - weight) + high * weight;
+  };
 
   switch (method) {
     case 'nearest':
-      return sorted[Math.round(pos)];
+      return frac >= 0.5 ? high : low;
     case 'lower':
-      return sorted[lo];
+      return low;
     case 'higher':
-      return sorted[hi];
+      return high;
     case 'midpoint':
-      return (sorted[lo] + sorted[hi]) / 2;
+      return between(0.5);
     case 'linear':
     default:
-      return sorted[lo] + frac * (sorted[hi] - sorted[lo]);
+      return between(frac);
   }
 }
 
 export function computePercentileRank(values: number[], score: number) {
   const n = values.length;
-  if (n === 0) {
-    return { rankInclusive: 0, rankExclusive: 0, belowCount: 0, equalCount: 0, totalCount: 0 };
-  }
+  if (n === 0) throw new Error('A percentile rank needs at least one value.');
+  requireFinite(values);
+  requireFinite([score], 'score');
   let belowCount = 0;
   let equalCount = 0;
   for (const v of values) {
@@ -2725,6 +2749,7 @@ export function computePercentileRank(values: number[], score: number) {
     else if (v === score) equalCount++;
   }
   return {
+    /** Mid-rank: values equal to the score count half. */
     rankInclusive: ((belowCount + 0.5 * equalCount) / n) * 100,
     rankExclusive: (belowCount / n) * 100,
     belowCount,
@@ -2779,10 +2804,10 @@ export function computeDescriptiveStats(
   opts: { histogramBins?: number } = {}
 ): DescriptiveStatsResult | null {
   if (values.length === 0) return null;
+  requireFinite(values);
   const n = values.length;
   const sorted = [...values].sort((a, b) => a - b);
-  const sum = values.reduce((acc, v) => acc + v, 0);
-  const mean = sum / n;
+  const { sum, mean } = exactSumAndMean(values);
   const min = sorted[0];
   const max = sorted[n - 1];
   const range = max - min;
@@ -2807,25 +2832,30 @@ export function computeDescriptiveStats(
   }
   const modes = maxFreq > 1 ? Array.from(freq.entries()).filter(([, c]) => c === maxFreq).map(([v]) => v) : [];
 
-  let sumSq = 0;
-  let m3 = 0;
-  let m4 = 0;
-  for (const v of values) {
-    const d = v - mean;
-    sumSq += d * d;
-    m3 += d ** 3;
-    m4 += d ** 4;
+  const sumSq = values.reduce((acc, v) => acc + (v - mean) ** 2, 0);
+  if (![sum, range, midrange, sumSq].every(Number.isFinite) || harmonicMean === 0) {
+    throw new Error('The values are too large or too far apart to add up as JavaScript numbers. Divide them by a constant first.');
+  }
+  if (range > 0 && sumSq < 2 ** -1022) {
+    throw new Error('The differences between the values are too small to square as JavaScript numbers. Multiply the values by a constant first.');
   }
 
   const populationVariance = sumSq / n;
   const populationStdDev = Math.sqrt(populationVariance);
+  let z3 = 0;
+  let z4 = 0;
+  for (const v of values) {
+    const z = populationStdDev > 0 ? (v - mean) / populationStdDev : 0;
+    z3 += z ** 3;
+    z4 += z ** 4;
+  }
   const sampleVariance = n > 1 ? sumSq / (n - 1) : null;
   const sampleStdDev = sampleVariance !== null ? Math.sqrt(sampleVariance) : null;
   const sem = sampleStdDev !== null ? sampleStdDev / Math.sqrt(n) : null;
   const cv = mean !== 0 && sampleStdDev !== null ? (sampleStdDev / Math.abs(mean)) * 100 : null;
 
-  const skewness = populationStdDev > 0 && n > 2 ? (m3 / n) / populationStdDev ** 3 : null;
-  const excessKurtosis = populationStdDev > 0 && n > 3 ? (m4 / n) / populationStdDev ** 4 - 3 : null;
+  const skewness = populationStdDev > 0 && n > 2 ? z3 / n : null;
+  const excessKurtosis = populationStdDev > 0 && n > 3 ? z4 / n - 3 : null;
 
   const q1 = computePercentile(sorted, 25, 'linear');
   const q2 = median;
@@ -2928,10 +2958,16 @@ export function computeStdDevDetails(
 ): StdDevDetailsResult | null {
   if (values.length === 0) return null;
   const mode = opts.mode ?? 'sample';
+  assertOneOf('mode', mode, ['sample', 'population']);
+  requireFinite(values);
   const n = values.length;
-  const mean = values.reduce((a, b) => a + b, 0) / n;
+  if (mode === 'sample' && n < 2) throw new Error('A sample standard deviation needs at least two values.');
+  const { mean } = exactSumAndMean(values);
   const sumOfSquares = values.reduce((acc, v) => acc + (v - mean) ** 2, 0);
-  const denom = mode === 'sample' ? (n > 1 ? n - 1 : 1) : n;
+  if (!Number.isFinite(mean) || !Number.isFinite(sumOfSquares)) {
+    throw new Error('The values are too large to add up as JavaScript numbers. Divide them by a constant first.');
+  }
+  const denom = mode === 'sample' ? n - 1 : n;
   const variance = sumOfSquares / denom;
   const stdDev = Math.sqrt(variance);
   const sem = stdDev / Math.sqrt(n);
