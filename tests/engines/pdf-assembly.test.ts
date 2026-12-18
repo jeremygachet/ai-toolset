@@ -375,6 +375,78 @@ describe('page lists', () => {
   });
 });
 
+describe('content of pages that are left out', () => {
+  // Page n holds SECRETn and is 100 + n points wide. `build` adds what ties the pages together; `catalog` goes into the catalog.
+  type Build = (n: number) => { page?: string; content?: string; resources?: string };
+  function linked(build: Build, extra: string[] = [], catalog = ''): Uint8Array {
+    return rawPdf([
+      `<< /Type /Catalog /Pages 2 0 R ${catalog} >>`,
+      '<< /Type /Pages /Count 3 /Kids [4 0 R 5 0 R 6 0 R] >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+      ...[1, 2, 3].map((n) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${100 + n} 300] /Contents ${6 + n} 0 R /Resources ${build(n).resources ?? '<< /Font << /F1 3 0 R >> >>'} ${build(n).page ?? ''} >>`),
+      ...[1, 2, 3].map((n) => flate(`BT /F1 12 Tf 10 200 Td (SECRET${n}) Tj ET ${build(n).content ?? ''}`)),
+      ...extra // from object 10
+    ]);
+  }
+  const link = (target: string) => `<< /Type /Annot /Subtype /Link /Rect [0 0 9 9] ${target} >>`;
+  const onFirst = (annotation: string): Build => (n) => ({ page: n === 1 ? `/Annots [${annotation}]` : '' });
+  const widget = (more: string) => `/Type /Annot /Subtype /Widget /Rect [0 0 50 9] ${more}`;
+  const image = (text: string) => stream(text, IMAGE.replace('/Width 1', `/Width ${text.length}`));
+
+  const files: Array<[string, Uint8Array]> = [
+    ['a link', linked(onFirst(link('/Dest [5 0 R /Fit]')))],
+    ['a link action with a next step', linked(onFirst(link('/A << /S /GoTo /D [6 0 R /Fit] /Next << /S /GoTo /D [5 0 R /Fit] >> >>')))],
+    ['a chain of links', linked((n) => ({ page: n < 3 ? `/Annots [${link(`/Dest [${4 + n} 0 R /Fit]`)}]` : '' }))],
+    ['an article', linked((n) => ({ page: `/B [${9 + n} 0 R]` }), [10, 11, 12].map((o) => `<< /Type /Bead /P ${o - 6} 0 R /N ${o === 12 ? 10 : o + 1} 0 R /V ${o === 10 ? 12 : o - 1} 0 R /R [0 0 9 9] >>`))],
+    ['a link to the structure tree', linked(onFirst(link('/A << /S /GoTo /SD [11 0 R /Fit] >>')), ['<< /Type /StructTreeRoot /K [11 0 R 12 0 R] >>', '<< /S /P /P 10 0 R >>', '<< /S /P /P 10 0 R /Pg 5 0 R /ActualText (SECRET2) >>'], '/StructTreeRoot 10 0 R')],
+    ['form fields in one group', linked((n) => ({ page: n < 3 ? `/Annots [${10 + n} 0 R]` : '' }), ['<< /T (g) /FT /Tx /Kids [11 0 R 12 0 R] >>', `<< /T (a) /Parent 10 0 R /V (ONE) ${widget('')} >>`, `<< /T (b) /Parent 10 0 R /V (SECRET2) ${widget('')} >>`], '/AcroForm << /Fields [10 0 R] >>')],
+    ['a group whose fields stand apart from their places', linked((n) => ({ page: n < 3 ? `/Annots [${11 + n} 0 R]` : '' }), ['<< /T (g) /FT /Tx /Kids [11 0 R 14 0 R] >>', '<< /T (a) /Parent 10 0 R /V (ONE) /Kids [12 0 R] >>', `<< /Parent 11 0 R ${widget('/P 4 0 R')} >>`, `<< /Parent 14 0 R ${widget('/P 5 0 R')} >>`, '<< /T (b) /Parent 10 0 R /V (SECRET2) /Kids [13 0 R] >>'], '/AcroForm << /Fields [10 0 R] >>')],
+    ['a button that hides a field', linked((n) => ({ page: n === 1 ? `/Annots [${link('/A << /S /Hide /T 10 0 R >>')}]` : n === 2 ? '/Annots [10 0 R]' : '' }), [`<< /T (b) /FT /Tx /V (SECRET2) ${widget('')} >>`], '/AcroForm << /Fields [10 0 R] >>')],
+    ['shared resources', linked((n) => ({ content: `/Im${n} Do`, resources: '10 0 R' }), ['<< /Font << /F1 3 0 R >> /XObject 11 0 R >>', '<< /Im1 12 0 R /Im2 13 0 R /Im3 14 0 R >>', image('ONE'), image('SECRET2'), image('SECRET3')])],
+    ['resources inherited from the page tree', bytesOf(latin1(linked((n) => ({ content: `/Im${n} Do`, resources: 'null' }), ['<< /Font << /F1 3 0 R >> /XObject << /Im1 11 0 R /Im2 12 0 R /Im3 13 0 R >> >>', image('ONE'), image('SECRET2'), image('SECRET3')]))
+      .replaceAll('/Resources null', '').replace('/Type /Pages', '/Type /Pages /Resources 10 0 R'))],
+    ['resources shared with a form', linked((n) => ({ content: n === 1 ? '/Fm Do' : `/Im${n} Do`, resources: '10 0 R' }), ['<< /Font << /F1 3 0 R >> /XObject << /Fm 11 0 R /Im1 12 0 R /Im2 13 0 R /Im3 14 0 R >> >>', stream('/Im1 Do', '/Type /XObject /Subtype /Form /BBox [0 0 9 9] /Resources 10 0 R'), image('ONE'), image('SECRET2'), image('SECRET3')])]
+  ];
+  const operations: Array<[string, (bytes: Uint8Array) => Promise<Uint8Array>]> = [
+    ['deletePdfPages', (b) => engine.deletePdfPages(b, [1, 2])],
+    ['extractPdfPages', (b) => engine.extractPdfPages(b, [0])],
+    ['organizePdfPages', (b) => engine.organizePdfPages(b, [{ sourceIndex: 0 }, { sourceIndex: null }])],
+    ['mergePdfs', (b) => engine.mergePdfs([{ bytes: b, pageRange: '1' }])],
+    ['splitPdf', async (b) => (await engine.splitPdf(b, { mode: 'single' }))[0].bytes]
+  ];
+  it.each(files)('is not stored in the output when the pages are tied by %s', async (_name, file) => {
+    const before = await everythingIn(file);
+    for (const text of ['SECRET1', 'SECRET2', 'SECRET3']) expect(before).toContain(text);
+    for (const [name, run] of operations) {
+      const stored = await everythingIn(await run(file));
+      expect(stored, name).toContain('SECRET1');
+      expect(stored, name).not.toMatch(/SECRET[23]/);
+      if (before.includes('ONE')) expect(stored, name).toContain('ONE');
+    }
+  });
+
+  it('keeps the resources that the remaining pages use, named or not', async () => {
+    const file = linked(
+      (n) => ({ content: n === 1 ? '/Fm Do /G gs /C cs /P scn /S sh /Tag /M BDC EMC BI /W 1 /H 1 /BPC 8 /CS /D ID x EI' : '', resources: '10 0 R' }),
+      [
+        '<< /Font << /F1 3 0 R >> /XObject << /Fm 11 0 R /Im 12 0 R >> /ExtGState << /G << /CA 0.11 >> >> /ColorSpace << /C [/Indexed /DeviceGray 0 <21>] /D [/Indexed /DeviceGray 0 <22>] /DefaultRGB [/CalRGB << /WhitePoint [0.95 1 1.08] >>] >> /Pattern << /P 13 0 R >> /Shading << /S << /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 1 1] >> >> /Properties << /M << /Keep (PROPERTY) >> >> >>',
+        // This form has no resources of its own, so it uses those of the page.
+        stream('/Im Do', '/Type /XObject /Subtype /Form /BBox [0 0 9 9]'),
+        image('NESTED'),
+        stream('0 g % PATTERN', '/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 1 1] /XStep 1 /YStep 1 /Resources << >>')
+      ]
+    );
+    const stored = await everythingIn(await engine.deletePdfPages(file, [1]));
+    for (const part of ['NESTED', 'PATTERN', 'PROPERTY', '0.11', '/CalRGB', '/ShadingType', '/C [', '/D [']) expect(stored).toContain(part);
+  });
+  it('does not change the source while splitting: each file gets its own links and fields', async () => {
+    const [, group] = files.find(([name]) => name === 'form fields in one group')!;
+    const [one, both] = await engine.splitPdf(group, { mode: 'ranges', ranges: ['1', '1-2'] });
+    expect(await everythingIn(one.bytes)).not.toContain('SECRET2');
+    expect((await everythingIn(both.bytes)).match(/\(SECRET2\)/g)).toHaveLength(2);
+  });
+});
+
 // Text positions read by pdf.js directly: x and y from the bottom left corner, and the text direction in degrees.
 async function positions(bytes: Uint8Array): Promise<Array<Array<{ text: string; x: number; y: number; angle: number }>>> {
   const doc = await pdfjs.getDocument({ data: bytes.slice(0), verbosity: 0 }).promise;

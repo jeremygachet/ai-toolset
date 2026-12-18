@@ -289,12 +289,19 @@ export function requireObject(doc: PDFDocument, value: unknown, what: string): u
   return found;
 }
 
+/** The names that pages use from each of their resource lists, such as the list of fonts. */
+type UsedResources = Map<PDFDict, Set<PDFName>>;
+
 /**
  * Reads everything that is needed to show a page, and throws when an object is
  * missing or its data is damaged. `read` keeps the outcome for data that pages share.
  */
-function checkPage(doc: PDFDocument, pageIndex: number, read = new Map<PDFStream, Error | null>()): void {
+function checkPage(doc: PDFDocument, pageIndex: number, read: Map<PDFStream, Error | null>, used: UsedResources): void {
   const visited = new Set<unknown>();
+  const namesUsedFrom = (list: PDFDict) => {
+    if (!used.has(list)) used.set(list, new Set());
+    return used.get(list)!;
+  };
   const nameOf = (dict: PDFDict, key: string) => {
     const value = dict.lookup(PDFName.of(key));
     return value instanceof PDFName ? value.decodeText() : undefined;
@@ -311,12 +318,20 @@ function checkPage(doc: PDFDocument, pageIndex: number, read = new Map<PDFStream
     }
     const resources =
       ownResources === undefined ? undefined : requireObject(doc, ownResources, `the resource list of ${what}`);
+    for (const category of new Set(Object.values(RESOURCE_COMMANDS))) {
+      const list = resources instanceof PDFDict ? resources.lookup(PDFName.of(category)) : undefined;
+      if (list instanceof PDFDict) namesUsedFrom(list);
+    }
     readCommands(content, (command, names) => {
       const category = Object.hasOwn(RESOURCE_COMMANDS, command) ? RESOURCE_COMMANDS[command] : undefined;
-      if (!category || category === 'Properties') return;
+      if (!category) return;
       const entry = resources instanceof PDFDict ? resources.get(PDFName.of(category)) : undefined;
+      if (category === 'Properties' && doc.context.lookup(entry) === undefined) return;
       const group = entry && requireObject(doc, entry, `the ${category} list of ${what}`);
       for (const name of command === 'BI' ? names : names.slice(-1)) {
+        if (group instanceof PDFDict) namesUsedFrom(group).add(PDFName.of(name));
+        // Properties describe the content; they are not needed to show it.
+        if (category === 'Properties') continue;
         const value = group instanceof PDFDict ? group.get(PDFName.of(name)) : undefined;
         // Without its font, text disappears. Other names can be built in, such as DeviceRGB.
         if (value !== undefined || category === 'Font' || category === 'XObject') {
@@ -384,15 +399,16 @@ function checkPage(doc: PDFDocument, pageIndex: number, read = new Map<PDFStream
   const spaces = resources && (doc.context.lookup(resources) as PDFDict | undefined)?.lookup(PDFName.of('ColorSpace'));
   for (const name of DEFAULT_COLOR_SPACES) {
     const value = spaces instanceof PDFDict ? spaces.get(PDFName.of(name)) : undefined;
-    if (value !== undefined) check(value, `the ColorSpace ${name}`, resources);
+    if (value === undefined) continue;
+    namesUsedFrom(spaces as PDFDict).add(PDFName.of(name));
+    check(value, `the ColorSpace ${name}`, resources);
   }
   // Removed comments and fields leave empty references behind, which readers skip.
   const annotations = node.Annots();
   for (let i = 0; i < (annotations?.size() ?? 0); i++) {
     const annotation = annotations!.lookup(i);
     const pictures = annotation instanceof PDFDict ? annotation.lookup(PDFName.of('AP')) : undefined;
-    const picture = pictures instanceof PDFDict ? pictures.get(PDFName.of('N')) : undefined;
-    if (picture) check(picture, 'the picture of a comment, link or field', undefined);
+    if (pictures) check(pictures, 'the picture of a comment, link or field', undefined);
   }
 }
 
@@ -404,13 +420,14 @@ export function checkPages(
   pageIndices: Iterable<number>,
   report: (pageNumber: number, message: string) => void = (pageNumber, message) => {
     throw new Error(`This PDF is damaged: page ${pageNumber} cannot be used, ${message}. Give an intact PDF file.`);
-  }
+  },
+  used: UsedResources = new Map()
 ): void {
   const read = new Map<PDFStream, Error | null>();
   for (const index of new Set(pageIndices)) {
     let message: string;
     try {
-      checkPage(doc, index, read);
+      checkPage(doc, index, read, used);
       continue;
     } catch (error) {
       message = error instanceof Error ? error.message : String(error);
@@ -493,10 +510,109 @@ export async function loadReadablePdf(
 /** For operations on pages, which check the pages they use. */
 const openForPages = (pdfBytes: Uint8Array) => loadReadablePdf(pdfBytes, { pagesCheckedLater: true });
 
-/** Copies pages, after checking that they are intact. */
+/**
+ * pdf-lib copies a page with everything that can be reached from it: the target of
+ * a link, the other fields of a form, pictures that only other pages draw. This
+ * cuts what leads to the content of pages that are not kept. The returned function
+ * puts it all back, because the source can be used again.
+ */
+function cutOffOtherPages(doc: PDFDocument, keptIndices: number[], used: UsedResources): () => void {
+  const pages = doc.getPages().map((page) => page.node as PDFDict);
+  const kept = new Set(keptIndices.map((index) => pages[index]));
+  const undo: Array<() => void> = [];
+  if (kept.size === pages.length) return () => {};
+
+  // Comments, links and fields of a page, with the groups of fields that they belong to.
+  const collect = (page: PDFDict, into: Set<unknown>) => {
+    const annotations = page.lookup(PDFName.of('Annots'));
+    for (let i = 0; annotations instanceof PDFArray && i < annotations.size(); i++) {
+      let item = annotations.lookup(i);
+      while (item instanceof PDFDict && !into.has(item)) {
+        into.add(item);
+        item = item.lookup(PDFName.of('Parent'));
+      }
+    }
+  };
+  const ownParts = new Set<unknown>();
+  for (const page of kept) collect(page, ownParts);
+  const others = new Set<unknown>();
+  for (const page of pages) {
+    if (kept.has(page)) continue;
+    others.add(page);
+    collect(page, others);
+  }
+  const form = doc.catalog.lookup(PDFName.of('AcroForm'));
+  const fieldLists = [form instanceof PDFDict ? form.lookup(PDFName.of('Fields')) : undefined];
+  const seenLists = new Set<unknown>();
+  for (let list = fieldLists.pop(); list; list = fieldLists.pop()) {
+    if (!(list instanceof PDFArray) || seenLists.has(list)) continue;
+    seenLists.add(list);
+    for (let i = 0; i < list.size(); i++) {
+      const field = list.lookup(i);
+      if (!(field instanceof PDFDict)) continue;
+      others.add(field);
+      fieldLists.push(field.lookup(PDFName.of('Kids')));
+    }
+  }
+  const leadsAway = (value: unknown) =>
+    (others.has(value) && !ownParts.has(value)) || value instanceof PDFPageTree || value === doc.catalog;
+
+  const seen = new Set<unknown>();
+  const queue: unknown[] = [...kept];
+  // pdf-lib also copies the resources that a page takes over from the page tree.
+  for (const index of keptIndices) {
+    queue.push(doc.context.lookup(doc.getPage(index).node.getInheritableAttribute(PDFName.of('Resources'))));
+  }
+  while (queue.length > 0) {
+    const item = queue.pop();
+    if (seen.has(item)) continue;
+    seen.add(item);
+    if (item instanceof PDFArray) {
+      item.asArray().forEach((entry, i) => {
+        const value = doc.context.lookup(entry);
+        if (!leadsAway(value)) return void queue.push(value);
+        item.set(i, PDFNull);
+        undo.push(() => item.set(i, entry));
+      });
+      continue;
+    }
+    const dict = item instanceof PDFStream ? item.dict : item;
+    if (!(dict instanceof PDFDict)) continue;
+    const usedNames = used.get(dict);
+    for (const [key, entry] of dict.entries()) {
+      const name = key.decodeText();
+      // pdf-lib does not follow this one.
+      if (name === 'Parent' && kept.has(dict)) continue;
+      let value: unknown = doc.context.lookup(entry);
+      if (name === 'Kids' && ownParts.has(dict) && value instanceof PDFArray) {
+        // A group of fields keeps only the fields that stand on the kept pages.
+        const all = value;
+        const rest = doc.context.obj(all.asArray().filter((_, i) => ownParts.has(all.lookup(i))));
+        dict.set(key, rest);
+        undo.push(() => dict.set(key, entry));
+        value = rest;
+      } else if (leadsAway(value) || (usedNames && !usedNames.has(key)) || (name === 'SD' && dict.lookup(PDFName.of('S')) === PDFName.of('GoTo'))) {
+        // The SD of a link is a place in the structure tree, which holds the text of every page.
+        dict.delete(key);
+        undo.push(() => dict.set(key, entry));
+        continue;
+      }
+      queue.push(value);
+    }
+  }
+  return () => undo.reverse().forEach((put) => put());
+}
+
+/** Copies pages, after checking that they are intact, without the content of the other pages. */
 async function copyIntactPages(out: PDFDocument, src: PDFDocument, pageIndices: number[]): Promise<PDFPage[]> {
-  checkPages(src, pageIndices);
-  return out.copyPages(src, pageIndices);
+  const used: UsedResources = new Map();
+  checkPages(src, pageIndices, undefined, used);
+  const putBack = cutOffOtherPages(src, pageIndices, used);
+  try {
+    return await out.copyPages(src, pageIndices);
+  } finally {
+    putBack();
+  }
 }
 
 function assertPageIndices(indices: number[], totalPages: number): void {
