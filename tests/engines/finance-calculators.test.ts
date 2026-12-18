@@ -286,3 +286,55 @@ describe('calculateCagr, calculateInflation and calculateRuleOf72', () => {
     expect(() => calculateRuleOf72({ annualRatePercent: 8, principal: NaN })).toThrow(/principal/i);
   });
 });
+
+describe('calculateDiscount', () => {
+  it('matches the reference', () => {
+    const d = calculateDiscount({ originalPrice: 80, discountPercent: 25 });
+    expect([d.finalPrice, d.totalSavings]).toEqual([60, 20]);
+  });
+
+  it('derives the final price from the rounded parts', () => {
+    // 9.99 - 1.50 = 8.49; - 0.85 = 7.64; tax 0.53; total 8.17 (upstream printed 8.18)
+    const d = calculateDiscount({ originalPrice: 9.99, discountPercent: 15, extraDiscountPercent: 10, taxPercent: 7 });
+    expect([d.firstDiscountAmount, d.priceAfterFirst, d.extraDiscountAmount, d.subtotalAfterDiscounts, d.totalSavings, d.taxAmount, d.finalPrice])
+      .toEqual([1.5, 8.49, 0.85, 7.64, 2.35, 0.53, 8.17]);
+    expect(d.effectiveDiscountPercent).toBe(23.5);
+  });
+
+  it('follows the decimals option', () => {
+    const d = calculateDiscount({ originalPrice: 999, discountPercent: 15, taxPercent: 10, decimals: 0 });
+    expect([d.firstDiscountAmount, d.subtotalAfterDiscounts, d.taxAmount, d.finalPrice]).toEqual([150, 849, 85, 934]);
+  });
+});
+
+describe('calculateVat', () => {
+  const vat = (amount: number, vatRatePercent: number, mode: 'add' | 'remove', decimals?: number) => {
+    const r = calculateVat({ amount, vatRatePercent, mode, decimals });
+    return [r.netAmount, r.vatAmount, r.grossAmount];
+  };
+
+  it('net plus tax equals gross', () => {
+    expect(vat(120, 20, 'remove')).toEqual([100, 20, 120]);
+    expect(vat(0.21, 20, 'remove')).toEqual([0.18, 0.03, 0.21]);
+    expect(vat(3.65, 10, 'add')).toEqual([3.65, 0.37, 4.02]);
+    expect(vat(1001, 8, 'add', 0)).toEqual([1001, 80, 1081]);
+  });
+
+  it('net plus tax equals gross, and tax is right, for every price from 0.01 to 30.00', () => {
+    for (let cents = 1; cents <= 3000; cents++) {
+      for (const rate of [5.5, 7, 20]) {
+        // whole-number arithmetic: rate * 10 is whole
+        const [net, tax, gross] = vat(cents / 100, rate, 'add').map((v) => Math.round(v * 100));
+        expect([net, tax, gross]).toEqual([cents, Math.floor((cents * rate * 10 + 500) / 1000), cents + tax]);
+        const [net2, tax2, gross2] = vat(cents / 100, rate, 'remove').map((v) => Math.round(v * 100));
+        const divisor = 1000 + rate * 10;
+        expect([net2, gross2]).toEqual([Math.floor((2 * cents * 1000 + divisor) / (2 * divisor)), cents]);
+        expect(net2 + tax2).toBe(gross2);
+      }
+    }
+  });
+
+  it('refuses an unknown mode instead of removing the tax', () => {
+    expect(() => calculateVat({ amount: 100, vatRatePercent: 20, mode: bad('ADD') })).toThrow(/mode/);
+  });
+});

@@ -74,6 +74,12 @@ function toExact(value: number | string): Exact {
   return shift >= 0 ? { n: n * 10n ** BigInt(shift), d: 1n } : { n, d: 10n ** BigInt(-shift) };
 }
 
+const plus = (a: Exact, b: Exact): Exact => ({ n: a.n * b.d + b.n * a.d, d: a.d * b.d });
+const times = (a: Exact, b: Exact): Exact => ({ n: a.n * b.n, d: a.d * b.d });
+/** The divisor must be greater than 0. */
+const over = (a: Exact, b: Exact): Exact => ({ n: a.n * b.d, d: a.d * b.n });
+const HUNDRED = toExact(100);
+
 /** Rounds half away from zero, or up for a positive amount. Throws when a number cannot hold that many digits. */
 function roundExact(value: Exact, decimals: number, mode: 'nearest' | 'up' = 'nearest'): number {
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 20) {
@@ -167,6 +173,11 @@ function moneyDecimals(decimals = 2): number {
     throw new Error('decimals must be a whole number from 0 to 6.');
   }
   return decimals;
+}
+
+/** percent % of amount, rounded from the exact product */
+function percentOf(amount: number, percent: number, decimals: number): number {
+  return roundExact(over(times(toExact(amount), toExact(percent)), HUNDRED), decimals);
 }
 
 function requireOneOf(field: string, value: string, allowed: readonly string[]): void {
@@ -1408,8 +1419,10 @@ export function calculateRuleOf72(input: RuleOf72Input): RuleOf72Result {
 export interface DiscountInput {
   originalPrice: number;
   discountPercent: number;
+  /** Applied to the price already reduced by discountPercent. */
   extraDiscountPercent?: number;
   taxPercent?: number;
+  decimals?: number;
 }
 
 export interface DiscountResult {
@@ -1430,6 +1443,7 @@ export function calculateDiscount(input: DiscountInput): DiscountResult {
     extraDiscountPercent = 0,
     taxPercent = 0
   } = input;
+  const decimals = moneyDecimals(input.decimals);
 
   if (!Number.isFinite(originalPrice) || originalPrice < 0) {
     throw new Error('Original price must be 0 or greater.');
@@ -1444,24 +1458,25 @@ export function calculateDiscount(input: DiscountInput): DiscountResult {
     throw new Error('Tax percentage must be between 0% and 100%.');
   }
 
-  const firstDiscountAmount = originalPrice * (discountPercent / 100);
-  const priceAfterFirst = originalPrice - firstDiscountAmount;
-  const extraDiscountAmount = priceAfterFirst * (extraDiscountPercent / 100);
-  const subtotalAfterDiscounts = priceAfterFirst - extraDiscountAmount;
-  const totalSavings = firstDiscountAmount + extraDiscountAmount;
-  const effectiveDiscountPercent = originalPrice > 0 ? (totalSavings / originalPrice) * 100 : 0;
-  const taxAmount = subtotalAfterDiscounts * (taxPercent / 100);
-  const finalPrice = subtotalAfterDiscounts + taxAmount;
+  // Each step starts from the rounded amount before it, so the printed parts add up
+  const price = roundMoney(originalPrice, decimals);
+  const firstDiscountAmount = percentOf(price, discountPercent, decimals);
+  const priceAfterFirst = roundMoney(price - firstDiscountAmount, decimals);
+  const extraDiscountAmount = percentOf(priceAfterFirst, extraDiscountPercent, decimals);
+  const subtotalAfterDiscounts = roundMoney(priceAfterFirst - extraDiscountAmount, decimals);
+  const taxAmount = percentOf(subtotalAfterDiscounts, taxPercent, decimals);
 
   return {
-    firstDiscountAmount: roundMoney(firstDiscountAmount),
-    priceAfterFirst: roundMoney(priceAfterFirst),
-    extraDiscountAmount: roundMoney(extraDiscountAmount),
-    subtotalAfterDiscounts: roundMoney(subtotalAfterDiscounts),
-    totalSavings: roundMoney(totalSavings),
-    effectiveDiscountPercent: roundMoney(effectiveDiscountPercent, 2),
-    taxAmount: roundMoney(taxAmount),
-    finalPrice: roundMoney(finalPrice)
+    firstDiscountAmount,
+    priceAfterFirst,
+    extraDiscountAmount,
+    subtotalAfterDiscounts,
+    totalSavings: roundMoney(firstDiscountAmount + extraDiscountAmount, decimals),
+    effectiveDiscountPercent: roundMoney(
+      discountPercent + extraDiscountPercent - (discountPercent * extraDiscountPercent) / 100
+    ),
+    taxAmount,
+    finalPrice: roundMoney(subtotalAfterDiscounts + taxAmount, decimals)
   };
 }
 
@@ -1469,6 +1484,7 @@ export interface VatInput {
   amount: number;
   vatRatePercent: number;
   mode: 'add' | 'remove';
+  decimals?: number;
 }
 
 export interface VatResult {
@@ -1480,6 +1496,8 @@ export interface VatResult {
 
 export function calculateVat(input: VatInput): VatResult {
   const { amount, vatRatePercent, mode } = input;
+  const decimals = moneyDecimals(input.decimals);
+  requireOneOf('mode', mode, ['add', 'remove']);
   if (!Number.isFinite(amount) || amount < 0) {
     throw new Error('Amount must be 0 or greater.');
   }
@@ -1487,27 +1505,22 @@ export function calculateVat(input: VatInput): VatResult {
     throw new Error('VAT / GST rate must be between 0% and 100%.');
   }
 
-  const rate = vatRatePercent / 100;
-  let netAmount = 0;
-  let vatAmount = 0;
-  let grossAmount = 0;
+  let netAmount: number;
+  let vatAmount: number;
+  let grossAmount: number;
 
   if (mode === 'add') {
-    netAmount = amount;
-    vatAmount = amount * rate;
-    grossAmount = amount + vatAmount;
+    netAmount = roundMoney(amount, decimals);
+    vatAmount = percentOf(amount, vatRatePercent, decimals);
+    grossAmount = roundMoney(netAmount + vatAmount, decimals);
   } else {
-    grossAmount = amount;
-    netAmount = amount / (1 + rate);
-    vatAmount = grossAmount - netAmount;
+    grossAmount = roundMoney(amount, decimals);
+    const divisor = plus(HUNDRED, toExact(vatRatePercent));
+    netAmount = roundExact(over(times(toExact(amount), HUNDRED), divisor), decimals);
+    vatAmount = roundMoney(grossAmount - netAmount, decimals);
   }
 
-  return {
-    netAmount: roundMoney(netAmount),
-    vatAmount: roundMoney(vatAmount),
-    grossAmount: roundMoney(grossAmount),
-    effectiveVatPercent: vatRatePercent
-  };
+  return { netAmount, vatAmount, grossAmount, effectiveVatPercent: vatRatePercent };
 }
 
 export interface TipInput {
