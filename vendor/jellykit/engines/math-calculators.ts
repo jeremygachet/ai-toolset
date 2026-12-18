@@ -243,9 +243,10 @@ export interface AverageStatsResult {
   geometricMean: number | null;
   harmonicMean: number | null;
   popStdDev: number;
-  sampleStdDev: number;
+  /** null for a single value, where it is undefined. */
+  sampleStdDev: number | null;
   popVariance: number;
-  sampleVariance: number;
+  sampleVariance: number | null;
   sorted: number[];
 }
 
@@ -1869,11 +1870,14 @@ export function isPrimeBigInt(n: bigint): boolean {
   return true;
 }
 
-// Enough for two 12-digit primes, the hardest case below 25 digits
+// Enough for two 12-digit primes, the hardest case up to 24 digits
 const MAX_RHO_STEPS = 2 ** 24;
+// Larger numbers may be out of reach: give up after a few seconds
+const MAX_RHO_STEPS_LARGE = 2 ** 21;
 
 /** Pollard rho in Brent's form: a proper factor of an odd composite number. */
 function findFactor(n: bigint): bigint {
+  const maxSteps = n < 10n ** 24n ? MAX_RHO_STEPS : MAX_RHO_STEPS_LARGE;
   let steps = 0;
   for (let c = 1n; ; c++) {
     let y = 2n;
@@ -1893,7 +1897,7 @@ function findFactor(n: bigint): bigint {
         g = gcdBigInt(product, n);
       }
       steps += 2 * length;
-      if (g === 1n && steps > MAX_RHO_STEPS) {
+      if (g === 1n && steps > maxSteps) {
         throw new Error(`Could not factor ${n}: its prime factors are too large.`);
       }
     }
@@ -2022,6 +2026,7 @@ export function checkPrimeNumber(raw: string): PrimeCheckResult {
   };
 }
 
+/** Solves ax^2 + bx + c = 0. The discriminant is exact for the coefficients as written. */
 export function solveQuadratic(a: number, b: number, c: number): QuadraticResult {
   if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c)) {
     throw new Error('Coefficients a, b, and c must be finite numbers.');
@@ -2031,7 +2036,7 @@ export function solveQuadratic(a: number, b: number, c: number): QuadraticResult
     if (b === 0) {
       throw new Error(c === 0 ? 'Infinite solutions (0 = 0).' : 'No solution (contradiction).');
     }
-    const root = -c / b;
+    const root = fractionToNumber(divideFractions(negateFraction(numberToFraction(c)), numberToFraction(b)));
     const fmt = formatCleanNumber(root, 8);
     return {
       a,
@@ -2049,12 +2054,19 @@ export function solveQuadratic(a: number, b: number, c: number): QuadraticResult
     };
   }
 
-  const discriminant = b * b - 4 * a * c;
-  const vx = -b / (2 * a);
-  const vy = a * vx * vx + b * vx + c;
+  const exactB = numberToFraction(b);
+  const fourA = multiplyFractions(wholeFraction(4n), numberToFraction(a));
+  const twoA = multiplyFractions(wholeFraction(2n), numberToFraction(a));
+  const exactDiscriminant = subtractFractions(
+    multiplyFractions(exactB, exactB),
+    multiplyFractions(fourA, numberToFraction(c))
+  );
+  const discriminant = fractionToNumber(exactDiscriminant);
+  const vx = fractionToNumber(divideFractions(negateFraction(exactB), twoA));
+  const vy = fractionToNumber(divideFractions(negateFraction(exactDiscriminant), fourA));
 
-  if (Math.abs(discriminant) < 1e-12) {
-    const r = -b / (2 * a);
+  if (discriminant === 0) {
+    const r = vx;
     const fmt = formatCleanNumber(r, 8);
     return {
       a,
@@ -2073,9 +2085,19 @@ export function solveQuadratic(a: number, b: number, c: number): QuadraticResult
   }
 
   if (discriminant > 0) {
-    const sqrtD = Math.sqrt(discriminant);
-    const r1 = (-b + sqrtD) / (2 * a);
-    const r2 = (-b - sqrtD) / (2 * a);
+    const exactRoot = exactSqrt(exactDiscriminant);
+    let r1: number;
+    let r2: number;
+    if (exactRoot) {
+      r1 = fractionToNumber(divideFractions(subtractFractions(exactRoot, exactB), twoA));
+      r2 = fractionToNumber(divideFractions(negateFraction(addFractions(exactRoot, exactB)), twoA));
+    } else {
+      // Add numbers of the same sign only; the other root follows from r1 * r2 = c / a
+      const q = -(b + (b < 0 ? -1 : 1) * Math.sqrt(discriminant)) / 2;
+      const large = checkRange(q / a, false);
+      const small = b === 0 ? -large : checkRange(c / q, false);
+      [r1, r2] = b < 0 ? [large, small] : [small, large];
+    }
     return {
       a,
       b,
@@ -2092,8 +2114,8 @@ export function solveQuadratic(a: number, b: number, c: number): QuadraticResult
     };
   }
 
-  const real = -b / (2 * a);
-  const imag = Math.abs(Math.sqrt(-discriminant) / (2 * a));
+  const real = vx;
+  const imag = checkRange(Math.abs(Math.sqrt(-discriminant) / (2 * a)), false);
   const realStr = formatCleanNumber(real, 6);
   const imagStr = formatCleanNumber(imag, 6);
   const root1Text = real === 0 ? `${imagStr}i` : `${realStr} + ${imagStr}i`;
@@ -2173,7 +2195,9 @@ export function calculateAverageStats(rawInput: string): AverageStatsResult {
 
   const sqDiffSum = nums.reduce((acc, n) => acc + Math.pow(n - mean, 2), 0);
   const popVariance = sqDiffSum / count;
-  const sampleVariance = count > 1 ? sqDiffSum / (count - 1) : 0;
+  checkRange(sum, true);
+  checkRange(sqDiffSum, true);
+  const sampleVariance = count > 1 ? sqDiffSum / (count - 1) : null;
 
   return {
     count,
@@ -2187,7 +2211,7 @@ export function calculateAverageStats(rawInput: string): AverageStatsResult {
     geometricMean,
     harmonicMean,
     popStdDev: Math.sqrt(popVariance),
-    sampleStdDev: Math.sqrt(sampleVariance),
+    sampleStdDev: sampleVariance === null ? null : Math.sqrt(sampleVariance),
     popVariance,
     sampleVariance,
     sorted
@@ -2196,9 +2220,9 @@ export function calculateAverageStats(rawInput: string): AverageStatsResult {
 
 export function calculateWeightedAverage(rows: WeightedAverageRow[]): WeightedAverageResult {
   if (rows.length === 0) throw new Error('Add at least one value and weight row.');
-  let totalWeight = 0;
-  let weightedSum = 0;
-  let unweightedSum = 0;
+  let exactWeight = wholeFraction(0n);
+  let exactWeightedSum = wholeFraction(0n);
+  let exactSum = wholeFraction(0n);
 
   for (const row of rows) {
     if (!Number.isFinite(row.value) || !Number.isFinite(row.weight)) {
@@ -2207,17 +2231,21 @@ export function calculateWeightedAverage(rows: WeightedAverageRow[]): WeightedAv
     if (row.weight < 0) {
       throw new Error('Weights cannot be negative.');
     }
-    totalWeight += row.weight;
-    weightedSum += row.value * row.weight;
-    unweightedSum += row.value;
+    const value = numberToFraction(row.value);
+    const weight = numberToFraction(row.weight);
+    exactWeight = addFractions(exactWeight, weight);
+    exactWeightedSum = addFractions(exactWeightedSum, multiplyFractions(value, weight));
+    exactSum = addFractions(exactSum, value);
   }
 
+  const totalWeight = fractionToNumber(exactWeight);
   if (totalWeight <= 0) {
     throw new Error('Total weight must be greater than 0.');
   }
 
-  const weightedMean = weightedSum / totalWeight;
-  const unweightedMean = unweightedSum / rows.length;
+  const weightedSum = fractionToNumber(exactWeightedSum);
+  const weightedMean = fractionToNumber(divideFractions(exactWeightedSum, exactWeight));
+  const unweightedMean = fractionToNumber(divideFractions(exactSum, wholeFraction(BigInt(rows.length))));
 
   return {
     weightedMean,

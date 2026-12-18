@@ -500,3 +500,90 @@ describe('prime numbers', () => {
     expect(isPrimeBigInt(41n * 41n)).toBe(false);
   });
 });
+
+describe('solveQuadratic', () => {
+  it('keeps two roots when the discriminant is small', () => {
+    // sqrt(1e-13) = 3.1622776601683793e-7
+    const { realRoots, discriminant } = solveQuadratic(1, 0, -1e-13);
+    expect(discriminant).toBe(4e-13);
+    expect(realRoots).toHaveLength(2);
+    expect(realRoots[0] / 3.1622776601683793e-7).toBeCloseTo(1, 14);
+    expect(realRoots[1]).toBe(-realRoots[0]);
+    // (x - 1)(x - 1.0000000001)
+    expect(solveQuadratic(1, -2.0000000001, 1.0000000001).realRoots).toEqual([1.0000000001, 1]);
+  });
+
+  it('finds a repeated root with decimal coefficients', () => {
+    expect(solveQuadratic(0.1, 0.2, 0.1)).toMatchObject({ discriminant: 0, realRoots: [-1] });
+    expect(solveQuadratic(1e6, 2e6, 1e6).realRoots).toEqual([-1]);
+  });
+
+  it('keeps the small root next to a large one', () => {
+    // Python decimal: 99999999.99999999 and 1.0000000000000001e-8
+    const { realRoots } = solveQuadratic(1, -1e8, 1);
+    expect(realRoots[0]).toBeCloseTo(99999999.99999999, 7);
+    expect(realRoots[1] / 1.0000000000000001e-8).toBeCloseTo(1, 14);
+    // Python decimal: 1e-10 x^2 + x + 1e-10 has the roots -1e-10 and -1e10
+    const other = solveQuadratic(1e-10, 1, 1e-10).realRoots;
+    expect(other[0] / -1e-10).toBeCloseTo(1, 14);
+    expect(other[1] / -1e10).toBeCloseTo(1, 14);
+  });
+
+  it('reports overflow and underflow', () => {
+    expect(() => solveQuadratic(1, 1e200, 1)).toThrow(/too large/i);
+    expect(() => solveQuadratic(1e-200, 1e-200, 1e-201)).toThrow(/too small/i);
+  });
+
+  it('solves the usual cases without a negative zero', () => {
+    expect(solveQuadratic(1, -3, 2)).toMatchObject({ discriminant: 1, realRoots: [2, 1], vertex: { x: 1.5, y: -0.25 } });
+    expect(solveQuadratic(1, 0, 4)).toMatchObject({ complexParts: { real: 0, imag: 2 }, root1Text: '2i', root2Text: '-2i' });
+    expect(Object.is(solveQuadratic(1, 0, 4).vertex!.x, 0)).toBe(true);
+    expect(solveQuadratic(1, 2, 5).complexParts).toEqual({ real: -1, imag: 2 });
+    expect(Object.is(solveQuadratic(0, 5, 0).realRoots[0], 0)).toBe(true);
+    expect(solveQuadratic(0, 2, -4).realRoots).toEqual([2]);
+  });
+});
+
+describe('averages', () => {
+  it('has no sample deviation for a single value', () => {
+    expect(calculateAverageStats('5')).toMatchObject({ sampleStdDev: null, sampleVariance: null, popStdDev: 0 });
+    expect(calculateAverageStats('2 4 4 4 5 5 7 9')).toMatchObject({ mean: 5, popStdDev: 2 });
+    expect(calculateAverageStats('2 4 4 4 5 5 7 9').sampleStdDev).toBeCloseTo(Math.sqrt(32 / 7), 14);
+  });
+
+  it('rejects a sum outside the number range', () => {
+    expect(() => calculateAverageStats('1e308 1e308')).toThrow(/too large/i);
+    const row = { label: '', value: 1e308, weight: 10 };
+    expect(() => calculateWeightedAverage([row, row])).toThrow(/too large/i);
+  });
+
+  it('weights values, with weights that need not sum to 100', () => {
+    const rows = [{ label: 'a', value: 80, weight: 3 }, { label: 'b', value: 90, weight: 1 }];
+    expect(calculateWeightedAverage(rows).weightedMean).toBe(82.5);
+    expect(() => calculateWeightedAverage([{ label: '', value: 1, weight: 0 }])).toThrow(/greater than 0/);
+    // 0.1 + 0.2 is 0.30000000000000004 in binary
+    const decimals = [{ label: '', value: 1, weight: 0.1 }, { label: '', value: 1, weight: 0.2 }];
+    expect(calculateWeightedAverage(decimals)).toMatchObject({ weightedMean: 1, totalWeight: 0.3 });
+  });
+});
+
+describe('Roman numerals', () => {
+  it('converts both ways and is strict by default', () => {
+    expect(romanToArabic('MCMXCIV').arabic).toBe(1994);
+    expect(arabicToRoman(1994).roman).toBe('MCMXCIV');
+    expect(() => romanToArabic('IIII')).toThrow(/"IV"/);
+    expect(() => romanToArabic('VX')).toThrow(/Non-canonical/);
+  });
+
+  it('rejects text that is neither digits nor a Roman numeral', () => {
+    for (const bad of ['12X', 'ABC', '', '3.5']) expect(() => romanToArabic(bad), bad).toThrow();
+    for (const bad of [0, -1, 1.5, 4_000_000]) expect(() => arabicToRoman(bad), String(bad)).toThrow();
+  });
+
+  it('reads back every numeral it writes', () => {
+    for (let n = 1; n <= 4100; n++) {
+      expect(romanToArabic(arabicToRoman(n).roman).arabic).toBe(n);
+      expect(romanToArabic(arabicToRoman(n).romanAscii).arabic).toBe(n);
+    }
+  });
+});
