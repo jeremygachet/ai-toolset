@@ -1,7 +1,7 @@
 // Expected values: RFC 4648, the HTML standard, ITU-R M.1677-1 and Python 3.12
 // (base64, html, hashlib, urllib). None were produced by the engine under test.
 import { describe, expect, it } from 'vitest';
-import * as base from '../../vendor/jellykit/engines/encoding-base.ts';
+import * as base from '../../vendor/jellykit/engines/encoding-base';
 
 const { runM41Conversion: run } = base;
 const enc = (slug: string, text: string, opts: Partial<base.M41RunOptions> = {}) => run(slug, text, { direction: 'encode', ...opts });
