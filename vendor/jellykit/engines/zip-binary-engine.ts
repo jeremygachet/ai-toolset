@@ -122,6 +122,10 @@ export interface DuplicateAnalysisResult {
   duplicateGroups: DuplicateGroup[];
   duplicateFileCount: number;
   reclaimableBytes: number;
+  /** Empty files: all alike, but neither unique nor duplicates. totalFiles = uniqueCount + duplicateFileCount + these. */
+  emptyFiles: DuplicateFileInput[];
+  /** Paths given again after their first time; not counted. */
+  repeatedPaths: string[];
 }
 
 export interface ByteDiffEntry {
@@ -1030,7 +1034,20 @@ export async function hashBlobSha256Chunked(blob: Blob, chunkBytes = 512 * 1024)
 
 export function groupDuplicateFiles(files: DuplicateFileInput[]): DuplicateAnalysisResult {
   const map = new Map<string, DuplicateFileInput[]>();
+  const seen = new Set<string>();
+  const repeatedPaths: string[] = [];
+  const emptyFiles: DuplicateFileInput[] = [];
   for (const f of files) {
+    if (seen.has(f.path)) {
+      repeatedPaths.push(f.path);
+      continue;
+    }
+    seen.add(f.path);
+    if (f.size === 0) {
+      emptyFiles.push(f);
+      continue;
+    }
+    if (!f.hash) throw new Error(`"${f.path}" has no hash, so it cannot be compared. Compute its SHA-256 first.`);
     const arr = map.get(f.hash);
     if (arr) arr.push(f);
     else map.set(f.hash, [f]);
@@ -1054,11 +1071,13 @@ export function groupDuplicateFiles(files: DuplicateFileInput[]): DuplicateAnaly
   }
   duplicateGroups.sort((a, b) => b.wastedBytes - a.wastedBytes);
   return {
-    totalFiles: files.length,
+    totalFiles: seen.size,
     uniqueCount: map.size,
     duplicateGroups,
     duplicateFileCount,
-    reclaimableBytes
+    reclaimableBytes,
+    emptyFiles,
+    repeatedPaths
   };
 }
 
