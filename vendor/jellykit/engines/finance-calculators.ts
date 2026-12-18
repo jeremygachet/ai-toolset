@@ -1529,7 +1529,9 @@ export interface TipInput {
   splitCount: number;
   taxPercent?: number;
   tipOnPreTax?: boolean;
+  /** Rounds each share to a whole unit; the tip takes the difference. */
   roundPerPerson?: 'none' | 'up' | 'nearest';
+  decimals?: number;
 }
 
 export interface TipResult {
@@ -1540,6 +1542,8 @@ export interface TipResult {
   perPersonTotal: number;
   perPersonTip: number;
   effectiveTipPercent: number;
+  /** What all shares together come to, minus totalBill: 3 shares of 100 give 99.99, so -0.01. */
+  roundingAmount: number;
 }
 
 export function calculateTip(input: TipInput): TipResult {
@@ -1551,6 +1555,8 @@ export function calculateTip(input: TipInput): TipResult {
     tipOnPreTax = true,
     roundPerPerson = 'none'
   } = input;
+  const decimals = moneyDecimals(input.decimals);
+  requireOneOf('roundPerPerson', roundPerPerson, ['none', 'up', 'nearest']);
 
   if (!Number.isFinite(billAmount) || billAmount < 0) {
     throw new Error('Bill amount must be 0 or greater.');
@@ -1561,35 +1567,39 @@ export function calculateTip(input: TipInput): TipResult {
   if (!Number.isFinite(splitCount) || splitCount < 1 || splitCount > 200) {
     throw new Error('Split count must be between 1 and 200 people.');
   }
+  if (!Number.isInteger(splitCount)) {
+    throw new Error('Split count must be a whole number of people.');
+  }
   if (!Number.isFinite(taxPercent) || taxPercent < 0 || taxPercent > 100) {
     throw new Error('Tax percentage must be between 0% and 100%.');
   }
 
-  const people = Math.round(splitCount);
-  const taxAmount = billAmount * (taxPercent / 100);
-  const tipBase = tipOnPreTax ? billAmount : billAmount + taxAmount;
-  let tipAmount = tipBase * (tipPercent / 100);
-  let totalBill = billAmount + taxAmount + tipAmount;
-  let perPersonTotal = totalBill / people;
+  const bill = roundMoney(billAmount, decimals);
+  const taxAmount = percentOf(bill, taxPercent, decimals);
+  const tipBase = tipOnPreTax ? bill : roundMoney(bill + taxAmount, decimals);
+  let tipAmount = percentOf(tipBase, tipPercent, decimals);
+  let totalBill = roundMoney(bill + taxAmount + tipAmount, decimals);
+  const share = over(toExact(totalBill), toExact(splitCount));
+  let perPersonTotal = roundExact(share, decimals);
 
-  if (roundPerPerson === 'up') {
-    perPersonTotal = Math.ceil(perPersonTotal);
-    totalBill = perPersonTotal * people;
-    tipAmount = Math.max(0, totalBill - billAmount - taxAmount);
-  } else if (roundPerPerson === 'nearest') {
-    perPersonTotal = Math.round(perPersonTotal);
-    totalBill = perPersonTotal * people;
-    tipAmount = Math.max(0, totalBill - billAmount - taxAmount);
+  if (roundPerPerson !== 'none') {
+    perPersonTotal = roundExact(share, 0, roundPerPerson);
+    totalBill = roundMoney(perPersonTotal * splitCount, decimals);
+    tipAmount = roundMoney(totalBill - bill - taxAmount, decimals);
+    if (tipAmount < 0) {
+      throw new Error("Rounding each share to the nearest whole amount pays less than the bill. Use 'up' or 'none'.");
+    }
   }
 
   return {
-    subtotal: roundMoney(billAmount),
-    taxAmount: roundMoney(taxAmount),
-    tipAmount: roundMoney(tipAmount),
-    totalBill: roundMoney(totalBill),
-    perPersonTotal: roundMoney(perPersonTotal),
-    perPersonTip: roundMoney(tipAmount / people),
-    effectiveTipPercent: tipBase > 0 ? roundMoney((tipAmount / tipBase) * 100, 1) : 0
+    subtotal: bill,
+    taxAmount,
+    tipAmount,
+    totalBill,
+    perPersonTotal,
+    perPersonTip: roundExact(over(toExact(tipAmount), toExact(splitCount)), decimals),
+    effectiveTipPercent: tipBase > 0 ? roundMoney((tipAmount / tipBase) * 100, 1) : 0,
+    roundingAmount: roundMoney(perPersonTotal * splitCount - totalBill, decimals)
   };
 }
 
@@ -1600,6 +1610,7 @@ export interface SplitBillInput {
   people: number;
   extraFee?: number;
   rounding?: 'none' | 'up-dollar' | 'up-half';
+  decimals?: number;
 }
 
 export interface SplitBillResult {
@@ -1612,6 +1623,10 @@ export interface SplitBillResult {
   perPersonTax: number;
   perPersonTip: number;
   perPersonTotal: number;
+  /** What all shares together come to, minus subtotal + tax + tip + fee. */
+  roundingAmount: number;
+  /** perPersonTotal minus the three rounded parts of a share. */
+  perPersonRounding: number;
 }
 
 export function calculateSplitBill(input: SplitBillInput): SplitBillResult {
@@ -1623,6 +1638,11 @@ export function calculateSplitBill(input: SplitBillInput): SplitBillResult {
     extraFee = 0,
     rounding = 'none'
   } = input;
+  const decimals = moneyDecimals(input.decimals);
+  requireOneOf('rounding', rounding, ['none', 'up-dollar', 'up-half']);
+  if (rounding === 'up-half' && decimals === 0) {
+    throw new Error("Rounding 'up-half' needs decimals of at least 1.");
+  }
 
   if (!Number.isFinite(subtotal) || subtotal < 0) {
     throw new Error('Subtotal must be 0 or greater.');
@@ -1636,34 +1656,45 @@ export function calculateSplitBill(input: SplitBillInput): SplitBillResult {
   if (!Number.isFinite(people) || people < 1 || people > 200) {
     throw new Error('Number of people must be between 1 and 200.');
   }
+  if (!Number.isInteger(people)) {
+    throw new Error('Number of people must be a whole number.');
+  }
   if (!Number.isFinite(extraFee) || extraFee < 0) {
     throw new Error('Extra fee cannot be negative.');
   }
 
-  const count = Math.round(people);
-  const taxAmount = subtotal * (taxPercent / 100);
-  const tipAmount = subtotal * (tipPercent / 100);
-  let grandTotal = subtotal + taxAmount + tipAmount + extraFee;
-  let perPersonTotal = grandTotal / count;
+  const count = toExact(people);
+  const base = roundMoney(subtotal, decimals);
+  const fee = roundMoney(extraFee, decimals);
+  const taxAmount = percentOf(base, taxPercent, decimals);
+  const tipAmount = percentOf(base, tipPercent, decimals);
+  const sumOfParts = roundMoney(base + taxAmount + tipAmount + fee, decimals);
+  const share = over(toExact(sumOfParts), count);
 
+  let perPersonTotal = roundExact(share, decimals);
   if (rounding === 'up-dollar') {
-    perPersonTotal = Math.ceil(perPersonTotal);
-    grandTotal = perPersonTotal * count;
+    perPersonTotal = roundExact(share, 0, 'up');
   } else if (rounding === 'up-half') {
-    perPersonTotal = Math.ceil(perPersonTotal * 2) / 2;
-    grandTotal = perPersonTotal * count;
+    perPersonTotal = roundExact(times(share, toExact(2)), 0, 'up') / 2;
   }
+  const collected = roundMoney(perPersonTotal * people, decimals);
+
+  const perPersonBase = roundExact(over(plus(toExact(base), toExact(fee)), count), decimals);
+  const perPersonTax = roundExact(over(toExact(taxAmount), count), decimals);
+  const perPersonTip = roundExact(over(toExact(tipAmount), count), decimals);
 
   return {
-    subtotal: roundMoney(subtotal),
-    taxAmount: roundMoney(taxAmount),
-    tipAmount: roundMoney(tipAmount),
-    extraFee: roundMoney(extraFee),
-    grandTotal: roundMoney(grandTotal),
-    perPersonBase: roundMoney((subtotal + extraFee) / count),
-    perPersonTax: roundMoney(taxAmount / count),
-    perPersonTip: roundMoney(tipAmount / count),
-    perPersonTotal: roundMoney(perPersonTotal)
+    subtotal: base,
+    taxAmount,
+    tipAmount,
+    extraFee: fee,
+    grandTotal: rounding === 'none' ? sumOfParts : collected,
+    perPersonBase,
+    perPersonTax,
+    perPersonTip,
+    perPersonTotal,
+    roundingAmount: roundMoney(collected - sumOfParts, decimals),
+    perPersonRounding: roundMoney(perPersonTotal - perPersonBase - perPersonTax - perPersonTip, decimals)
   };
 }
 

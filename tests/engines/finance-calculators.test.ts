@@ -338,3 +338,69 @@ describe('calculateVat', () => {
     expect(() => calculateVat({ amount: 100, vatRatePercent: 20, mode: bad('ADD') })).toThrow(/mode/);
   });
 });
+
+describe('calculateTip', () => {
+  it('matches the reference', () => {
+    const t = calculateTip({ billAmount: 50, tipPercent: 20, splitCount: 1 });
+    expect([t.tipAmount, t.totalBill, t.roundingAmount]).toEqual([10, 60, 0]);
+  });
+
+  it('refuses a part person and an unknown rounding', () => {
+    expect(() => calculateTip({ billAmount: 50, tipPercent: 20, splitCount: 2.4 })).toThrow(/whole number/);
+    expect(() => calculateTip({ billAmount: 50, tipPercent: 20, splitCount: 2, roundPerPerson: bad('down') })).toThrow(/roundPerPerson/);
+  });
+
+  it('refuses rounding that would pay less than the bill', () => {
+    expect(() => calculateTip({ billAmount: 100.4, tipPercent: 0, splitCount: 1, roundPerPerson: 'nearest' })).toThrow(/less than the bill/);
+    const t = calculateTip({ billAmount: 100.4, tipPercent: 10, splitCount: 1, roundPerPerson: 'nearest' });
+    expect([t.totalBill, t.tipAmount]).toEqual([110, 9.6]);
+  });
+
+  it('reports the cents lost or gained in the split', () => {
+    const lost = calculateTip({ billAmount: 100, tipPercent: 0, splitCount: 3 });
+    expect([lost.perPersonTotal, lost.roundingAmount]).toEqual([33.33, -0.01]);
+    const gained = calculateTip({ billAmount: 200, tipPercent: 0, splitCount: 3 });
+    expect([gained.perPersonTotal, gained.roundingAmount]).toEqual([66.67, 0.01]);
+  });
+
+  it('does not round a whole share up by one', () => {
+    // 8.80 + 15 % + 10 % = 11.00 exactly
+    expect(calculateTip({ billAmount: 8.8, tipPercent: 15, taxPercent: 10, splitCount: 1, roundPerPerson: 'up' }).perPersonTotal).toBe(11);
+  });
+
+  it('bill plus tax plus tip equals the total', () => {
+    // 1.45 + 0.07 (5 %, 0.0725) + 0.15 (10 %, 0.145) = 1.67
+    const t = calculateTip({ billAmount: 1.45, tipPercent: 10, taxPercent: 5, splitCount: 1 });
+    expect([t.taxAmount, t.tipAmount, t.totalBill]).toEqual([0.07, 0.15, 1.67]);
+  });
+});
+
+describe('calculateSplitBill', () => {
+  it('matches the reference', () => {
+    const s = calculateSplitBill({ subtotal: 100, people: 4, taxPercent: 10, tipPercent: 20 });
+    expect([s.grandTotal, s.perPersonTotal, s.roundingAmount]).toEqual([130, 32.5, 0]);
+  });
+
+  it('reports the rounding amount so the parts add up', () => {
+    const up = calculateSplitBill({ subtotal: 100, people: 3, taxPercent: 0, tipPercent: 0, extraFee: 1, rounding: 'up-dollar' });
+    expect([up.perPersonTotal, up.grandTotal, up.roundingAmount]).toEqual([34, 102, 1]);
+    const none = calculateSplitBill({ subtotal: 100, people: 3, taxPercent: 0, tipPercent: 0 });
+    expect([none.perPersonTotal, none.grandTotal, none.roundingAmount]).toEqual([33.33, 100, -0.01]);
+    // per person: 33.33 + 3.33 + 5.00 = 41.66, share 125 / 3 = 41.67
+    const parts = calculateSplitBill({ subtotal: 100, people: 3, taxPercent: 10, tipPercent: 15 });
+    expect([parts.perPersonBase, parts.perPersonTax, parts.perPersonTip, parts.perPersonTotal, parts.perPersonRounding])
+      .toEqual([33.33, 3.33, 5, 41.67, 0.01]);
+  });
+
+  it('does not round an exact half up by another half', () => {
+    // 4.40 + 10 % + 15 % = 5.50 exactly
+    expect(calculateSplitBill({ subtotal: 4.4, people: 1, taxPercent: 10, tipPercent: 15, rounding: 'up-half' }).perPersonTotal).toBe(5.5);
+  });
+
+  it('refuses a part person, an unknown rounding and half units without decimals', () => {
+    const base = { subtotal: 100, taxPercent: 0, tipPercent: 0 };
+    expect(() => calculateSplitBill({ ...base, people: 2.4 })).toThrow(/whole number/);
+    expect(() => calculateSplitBill({ ...base, people: 3, rounding: bad('up') })).toThrow(/rounding/);
+    expect(() => calculateSplitBill({ ...base, people: 3, rounding: 'up-half', decimals: 0 })).toThrow(/decimals/);
+  });
+});
