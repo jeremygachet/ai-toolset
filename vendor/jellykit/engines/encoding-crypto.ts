@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 /**
  * Pure TypeScript + Web Crypto API engine for hashing, HMAC, and JWT operations.
  * Zero external network calls; 100% browser-local execution.
@@ -76,6 +78,9 @@ function getSubtle(): SubtleCrypto {
 }
 
 export function utf8ToBytes(text: string): Uint8Array {
+  if (/\p{Surrogate}/u.test(text)) {
+    throw new Error('The text holds half of a surrogate pair, which is not a character and has no UTF-8 form.');
+  }
   return textEncoder.encode(text);
 }
 
@@ -281,6 +286,35 @@ export async function hashBytes(algorithm: HashAlgorithm, bytes: Uint8Array): Pr
 
 export async function hashText(algorithm: HashAlgorithm, text: string): Promise<HashDigestResult> {
   return hashBytes(algorithm, utf8ToBytes(text));
+}
+
+const DIGEST_HEX_LENGTH = { md5: 32, sha1: 40, sha256: 64, sha384: 96, sha512: 128 };
+export type DigestAlgorithm = keyof typeof DIGEST_HEX_LENGTH;
+
+function checkAlgorithm(algorithm: string): void {
+  if (!Object.hasOwn(DIGEST_HEX_LENGTH, algorithm)) {
+    throw new Error(`Unknown hash algorithm "${algorithm}". Use ${Object.keys(DIGEST_HEX_LENGTH).join(', ')}.`);
+  }
+}
+
+function weakHashWarnings(algorithm: DigestAlgorithm): string[] {
+  return algorithm === 'md5' || algorithm === 'sha1'
+    ? [`${algorithm} is not secure: use it to detect accidental changes only, not for passwords or signatures.`]
+    : [];
+}
+
+/** Hashes exactly the UTF-8 bytes of `text` with node:crypto: no newline added, nothing normalised. */
+export function digestText(
+  text: string,
+  algorithm: DigestAlgorithm,
+  digestFormat: 'hex' | 'base64' = 'hex'
+): { algorithm: DigestAlgorithm; digestFormat: 'hex' | 'base64'; digest: string; warnings: string[] } {
+  checkAlgorithm(algorithm);
+  if (digestFormat !== 'hex' && digestFormat !== 'base64') {
+    throw new Error(`Unknown digest format "${digestFormat as string}". Use hex or base64.`);
+  }
+  const digest = createHash(algorithm).update(utf8ToBytes(text)).digest(digestFormat);
+  return { algorithm, digestFormat, digest, warnings: weakHashWarnings(algorithm) };
 }
 
 export async function computeAllHashes(input: string | Uint8Array): Promise<HashDigestResult[]> {
