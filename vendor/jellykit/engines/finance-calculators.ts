@@ -89,17 +89,73 @@ function roundExact(value: Exact, decimals: number, mode: 'nearest' | 'up' = 'ne
   const scaled = (negative ? -value.n : value.n) * 10n ** BigInt(decimals);
   const units =
     mode === 'up' ? (scaled + value.d - 1n) / value.d : (2n * scaled + value.d) / (2n * value.d);
-  if (units > BigInt(Number.MAX_SAFE_INTEGER)) {
+  if (units === 0n) return 0;
+  const size = Number(`${units}e-${decimals}`);
+  // Near the limit the nearest number can print as a neighbouring cent
+  const shown = toExact(size);
+  if (units > BigInt(Number.MAX_SAFE_INTEGER) || shown.n * 10n ** BigInt(decimals) !== units * shown.d) {
     throw new Error(`The amount is too large to be exact to ${decimals} decimals. Use fewer decimals or smaller values.`);
   }
-  return units === 0n ? 0 : Number(`${negative ? '-' : ''}${units}e-${decimals}`);
+  return negative ? -size : size;
 }
 
-/** Decimal rounding, half away from zero: 10.075 gives 10.08. Noise past the 15th digit is ignored. */
+/** Decimal rounding of the number as written, half away from zero: 10.075 gives 10.08. */
 export function roundMoney(value: number, decimals = 2): number {
-  const integerDigits = Math.trunc(Math.abs(value)).toString().length;
-  const hasSpareDigits = Number.isFinite(value) && 15 - integerDigits > decimals;
-  return roundExact(toExact(hasSpareDigits ? value.toPrecision(15) : value), decimals);
+  return roundExact(toExact(value), decimals);
+}
+
+/** Exact sum of amounts, rounded once. */
+function addMoney(decimals: number, ...amounts: number[]): number {
+  return roundExact(amounts.map(toExact).reduce(plus), decimals);
+}
+
+// Growth over many periods has too many digits for fractions. It is computed on whole numbers scaled by 10^150
+// ("fine" values), far more digits than any amount needs.
+const ONE = 10n ** 150n;
+/** More than the error of any fine result, and far less than any amount: a half that is off by less is a half. */
+const FINE_NOISE = 10n ** 110n;
+
+function toFine(value: Exact | number): bigint {
+  const { n, d } = typeof value === 'number' ? toExact(value) : value;
+  const fine = (n * ONE) / d;
+  if (fine === 0n && n !== 0n) throw new Error('A value is too close to 0 to calculate with. Use less extreme values.');
+  return fine;
+}
+
+const fineTimes = (a: bigint, b: bigint): bigint => (a * b) / ONE;
+const fineOver = (a: bigint, b: bigint): bigint => (a * ONE) / b;
+
+/** The fine value with its error moved past a possible half, away from zero. */
+const settle = (value: bigint): Exact => ({
+  n: value > 0n ? value + FINE_NOISE : value < 0n ? value - FINE_NOISE : 0n,
+  d: ONE
+});
+const roundFine = (value: bigint, decimals: number): number => roundExact(settle(value), decimals);
+
+/** e to the power x */
+function fineExp(x: bigint): bigint {
+  if (x > 709n * ONE) throw new Error('The result is not a finite number. Use less extreme values.');
+  if (x < 0n) return x < -709n * ONE ? 0n : (ONE * ONE) / fineExp(-x);
+  let sum = ONE;
+  let term = ONE;
+  for (let k = 1n; term > 0n; k++) {
+    term = (term * x) / (k * ONE);
+    sum += term;
+  }
+  return sum;
+}
+
+/** Natural logarithm of x > 0 */
+function fineLn(x: bigint): bigint {
+  const digits = x.toString();
+  const start = digits.slice(0, 17);
+  let y = toFine(Math.log(Number(start)) + (digits.length - start.length - 150) * Math.LN10);
+  // Each step triples the number of right digits: 14, 42, 126, all
+  for (let i = 0; i < 4; i++) {
+    const power = fineExp(y);
+    y += (2n * (x - power) * ONE) / (x + power);
+  }
+  return y;
 }
 
 export function formatMoney(value: number, symbol = '$', decimals = 2): string {
@@ -175,12 +231,16 @@ function moneyDecimals(decimals = 2): number {
   return decimals;
 }
 
-/** Rounds a quantity or unit price, but keeps at least 3 significant digits so that a small one never shows as 0. */
+/** Rounds a quantity, unit price or percentage, but keeps at least 3 significant digits so that a small one never shows as 0. */
 function roundSmall(value: Exact, decimals: number): number {
+  const size = value.n < 0n ? -value.n : value.n;
   let places = decimals;
-  while (value.n > 0n && places < 20 && value.n * 10n ** BigInt(places) < 100n * value.d) places++;
+  while (size > 0n && places < 20 && size * 10n ** BigInt(places) < 100n * value.d) places++;
   return roundExact(value, places);
 }
+
+/** A fine ratio as a percentage */
+const roundPercent = (ratio: bigint, decimals: number): number => roundSmall(settle(ratio * 100n), decimals);
 
 /** percent % of amount, rounded from the exact product */
 function percentOf(amount: number, percent: number, decimals: number): number {
@@ -193,28 +253,31 @@ function requireOneOf(field: string, value: string, allowed: readonly string[]):
   }
 }
 
-function roundSchedule(rows: readonly ScheduleRow[], decimals: number): ScheduleRow[] {
+/** A schedule row before rounding */
+type FineRow = { [K in keyof ScheduleRow]: K extends 'label' ? string : K extends 'period' ? number : bigint };
+
+function roundSchedule(rows: readonly FineRow[], decimals: number): ScheduleRow[] {
   return rows.map((row) => ({
     period: row.period,
     label: row.label,
-    openingBalance: roundMoney(row.openingBalance, decimals),
-    contributionOrPayment: roundMoney(row.contributionOrPayment, decimals),
-    principalPart: roundMoney(row.principalPart, decimals),
-    interestPart: roundMoney(row.interestPart, decimals),
-    endingBalance: roundMoney(row.endingBalance, decimals),
-    cumulativeInterest: roundMoney(row.cumulativeInterest, decimals),
-    cumulativePrincipal: roundMoney(row.cumulativePrincipal, decimals)
+    openingBalance: roundFine(row.openingBalance, decimals),
+    contributionOrPayment: roundFine(row.contributionOrPayment, decimals),
+    principalPart: roundFine(row.principalPart, decimals),
+    interestPart: roundFine(row.interestPart, decimals),
+    endingBalance: roundFine(row.endingBalance, decimals),
+    cumulativeInterest: roundFine(row.cumulativeInterest, decimals),
+    cumulativePrincipal: roundFine(row.cumulativePrincipal, decimals)
   }));
 }
 
 /** Groups unrounded rows into years, so that the yearly sums carry no added rounding. */
-function groupByYear(rows: readonly ScheduleRow[], periodsPerYear: number): ScheduleRow[] {
-  const years: ScheduleRow[] = [];
+function groupByYear(rows: readonly FineRow[], periodsPerYear: number): FineRow[] {
+  const years: FineRow[] = [];
   for (let i = 0; i < rows.length; i += periodsPerYear) {
     const slice = rows.slice(i, i + periodsPerYear);
     const last = slice[slice.length - 1];
     const sum = (key: 'contributionOrPayment' | 'principalPart' | 'interestPart') =>
-      slice.reduce((total, row) => total + row[key], 0);
+      slice.reduce((total, row) => total + row[key], 0n);
     years.push({
       ...last,
       period: years.length + 1,
@@ -226,6 +289,17 @@ function groupByYear(rows: readonly ScheduleRow[], periodsPerYear: number): Sche
     });
   }
   return years;
+}
+
+/** Growth of 1, and of a deposit of 1 at the end of every period */
+function compound(rate: bigint, periods: number): { growth: bigint; annuity: bigint } {
+  let growth = ONE;
+  let annuity = 0n;
+  for (let p = 0; p < periods; p++) {
+    annuity += growth;
+    growth += fineTimes(growth, rate);
+  }
+  return { growth, annuity };
 }
 
 function wholeMonths(years: number): number {
@@ -633,33 +707,29 @@ export function calculateLoan(input: LoanInput): LoanResult {
     );
   }
   const scheduledPeriods = (termMonths * periodsPerYear) / 12;
-  const periodRate = annualRatePercent / 100 / periodsPerYear;
+  const periodRate = toFine(annualRatePercent) / BigInt(100 * periodsPerYear);
+  const loan = toFine(principal);
+  const extra = toFine(extraPayment);
 
-  // Principal repaid in the first period. Each later period repays (1 + rate) times as much.
-  // expm1 and log1p keep this exact enough at rates near zero and for very long terms.
-  const firstPrincipal =
-    periodRate === 0
-      ? principal / scheduledPeriods
-      : (principal * periodRate) / Math.expm1(scheduledPeriods * Math.log1p(periodRate));
-  const basePayment = firstPrincipal + principal * periodRate;
+  const { growth, annuity } = compound(periodRate, scheduledPeriods);
+  const basePayment = (loan * growth) / annuity;
+  const payment = basePayment + extra;
 
   // Baseline interest without extra payment
-  const baselineTotalInterest = Math.max(0, basePayment * scheduledPeriods - principal);
+  const baselineTotalInterest = basePayment * BigInt(scheduledPeriods) - loan;
 
-  const schedule: ScheduleRow[] = [];
-  let balance = principal;
-  let principalPart = firstPrincipal + extraPayment;
-  let cumulativeInterest = 0;
-  let cumulativePrincipal = 0;
+  const schedule: FineRow[] = [];
+  let balance = loan;
+  let cumulativeInterest = 0n;
+  let cumulativePrincipal = 0n;
   const periodPrefix = freq === 'monthly' ? 'Month' : freq === 'biweekly' ? 'Biweek' : 'Week';
 
-  for (let p = 1; balance > 0; p++) {
+  for (let p = 1; balance > 0n; p++) {
     const opening = balance;
-    const interest = opening * periodRate;
+    const interest = fineTimes(opening, periodRate);
     // The last payment clears the balance, rounding error included
-    const isLast = p === scheduledPeriods || opening - principalPart <= principal * 1e-12;
-    const principalPaid = isLast ? opening : principalPart;
-    principalPart *= 1 + periodRate;
+    const isLast = p === scheduledPeriods || opening + interest <= payment + FINE_NOISE;
+    const principalPaid = isLast ? opening : payment - interest;
     balance = opening - principalPaid;
     cumulativeInterest += interest;
     cumulativePrincipal += principalPaid;
@@ -678,21 +748,21 @@ export function calculateLoan(input: LoanInput): LoanResult {
   }
 
   const totalPrincipal = roundMoney(principal, decimals);
-  const totalInterest = roundMoney(cumulativeInterest, decimals);
+  const totalInterest = roundFine(cumulativeInterest, decimals);
   const fee = roundMoney(originationFee, decimals);
   const actualPeriods = schedule.length;
 
   return {
-    periodicPayment: roundMoney(basePayment + extraPayment, decimals),
-    basePeriodicPayment: roundMoney(basePayment, decimals),
+    periodicPayment: roundFine(payment, decimals),
+    basePeriodicPayment: roundFine(basePayment, decimals),
     totalInterest,
     totalPrincipal,
-    totalCost: roundMoney(totalPrincipal + totalInterest + fee, decimals),
+    totalCost: addMoney(decimals, totalPrincipal, totalInterest, fee),
     originationFee: fee,
     actualPeriods,
     scheduledPeriods,
     periodsSaved: scheduledPeriods - actualPeriods,
-    interestSaved: roundMoney(Math.max(0, baselineTotalInterest - cumulativeInterest), decimals),
+    interestSaved: roundFine(baselineTotalInterest - cumulativeInterest, decimals),
     periodsPerYear,
     monthlySchedule: roundSchedule(schedule, decimals),
     yearlySchedule: roundSchedule(groupByYear(schedule, periodsPerYear), decimals)
@@ -761,9 +831,11 @@ export function calculateMortgage(input: MortgageInput): MortgageResult {
     }
   }
 
-  const loanAmount = homePrice - downPayment;
-  const downPaymentPercent = (downPayment / homePrice) * 100;
-  const ltvPercent = (loanAmount / homePrice) * 100;
+  const price = toExact(homePrice);
+  const down = toExact(downPayment);
+  const borrowed = plus(price, { n: -down.n, d: down.d });
+  // d is a power of 10, so this is the exact difference as a number
+  const loanAmount = Number(`${borrowed.n}e-${borrowed.d.toString().length - 1}`);
 
   const loan = calculateLoan({
     principal: loanAmount,
@@ -774,40 +846,41 @@ export function calculateMortgage(input: MortgageInput): MortgageResult {
     decimals
   });
 
-  const monthlyPropertyTax = roundMoney(annualPropertyTax / 12, decimals);
-  const monthlyInsurance = roundMoney(annualInsurance / 12, decimals);
+  const perMonth = (yearly: Exact) => roundExact(over(yearly, toExact(12)), decimals);
+  const monthlyPropertyTax = perMonth(toExact(annualPropertyTax));
+  const monthlyInsurance = perMonth(toExact(annualInsurance));
   // More than 80 % loan to value means less than one fifth paid down
-  const price = toExact(homePrice);
-  const down = toExact(downPayment);
   const aboveEightyPercent = 5n * down.n * price.d < price.n * down.d;
-  const monthlyPmi = aboveEightyPercent ? roundMoney((loanAmount * (pmiRatePercent / 100)) / 12, decimals) : 0;
+  const monthlyPmi = aboveEightyPercent ? perMonth(over(times(borrowed, toExact(pmiRatePercent)), HUNDRED)) : 0;
   const hoa = roundMoney(monthlyHoa, decimals);
-  const totalMonthlyPayment =
-    loan.basePeriodicPayment +
-    roundMoney(extraMonthlyPayment, decimals) +
-    monthlyPropertyTax +
-    monthlyInsurance +
-    monthlyPmi +
-    hoa;
 
   // A guess: insurance is counted for half the term. Do not present it as a result.
-  const escrowOverTerm =
-    (monthlyPropertyTax + monthlyInsurance + hoa) * loan.actualPeriods +
-    monthlyPmi * Math.ceil(loan.actualPeriods * 0.5);
+  const escrowOverTerm = plus(
+    times([monthlyPropertyTax, monthlyInsurance, hoa].map(toExact).reduce(plus), toExact(loan.actualPeriods)),
+    times(toExact(monthlyPmi), toExact(Math.ceil(loan.actualPeriods * 0.5)))
+  );
 
   return {
     loanAmount: roundMoney(loanAmount, decimals),
-    downPaymentPercent: roundMoney(downPaymentPercent),
-    ltvPercent: roundMoney(ltvPercent),
+    downPaymentPercent: roundSmall(over(times(down, HUNDRED), price), 2),
+    ltvPercent: roundSmall(over(times(borrowed, HUNDRED), price), 2),
     monthlyPrincipalAndInterest: loan.basePeriodicPayment,
     monthlyPropertyTax,
     monthlyInsurance,
     monthlyPmi,
     monthlyHoa: hoa,
-    totalMonthlyPayment: roundMoney(totalMonthlyPayment, decimals),
+    totalMonthlyPayment: addMoney(
+      decimals,
+      loan.basePeriodicPayment,
+      roundMoney(extraMonthlyPayment, decimals),
+      monthlyPropertyTax,
+      monthlyInsurance,
+      monthlyPmi,
+      hoa
+    ),
     totalInterest: loan.totalInterest,
     totalLoanCost: loan.totalCost,
-    totalWithEscrow: roundMoney(loan.totalCost + escrowOverTerm, decimals),
+    totalWithEscrow: roundExact(plus(toExact(loan.totalCost), escrowOverTerm), decimals),
     monthsToPayoff: loan.actualPeriods,
     monthlySchedule: loan.monthlySchedule,
     yearlySchedule: loan.yearlySchedule
@@ -889,43 +962,45 @@ export function calculateCompoundInterest(input: CompoundInterestInput): Compoun
     throw new Error('Enter a starting principal or monthly contribution.');
   }
 
-  const r = annualRatePercent / 100;
+  const r = toFine(annualRatePercent) / 100n;
   const n = getCompoundingPeriods(frequency);
-  // Growth per month as a logarithm, so that balance(m) = principal * exp(m * logGrowth)
-  const logGrowth = n === Infinity ? r / 12 : (n / 12) * Math.log1p(r / n);
-  const monthlyRate = Math.expm1(logGrowth);
+  const yearlyLogGrowth = n === Infinity ? r : BigInt(n) * fineLn(ONE + r / BigInt(n));
+  const monthlyRate = fineExp(yearlyLogGrowth / 12n) - ONE;
 
   const totalMonths = wholeMonths(years);
-  const schedule: ScheduleRow[] = [];
-  let balance = principal;
+  const start = toFine(principal);
+  const contribution = toFine(monthlyContribution);
+  const schedule: FineRow[] = [];
+  let balance = start;
+  let cumulativePrincipal = start;
 
   for (let m = 1; m <= totalMonths; m++) {
     const opening = balance;
-    const contributionGrowth = monthlyRate === 0 ? m : Math.expm1(m * logGrowth) / monthlyRate;
-    balance = principal * Math.exp(m * logGrowth) + monthlyContribution * contributionGrowth;
-    const cumulativePrincipal = principal + monthlyContribution * m;
+    const interest = fineTimes(opening, monthlyRate);
+    balance = opening + interest + contribution;
+    cumulativePrincipal += contribution;
 
     schedule.push({
       period: m,
       label: `Month ${m}`,
       openingBalance: opening,
-      contributionOrPayment: monthlyContribution,
-      principalPart: monthlyContribution,
-      interestPart: opening * monthlyRate,
+      contributionOrPayment: contribution,
+      principalPart: contribution,
+      interestPart: interest,
       endingBalance: balance,
       cumulativeInterest: balance - cumulativePrincipal,
       cumulativePrincipal
     });
   }
 
-  const finalBalance = roundMoney(balance, decimals);
-  const totalContributions = roundMoney(principal + monthlyContribution * totalMonths, decimals);
+  const finalBalance = roundFine(balance, decimals);
+  const totalContributions = roundFine(cumulativePrincipal, decimals);
 
   return {
     finalBalance,
     totalContributions,
-    totalInterest: roundMoney(finalBalance - totalContributions, decimals),
-    effectiveAnnualRatePercent: roundMoney(Math.expm1(12 * logGrowth) * 100, 3),
+    totalInterest: addMoney(decimals, finalBalance, -totalContributions),
+    effectiveAnnualRatePercent: roundPercent(fineExp(yearlyLogGrowth) - ONE, 3),
     yearlySchedule: roundSchedule(groupByYear(schedule, 12), decimals),
     monthlySchedule: roundSchedule(schedule, decimals)
   };
@@ -960,37 +1035,39 @@ export function calculateSimpleInterest(input: SimpleInterestInput): SimpleInter
     throw new Error('Time period must be more than 0 and at most 100 years.');
   }
 
-  const annualInterest = principal * (annualRatePercent / 100);
-  const totalInterest = roundMoney(annualInterest * years, decimals);
+  const start = toFine(principal);
+  const duration = toFine(years);
+  const annualInterest = fineTimes(start, toFine(annualRatePercent)) / 100n;
+  const totalInterest = roundFine(fineTimes(annualInterest, duration), decimals);
 
   const fullYears = Math.ceil(years);
-  const yearlySchedule: ScheduleRow[] = [];
-  let cumulativeInterest = 0;
+  const yearlySchedule: FineRow[] = [];
+  let cumulativeInterest = 0n;
 
   for (let y = 1; y <= fullYears; y++) {
-    const fraction = y <= years ? 1 : Math.max(0, years - (y - 1));
-    const opening = principal + cumulativeInterest;
-    const interest = annualInterest * fraction;
+    const fraction = y <= years ? ONE : duration - BigInt(y - 1) * ONE;
+    const opening = start + cumulativeInterest;
+    const interest = fineTimes(annualInterest, fraction);
     cumulativeInterest += interest;
     yearlySchedule.push({
       period: y,
-      label: fraction < 1 ? `Year ${y} (${roundMoney(fraction, 2)} yr)` : `Year ${y}`,
+      label: fraction < ONE ? `Year ${y} (${roundSmall(settle(fraction), 2)} yr)` : `Year ${y}`,
       openingBalance: opening,
-      contributionOrPayment: 0,
-      principalPart: 0,
+      contributionOrPayment: 0n,
+      principalPart: 0n,
       interestPart: interest,
-      endingBalance: principal + cumulativeInterest,
+      endingBalance: start + cumulativeInterest,
       cumulativeInterest,
-      cumulativePrincipal: principal
+      cumulativePrincipal: start
     });
   }
 
   return {
     totalInterest,
-    totalAmount: roundMoney(principal + totalInterest, decimals),
-    annualInterest: roundMoney(annualInterest, decimals),
-    monthlyInterest: roundMoney(annualInterest / 12, decimals),
-    dailyInterest: roundMoney(annualInterest / 365, decimals),
+    totalAmount: addMoney(decimals, principal, totalInterest),
+    annualInterest: roundFine(annualInterest, decimals),
+    monthlyInterest: roundFine(annualInterest / 12n, decimals),
+    dailyInterest: roundFine(annualInterest / 365n, decimals),
     yearlySchedule: roundSchedule(yearlySchedule, decimals)
   };
 }
@@ -1029,22 +1106,21 @@ export function calculateSip(input: SipInput): SipResult {
     throw new Error('Annual step-up must be between 0% and 100%.');
   }
 
-  const monthlyRate = annualReturnPercent / 100 / 12;
+  const monthlyRate = toFine(annualReturnPercent) / 1200n;
+  const stepUp = toFine(annualStepUpPercent) / 100n;
   const totalMonths = wholeMonths(years);
-  const schedule: ScheduleRow[] = [];
+  const schedule: FineRow[] = [];
 
-  let balance = 0;
-  let totalInvested = 0;
-  let totalGain = 0;
-  let currentMonthlySip = monthlyInvestment;
+  let balance = 0n;
+  let totalInvested = 0n;
+  let totalGain = 0n;
+  let currentMonthlySip = toFine(monthlyInvestment);
 
   for (let m = 1; m <= totalMonths; m++) {
-    if (m > 1 && (m - 1) % 12 === 0 && annualStepUpPercent > 0) {
-      currentMonthlySip = currentMonthlySip * (1 + annualStepUpPercent / 100);
-    }
+    if (m > 1 && (m - 1) % 12 === 0) currentMonthlySip += fineTimes(currentMonthlySip, stepUp);
     const opening = balance;
     const afterDeposit = opening + currentMonthlySip;
-    const gain = afterDeposit * monthlyRate;
+    const gain = fineTimes(afterDeposit, monthlyRate);
     balance = afterDeposit + gain;
     totalInvested += currentMonthlySip;
     totalGain += gain;
@@ -1062,15 +1138,15 @@ export function calculateSip(input: SipInput): SipResult {
     });
   }
 
-  const maturityValue = roundMoney(balance, decimals);
-  const invested = roundMoney(totalInvested, decimals);
+  const maturityValue = roundFine(balance, decimals);
+  const invested = roundFine(totalInvested, decimals);
 
   return {
     maturityValue,
     totalInvested: invested,
-    estimatedGain: roundMoney(maturityValue - invested, decimals),
-    absoluteReturnPercent: roundMoney((totalGain / totalInvested) * 100),
-    finalMonthlySip: roundMoney(currentMonthlySip, decimals),
+    estimatedGain: addMoney(decimals, maturityValue, -invested),
+    absoluteReturnPercent: roundPercent(fineOver(totalGain, totalInvested), 2),
+    finalMonthlySip: roundFine(currentMonthlySip, decimals),
     yearlySchedule: roundSchedule(groupByYear(schedule, 12), decimals),
     monthlySchedule: roundSchedule(schedule, decimals)
   };
@@ -1115,55 +1191,51 @@ export function calculateSavingsGoal(input: SavingsGoalInput): SavingsGoalResult
     throw new Error('Timeframe must be a whole number of months.');
   }
 
-  const r = annualReturnPercent / 100 / 12;
-  const logGrowth = months * Math.log1p(r);
-  const futureOfCurrent = currentSavings * Math.exp(logGrowth);
-  // Final value of a deposit of 1 at the end of every month
-  const annuity = r === 0 ? months : Math.expm1(logGrowth) / r;
-  const tolerance = targetAmount * 1e-12;
-  const shortfall = targetAmount - futureOfCurrent;
-  const alreadyFunded = shortfall <= tolerance;
+  const r = toFine(annualReturnPercent) / 1200n;
+  const start = toFine(currentSavings);
+  const { growth, annuity } = compound(r, months);
+  const shortfall = toFine(targetAmount) - fineTimes(start, growth);
+  const alreadyFunded = shortfall <= FINE_NOISE;
+  // The noise is taken off first, so that a deposit that fits exactly is not rounded up
+  const monthlyDeposit = alreadyFunded
+    ? 0
+    : roundExact({ n: fineOver(shortfall, annuity) - FINE_NOISE, d: ONE }, decimals, 'up');
 
-  let monthlyDeposit = 0;
-  if (!alreadyFunded) {
-    monthlyDeposit = roundMoney(shortfall / annuity, decimals);
-    if (shortfall - monthlyDeposit * annuity > tolerance) {
-      monthlyDeposit = roundMoney(monthlyDeposit + 10 ** -decimals, decimals);
-    }
-  }
-
-  const schedule: ScheduleRow[] = [];
-  let balance = currentSavings;
-  let cumulativeInterest = 0;
+  const deposit = toFine(monthlyDeposit);
+  const schedule: FineRow[] = [];
+  let balance = start;
+  let cumulativeInterest = 0n;
+  let cumulativePrincipal = start;
 
   for (let m = 1; m <= months; m++) {
     const opening = balance;
-    const interest = opening * r;
-    balance = opening + interest + monthlyDeposit;
+    const interest = fineTimes(opening, r);
+    balance = opening + interest + deposit;
     cumulativeInterest += interest;
+    cumulativePrincipal += deposit;
 
     schedule.push({
       period: m,
       label: `Month ${m}`,
       openingBalance: opening,
-      contributionOrPayment: monthlyDeposit,
-      principalPart: monthlyDeposit,
+      contributionOrPayment: deposit,
+      principalPart: deposit,
       interestPart: interest,
       endingBalance: balance,
       cumulativeInterest,
-      cumulativePrincipal: currentSavings + monthlyDeposit * m
+      cumulativePrincipal
     });
   }
 
-  const finalBalance = roundMoney(balance, decimals);
-  const totalPrincipal = roundMoney(currentSavings + monthlyDeposit * months, decimals);
+  const finalBalance = roundFine(balance, decimals);
+  const totalPrincipal = roundFine(cumulativePrincipal, decimals);
 
   return {
     requiredMonthlyDeposit: monthlyDeposit,
     // Does not reach the target exactly: 12 / 52 of a monthly deposit. Do not present it as a result.
-    requiredWeeklyDeposit: roundMoney((monthlyDeposit * 12) / 52, decimals),
+    requiredWeeklyDeposit: roundFine((deposit * 12n) / 52n, decimals),
     totalPrincipalContributed: totalPrincipal,
-    totalInterestEarned: roundMoney(finalBalance - totalPrincipal, decimals),
+    totalInterestEarned: addMoney(decimals, finalBalance, -totalPrincipal),
     finalBalance,
     alreadyFunded,
     monthlySchedule: roundSchedule(schedule, decimals),
@@ -1199,40 +1271,38 @@ export function calculateCagr(input: CagrInput): CagrResult {
     throw new Error('Number of years must be greater than 0 and at most 200.');
   }
 
-  const cagr = Math.pow(endValue / startValue, 1 / years) - 1;
-  const totalGrowthPercent = ((endValue - startValue) / startValue) * 100;
-  const absoluteGain = endValue - startValue;
-  const doublingYears = cagr > 0 ? Math.log(2) / Math.log(1 + cagr) : null;
+  const start = toFine(startValue);
+  const end = toFine(endValue);
+  const duration = toFine(years);
+  const logGrowth = fineLn(fineOver(end, start));
+  const cagr = fineExp(fineOver(logGrowth, duration)) - ONE;
 
   const fullYears = Math.ceil(years);
-  const yearlySchedule: ScheduleRow[] = [];
-  let prev = startValue;
-  let cumInterest = 0;
+  const yearlySchedule: FineRow[] = [];
+  let prev = start;
 
   for (let y = 1; y <= fullYears; y++) {
-    const t = Math.min(y, years);
-    const end = startValue * Math.pow(1 + cagr, t);
-    const delta = end - prev;
-    cumInterest += delta;
+    const isLast = y === fullYears;
+    const value = isLast ? end : fineTimes(start, fineExp(fineOver(logGrowth * BigInt(y), duration)));
     yearlySchedule.push({
       period: y,
-      label: t < y ? `Year ${roundMoney(t, 2)}` : `Year ${y}`,
+      label: `Year ${isLast ? roundMoney(years, 2) : y}`,
       openingBalance: prev,
-      contributionOrPayment: 0,
-      principalPart: 0,
-      interestPart: delta,
-      endingBalance: end,
-      cumulativeInterest: cumInterest,
-      cumulativePrincipal: startValue
+      contributionOrPayment: 0n,
+      principalPart: 0n,
+      interestPart: value - prev,
+      endingBalance: value,
+      cumulativeInterest: value - start,
+      cumulativePrincipal: start
     });
-    prev = end;
+    prev = value;
   }
 
   return {
-    cagrPercent: roundMoney(cagr * 100, 3),
-    totalGrowthPercent: roundMoney(totalGrowthPercent, 2),
-    absoluteGain: roundMoney(absoluteGain, decimals),
-    doublingYears: doublingYears !== null ? roundMoney(doublingYears, 2) : null,
+    cagrPercent: roundPercent(cagr, 3),
+    totalGrowthPercent: roundPercent(fineOver(end - start, start), 2),
+    absoluteGain: addMoney(decimals, endValue, -startValue),
+    doublingYears: logGrowth > 0n ? roundSmall(settle((fineLn(2n * ONE) * duration) / logGrowth), 2) : null,
     yearlySchedule: roundSchedule(yearlySchedule, decimals)
   };
 }
@@ -1268,44 +1338,42 @@ export function calculateInflation(input: InflationInput): InflationResult {
     throw new Error('Years must be more than 0 and at most 150.');
   }
 
-  const r = annualInflationPercent / 100;
-  const factor = Math.pow(1 + r, years);
-  const futureCostEquivalent = amount * factor;
-  const purchasingPowerOfOriginal = factor === 0 ? amount : amount / factor;
-  const cumulativeInflationPercent = (factor - 1) * 100;
+  const start = toFine(amount);
+  const logGrowth = fineLn(ONE + toFine(annualInflationPercent) / 100n);
+  const growthAfter = (t: number) => fineExp(fineTimes(logGrowth, toFine(t)));
+  const factor = growthAfter(years);
+  const futureCostEquivalent = roundFine(fineTimes(start, factor), decimals);
+  const purchasingPower = fineOver(start, factor);
+  const purchasingPowerOfOriginal = roundFine(purchasingPower, decimals);
 
   const fullYears = Math.ceil(years);
-  const yearlySchedule: ScheduleRow[] = [];
-  let prev = amount;
+  const yearlySchedule: FineRow[] = [];
+  let prev = start;
 
   for (let y = 1; y <= fullYears; y++) {
     const t = Math.min(y, years);
-    const f = Math.pow(1 + r, t);
-    const current = direction === 'future-cost' ? amount * f : amount / f;
-    const change = current - prev;
+    const f = growthAfter(t);
+    const current = direction === 'future-cost' ? fineTimes(start, f) : fineOver(start, f);
     yearlySchedule.push({
       period: y,
       label: t < y ? `Year ${roundMoney(t, 2)}` : `Year ${y}`,
       openingBalance: prev,
-      contributionOrPayment: 0,
-      principalPart: 0,
-      interestPart: change,
+      contributionOrPayment: 0n,
+      principalPart: 0n,
+      interestPart: current - prev,
       endingBalance: current,
-      cumulativeInterest: current - amount,
-      cumulativePrincipal: amount
+      cumulativeInterest: current - start,
+      cumulativePrincipal: start
     });
     prev = current;
   }
 
   return {
-    adjustedAmount: roundMoney(
-      direction === 'future-cost' ? futureCostEquivalent : purchasingPowerOfOriginal,
-      decimals
-    ),
-    purchasingPowerOfOriginal: roundMoney(purchasingPowerOfOriginal, decimals),
-    futureCostEquivalent: roundMoney(futureCostEquivalent, decimals),
-    cumulativeInflationPercent: roundMoney(cumulativeInflationPercent, 2),
-    valueLost: roundMoney(amount - purchasingPowerOfOriginal, decimals),
+    adjustedAmount: direction === 'future-cost' ? futureCostEquivalent : purchasingPowerOfOriginal,
+    purchasingPowerOfOriginal,
+    futureCostEquivalent,
+    cumulativeInflationPercent: roundPercent(factor - ONE, 2),
+    valueLost: roundFine(start - purchasingPower, decimals),
     yearlySchedule: roundSchedule(yearlySchedule, decimals)
   };
 }
@@ -1330,6 +1398,29 @@ export interface RuleOf72Result {
   yearlySchedule: ScheduleRow[];
 }
 
+function growthSchedule(principal: number, rate: bigint, years: number): ScheduleRow[] {
+  const start = toFine(principal);
+  const rows: FineRow[] = [];
+  let balance = start;
+  for (let y = 1; y <= years; y++) {
+    const opening = balance;
+    const interest = fineTimes(opening, rate);
+    balance = opening + interest;
+    rows.push({
+      period: y,
+      label: `Year ${y}`,
+      openingBalance: opening,
+      contributionOrPayment: 0n,
+      principalPart: 0n,
+      interestPart: interest,
+      endingBalance: balance,
+      cumulativeInterest: balance - start,
+      cumulativePrincipal: start
+    });
+  }
+  return roundSchedule(rows, 2);
+}
+
 export function calculateRuleOf72(input: RuleOf72Input): RuleOf72Result {
   const { annualRatePercent, principal = 10000, solveFor = 'years', targetYears } = input;
   requireOneOf('solveFor', solveFor, ['years', 'rate']);
@@ -1341,38 +1432,20 @@ export function calculateRuleOf72(input: RuleOf72Input): RuleOf72Result {
     if (targetYears === undefined || !Number.isFinite(targetYears) || targetYears <= 0 || targetYears > 200) {
       throw new Error('Give the target doubling years: more than 0 and at most 200.');
     }
-    const requiredRateExact = (Math.pow(2, 1 / targetYears) - 1) * 100;
-    const requiredRateRule72 = 72 / targetYears;
-    const r = requiredRateExact / 100;
-    const schedule: ScheduleRow[] = [];
-    let prev = principal;
-    const steps = Math.min(40, Math.ceil(targetYears));
-    for (let y = 1; y <= steps; y++) {
-      const end = principal * Math.pow(1 + r, y);
-      schedule.push({
-        period: y,
-        label: `Year ${y}`,
-        openingBalance: roundMoney(prev),
-        contributionOrPayment: 0,
-        principalPart: 0,
-        interestPart: roundMoney(end - prev),
-        endingBalance: roundMoney(end),
-        cumulativeInterest: roundMoney(end - principal),
-        cumulativePrincipal: roundMoney(principal)
-      });
-      prev = end;
-    }
+    const target = toFine(targetYears);
+    const rate = fineExp(fineOver(fineLn(2n * ONE), target)) - ONE;
+    const ratePercent = 100n * rate;
 
     return {
       rule72Years: roundMoney(targetYears, 2),
-      rule70Years: roundMoney(70 / requiredRateExact, 2),
-      rule693Years: roundMoney(69.3 / requiredRateExact, 2),
+      rule70Years: roundSmall(settle(fineOver(70n * ONE, ratePercent)), 2),
+      rule693Years: roundSmall(settle(fineOver(toFine(69.3), ratePercent)), 2),
       exactDoublingYears: roundMoney(targetYears, 2),
-      exactTriplingYears: roundMoney(Math.log(3) / Math.log(1 + r), 2),
-      requiredRateExact: roundMoney(requiredRateExact, 3),
-      requiredRateRule72: roundMoney(requiredRateRule72, 3),
+      exactTriplingYears: roundSmall(settle(fineOver(fineLn(3n * ONE), fineLn(ONE + rate))), 2),
+      requiredRateExact: roundPercent(rate, 3),
+      requiredRateRule72: roundSmall(settle(fineOver(72n * ONE, target)), 3),
       differenceYears: 0,
-      yearlySchedule: schedule
+      yearlySchedule: growthSchedule(principal, rate, Math.min(40, Math.ceil(targetYears)))
     };
   }
 
@@ -1380,42 +1453,24 @@ export function calculateRuleOf72(input: RuleOf72Input): RuleOf72Result {
     throw new Error('Annual return rate must be greater than 0% and at most 200%.');
   }
 
-  const r = annualRatePercent / 100;
-  const rule72Years = 72 / annualRatePercent;
-  const rule70Years = 70 / annualRatePercent;
-  const rule693Years = 69.3 / annualRatePercent;
-  const exactDoublingYears = Math.log(2) / Math.log(1 + r);
-  const exactTriplingYears = Math.log(3) / Math.log(1 + r);
-
-  const schedule: ScheduleRow[] = [];
-  let prev = principal;
-  const yearsHorizon = Math.min(50, Math.max(5, Math.ceil(exactDoublingYears * 2)));
-  for (let y = 1; y <= yearsHorizon; y++) {
-    const end = principal * Math.pow(1 + r, y);
-    schedule.push({
-      period: y,
-      label: `Year ${y}`,
-      openingBalance: roundMoney(prev),
-      contributionOrPayment: 0,
-      principalPart: 0,
-      interestPart: roundMoney(end - prev),
-      endingBalance: roundMoney(end),
-      cumulativeInterest: roundMoney(end - principal),
-      cumulativePrincipal: roundMoney(principal)
-    });
-    prev = end;
-  }
+  const percent = toFine(annualRatePercent);
+  const rate = percent / 100n;
+  const logGrowth = fineLn(ONE + rate);
+  const rule72Years = fineOver(72n * ONE, percent);
+  const doublingYears = fineOver(fineLn(2n * ONE), logGrowth);
+  const exactDoublingYears = roundSmall(settle(doublingYears), 2);
+  const difference = rule72Years - doublingYears;
 
   return {
-    rule72Years: roundMoney(rule72Years, 2),
-    rule70Years: roundMoney(rule70Years, 2),
-    rule693Years: roundMoney(rule693Years, 2),
-    exactDoublingYears: roundMoney(exactDoublingYears, 2),
-    exactTriplingYears: roundMoney(exactTriplingYears, 2),
+    rule72Years: roundSmall(settle(rule72Years), 2),
+    rule70Years: roundSmall(settle(fineOver(70n * ONE, percent)), 2),
+    rule693Years: roundSmall(settle(fineOver(toFine(69.3), percent)), 2),
+    exactDoublingYears,
+    exactTriplingYears: roundSmall(settle(fineOver(fineLn(3n * ONE), logGrowth)), 2),
     requiredRateExact: null,
     requiredRateRule72: null,
-    differenceYears: roundMoney(Math.abs(rule72Years - exactDoublingYears), 2),
-    yearlySchedule: schedule
+    differenceYears: roundSmall(settle(difference < 0n ? -difference : difference), 2),
+    yearlySchedule: growthSchedule(principal, rate, Math.min(50, Math.max(5, Math.ceil(exactDoublingYears * 2))))
   };
 }
 
@@ -1468,9 +1523,9 @@ export function calculateDiscount(input: DiscountInput): DiscountResult {
   // Each step starts from the rounded amount before it, so the printed parts add up
   const price = roundMoney(originalPrice, decimals);
   const firstDiscountAmount = percentOf(price, discountPercent, decimals);
-  const priceAfterFirst = roundMoney(price - firstDiscountAmount, decimals);
+  const priceAfterFirst = addMoney(decimals, price, -firstDiscountAmount);
   const extraDiscountAmount = percentOf(priceAfterFirst, extraDiscountPercent, decimals);
-  const subtotalAfterDiscounts = roundMoney(priceAfterFirst - extraDiscountAmount, decimals);
+  const subtotalAfterDiscounts = addMoney(decimals, priceAfterFirst, -extraDiscountAmount);
   const taxAmount = percentOf(subtotalAfterDiscounts, taxPercent, decimals);
 
   return {
@@ -1478,12 +1533,16 @@ export function calculateDiscount(input: DiscountInput): DiscountResult {
     priceAfterFirst,
     extraDiscountAmount,
     subtotalAfterDiscounts,
-    totalSavings: roundMoney(firstDiscountAmount + extraDiscountAmount, decimals),
-    effectiveDiscountPercent: roundMoney(
-      discountPercent + extraDiscountPercent - (discountPercent * extraDiscountPercent) / 100
+    totalSavings: addMoney(decimals, firstDiscountAmount, extraDiscountAmount),
+    effectiveDiscountPercent: roundSmall(
+      plus(
+        plus(toExact(discountPercent), toExact(extraDiscountPercent)),
+        over(times(toExact(-discountPercent), toExact(extraDiscountPercent)), HUNDRED)
+      ),
+      2
     ),
     taxAmount,
-    finalPrice: roundMoney(subtotalAfterDiscounts + taxAmount, decimals)
+    finalPrice: addMoney(decimals, subtotalAfterDiscounts, taxAmount)
   };
 }
 
@@ -1519,12 +1578,12 @@ export function calculateVat(input: VatInput): VatResult {
   if (mode === 'add') {
     netAmount = roundMoney(amount, decimals);
     vatAmount = percentOf(amount, vatRatePercent, decimals);
-    grossAmount = roundMoney(netAmount + vatAmount, decimals);
+    grossAmount = addMoney(decimals, netAmount, vatAmount);
   } else {
     grossAmount = roundMoney(amount, decimals);
     const divisor = plus(HUNDRED, toExact(vatRatePercent));
     netAmount = roundExact(over(times(toExact(amount), HUNDRED), divisor), decimals);
-    vatAmount = roundMoney(grossAmount - netAmount, decimals);
+    vatAmount = addMoney(decimals, grossAmount, -netAmount);
   }
 
   return { netAmount, vatAmount, grossAmount, effectiveVatPercent: vatRatePercent };
@@ -1583,16 +1642,17 @@ export function calculateTip(input: TipInput): TipResult {
 
   const bill = roundMoney(billAmount, decimals);
   const taxAmount = percentOf(bill, taxPercent, decimals);
-  const tipBase = tipOnPreTax ? bill : roundMoney(bill + taxAmount, decimals);
+  const tipBase = tipOnPreTax ? bill : addMoney(decimals, bill, taxAmount);
   let tipAmount = percentOf(tipBase, tipPercent, decimals);
-  let totalBill = roundMoney(bill + taxAmount + tipAmount, decimals);
+  let totalBill = addMoney(decimals, bill, taxAmount, tipAmount);
+  const allShares = (each: number) => times(toExact(each), toExact(splitCount));
   const share = over(toExact(totalBill), toExact(splitCount));
   let perPersonTotal = roundExact(share, decimals);
 
   if (roundPerPerson !== 'none') {
     perPersonTotal = roundExact(share, 0, roundPerPerson);
-    totalBill = roundMoney(perPersonTotal * splitCount, decimals);
-    tipAmount = roundMoney(totalBill - bill - taxAmount, decimals);
+    totalBill = roundExact(allShares(perPersonTotal), decimals);
+    tipAmount = addMoney(decimals, totalBill, -bill, -taxAmount);
     if (tipAmount < 0) {
       throw new Error("Rounding each share to the nearest whole amount pays less than the bill. Use 'up' or 'none'.");
     }
@@ -1605,8 +1665,8 @@ export function calculateTip(input: TipInput): TipResult {
     totalBill,
     perPersonTotal,
     perPersonTip: roundExact(over(toExact(tipAmount), toExact(splitCount)), decimals),
-    effectiveTipPercent: tipBase > 0 ? roundMoney((tipAmount / tipBase) * 100, 1) : 0,
-    roundingAmount: roundMoney(perPersonTotal * splitCount - totalBill, decimals)
+    effectiveTipPercent: tipBase > 0 ? roundSmall(over(times(toExact(tipAmount), HUNDRED), toExact(tipBase)), 1) : 0,
+    roundingAmount: roundExact(plus(allShares(perPersonTotal), toExact(-totalBill)), decimals)
   };
 }
 
@@ -1675,7 +1735,7 @@ export function calculateSplitBill(input: SplitBillInput): SplitBillResult {
   const fee = roundMoney(extraFee, decimals);
   const taxAmount = percentOf(base, taxPercent, decimals);
   const tipAmount = percentOf(base, tipPercent, decimals);
-  const sumOfParts = roundMoney(base + taxAmount + tipAmount + fee, decimals);
+  const sumOfParts = addMoney(decimals, base, taxAmount, tipAmount, fee);
   const share = over(toExact(sumOfParts), count);
 
   let perPersonTotal = roundExact(share, decimals);
@@ -1684,7 +1744,7 @@ export function calculateSplitBill(input: SplitBillInput): SplitBillResult {
   } else if (rounding === 'up-half') {
     perPersonTotal = roundExact(times(share, toExact(2)), 0, 'up') / 2;
   }
-  const collected = roundMoney(perPersonTotal * people, decimals);
+  const collected = roundExact(times(toExact(perPersonTotal), count), decimals);
 
   const perPersonBase = roundExact(over(plus(toExact(base), toExact(fee)), count), decimals);
   const perPersonTax = roundExact(over(toExact(taxAmount), count), decimals);
@@ -1700,8 +1760,8 @@ export function calculateSplitBill(input: SplitBillInput): SplitBillResult {
     perPersonTax,
     perPersonTip,
     perPersonTotal,
-    roundingAmount: roundMoney(collected - sumOfParts, decimals),
-    perPersonRounding: roundMoney(perPersonTotal - perPersonBase - perPersonTax - perPersonTip, decimals)
+    roundingAmount: addMoney(decimals, collected, -sumOfParts),
+    perPersonRounding: addMoney(decimals, perPersonTotal, -perPersonBase, -perPersonTax, -perPersonTip)
   };
 }
 

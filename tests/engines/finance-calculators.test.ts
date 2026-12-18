@@ -31,7 +31,11 @@ describe('roundMoney', () => {
     [1.005, 2, 1.01],
     [-10.075, 2, -10.08],
     [-2.5, 0, -3],
-    [101.50499999999998, 2, 101.51], // 101.505 plus floating-point noise
+    [101.50499999999998, 2, 101.5], // the calculators work with exact amounts, so nothing here is noise
+    [123456789012.0046, 2, 123456789012],
+    [1234567890.004996, 2, 1234567890],
+    [12345678.00000046, 6, 12345678],
+    [-123456789012.0046, 2, -123456789012],
     [101.504999, 2, 101.5],
     [0.1 + 0.2, 2, 0.3],
     [12345678901.235, 2, 12345678901.24],
@@ -58,6 +62,12 @@ describe('roundMoney', () => {
     expect(() => roundMoney(123456789012345678, 2)).toThrow(/too large/);
     expect(roundMoney(9007199254740991, 0)).toBe(9007199254740991);
     expect(() => roundMoney(9007199254740992, 0)).toThrow(/too large/);
+  });
+
+  it('refuses a result that a number cannot show to the cent', () => {
+    // Above 2^46 numbers are 1/64 apart: the exact gross 75000000000000.63 would print as 75000000000000.62
+    expect(() => calculateVat({ amount: 75000000000000, vatRatePercent: 0.63 / 750000000000, mode: 'add' })).toThrow(/too large/);
+    expect(calculateVat({ amount: 75000000000000, vatRatePercent: 0.5 / 750000000000, mode: 'add' }).grossAmount).toBe(75000000000000.5);
   });
 
   it('refuses a decimals value that is not a whole number', () => {
@@ -93,6 +103,13 @@ describe('calculateLoan', () => {
     expect([loan.periodicPayment, loan.actualPeriods, loan.totalInterest]).toEqual([16666.67, 1200, 19900000]);
     expect(loan.monthlySchedule[1199].endingBalance).toBe(0);
     expect(loan.monthlySchedule[1199].principalPart).toBe(14285.71);
+  });
+
+  it('is right to the cent for large amounts', () => {
+    // Python Decimal: payment 727375240.527144, interest 127439246512.064592
+    const loan = calculateLoan({ principal: 47130811214.45, annualRatePercent: 18, termMonths: 240 });
+    expect([loan.periodicPayment, loan.totalInterest, loan.totalCost]).toEqual([727375240.53, 127439246512.06, 174570057726.51]);
+    expect(loan.monthlySchedule[239].endingBalance).toBe(0);
   });
 
   it('keeps the payment right at a rate close to zero', () => {
@@ -165,6 +182,17 @@ describe('calculateMortgage', () => {
     expect([m.monthlyPropertyTax, m.monthlyInsurance, m.monthlyHoa, m.totalMonthlyPayment]).toEqual([8.33, 8.33, 0.33, 1635.78]);
   });
 
+  it('takes the down payment off exactly', () => {
+    // 1000000.1 - 999999.3 is 0.7999999999301508 in binary
+    const m = calculateMortgage({ homePrice: 1000000.1, downPayment: 999999.3, annualRatePercent: 0, termYears: 1 / 12, decimals: 6 });
+    expect([m.loanAmount, m.monthlyPrincipalAndInterest, m.totalInterest]).toEqual([0.8, 0.8, 0]);
+  });
+
+  it('does not show a small share as 0 %', () => {
+    // 40 of 1000000 = 0.004 %
+    expect(calculateMortgage({ ...base, homePrice: 1000000, downPayment: 40 }).downPaymentPercent).toBe(0.004);
+  });
+
   it('does not add a month through rounding error', () => {
     expect(calculateMortgage({ homePrice: 1e9, downPayment: 0, annualRatePercent: 7, termYears: 30 }).monthsToPayoff).toBe(360);
   });
@@ -183,6 +211,17 @@ describe('calculateCompoundInterest', () => {
     const r = calculateCompoundInterest(input);
     expect(r.finalBalance).toBe(expected);
     expect(roundMoney(r.totalContributions + r.totalInterest)).toBe(expected);
+  });
+
+  it('is right to the cent for large amounts', () => {
+    // Python Decimal: 143942187425.404946 and, with interest only, 143210655566.964946
+    const r = calculateCompoundInterest({ principal: 731531858.44, annualRatePercent: 18, years: 30, frequency: 'quarterly' });
+    expect([r.finalBalance, r.totalInterest]).toEqual([143942187425.4, 143210655566.96]);
+  });
+
+  it('does not show a small effective rate as 0 %', () => {
+    // (1 + 0.000001 / 12)^12 - 1 = 1.0000004583e-6
+    expect(calculateCompoundInterest({ ...base, annualRatePercent: 0.0001, frequency: 'monthly' }).effectiveAnnualRatePercent).toBe(0.0001);
   });
 
   it('refuses an unknown compounding frequency instead of returning 0', () => {
@@ -207,6 +246,15 @@ describe('calculateSimpleInterest', () => {
     expect([s.totalInterest, s.totalAmount]).toEqual([2.02, 203.52]); // exactly 2.015
     const u = calculateSimpleInterest({ principal: 10.004, annualRatePercent: 10, years: 0.044 });
     expect([u.totalInterest, u.totalAmount]).toEqual([0.04, 10.04]); // separately: 0.04 and 10.048 -> 10.05
+  });
+
+  it('is right to the cent for large amounts', () => {
+    // exactly 441157490015.034750
+    const r = calculateSimpleInterest({ principal: 202831029891.97, annualRatePercent: 7.25, years: 30 });
+    expect([r.totalInterest, r.totalAmount]).toEqual([441157490015.03, 643988519907]);
+    // exactly 45000000000000.01 * 0.05 = 2250000000000.0005; the sum needs all 16 digits
+    const s = calculateSimpleInterest({ principal: 45000000000000.01, annualRatePercent: 5, years: 1 });
+    expect([s.totalInterest, s.totalAmount]).toEqual([2250000000000, 47250000000000.01]);
   });
 });
 
@@ -245,6 +293,28 @@ describe('calculateSavingsGoal', () => {
     expect([c.requiredMonthlyDeposit, c.finalBalance]).toEqual([754.16, 50000.04]);
   });
 
+  it.each([
+    // Python Decimal: 1e11 / 7 = 14285714285.714, x 7 = 100000000000.04
+    [[1e11, 0, 0, 7, 2], [14285714285.72, 100000000000.04]],
+    // 323183098.110216, final 12212359905.609720
+    [[12212359905.24, 0, 3.3, 36, 2], [323183098.12, 12212359905.61]],
+    [[3000000, 0, 0, 7, 6], [428571.428572, 3000000.000004]],
+    // 3 cents short: 0.0025 a month, rounded up
+    [[5e10, 49999999999.97, 0, 12, 2], [0.01, 50000000000.09]]
+  ])('reaches large and precise targets: %j', ([targetAmount, currentSavings, annualReturnPercent, months, decimals], expected) => {
+    const r = calculateSavingsGoal({ targetAmount, currentSavings, annualReturnPercent, months, decimals });
+    expect([r.requiredMonthlyDeposit, r.finalBalance]).toEqual(expected);
+    expect(r.alreadyFunded).toBe(false);
+  });
+
+  it('does not round up a deposit that already fits exactly', () => {
+    // At 4 % a year, 2 months: 300 * (1 + 1/300) + 300 = 601, and 1/300 has no exact decimal
+    const r = goal(601, 0, 4, 2);
+    expect([r.requiredMonthlyDeposit, r.finalBalance]).toEqual([300, 601]);
+    // 300 * (1 + 1/300) = 301: funded without a deposit
+    expect(goal(301, 300, 4, 1)).toMatchObject({ alreadyFunded: true, requiredMonthlyDeposit: 0, finalBalance: 301 });
+  });
+
   it('keeps the deposit right at a rate close to zero', () => {
     expect(goal(10000, 0, 1e-12, 120).requiredMonthlyDeposit).toBe(83.34);
   });
@@ -268,6 +338,26 @@ describe('calculateCagr, calculateInflation and calculateRuleOf72', () => {
     expect([r.rule72Years, r.exactDoublingYears]).toEqual([9, 9.01]);
     const rate = calculateRuleOf72({ annualRatePercent: 8, solveFor: 'rate', targetYears: 9 });
     expect([rate.requiredRateRule72, rate.requiredRateExact]).toEqual([8, 8.006]);
+  });
+
+  it('do not show a small change as 0 %', () => {
+    // Python Decimal: 0.00039999280 % a year, 0.004 % in total; down: -0.00040000720 %
+    expect(calculateCagr({ startValue: 1000000, endValue: 1000040, years: 10 })).toMatchObject({
+      cagrPercent: 0.0004, totalGrowthPercent: 0.004, absoluteGain: 40, doublingYears: 173290.26
+    });
+    expect(calculateCagr({ startValue: 1000000, endValue: 999960, years: 10 })).toMatchObject({
+      cagrPercent: -0.0004, totalGrowthPercent: -0.004, absoluteGain: -40, doublingYears: null
+    });
+    expect(calculateCagr({ startValue: 1000000, endValue: 1000000, years: 10 })).toMatchObject({ cagrPercent: 0, totalGrowthPercent: 0 });
+    const inflation = { amount: 1000, years: 1, direction: 'future-cost' } as const;
+    expect(calculateInflation({ ...inflation, annualInflationPercent: 0.001 }).cumulativeInflationPercent).toBe(0.001);
+    expect(calculateInflation({ ...inflation, annualInflationPercent: -0.001 }).cumulativeInflationPercent).toBe(-0.001);
+  });
+
+  it('round an exact half up', () => {
+    // 100.5 * 1.01 = 101.505
+    expect(calculateInflation({ amount: 100.5, annualInflationPercent: 1, years: 1, direction: 'future-cost' }).adjustedAmount).toBe(101.51);
+    expect(calculateRuleOf72({ annualRatePercent: 1, principal: 100.5 }).yearlySchedule[0].endingBalance).toBe(101.51);
   });
 
   it('refuse an overflowing result instead of returning 0', () => {
