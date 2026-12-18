@@ -38,3 +38,16 @@ describe('groupDuplicateFiles', () => {
     expect(() => zip.groupDuplicateFiles([file('a', '', 5), file('b', '', 9)])).toThrow(/hash/);
   });
 });
+
+describe('hashBlobSha256Chunked', () => {
+  it('refuses a chunk size that would never end', async () => {
+    let reads = 0;
+    const blob = Object.defineProperty(new Blob(['abc']), 'size', {
+      get: () => {
+        if (++reads > 1000) throw new Error('endless loop');
+        return 3;
+      }
+    });
+    for (const size of [0, -1, Number.NaN]) await expect(zip.hashBlobSha256Chunked(blob, size)).rejects.toThrow(/chunk/i);
+  });
+});

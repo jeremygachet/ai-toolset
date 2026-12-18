@@ -1022,6 +1022,7 @@ export function sha256HexBytes(bytes: Uint8Array): string {
 }
 
 export async function hashBlobSha256Chunked(blob: Blob, chunkBytes = 512 * 1024): Promise<string> {
+  if (!(chunkBytes >= 1)) throw new Error('The chunk size must be at least 1 byte.');
   const hasher = new IncrementalSha256();
   let offset = 0;
   while (offset < blob.size) {
