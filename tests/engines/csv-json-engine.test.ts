@@ -600,3 +600,282 @@ describe('formatCsv', () => {
     ]);
   });
 });
+
+describe('mergeCsvColumns', () => {
+  const run = (text: string, opts: Partial<Parameters<typeof engine.mergeCsvColumns>[1]> = {}) =>
+    engine.mergeCsvColumns(text, { columns: ['first', 'last'], separator: ' ', newColumnName: 'full', delimiter: ',', ...opts });
+  const people = 'first,last\nAda,Lovelace';
+
+  it('gives the worked example and joins in the order given', () => {
+    expect(run(people).output).toBe('first,last,full\nAda,Lovelace,Ada Lovelace');
+    expect(run(people, { columns: ['last', 'first'], separator: ', ' }).output).toBe('first,last,full\nAda,Lovelace,"Lovelace, Ada"');
+  });
+
+  it('fails on unknown, repeated or single columns', () => {
+    expect(() => run(people, { columns: ['first', 'lst'] })).toThrow(/"lst"/);
+    expect(() => run(people, { columns: ['x', 'y'] })).toThrow(/"x"/);
+    expect(() => run(people, { columns: ['first'] })).toThrow(/two/);
+    expect(() => run(people, { columns: ['first', 'first'] })).toThrow(/more than once/);
+  });
+
+  it('fails on an empty or existing new name', () => {
+    expect(() => run(people, { newColumnName: ' ' })).toThrow(/name/);
+    expect(() => run(people, { newColumnName: 'last' })).toThrow(/"last"/);
+  });
+
+  it('warns when merging creates a formula', () => {
+    expect(run('first,last\n=1,2').warnings.join()).toMatch(/formula in 2 cell/);
+  });
+});
+
+describe('handleCsvMissing', () => {
+  const run = (text: string, opts: Partial<Parameters<typeof engine.handleCsvMissing>[1]> = {}) =>
+    engine.handleCsvMissing(text, { strategy: 'fill-mean', delimiter: ',', ...opts });
+
+  it('gives the worked example', () => {
+    const res = run('name,score\nAda,10\nBob,\nCy,20', { targetColumns: ['score'] });
+    expect(res.output).toBe('name,score\nAda,10\nBob,15\nCy,20');
+    expect([res.cellsFilled, res.rowsDropped]).toEqual([1, 0]);
+  });
+
+  it('keeps NA unless it is named as missing, and always counts the empty cell', () => {
+    const text = 'n,v\na,NA\nb,\nc,x';
+    expect(run(text, { strategy: 'drop-row' }).output).toBe('n,v\na,NA\nc,x');
+    expect(run(text, { strategy: 'drop-row', treatAsMissing: ['na'] }).output).toBe('n,v\nc,x');
+  });
+
+  it('fails on an unknown column and on a fill without a value', () => {
+    expect(() => run('a,b\n1,', { strategy: 'drop-row', targetColumns: ['c'] })).toThrow(/"c"/);
+    expect(() => run('a,b\n1,', { strategy: 'fill-value' })).toThrow(/fill value/i);
+    expect(() => run('a,b\n1,', { strategy: 'drop-row', fillValue: '0' })).toThrow(/fill value/i);
+    expect(() => run('a,b\n1,', { strategy: 'fill_mean' as never })).toThrow(/fill_mean/);
+  });
+
+  it('fails on text in a mean instead of skipping it', () => {
+    expect(() => run('n,v\na,10\nb,ten\nc,', { targetColumns: ['v'] })).toThrow(/"ten".*"v"/);
+    expect(() => run('n,v\na,\nb,', { targetColumns: ['v'] })).toThrow(/no numbers/i);
+  });
+
+  it('keeps full precision, or rounds in decimals when asked', () => {
+    const fill = (a: string, b: string, opts = {}) => run(`n,v\nx,${a}\ny,${b}\nz,`, { targetColumns: ['v'], ...opts }).output.split('z,')[1];
+    expect(fill('0.00001', '0.00002')).toBe('0.000015');
+    expect(fill('0.1', '0.2')).toBe('0.15');
+    expect(fill('9007199254740993', '9007199254740995')).toBe('9007199254740994');
+    expect(fill('1.005', '1.005', { decimals: 2 })).toBe('1.01');
+    expect(fill('-1.005', '-1.005', { decimals: 2 })).toBe('-1.01');
+    expect(fill('1', '2', { strategy: 'fill-median' })).toBe('1.5');
+    expect(() => fill('1', '2', { decimals: 11 })).toThrow(/0 to 10/);
+    expect(() => run('a,b\n1,', { strategy: 'ffill', decimals: 2 })).toThrow(/decimals/);
+  });
+
+  it('reads and writes decimal commas', () => {
+    const res = engine.handleCsvMissing('n;v\na;1,5\nb;2\nc;', { strategy: 'fill-mean', targetColumns: ['v'], delimiter: ';', decimalSeparator: 'comma' });
+    expect(res.output.endsWith('c;1,75')).toBe(true);
+  });
+
+  it('warns about a tie and about cells that stay empty', () => {
+    const tie = run('n,v\na,x\nb,y\nc,', { strategy: 'fill-mode', targetColumns: ['v'] });
+    expect(tie.output.endsWith('c,x')).toBe(true);
+    expect(tie.warnings.join()).toMatch(/"v".*"x".*"y"/);
+    const first = run('n,v\na,\nb,y', { strategy: 'ffill', targetColumns: ['v'] });
+    expect(first.missingAfter).toBe(1);
+    expect(first.warnings.join()).toMatch(/1 cell.*still/);
+  });
+});
+
+describe('sortFilterCsv', () => {
+  const run = (text: string, opts: Parameters<typeof engine.sortFilterCsv>[1]) => engine.sortFilterCsv(text, { delimiter: ',', ...opts });
+  const scores = 'name,score\nAda,10\nBob,9\nCy,30';
+  const firstColumn = (res: { rows: string[][] }) => res.rows.map((r) => r[0]);
+
+  it('gives the worked example', () => {
+    const res = run(scores, { filterColumn: 'score', filterOp: 'gte', filterValue: '10', sortColumn: 'score', sortDir: 'desc', sortType: 'number' });
+    expect(res.output).toBe('name,score\nCy,30\nAda,10');
+    expect([res.matchedRows, res.totalRows]).toEqual([2, 3]);
+  });
+
+  it('fails on an unknown column', () => {
+    expect(() => run(scores, { filterColumn: 'scor', filterOp: 'gte', filterValue: '10' })).toThrow(/"scor"/);
+    expect(() => run(scores, { sortColumn: 'scor', sortDir: 'asc' })).toThrow(/"scor"/);
+  });
+
+  it('fails on half a filter or half a sort', () => {
+    expect(() => run(scores, { filterColumn: 'score' })).toThrow(/filter/);
+    expect(() => run(scores, { filterOp: 'gt', filterValue: '1' })).toThrow(/filter/);
+    expect(() => run(scores, { filterColumn: 'score', filterOp: 'contains' })).toThrow(/value/);
+    expect(() => run(scores, { sortColumn: 'score' })).toThrow(/sort/);
+    expect(() => run(scores, { sortDir: 'asc' })).toThrow(/sort/);
+    expect(() => run(scores, { filterColumn: 'score', filterOp: 'not_empty' as never })).toThrow(/not_empty/);
+    expect(firstColumn(run(scores, { filterColumn: 'score', filterOp: 'not-empty' }))).toHaveLength(3);
+  });
+
+  it('fails on a bad, over-long or runaway pattern', () => {
+    const regex = (filterValue: string, text = scores) => run(text, { filterColumn: 'name', filterOp: 'regex', filterValue });
+    expect(firstColumn(regex('^[ab]'))).toEqual(['Ada', 'Bob']);
+    expect(() => regex('(')).toThrow(/pattern/);
+    expect(() => regex('a'.repeat(201))).toThrow(/200/);
+    expect(() => regex('^(a+)+$', `name,x\n${'a'.repeat(40)}!,1`)).toThrow(/too long/);
+  });
+
+  it('compares numbers exactly and reports cells that are not numbers', () => {
+    const big = 'id,v\n9007199254740993,1\n9007199254740992,2';
+    expect(firstColumn(run(big, { filterColumn: 'id', filterOp: 'gt', filterValue: '9007199254740992' }))).toEqual(['9007199254740993']);
+    expect(firstColumn(run(big, { sortColumn: 'id', sortDir: 'asc', sortType: 'number' }))).toEqual(['9007199254740992', '9007199254740993']);
+    const mixed = run('n,v\na,5\nb,n/a\nc,', { filterColumn: 'v', filterOp: 'gt', filterValue: '1' });
+    expect(mixed.nonNumericCells).toBe(1);
+    expect(mixed.warnings.join()).toMatch(/1 cell.*"n\/a"/);
+    expect(() => run(scores, { filterColumn: 'score', filterOp: 'gt', filterValue: 'ten' })).toThrow(/"ten"/);
+  });
+
+  it('reads decimal commas when told so', () => {
+    const opts = { delimiter: ';', filterColumn: 'v', filterOp: 'gt', filterValue: '1,5', decimalSeparator: 'comma' } as const;
+    expect(firstColumn(engine.sortFilterCsv('n;v\na;1,4\nb;1,6', opts))).toEqual(['b']);
+  });
+
+  it('fails on text in a number sort and puts empty cells lowest', () => {
+    expect(() => run('n,v\na,10\nb,x\nc,2', { sortColumn: 'v', sortDir: 'asc', sortType: 'number' })).toThrow(/"x".*record 3/);
+    const res = run('n,v\na,10\nb,\nc,-2', { sortColumn: 'v', sortDir: 'asc', sortType: 'number' });
+    expect(firstColumn(res)).toEqual(['b', 'c', 'a']);
+    expect(res.warnings.join()).toMatch(/empty/);
+  });
+
+  it('sorts ISO dates and refuses anything else', () => {
+    const sort = (...cells: string[]) =>
+      firstColumn(run(`d,n\n${cells.map((c) => `${c},1`).join('\n')}`, { sortColumn: 'd', sortDir: 'asc', sortType: 'date' }));
+    expect(sort('2025-03-01', '1969-12-31', '0099-01-01')).toEqual(['0099-01-01', '1969-12-31', '2025-03-01']);
+    expect(sort('2025-01-01T10:00:00+02:00', '2025-01-01T09:30:00Z', '2025-01-01T03:00:00.000001-05:00')).toEqual([
+      '2025-01-01T10:00:00+02:00', '2025-01-01T03:00:00.000001-05:00', '2025-01-01T09:30:00Z'
+    ]);
+    expect(() => sort('2025-03-01', '31/12/2024')).toThrow(/"31\/12\/2024"/);
+    expect(() => sort('2025-03-01', '2025-02-30')).toThrow(/2025-02-30/);
+    expect(() => sort('2025-03-01', '2025-03-01T10:00')).toThrow(/mix/);
+    expect(() => sort('2025-03-01T10:00', '2025-03-01T10:00Z')).toThrow(/mix/);
+  });
+
+  it('sorts text with one fixed collation and names it', () => {
+    const res = run('t,n\nitem10,1\nÉlan,2\nitem2,3\neagle,4', { sortColumn: 't', sortDir: 'asc', sortType: 'text' });
+    expect(firstColumn(res)).toEqual(['eagle', 'Élan', 'item2', 'item10']);
+    expect(res.textCollation).toMatch(/^en/);
+  });
+});
+
+describe('splitCsvColumn', () => {
+  const run = (text: string, opts: Partial<Parameters<typeof engine.splitCsvColumn>[1]> = {}) =>
+    engine.splitCsvColumn(text, { column: 'name', splitBy: ' ', delimiter: ',', ...opts });
+
+  it('gives the worked example', () => {
+    const res = run('name\nAda Lovelace', { newColumns: ['first', 'last'], dropOriginal: true });
+    expect(res.output).toBe('first,last\nAda,Lovelace');
+  });
+
+  it('fails on an unknown column, an empty separator and a part count out of range', () => {
+    expect(() => run('name\nx', { column: 'nme' })).toThrow(/"nme"/);
+    expect(() => run('name\nx', { splitBy: '' })).toThrow(/separator/);
+    for (const maxParts of [1, 13, 2.5]) expect(() => run('name\nx', { maxParts })).toThrow(/2 to 12/);
+  });
+
+  it('takes the part count from the new names', () => {
+    const res = run('name\na b c d', { newColumns: ['x', 'y', 'z'], dropOriginal: true });
+    expect(res.output).toBe('x,y,z\na,b,c d');
+    expect(() => run('name\na b', { newColumns: ['x', 'y', 'z'], maxParts: 2 })).toThrow(/3.*2/);
+    expect(() => run('name\na b', { newColumns: ['x', ''] })).toThrow(/name/);
+  });
+
+  it('keeps the rest of the text as written when a pattern splits', () => {
+    expect(run('name\n"a, b;c"', { splitBy: '[,;]\\s*', useRegex: true, dropOriginal: true }).output).toBe('name_1,name_2\na,b;c');
+    expect(run('name\ncamelCaseName', { splitBy: '(?=[A-Z])', useRegex: true, maxParts: 3, dropOriginal: true }).output).toBe(
+      'name_1,name_2,name_3\ncamel,Case,Name'
+    );
+  });
+
+  it('fails on bad, over-long, capturing and runaway patterns', () => {
+    const regex = (splitBy: string, text = 'name\na-b') => run(text, { splitBy, useRegex: true });
+    expect(() => regex('(')).toThrow(/pattern/);
+    expect(() => regex('-'.repeat(201))).toThrow(/200/);
+    expect(() => regex('(-)')).toThrow(/group/);
+    expect(regex('(?:-)').generatedColumns).toEqual(['name_1', 'name_2']);
+    expect(() => regex('(?:a+)+$', `name\n${'a'.repeat(40)}!`)).toThrow(/too long/);
+  });
+
+  it('fails when a new name is already a column', () => {
+    expect(() => run('name,last\nAda L,x', { newColumns: ['first', 'last'] })).toThrow(/"last"/);
+    expect(() => run('name\nAda L', { newColumns: ['a', 'a'] })).toThrow(/"a"/);
+    expect(run('name\nAda L', { newColumns: ['name', 'last'], dropOriginal: true }).output).toBe('name,last\nAda,L');
+  });
+});
+
+describe('csvToJson', () => {
+  const run = (text: string, opts: Parameters<typeof engine.csvToJson>[1] = {}) => engine.csvToJson(text, { delimiter: ',', ...opts });
+
+  it('gives the worked example: values stay text by default', () => {
+    expect(run('id,zip\n1,02134', { indent: 0 }).output).toBe('[{"id":"1","zip":"02134"}]');
+  });
+
+  it('keeps numbers that would lose digits as text', () => {
+    const cells = ['12345678901234567890', '0.12345678901234567890', '1e400', '007', '1.5', '-3', 'true', 'null', ' '];
+    const res = run(`v,n\n${cells.map((c) => `${c},1`).join('\n')}`, { parseTypes: true, format: '2d-array' });
+    expect(JSON.parse(res.output).slice(1).map((r: unknown[]) => r[0])).toEqual([
+      '12345678901234567890', '0.12345678901234567890', '1e400', '007', 1.5, -3, true, null, ' '
+    ]);
+  });
+
+  it('keeps column and record order when names look like numbers', () => {
+    expect(run('name,2024,__proto__\nx,1,2', { indent: 0 }).output).toBe('[{"name":"x","2024":"1","__proto__":"2"}]');
+    expect(run('id,v\n10,a\n2,b', { format: 'keyed-object', keyColumn: 'id', indent: 0 }).output).toBe(
+      '{"10":{"id":"10","v":"a"},"2":{"id":"2","v":"b"}}'
+    );
+    expect(run('b,1\nx,y', { format: 'ndjson' }).output).toBe('{"b":"x","1":"y"}');
+  });
+
+  it('fails on a missing, unknown or repeated key', () => {
+    expect(() => run('id,v\n1,a', { format: 'keyed-object' })).toThrow(/key column/);
+    expect(() => run('id,v\n1,a', { format: 'keyed-object', keyColumn: 'di' })).toThrow(/"di"/);
+    expect(() => run('id,v\n1,a\n1,b', { format: 'keyed-object', keyColumn: 'id' })).toThrow(/"1".*record 3/);
+    expect(() => run('id,v\n1,a', { keyColumn: 'id' })).toThrow(/key column/);
+  });
+
+  it('takes a tab indent and refuses options without effect', () => {
+    expect(run('a\n1', { indent: '\t' }).output).toBe('[\n\t{\n\t\t"a": "1"\n\t}\n]');
+    expect(() => run('a\n1', { indent: 11 })).toThrow(/indent/);
+    expect(() => run('a\n1', { format: 'ndjson', indent: 2 })).toThrow(/indent/);
+    expect(() => run('a\n1', { format: 'rows' as never })).toThrow(/rows/);
+  });
+
+  it('names columns col_1, col_2 without a header, and gives empty results the right shape', () => {
+    expect(run('1,2', { hasHeader: false, indent: 0 }).output).toBe('[{"col_1":"1","col_2":"2"}]');
+    expect(run('', { format: 'keyed-object', keyColumn: 'id' }).output).toBe('{}');
+    expect(run('', { format: 'ndjson' }).output).toBe('');
+  });
+});
+
+describe('validateCsv', () => {
+  const run = (text: string, opts: Parameters<typeof engine.validateCsv>[1] = {}) => engine.validateCsv(text, { delimiter: ',', ...opts });
+
+  it('gives the worked example', () => {
+    const res = run('a,b\n1,2\n3');
+    expect(res.valid).toBe(false);
+    expect(res.errors).toHaveLength(1);
+    expect(res.errors[0]).toMatchObject({ row: 3 });
+    expect(res.errors[0].message).toMatch(/^Record 3 has 1 field\(s\).*2/);
+  });
+
+  it('counts records, not lines', () => {
+    expect(run('a,b\n"x\ny",2\n3').errors[0].row).toBe(3);
+  });
+
+  it('fails when the minimum is above the maximum or is not a count', () => {
+    expect(() => run('a,b', { minColumns: 3, maxColumns: 2 })).toThrow(/3.*2/);
+    expect(() => run('a,b', { minColumns: -1 })).toThrow(/minimum/);
+    expect(() => run('a,b', { maxColumns: 0 })).toThrow(/maximum/);
+  });
+
+  it('warns when only one column is found, and fails when two delimiters fit', () => {
+    expect(run('a;b\n1;2').warnings.map((w) => w.message).join()).toMatch(/one column/);
+    expect(() => engine.validateCsv('a,b;c\n1,2;3')).toThrow(/delimiter/);
+  });
+
+  it('reports broken quotes and accepts mixed line ends', () => {
+    expect(run('a,b\n1,"2').errors[0]).toMatchObject({ row: 2 });
+    expect(run('a,b\r\n1,2\n3,4\r\n').valid).toBe(true);
+  });
+});

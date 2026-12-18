@@ -4,6 +4,7 @@ import addFormats from 'ajv-formats';
 import Papa from 'papaparse';
 import { diffJson as diffJsonLib, diffLines } from 'diff';
 import { dump as yamlDump, load as yamlLoad } from 'js-yaml';
+import { createContext, Script } from 'node:vm';
 
 // ============================================================================
 // Common Helpers
@@ -74,6 +75,54 @@ function columnIndices(headers: string[], names: string[]): number[] {
   });
 }
 
+const PATTERN_TIME_LIMIT_MS = 1000;
+
+/** Compiles a caller's pattern, or says what is wrong with it. */
+export function compilePattern(pattern: string, flags = ''): RegExp {
+  if (pattern.length > 200) throw new Error(`The pattern has ${pattern.length} characters; the limit is 200.`);
+  try {
+    return new RegExp(pattern, flags);
+  } catch (err) {
+    throw new Error(`The pattern is not valid: ${(err as Error).message}`);
+  }
+}
+
+/** Runs fixed code over the texts in a context that can be stopped, because some patterns practically never finish. */
+function runWithPattern(code: string, regex: RegExp, values: Record<string, unknown>): unknown {
+  const context = createContext({ ...values, source: regex.source, flags: regex.flags });
+  try {
+    return new Script(code).runInContext(context, { timeout: PATTERN_TIME_LIMIT_MS });
+  } catch (err) {
+    if ((err as { code?: string }).code !== 'ERR_SCRIPT_EXECUTION_TIMEOUT') throw err;
+    throw new Error(`The pattern /${regex.source}/ took too long and was stopped. Simplify it, for example avoid (a+)+.`);
+  }
+}
+
+/** regex.test for every text, with one time limit for all of them. */
+export function testPattern(regex: RegExp, texts: string[]): boolean[] {
+  return runWithPattern('const re = new RegExp(source, flags); texts.map((t) => { re.lastIndex = 0; return re.test(t); })', regex, {
+    texts
+  }) as boolean[];
+}
+
+/** Cuts every text at the first maxParts - 1 matches; the last part keeps the rest exactly as written. */
+function splitByPattern(regex: RegExp, texts: string[], maxParts: number): string[][] {
+  const code = `
+    const re = new RegExp(source, flags + 'g');
+    texts.map((text) => {
+      const parts = [];
+      let start = 0;
+      for (const match of text.matchAll(re)) {
+        if (parts.length === maxParts - 1) break;
+        if (match[0] === '' && (match.index === start || match.index === text.length)) continue;
+        parts.push(text.slice(start, match.index));
+        start = match.index + match[0].length;
+      }
+      return [...parts, text.slice(start)];
+    })`;
+  return (runWithPattern(code, regex, { texts, maxParts }) as string[][]).map((parts) => Array.from(parts));
+}
+
 /** The name itself, or the name with the first free number. */
 function freeColumnName(name: string, taken: string[]): string {
   let free = name;
@@ -121,6 +170,8 @@ export interface CsvParsedTable {
   /** Record numbers of blank records, whether or not they were skipped. */
   emptyRowIndices: number[];
   hasBom: boolean;
+  /** The record number in the file of each row. */
+  rowNumbers: number[];
   /** Blank records left out of the rows. */
   blankRowsSkipped: number;
   /** Everything that was changed or guessed while reading, in words for the caller. */
@@ -258,6 +309,7 @@ export function parseCsvData(input: string, opts: CsvParseOptions = {}): CsvPars
       jaggedRows: [],
       emptyRowIndices: [],
       hasBom,
+      rowNumbers: [],
       blankRowsSkipped: 0,
       warnings: []
     };
@@ -315,6 +367,7 @@ export function parseCsvData(input: string, opts: CsvParseOptions = {}): CsvPars
     jaggedRows: [...short, ...long].sort((a, b) => a - b),
     emptyRowIndices,
     hasBom,
+    rowNumbers: dataRows.map((r) => r.number),
     blankRowsSkipped: skippedBlank.length,
     warnings
   };
@@ -880,20 +933,19 @@ export function mergeCsvColumns(
     delimiter?: string;
   }
 ) {
-  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
-  if (parsed.colCount === 0) return { output: '', headers: [], mergedRows: 0 };
+  if (opts.columns.length < 2) throw new Error('Name at least two columns to merge.');
+  const repeated = opts.columns.find((name, i) => opts.columns.indexOf(name) !== i);
+  if (repeated !== undefined) throw new Error(`The column ${JSON.stringify(repeated)} is listed more than once.`);
+  const newColName = opts.newColumnName.trim();
+  if (!newColName) throw new Error('Give the new column a name.');
 
-  const targetIndices = opts.columns.map((c) => parsed.headers.indexOf(c)).filter((i) => i >= 0);
-  if (targetIndices.length === 0) {
-    return {
-      output: unparseCsvData(parsed.headers, parsed.rows, { delimiter: parsed.delimiter }),
-      headers: parsed.headers,
-      mergedRows: parsed.rowCount
-    };
+  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
+  const targetIndices = columnIndices(parsed.headers, opts.columns);
+  if (parsed.headers.includes(newColName)) {
+    throw new Error(`There is already a column ${JSON.stringify(newColName)}. Choose another name for the new column.`);
   }
 
   const dropSet = new Set(opts.dropOriginals ? targetIndices : []);
-  const newColName = opts.newColumnName.trim() || 'merged';
   const keepIndices = parsed.headers.map((_, i) => i).filter((i) => !dropSet.has(i));
   const outHeaders = [...keepIndices.map((i) => parsed.headers[i]), newColName];
 
@@ -907,7 +959,8 @@ export function mergeCsvColumns(
   return {
     output: unparseCsvData(outHeaders, outRows, { delimiter: parsed.delimiter }),
     headers: outHeaders,
-    mergedRows: outRows.length
+    mergedRows: outRows.length,
+    warnings: [...parsed.warnings, ...tableFormulaWarnings(parsed, outRows, outHeaders)]
   };
 }
 
@@ -919,18 +972,33 @@ export function handleCsvMissing(
     targetColumns?: string[];
     treatAsMissing?: string[];
     delimiter?: string;
+    /** For the mean and the median: how numbers are written in the file. */
+    decimalSeparator?: CsvDecimalSeparator;
+    /** Rounds the mean or median, 0 to 10. Without it the full precision is kept. */
+    decimals?: number;
   }
 ) {
-  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
-  if (parsed.colCount === 0) {
-    return { output: '', missingBefore: 0, missingAfter: 0, rowsDropped: 0, cellsFilled: 0, perColumnMissing: [] };
+  const { strategy, decimals } = opts;
+  assertOneOf('strategy', strategy, ['drop-row', 'fill-value', 'fill-mean', 'fill-median', 'fill-mode', 'ffill', 'bfill']);
+  if ((strategy === 'fill-value') !== (opts.fillValue !== undefined)) {
+    throw new Error('Give a fill value with the strategy "fill-value", and only with that one.');
   }
+  const isAverage = strategy === 'fill-mean' || strategy === 'fill-median';
+  if (decimals !== undefined && !isAverage) throw new Error('"decimals" only works with the strategies fill-mean and fill-median.');
+  if (decimals !== undefined && (!Number.isInteger(decimals) || decimals < 0 || decimals > 10)) {
+    throw new Error(`"decimals" must be a whole number from 0 to 10, not ${decimals}.`);
+  }
+  const separator = opts.decimalSeparator ?? 'point';
+  assertOneOf('decimal separator', separator, ['point', 'comma']);
 
-  const missingSet = new Set((opts.treatAsMissing ?? ['', 'null', 'na', 'n/a', 'nan']).map((t) => t.toLowerCase()));
+  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
+  const warnings = [...parsed.warnings];
+
+  // Only empty cells are missing unless the caller names other markers; NA can be a real value.
+  const missingSet = new Set(['', ...(opts.treatAsMissing ?? []).map((t) => t.trim().toLowerCase())]);
   const isMissing = (v: string) => missingSet.has(v.trim().toLowerCase());
 
-  const targetCols = opts.targetColumns && opts.targetColumns.length > 0 ? new Set(opts.targetColumns) : new Set(parsed.headers);
-  const targetIndices = new Set(parsed.headers.map((h, i) => (targetCols.has(h) ? i : -1)).filter((i) => i >= 0));
+  const targetIndices = new Set(columnIndices(parsed.headers, opts.targetColumns?.length ? opts.targetColumns : parsed.headers));
 
   const beforePerCol = parsed.headers.map((_, cIdx) => parsed.rows.filter((r) => isMissing(r[cIdx] ?? '')).length);
   const missingBefore = beforePerCol.reduce((a, b) => a + b, 0);
@@ -953,33 +1021,35 @@ export function handleCsvMissing(
       const nonMissing = outRows.map((r) => r[cIdx] ?? '').filter((v) => !isMissing(v));
       let fillConst: string | null = null;
 
-      if (opts.strategy === 'fill-value') {
-        fillConst = opts.fillValue ?? '0';
-      } else if (opts.strategy === 'fill-mean' || opts.strategy === 'fill-median') {
-        const nums = nonMissing.map((v) => Number(v.trim())).filter((n) => Number.isFinite(n));
-        if (nums.length > 0) {
-          if (opts.strategy === 'fill-mean') {
-            const mean = nums.reduce((a, b) => a + b, 0) / nums.length;
-            fillConst = String(Number(mean.toFixed(4)));
-          } else {
-            const s = [...nums].sort((a, b) => a - b);
-            const mid = Math.floor(s.length / 2);
-            const med = s.length % 2 === 0 ? (s[mid - 1] + s[mid]) / 2 : s[mid];
-            fillConst = String(Number(med.toFixed(4)));
-          }
-        }
-      } else if (opts.strategy === 'fill-mode') {
+      const column = JSON.stringify(parsed.headers[cIdx]);
+      if (nonMissing.length === outRows.length) continue;
+      if (strategy === 'fill-value') {
+        fillConst = opts.fillValue as string;
+      } else if (isAverage) {
+        const numbers = nonMissing.map((cell) => {
+          const number = parseCellNumber(cell, separator);
+          if (!number) throw new Error(`${JSON.stringify(cell)} in column ${column} is not a number. Choose only numeric columns, or check the decimal separator.`);
+          return number;
+        });
+        if (numbers.length === 0) throw new Error(`Column ${column} has no numbers to take the ${strategy === 'fill-mean' ? 'mean' : 'median'} of.`);
+        const sorted = numbers.sort(compareDecimals);
+        const middle = sorted.slice(Math.ceil(sorted.length / 2) - 1, Math.floor(sorted.length / 2) + 1);
+        const used = strategy === 'fill-mean' ? sorted : middle;
+        const sum = sumDecimals(used);
+        const text = divideDecimal(sum, used.length, decimals ?? sum.scale + 15);
+        fillConst = separator === 'comma' ? text.replace('.', ',') : text;
+      } else if (strategy === 'fill-mode') {
         const freq = new Map<string, number>();
         for (const v of nonMissing) freq.set(v, (freq.get(v) ?? 0) + 1);
-        let best = '';
-        let bestCount = 0;
-        for (const [val, cnt] of freq.entries()) {
-          if (cnt > bestCount) {
-            best = val;
-            bestCount = cnt;
-          }
+        const bestCount = Array.from(freq.values()).reduce((a, b) => Math.max(a, b), 0);
+        const best = Array.from(freq.keys()).filter((v) => freq.get(v) === bestCount);
+        if (best.length === 0) throw new Error(`Column ${column} has no values to take the most common one of.`);
+        fillConst = best[0];
+        if (best.length > 1) {
+          warnings.push(
+            `Column ${column}: ${best.length} values are equally common (${best.slice(0, 5).map((v) => JSON.stringify(v)).join(', ')}); the one seen first was used.`
+          );
         }
-        if (bestCount > 0) fillConst = best;
       }
 
       if (fillConst !== null) {
@@ -1019,6 +1089,10 @@ export function handleCsvMissing(
 
   const afterPerCol = parsed.headers.map((_, cIdx) => outRows.filter((r) => isMissing(r[cIdx] ?? '')).length);
   const missingAfter = afterPerCol.reduce((a, b) => a + b, 0);
+  const unfilled = Array.from(targetIndices).reduce((sum, i) => sum + afterPerCol[i], 0);
+  if (strategy === 'ffill' || strategy === 'bfill') {
+    if (unfilled > 0) warnings.push(`${unfilled} cell(s) are still missing, because there is no value ${strategy === 'ffill' ? 'above' : 'below'} them.`);
+  }
 
   return {
     output: unparseCsvData(parsed.headers, outRows, { delimiter: parsed.delimiter }),
@@ -1030,7 +1104,8 @@ export function handleCsvMissing(
       column,
       before: beforePerCol[idx],
       after: afterPerCol[idx]
-    }))
+    })),
+    warnings: [...warnings, ...tableFormulaWarnings(parsed, outRows)]
   };
 }
 
@@ -1059,113 +1134,148 @@ export interface CsvSortFilterOptions {
   sortColumn?: string;
   sortDir?: 'none' | 'asc' | 'desc';
   sortType?: 'auto' | 'text' | 'number' | 'date';
+  /** How numbers are written in the file and in filterValue. */
+  decimalSeparator?: CsvDecimalSeparator;
 }
 
+// One fixed collation, so that the order does not depend on the computer: case and accents are ignored, digits count by value.
+const TEXT_COLLATOR = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
+const FILTER_OPERATORS: readonly CsvFilterOperator[] = [
+  'none', 'contains', 'not-contains', 'equals', 'not-equals', 'starts-with', 'ends-with',
+  'gt', 'gte', 'lt', 'lte', 'is-empty', 'not-empty', 'regex'
+];
+
 export function sortFilterCsv(input: string, opts: CsvSortFilterOptions = {}) {
-  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
-  if (parsed.colCount === 0) {
-    return { output: '', totalRows: 0, matchedRows: 0, headers: [], rows: [] as string[][] };
-  }
-
-  let rows = [...parsed.rows];
   const filterOp = opts.filterOp ?? 'none';
-  if (filterOp !== 'none' && opts.filterColumn) {
-    const colIdx = parsed.headers.indexOf(opts.filterColumn);
-    if (colIdx >= 0) {
-      const needleRaw = opts.filterValue ?? '';
-      const cs = opts.caseSensitive ?? false;
-      const needle = cs ? needleRaw : needleRaw.toLowerCase();
-      let regex: RegExp | null = null;
-      if (filterOp === 'regex' && needleRaw.length <= 200) {
-        try {
-          regex = new RegExp(needleRaw, cs ? '' : 'i');
-        } catch {
-          regex = null;
-        }
-      }
-
-      rows = rows.filter((row) => {
-        const raw = row[colIdx] ?? '';
-        const val = cs ? raw : raw.toLowerCase();
-        switch (filterOp) {
-          case 'contains':
-            return val.includes(needle);
-          case 'not-contains':
-            return !val.includes(needle);
-          case 'equals':
-            return val === needle;
-          case 'not-equals':
-            return val !== needle;
-          case 'starts-with':
-            return val.startsWith(needle);
-          case 'ends-with':
-            return val.endsWith(needle);
-          case 'is-empty':
-            return raw.trim() === '';
-          case 'not-empty':
-            return raw.trim() !== '';
-          case 'gt':
-          case 'gte':
-          case 'lt':
-          case 'lte': {
-            const a = Number(raw.trim());
-            const b = Number(needleRaw.trim());
-            if (!Number.isFinite(a) || !Number.isFinite(b) || raw.trim() === '' || needleRaw.trim() === '') return false;
-            if (filterOp === 'gt') return a > b;
-            if (filterOp === 'gte') return a >= b;
-            if (filterOp === 'lt') return a < b;
-            return a <= b;
-          }
-          case 'regex':
-            return regex ? regex.test(raw) : false;
-          default:
-            return true;
-        }
-      });
-    }
-  }
-
   const sortDir = opts.sortDir ?? 'none';
-  if (sortDir !== 'none' && opts.sortColumn) {
-    const sIdx = parsed.headers.indexOf(opts.sortColumn);
-    if (sIdx >= 0) {
-      const sortType = opts.sortType ?? 'auto';
-      const resolvedNumeric =
-        sortType === 'number' ||
-        (sortType === 'auto' &&
-          rows.some((r) => (r[sIdx] ?? '').trim() !== '') &&
-          rows.every((r) => {
-            const t = (r[sIdx] ?? '').trim();
-            return t === '' || STRICT_NUM_RE.test(t);
-          }));
+  const separator = opts.decimalSeparator ?? 'point';
+  assertOneOf('filter operator', filterOp, FILTER_OPERATORS);
+  assertOneOf('sort direction', sortDir, ['none', 'asc', 'desc']);
+  assertOneOf('sort type', opts.sortType ?? 'auto', ['auto', 'text', 'number', 'date']);
+  assertOneOf('decimal separator', separator, ['point', 'comma']);
+  if ((filterOp !== 'none') !== Boolean(opts.filterColumn)) throw new Error('A filter needs both a filter column and a filter operator.');
+  if ((sortDir !== 'none') !== Boolean(opts.sortColumn)) throw new Error('A sort needs both a sort column and a sort direction.');
+  if (opts.filterValue === undefined && !['none', 'is-empty', 'not-empty'].includes(filterOp)) {
+    throw new Error(`The filter operator "${filterOp}" needs a filter value.`);
+  }
 
-      rows = [...rows].sort((ra, rb) => {
-        const a = (ra[sIdx] ?? '').trim();
-        const b = (rb[sIdx] ?? '').trim();
-        let cmp = 0;
-        if (resolvedNumeric) {
-          const na = a === '' ? Number.NEGATIVE_INFINITY : Number(a);
-          const nb = b === '' ? Number.NEGATIVE_INFINITY : Number(b);
-          cmp = na - nb;
-        } else if (sortType === 'date') {
-          const ta = Date.parse(a);
-          const tb = Date.parse(b);
-          cmp = (Number.isNaN(ta) ? 0 : ta) - (Number.isNaN(tb) ? 0 : tb);
-        } else {
-          cmp = a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
-        }
-        return sortDir === 'desc' ? -cmp : cmp;
-      });
+  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
+  const warnings = [...parsed.warnings];
+  let table = parsed.rows.map((row, i) => ({ row, number: parsed.rowNumbers[i] }));
+  let nonNumericCells = 0;
+  let textCollation: string | undefined;
+
+  if (filterOp !== 'none') {
+    const [colIdx] = columnIndices(parsed.headers, [opts.filterColumn as string]);
+    const cells = parsed.rows.map((row) => row[colIdx]);
+    const keep = filterCells(cells, filterOp, opts.filterValue ?? '', opts.caseSensitive ?? false, separator);
+    table = table.filter((_, i) => keep[i]);
+    if (['gt', 'gte', 'lt', 'lte'].includes(filterOp)) {
+      const bad = cells.filter((cell) => cell.trim() !== '' && !parseCellNumber(cell, separator));
+      nonNumericCells = bad.length;
+      if (bad.length > 0) {
+        warnings.push(`${bad.length} cell(s) in column ${JSON.stringify(opts.filterColumn)} are not numbers, for example ${JSON.stringify(bad[0])}, and did not match.`);
+      }
     }
   }
 
+  if (sortDir !== 'none') {
+    const [colIdx] = columnIndices(parsed.headers, [opts.sortColumn as string]);
+    const entries = table.map((entry) => ({ ...entry, cell: entry.row[colIdx].trim() }));
+    const filled = entries.filter((entry) => entry.cell !== '');
+    const allNumbers = filled.length > 0 && filled.every((entry) => parseCellNumber(entry.cell, separator));
+    const sortType = opts.sortType && opts.sortType !== 'auto' ? opts.sortType : allNumbers ? 'number' : 'text';
+    let compare: (a: string, b: string) => number;
+
+    if (sortType === 'text') {
+      compare = TEXT_COLLATOR.compare;
+      textCollation = 'en, ignoring case and accents, digits by value';
+    } else {
+      const order = new Map<string, Decimal>();
+      const kinds = new Map<string, string>();
+      for (const { cell, number } of filled) {
+        const moment = sortType === 'date' ? parseIsoMoment(cell) : null;
+        const value = sortType === 'date' ? moment && { digits: moment.order, scale: 0 } : parseCellNumber(cell, separator);
+        if (!value) {
+          const wanted = sortType === 'date' ? 'an ISO date such as 2025-01-31' : 'a number';
+          throw new Error(`${JSON.stringify(cell)} in record ${number} is not ${wanted}, so the column ${JSON.stringify(opts.sortColumn)} cannot be sorted as ${sortType}.`);
+        }
+        order.set(cell, value);
+        if (moment) kinds.set(moment.kind, cell);
+      }
+      if (kinds.size > 1) {
+        throw new Error(`The column mixes dates, times without an offset and times with one (${Array.from(kinds.values()).join(', ')}), which have no common order.`);
+      }
+      if (filled.length < entries.length) {
+        warnings.push(`${entries.length - filled.length} empty cell(s) were sorted as the lowest value.`);
+      }
+      compare = (a, b) => {
+        const [x, y] = [order.get(a), order.get(b)];
+        return x && y ? compareDecimals(x, y) : Number(Boolean(x)) - Number(Boolean(y));
+      };
+    }
+    const direction = sortDir === 'desc' ? -1 : 1;
+    table = entries.sort((a, b) => direction * compare(a.cell, b.cell));
+  }
+
+  const rows = table.map((entry) => entry.row);
   return {
     output: unparseCsvData(parsed.headers, rows, { delimiter: parsed.delimiter }),
     totalRows: parsed.rowCount,
     matchedRows: rows.length,
     headers: parsed.headers,
-    rows
+    rows,
+    nonNumericCells,
+    textCollation,
+    warnings: [...warnings, ...tableFormulaWarnings(parsed, rows)]
   };
+}
+
+function filterCells(
+  cells: string[],
+  operator: CsvFilterOperator,
+  wanted: string,
+  caseSensitive: boolean,
+  separator: CsvDecimalSeparator
+): boolean[] {
+  const fold = (text: string) => (caseSensitive ? text : text.toLowerCase());
+  const needle = fold(wanted);
+  switch (operator) {
+    case 'contains':
+      return cells.map((cell) => fold(cell).includes(needle));
+    case 'not-contains':
+      return cells.map((cell) => !fold(cell).includes(needle));
+    case 'equals':
+      return cells.map((cell) => fold(cell) === needle);
+    case 'not-equals':
+      return cells.map((cell) => fold(cell) !== needle);
+    case 'starts-with':
+      return cells.map((cell) => fold(cell).startsWith(needle));
+    case 'ends-with':
+      return cells.map((cell) => fold(cell).endsWith(needle));
+    case 'is-empty':
+      return cells.map((cell) => cell.trim() === '');
+    case 'not-empty':
+      return cells.map((cell) => cell.trim() !== '');
+    case 'regex':
+      return testPattern(compilePattern(wanted, caseSensitive ? '' : 'i'), cells);
+    case 'gt':
+    case 'gte':
+    case 'lt':
+    case 'lte': {
+      const limit = parseCellNumber(wanted, separator);
+      if (!limit) throw new Error(`The filter value ${JSON.stringify(wanted)} is not a number with a decimal ${separator}.`);
+      return cells.map((cell) => {
+        const value = parseCellNumber(cell, separator);
+        if (!value) return false;
+        const order = compareDecimals(value, limit);
+        return operator.startsWith('g') ? order > 0 || (operator === 'gte' && order === 0) : order < 0 || (operator === 'lte' && order === 0);
+      });
+    }
+    default:
+      return cells.map(() => true);
+  }
 }
 
 export function splitCsvColumn(
@@ -1181,50 +1291,33 @@ export function splitCsvColumn(
     delimiter?: string;
   }
 ) {
+  if (!opts.splitBy) throw new Error('Give the separator to split by; it cannot be empty.');
+  const newColumns = opts.newColumns?.length ? opts.newColumns.map((name) => name.trim()) : undefined;
+  if (newColumns?.includes('')) throw new Error('Every new column needs a name.');
+  const maxParts = opts.maxParts ?? newColumns?.length ?? 2;
+  if (!Number.isInteger(maxParts) || maxParts < 2 || maxParts > 12) {
+    throw new Error(`The number of parts must be a whole number from 2 to 12, not ${maxParts}.`);
+  }
+  if (newColumns && newColumns.length !== maxParts) {
+    throw new Error(`There are ${newColumns.length} new column names but the number of parts is ${maxParts}. They must be equal.`);
+  }
+  const pattern = opts.useRegex ? compilePattern(opts.splitBy) : new RegExp(opts.splitBy.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&'));
+  if (opts.useRegex && (new RegExp(`${opts.splitBy}|`).exec('')?.length ?? 1) > 1) {
+    throw new Error('The pattern has a capture group, which would add the matched text as a part. Write (?:...) instead of (...).');
+  }
+
   const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
-  if (parsed.colCount === 0) return { output: '', headers: [], generatedColumns: [], rowCount: 0 };
-
-  const colIdx = parsed.headers.indexOf(opts.column);
-  if (colIdx < 0) {
-    return {
-      output: unparseCsvData(parsed.headers, parsed.rows, { delimiter: parsed.delimiter }),
-      headers: parsed.headers,
-      generatedColumns: [],
-      rowCount: parsed.rowCount
-    };
-  }
-
+  const [colIdx] = columnIndices(parsed.headers, [opts.column]);
   const trimParts = opts.trimParts ?? true;
-  const maxParts = Math.max(2, Math.min(12, opts.maxParts ?? 2));
-  let splitter: string | RegExp = opts.splitBy || ' ';
-  if (opts.useRegex && opts.splitBy && opts.splitBy.length <= 200) {
-    try {
-      splitter = new RegExp(opts.splitBy);
-    } catch {
-      splitter = opts.splitBy;
-    }
-  }
-
-  const splitRows = parsed.rows.map((row) => {
-    const val = row[colIdx] ?? '';
-    const rawParts = val.split(splitter);
-    let parts: string[];
-    if (rawParts.length > maxParts) {
-      parts = [...rawParts.slice(0, maxParts - 1), rawParts.slice(maxParts - 1).join(typeof splitter === 'string' ? splitter : ' ')];
-    } else {
-      parts = rawParts;
-    }
-    return parts.map((p) => (trimParts ? p.trim() : p));
-  });
-
-  const actualPartCount = Math.max(
-    opts.newColumns?.length ?? 0,
-    splitRows.reduce((m, p) => Math.max(m, p.length), 2)
+  const splitRows = splitByPattern(pattern, parsed.rows.map((row) => row[colIdx]), maxParts).map((parts) =>
+    trimParts ? parts.map((part) => part.trim()) : parts
   );
-  const generatedColumns = Array.from({ length: actualPartCount }, (_, i) => {
-    const custom = opts.newColumns?.[i]?.trim();
-    return custom || `${opts.column}_${i + 1}`;
-  });
+
+  const actualPartCount = newColumns?.length ?? splitRows.reduce((m, p) => Math.max(m, p.length), 2);
+  const generatedColumns = newColumns ?? Array.from({ length: actualPartCount }, (_, i) => `${opts.column}_${i + 1}`);
+  const otherHeaders = parsed.headers.filter((_, i) => i !== colIdx || !opts.dropOriginal);
+  const clash = generatedColumns.find((name, i) => otherHeaders.includes(name) || generatedColumns.indexOf(name) !== i);
+  if (clash !== undefined) throw new Error(`The column name ${JSON.stringify(clash)} would occur twice. Choose other names for the new columns.`);
 
   const outHeaders: string[] = [];
   parsed.headers.forEach((h, i) => {
@@ -1255,23 +1348,21 @@ export function splitCsvColumn(
     output: unparseCsvData(outHeaders, outRows, { delimiter: parsed.delimiter }),
     headers: outHeaders,
     generatedColumns,
-    rowCount: outRows.length
+    rowCount: outRows.length,
+    warnings: [...parsed.warnings, ...tableFormulaWarnings(parsed, outRows, outHeaders)]
   };
 }
 
-function parseCellScalar(raw: string): unknown {
-  const t = raw.trim();
-  if (t === '') return '';
-  if (t === 'null') return null;
-  if (t === 'true') return true;
-  if (t === 'false') return false;
-  if (/^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/.test(t)) {
-    const n = Number(t);
-    if (Number.isSafeInteger(n) || t.includes('.') || /[eE]/.test(t)) return n;
-  }
-  return raw;
+const textNode = (text: string): JsonNode => ({ kind: 'scalar', raw: JSON.stringify(text), offset: 0 });
+
+/** null, true, false and numbers become JSON values; a number that would lose digits stays text. */
+function typedCellNode(cell: string): JsonNode {
+  const text = cell.trim();
+  const isNumber = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/.test(text) && isExactNumber(text);
+  return isNumber || ['null', 'true', 'false'].includes(text) ? { kind: 'scalar', raw: text, offset: 0 } : textNode(cell);
 }
 
+/** The result is written from nodes, because JavaScript objects move number-like names to the front. */
 export function csvToJson(
   input: string,
   opts: {
@@ -1279,55 +1370,65 @@ export function csvToJson(
     hasHeader?: boolean;
     format?: 'array-of-objects' | '2d-array' | 'keyed-object' | 'ndjson';
     keyColumn?: string;
+    /** Off by default: values stay text, so 02134 and 1.50 survive. */
     parseTypes?: boolean;
-    indent?: number;
+    /** Spaces (0 to 10) or the indent text itself. */
+    indent?: number | string;
   } = {}
 ) {
-  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: opts.hasHeader ?? true, skipEmptyLines: true });
-  if (parsed.colCount === 0) return { output: '[]', recordCount: 0 };
-
   const format = opts.format ?? 'array-of-objects';
-  const parseTypes = opts.parseTypes ?? true;
-  const indent = opts.indent ?? 2;
-  const conv = (v: string) => (parseTypes ? parseCellScalar(v) : v);
+  assertOneOf('format', format, ['array-of-objects', '2d-array', 'keyed-object', 'ndjson']);
+  if ((format === 'keyed-object') !== Boolean(opts.keyColumn)) {
+    throw new Error('Give a key column with the format "keyed-object", and only with that one.');
+  }
+  if (format === 'ndjson' && opts.indent !== undefined) throw new Error('"ndjson" has one record per line, so it takes no indent.');
+  const { indent = 2 } = opts;
+  if (typeof indent === 'number' ? !Number.isInteger(indent) || indent < 0 || indent > 10 : !/^[ \t]*$/.test(indent)) {
+    throw new Error(`The indent must be a whole number from 0 to 10, or spaces or tabs, not ${JSON.stringify(indent)}.`);
+  }
+  const indentText = typeof indent === 'number' ? ' '.repeat(indent) : indent;
+
+  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: opts.hasHeader ?? true, skipEmptyLines: true });
+  const warnings = [...parsed.warnings, ...tableFormulaWarnings(parsed, parsed.rows)];
+  const cellNode = opts.parseTypes ? typedCellNode : textNode;
+  const entry = (key: string, value: JsonNode): JsonEntry => ({ key, rawKey: JSON.stringify(key), value });
+  const result = (node: JsonNode) => ({ output: renderJsonNode(node, indentText), recordCount: parsed.rowCount, warnings });
 
   if (format === '2d-array') {
-    const matrix = parsed.hasHeader
-      ? [parsed.headers, ...parsed.rows.map((r) => r.map(conv))]
-      : parsed.rows.map((r) => r.map(conv));
-    return { output: JSON.stringify(matrix, null, indent), recordCount: parsed.rowCount };
+    const lines = parsed.rows.map((row): JsonNode => ({ kind: 'array', items: row.map(cellNode) }));
+    if (parsed.hasHeader && parsed.colCount > 0) lines.unshift({ kind: 'array', items: parsed.headers.map(textNode) });
+    return result({ kind: 'array', items: lines });
   }
 
-  const objects = parsed.rows.map((row) => {
-    const obj: Record<string, unknown> = {};
-    parsed.headers.forEach((h, i) => {
-      obj[h] = conv(row[i] ?? '');
-    });
-    return obj;
-  });
+  const objects = parsed.rows.map((row): JsonNode => ({
+    kind: 'object',
+    entries: parsed.headers.map((name, i) => entry(name, cellNode(row[i])))
+  }));
 
   if (format === 'ndjson') {
-    return {
-      output: objects.map((o) => JSON.stringify(o)).join('\n'),
-      recordCount: objects.length
-    };
+    return { output: objects.map((node) => renderJsonNode(node)).join('\n'), recordCount: objects.length, warnings };
   }
 
   if (format === 'keyed-object') {
-    const keyCol = opts.keyColumn && parsed.headers.includes(opts.keyColumn) ? opts.keyColumn : parsed.headers[0];
-    const keyed: Record<string, Record<string, unknown>> = {};
-    objects.forEach((obj, idx) => {
-      const k = String(obj[keyCol] ?? idx);
-      keyed[k] = obj;
+    const keyIdx = parsed.colCount === 0 ? 0 : columnIndices(parsed.headers, [opts.keyColumn as string])[0];
+    const seen = new Set<string>();
+    const entries = objects.map((node, i) => {
+      const key = parsed.rows[i][keyIdx];
+      if (seen.has(key)) {
+        throw new Error(`The key ${JSON.stringify(key)} occurs again in record ${parsed.rowNumbers[i]}, and would replace the earlier record. Choose a key column without repeats.`);
+      }
+      seen.add(key);
+      return entry(key, node);
     });
-    return { output: JSON.stringify(keyed, null, indent), recordCount: objects.length };
+    return result({ kind: 'object', entries });
   }
 
-  return { output: JSON.stringify(objects, null, indent), recordCount: objects.length };
+  return result({ kind: 'array', items: objects });
 }
 
 export interface CsvValidationIssue {
   severity: 'error' | 'warning';
+  /** Record number. A quoted cell with line breaks makes it differ from the line number in the file. */
   row?: number;
   column?: string;
   message: string;
@@ -1358,6 +1459,14 @@ export function validateCsv(
     maxColumns?: number;
   } = {}
 ): CsvValidationResult {
+  for (const [name, count] of [['minimum', opts.minColumns], ['maximum', opts.maxColumns]] as const) {
+    if (count !== undefined && (!Number.isInteger(count) || count < 1)) {
+      throw new Error(`The ${name} number of columns must be a whole number of at least 1, not ${count}.`);
+    }
+  }
+  if (opts.minColumns !== undefined && opts.maxColumns !== undefined && opts.minColumns > opts.maxColumns) {
+    throw new Error(`The minimum of ${opts.minColumns} columns is above the maximum of ${opts.maxColumns}.`);
+  }
   const errors: CsvValidationIssue[] = [];
   const warnings: CsvValidationIssue[] = [];
 
@@ -1374,30 +1483,12 @@ export function validateCsv(
   const hasBom = input.startsWith('\uFEFF');
   const cleanText = hasBom ? input.slice(1) : input;
   const hasHeader = opts.hasHeader ?? true;
-  const explicitDelim = opts.delimiter ? decodeDelimiterToken(opts.delimiter) : '';
-
-  const rawParsed = Papa.parse<string[]>(cleanText, {
-    delimiter: explicitDelim,
-    header: false,
-    skipEmptyLines: false,
-    delimitersToGuess: [',', '\t', '|', ';', ':']
-  });
-
-  const rows = rawParsed.data.map((r) => (Array.isArray(r) ? r : [String(r)]));
-  if (rows.length > 1 && rows[rows.length - 1].length === 1 && rows[rows.length - 1][0] === '' && cleanText.endsWith('\n')) {
-    rows.pop();
-  }
-
-  const delimiter = explicitDelim || rawParsed.meta.delimiter || ',';
+  const { records: rows, delimiter, errors: parseErrors } = readWithDelimiter(cleanText, opts.delimiter);
   const expectedCols = rows[0]?.length ?? 0;
 
-  for (const err of rawParsed.errors) {
-    if (err.code === 'UndetectableDelimiter' && expectedCols <= 1) continue;
-    errors.push({
-      severity: 'error',
-      row: typeof err.row === 'number' ? err.row + 1 : undefined,
-      message: `${err.code}: ${err.message}`
-    });
+  for (const { row, code, message } of parseErrors) errors.push({ severity: 'error', row, message: `${code}: ${message}` });
+  if (rows.every((record) => record.length === 1)) {
+    warnings.push({ severity: 'warning', message: 'Only one column was found. If the data has more, the delimiter is wrong.' });
   }
 
   if (hasBom) {
@@ -1441,7 +1532,7 @@ export function validateCsv(
       errors.push({
         severity: 'error',
         row: r + 1,
-        message: `Row ${r + 1} has ${row.length} column(s), expected ${expectedCols}.`
+        message: `Record ${r + 1} has ${row.length} field(s) where ${expectedCols} are expected${isBlankRecord(row) ? ' (blank line)' : ''}.`
       });
     }
     row.forEach((cell, cIdx) => {
@@ -1452,7 +1543,7 @@ export function validateCsv(
             severity: 'error',
             row: r + 1,
             column: rows[0]?.[cIdx] || `col_${cIdx + 1}`,
-            message: `Empty cell at row ${r + 1}, column "${rows[0]?.[cIdx] || `col_${cIdx + 1}`}".`
+            message: `Empty cell in record ${r + 1}, column "${rows[0]?.[cIdx] || `col_${cIdx + 1}`}".`
           });
         }
       }
