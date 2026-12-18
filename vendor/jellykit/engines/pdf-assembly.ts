@@ -1,19 +1,23 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { inflateSync } from 'node:zlib';
 import {
   PDFArray,
   PDFBool,
   PDFDict,
   PDFDocument,
+  PDFInvalidObject,
   PDFName,
   PDFNull,
   PDFNumber,
   PDFPageLeaf,
   PDFPageTree,
+  PDFRawStream,
   PDFRef,
   PDFStream,
   PageSizes,
   StandardFonts,
+  decodePDFRawStream,
   degrees,
   rgb,
   type PDFFont,
@@ -122,20 +126,335 @@ export function namesEncryption(pdfBytes: Uint8Array): boolean {
   return /\/Encrypt\s*(?:\d+\s+\d+\s+R\b|<<)/.test(new TextDecoder('latin1').decode(pdfBytes));
 }
 
+/** Unpacks zlib data. Unlike pdf-lib and pdf.js, this checks that it is complete and that its checksum is right. */
+function inflate(bytes: Uint8Array): Uint8Array {
+  try {
+    return inflateSync(bytes);
+  } catch (error) {
+    const cut = (error as { code?: string }).code === 'Z_BUF_ERROR';
+    throw new Error(cut ? 'its data is cut off' : 'its data was changed or is incomplete');
+  }
+}
+
+const IMAGE_FILTERS = ['DCTDecode', 'JPXDecode', 'CCITTFaxDecode', 'JBIG2Decode'];
+
+/** True when data without a checksum still has the mark that ends it. */
+function hasEndMark(filter: string, bytes: Uint8Array, decoded: unknown): boolean {
+  const data = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
+  switch (filter) {
+    case 'ASCII85Decode':
+      return data.includes('~');
+    case 'ASCIIHexDecode':
+      return data.includes('>');
+    case 'LZWDecode':
+      // pdf-lib drops this state when it meets the end code.
+      return !(decoded as { lzwState?: unknown }).lzwState;
+    case 'RunLengthDecode': {
+      let at = 0;
+      while (at < data.length && data[at] !== 128) at += data[at] < 128 ? data[at] + 2 : 2;
+      return at < data.length;
+    }
+    case 'DCTDecode':
+    case 'JPXDecode':
+      // The end marker FF D9 stands after the last FF DA, which starts the picture data.
+      return data.lastIndexOf('\xff\xd9', undefined, 'latin1') > data.lastIndexOf('\xff\xda', undefined, 'latin1');
+    default:
+      return true;
+  }
+}
+
+/**
+ * Unpacks a stream, or throws if its data is cut off or fails its checksum: pdf-lib
+ * and pdf.js return what they can from such data without a word. The data of
+ * pictures is checked as far as possible and returned in its own format.
+ */
+export function readStream(stream: PDFStream): Uint8Array {
+  if (!(stream instanceof PDFRawStream)) return stream.getContents();
+  const { dict } = stream;
+  const listOf = (key: string): unknown[] => {
+    const value = dict.lookup(PDFName.of(key));
+    return value instanceof PDFArray ? value.asArray().map((_, i) => value.lookup(i)) : [value];
+  };
+  const filters = listOf('Filter').flatMap((filter) => (filter instanceof PDFName ? [filter.decodeText()] : []));
+  const parameters = listOf('DecodeParms');
+  // The checksum of Flate data also covers what was packed around it.
+  const hasChecksum = filters.includes('FlateDecode');
+  let bytes = stream.contents;
+  const length = dict.lookup(PDFName.of('Length'));
+  if (!hasChecksum && length instanceof PDFNumber && length.asNumber() > bytes.length) {
+    throw new Error('its data is cut off');
+  }
+  for (const [i, filter] of filters.entries()) {
+    const packed = bytes;
+    let decoded: unknown;
+    if (filter === 'FlateDecode') {
+      bytes = inflate(packed);
+    } else if (!IMAGE_FILTERS.includes(filter)) {
+      const step = dict.context.obj({ Filter: filter });
+      if (parameters[i] instanceof PDFDict) step.set(PDFName.of('DecodeParms'), parameters[i]);
+      const decoder = decodePDFRawStream(PDFRawStream.of(step, packed));
+      bytes = decoder.decode();
+      decoded = decoder;
+    }
+    if (!hasChecksum && !hasEndMark(filter, packed, decoded)) throw new Error('its data is cut off');
+    if (IMAGE_FILTERS.includes(filter)) break;
+  }
+  return bytes;
+}
+
+/** Unpacks drawing commands to text. */
+export function readCommandStream(stream: PDFStream): string {
+  const parameters = stream.dict.lookup(PDFName.of('DecodeParms'));
+  const list = parameters instanceof PDFArray ? parameters.asArray().map((_, i) => parameters.lookup(i)) : [parameters];
+  for (const item of list) {
+    const predictor = item instanceof PDFDict ? item.lookup(PDFName.of('Predictor')) : undefined;
+    if (predictor instanceof PDFNumber && predictor.asNumber() > 1) {
+      throw new Error('it is packed in a way that is not supported (Predictor)');
+    }
+  }
+  return new TextDecoder('latin1').decode(readStream(stream));
+}
+
+/**
+ * Calls `visit` for each drawing command with the names given to it, such as
+ * ("cs", ["DeviceCMYK"]). Text, comments and image data are skipped. An inline
+ * image is reported as "BI" with the names in its dictionary.
+ */
+export function readCommands(content: string, visit: (command: string, names: string[]) => void): void {
+  const token = /[\0\s]+|%[^\r\n]*|<<|>>|<[^>]*>|[[\]{}>)]|\/([^\0\s()<>[\]{}/%]*)|[^\0\s()<>[\]{}/%]+/y;
+  let names: string[] = [];
+  let at = 0;
+  while (at < content.length) {
+    if (content[at] === '(') {
+      let depth = 0;
+      do {
+        if (content[at] === '\\') at++;
+        else if (content[at] === '(') depth++;
+        else if (content[at] === ')') depth--;
+        at++;
+      } while (depth > 0 && at < content.length);
+      continue;
+    }
+    token.lastIndex = at;
+    const match = token.exec(content);
+    if (!match) {
+      at++;
+      continue;
+    }
+    at = token.lastIndex;
+    const word = match[0];
+    if (match[1] !== undefined) {
+      names.push(match[1]);
+    } else if (word === 'ID') {
+      visit('BI', names);
+      names = [];
+      const end = /[\0\s]EI(?=[\0\s]|$)/g;
+      end.lastIndex = at;
+      at = end.exec(content) ? end.lastIndex : content.length;
+    } else if (/^[A-Za-z'"]/.test(word) && !/^(?:true|false|null)$/.test(word)) {
+      visit(word, names);
+      names = [];
+    }
+  }
+}
+
+/** The resources that drawing commands name, by the command that uses them. */
+const RESOURCE_COMMANDS: Record<string, string> = {
+  Tf: 'Font',
+  Do: 'XObject',
+  gs: 'ExtGState',
+  cs: 'ColorSpace',
+  CS: 'ColorSpace',
+  scn: 'Pattern',
+  SCN: 'Pattern',
+  sh: 'Shading',
+  BI: 'ColorSpace',
+  BDC: 'Properties',
+  DP: 'Properties'
+};
+
+/**
+ * Entries that are not needed to show a page, or that lead away from it. A list of
+ * hidden layers (OCGs) may name deleted layers (ISO 32000-1, 8.11.2.2).
+ */
+const NOT_NEEDED_TO_SHOW = new Set(['Parent', 'Metadata', 'PieceInfo', 'OPI', 'Alternates', 'OCGs', 'Length', 'Ref']);
+
+/** Follows a reference, or throws when the object is not in the file. A direct null counts as missing too. */
+export function requireObject(doc: PDFDocument, value: unknown, what: string): unknown {
+  const found = value instanceof PDFRef ? doc.context.lookup(value) : value;
+  if (found === undefined || found === PDFNull) throw new Error(`${what} is missing from the file`);
+  if (found instanceof PDFInvalidObject) throw new Error(`${what} cannot be read`);
+  return found;
+}
+
+/**
+ * Reads everything that is needed to show a page, and throws when an object is
+ * missing or its data is damaged. `read` keeps the outcome for data that pages share.
+ */
+function checkPage(doc: PDFDocument, pageIndex: number, read = new Map<PDFStream, Error | null>()): void {
+  const visited = new Set<unknown>();
+  const nameOf = (dict: PDFDict, key: string) => {
+    const value = dict.lookup(PDFName.of(key));
+    return value instanceof PDFName ? value.decodeText() : undefined;
+  };
+  const explain = (what: string, error: unknown) =>
+    new Error(`${what} cannot be read, ${error instanceof Error ? error.message : String(error)}`);
+
+  const checkCommands = (streams: PDFStream[], ownResources: unknown, what: string): void => {
+    let content: string;
+    try {
+      content = streams.map(readCommandStream).join('\n');
+    } catch (error) {
+      throw explain(what, error);
+    }
+    const resources =
+      ownResources === undefined ? undefined : requireObject(doc, ownResources, `the resource list of ${what}`);
+    readCommands(content, (command, names) => {
+      const category = Object.hasOwn(RESOURCE_COMMANDS, command) ? RESOURCE_COMMANDS[command] : undefined;
+      if (!category || category === 'Properties') return;
+      const entry = resources instanceof PDFDict ? resources.get(PDFName.of(category)) : undefined;
+      const group = entry && requireObject(doc, entry, `the ${category} list of ${what}`);
+      for (const name of command === 'BI' ? names : names.slice(-1)) {
+        const value = group instanceof PDFDict ? group.get(PDFName.of(name)) : undefined;
+        // Without its font, text disappears. Other names can be built in, such as DeviceRGB.
+        if (value !== undefined || category === 'Font' || category === 'XObject') {
+          check(value, `the ${category} ${name}`, ownResources);
+        }
+      }
+    });
+  };
+
+  const check = (value: unknown, what: string, resources: unknown): void => {
+    const object = requireObject(doc, value, what);
+    if (visited.has(object)) return;
+    visited.add(object);
+    if (object instanceof PDFArray) {
+      for (const item of object.asArray()) {
+        if (item !== PDFNull) check(item, what, resources);
+      }
+      return;
+    }
+    const dict = object instanceof PDFStream ? object.dict : object;
+    if (!(dict instanceof PDFDict)) return;
+    const own = dict.get(PDFName.of('Resources')) ?? resources;
+    const isType3 = nameOf(dict, 'Subtype') === 'Type3';
+    const isDrawn = nameOf(dict, 'Subtype') === 'Form' || dict.has(PDFName.of('PaintType'));
+    if (object instanceof PDFStream) {
+      if (isDrawn) {
+        checkCommands([object], own, what);
+      } else {
+        if (!read.has(object)) {
+          try {
+            readStream(object);
+            read.set(object, null);
+          } catch (error) {
+            read.set(object, error as Error);
+          }
+        }
+        const error = read.get(object);
+        if (error) throw explain(what, error);
+      }
+    }
+    if (isType3) {
+      const glyphs = requireObject(doc, dict.get(PDFName.of('CharProcs')), `the glyph list of ${what}`);
+      for (const [, glyph] of glyphs instanceof PDFDict ? glyphs.entries() : []) {
+        const drawing = requireObject(doc, glyph, `a glyph of ${what}`);
+        if (drawing instanceof PDFStream) checkCommands([drawing], own, what);
+      }
+    }
+    for (const [key, entry] of dict.entries()) {
+      const name = key.decodeText();
+      if (NOT_NEEDED_TO_SHOW.has(name) || entry === PDFNull) continue;
+      // Of these, only what the commands use matters.
+      if ((isDrawn || isType3) && (name === 'Resources' || name === 'CharProcs')) continue;
+      check(entry, what, resources);
+    }
+  };
+
+  const { node } = doc.getPage(pageIndex);
+  const resources = node.getInheritableAttribute(PDFName.of('Resources'));
+  const entry = node.get(PDFName.of('Contents'));
+  const contents = entry && doc.context.lookup(entry) !== PDFNull ? requireObject(doc, entry, 'its content') : undefined;
+  const parts = contents instanceof PDFArray ? contents.asArray() : contents ? [contents] : [];
+  const streams = parts.map((part) => (doc.context.lookup(part as PDFRef) === PDFNull ? PDFNull : requireObject(doc, part, 'part of its content')));
+  checkCommands(streams.filter((part) => part instanceof PDFStream), resources, 'its content');
+  // Colour spaces that apply without being named.
+  const spaces = resources && (doc.context.lookup(resources) as PDFDict | undefined)?.lookup(PDFName.of('ColorSpace'));
+  for (const name of DEFAULT_COLOR_SPACES) {
+    const value = spaces instanceof PDFDict ? spaces.get(PDFName.of(name)) : undefined;
+    if (value !== undefined) check(value, `the ColorSpace ${name}`, resources);
+  }
+  // Removed comments and fields leave empty references behind, which readers skip.
+  const annotations = node.Annots();
+  for (let i = 0; i < (annotations?.size() ?? 0); i++) {
+    const annotation = annotations!.lookup(i);
+    const pictures = annotation instanceof PDFDict ? annotation.lookup(PDFName.of('AP')) : undefined;
+    const picture = pictures instanceof PDFDict ? pictures.get(PDFName.of('N')) : undefined;
+    if (picture) check(picture, 'the picture of a comment, link or field', undefined);
+  }
+}
+
+const DEFAULT_COLOR_SPACES = ['DefaultGray', 'DefaultRGB', 'DefaultCMYK'];
+
+/** Calls `report` for each listed page that is damaged, or throws an error that names the first one. */
+export function checkPages(
+  doc: PDFDocument,
+  pageIndices: Iterable<number>,
+  report: (pageNumber: number, message: string) => void = (pageNumber, message) => {
+    throw new Error(`This PDF is damaged: page ${pageNumber} cannot be used, ${message}. Give an intact PDF file.`);
+  }
+): void {
+  const read = new Map<PDFStream, Error | null>();
+  for (const index of new Set(pageIndices)) {
+    let message: string;
+    try {
+      checkPage(doc, index, read);
+      continue;
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    report(index + 1, message);
+  }
+}
+
+/**
+ * Throws when a compressed group of objects is cut off or fails its checksum. pdf-lib
+ * reads such a group as far as it can, so sizes, names and whole pages can change.
+ */
+function checkObjectGroups(pdfBytes: Uint8Array): void {
+  const text = new TextDecoder('latin1').decode(pdfBytes);
+  for (const { index } of text.matchAll(/\/Type\s*\/(?:ObjStm|XRef)\b/g)) {
+    const start = text.indexOf('stream', index);
+    const dict = text.slice(text.lastIndexOf('obj', index), start);
+    if (start < 0 || !/\/Filter\s*\[?\s*\/FlateDecode\b/.test(dict)) continue;
+    const data = start + 'stream'.length + (text.startsWith('\r\n', start + 'stream'.length) ? 2 : 1);
+    try {
+      inflate(pdfBytes.subarray(data));
+    } catch (error) {
+      throw new Error(`a compressed group of objects at byte ${data} cannot be read, ${(error as Error).message}`);
+    }
+  }
+}
+
 /**
  * Opens a PDF with pdf-lib, or throws an error that says what is wrong. pdf-lib
  * cannot decrypt, and it drops missing pages and content without a word.
  */
 export async function loadReadablePdf(
   pdfBytes: Uint8Array,
-  options: { updateMetadata?: boolean } = {}
+  options: {
+    updateMetadata?: boolean;
+    /** Leave out pages without their content, because the caller runs checkPages on the pages it uses. */
+    pagesCheckedLater?: boolean;
+  } = {}
 ): Promise<PDFDocument> {
   if (pdfBytes.length === 0) throw new Error('The PDF file is empty (0 bytes). Give a complete PDF file.');
   const problems: string[] = [];
   let doc: PDFDocument;
   try {
-    doc = await PDFDocument.load(pdfBytes, { ...options, ignoreEncryption: true });
+    doc = await PDFDocument.load(pdfBytes, { updateMetadata: options.updateMetadata, ignoreEncryption: true });
     if (!doc.isEncrypted) {
+      checkObjectGroups(pdfBytes);
       let pageNumber = 0;
       const isMissing = (ref: unknown) => {
         const value = doc.context.lookup(ref as PDFRef);
@@ -148,6 +467,7 @@ export async function loadReadablePdf(
           problems.push(`page ${pageNumber} (object ${ref}) is missing`);
           return;
         }
+        if (options.pagesCheckedLater) return;
         const entry = node.get(PDFName.of('Contents'));
         const contents = doc.context.lookup(entry);
         const parts = contents instanceof PDFArray ? contents.asArray() : entry ? [entry] : [];
@@ -166,6 +486,15 @@ export async function loadReadablePdf(
     throw new Error(`This PDF is damaged: ${problems.slice(0, 5).join('; ')}. Give an intact PDF file.`);
   }
   return doc;
+}
+
+/** For operations on pages, which check the pages they use. */
+const openForPages = (pdfBytes: Uint8Array) => loadReadablePdf(pdfBytes, { pagesCheckedLater: true });
+
+/** Copies pages, after checking that they are intact. */
+async function copyIntactPages(out: PDFDocument, src: PDFDocument, pageIndices: number[]): Promise<PDFPage[]> {
+  checkPages(src, pageIndices);
+  return out.copyPages(src, pageIndices);
 }
 
 function assertPageIndices(indices: number[], totalPages: number): void {
@@ -226,6 +555,7 @@ async function embedVisiblePages(
   pageIndices: number[],
   dropAnnotations = false
 ): Promise<RedrawnPage[]> {
+  checkPages(src, pageIndices);
   const pages = pageIndices.map((index) => src.getPage(index));
   const annotated = pageIndices.filter((_, i) => {
     const annotations = pages[i].node.Annots();
@@ -544,10 +874,10 @@ export async function mergePdfs(
   }
   const merged = await PDFDocument.create();
   for (const item of items) {
-    const src = await loadReadablePdf(item.bytes);
+    const src = await openForPages(item.bytes);
     const count = src.getPageCount();
     const { indices } = parsePageRange(item.pageRange ?? 'all', count);
-    const copied = await merged.copyPages(src, indices);
+    const copied = await copyIntactPages(merged, src, indices);
     for (const p of copied) merged.addPage(p);
   }
   if (merged.getPageCount() === 0) {
@@ -568,7 +898,7 @@ export async function splitPdf(
     baseName?: string;
   }
 ): Promise<PdfSplitOutput[]> {
-  const src = await loadReadablePdf(bytes);
+  const src = await openForPages(bytes);
   const total = src.getPageCount();
   const base =
     (options.baseName || '')
@@ -607,7 +937,7 @@ export async function splitPdf(
   for (let i = 0; i < groups.length; i++) {
     const g = groups[i];
     const outDoc = await PDFDocument.create();
-    const copied = await outDoc.copyPages(src, g.indices);
+    const copied = await copyIntactPages(outDoc, src, g.indices);
     for (const page of copied) outDoc.addPage(page);
     const outBytes = await outDoc.save();
     outputs.push({
@@ -632,7 +962,7 @@ export async function rotatePdfPages(
   bytes: Uint8Array,
   perPageDelta: Record<number, number> | number
 ): Promise<Uint8Array> {
-  const doc = await loadReadablePdf(bytes);
+  const doc = await openForPages(bytes);
   const pages = doc.getPages();
   if (typeof perPageDelta === 'number') {
     assertQuarterTurn(perPageDelta);
@@ -640,6 +970,7 @@ export async function rotatePdfPages(
     assertPageIndices(Object.keys(perPageDelta).map(Number), pages.length);
     Object.values(perPageDelta).forEach(assertQuarterTurn);
   }
+  checkPages(doc, doc.getPageIndices());
   pages.forEach((page, idx) => {
     const delta = typeof perPageDelta === 'number' ? perPageDelta : (perPageDelta[idx] ?? 0);
     if (delta === 0) return;
@@ -662,7 +993,7 @@ export async function organizePdfPages(
   if (items.length === 0) {
     throw new Error('At least one page must remain in the output PDF.');
   }
-  const src = await loadReadablePdf(bytes);
+  const src = await openForPages(bytes);
   const total = src.getPageCount();
   const sourceIndices = items.flatMap((item) => (item.sourceIndex === null ? [] : [item.sourceIndex]));
   assertPageIndices(sourceIndices, total);
@@ -678,7 +1009,7 @@ export async function organizePdfPages(
 
   const out = await PDFDocument.create();
   // One call for all pages, so that shared fonts and images are stored once.
-  const copies = await out.copyPages(src, sourceIndices);
+  const copies = await copyIntactPages(out, src, sourceIndices);
   let next = 0;
   for (const item of items) {
     if (item.sourceIndex === null) {
@@ -703,7 +1034,7 @@ export async function reorderPdfPages(bytes: Uint8Array, order0Based: number[]):
 }
 
 export async function deletePdfPages(bytes: Uint8Array, deleteIndices0Based: number[]): Promise<Uint8Array> {
-  const src = await loadReadablePdf(bytes);
+  const src = await openForPages(bytes);
   const total = src.getPageCount();
   if (deleteIndices0Based.length === 0) {
     throw new Error('Select at least one page to delete.');
@@ -725,7 +1056,7 @@ export async function extractPdfPages(bytes: Uint8Array, extractIndices0Based: n
 }
 
 export async function extractOddEvenPdf(bytes: Uint8Array, mode: 'odd' | 'even'): Promise<Uint8Array> {
-  const src = await loadReadablePdf(bytes);
+  const src = await openForPages(bytes);
   const total = src.getPageCount();
   const indices: number[] = [];
   for (let i = 0; i < total; i++) {
@@ -740,7 +1071,7 @@ export async function extractOddEvenPdf(bytes: Uint8Array, mode: 'odd' | 'even')
 }
 
 export async function reversePdfPages(bytes: Uint8Array): Promise<Uint8Array> {
-  const src = await loadReadablePdf(bytes);
+  const src = await openForPages(bytes);
   const total = src.getPageCount();
   const reversed = Array.from({ length: total }, (_, i) => total - 1 - i);
   return reorderPdfPages(bytes, reversed);
@@ -754,7 +1085,7 @@ export async function duplicatePdfPages(
     pageCopies?: number[];
   }
 ): Promise<Uint8Array> {
-  const src = await loadReadablePdf(bytes);
+  const src = await openForPages(bytes);
   const total = src.getPageCount();
   const indices: number[] = [];
   const readCopies = (value: number | undefined, what: string): number => {
@@ -788,8 +1119,8 @@ export async function interleavePdfs(
   bytesB: Uint8Array,
   options: { reverseB?: boolean } = {}
 ): Promise<Uint8Array> {
-  const docA = await loadReadablePdf(bytesA);
-  const docB = await loadReadablePdf(bytesB);
+  const docA = await openForPages(bytesA);
+  const docB = await openForPages(bytesB);
   const countA = docA.getPageCount();
   const countB = docB.getPageCount();
 
@@ -800,8 +1131,8 @@ export async function interleavePdfs(
 
   const out = await PDFDocument.create();
   const maxLen = Math.max(countA, countB);
-  const copiesA = await out.copyPages(docA, docA.getPageIndices());
-  const copiesB = await out.copyPages(docB, indicesB);
+  const copiesA = await copyIntactPages(out, docA, docA.getPageIndices());
+  const copiesB = await copyIntactPages(out, docB, indicesB);
   for (let i = 0; i < maxLen; i++) {
     if (i < countA) out.addPage(copiesA[i]);
     if (i < countB) out.addPage(copiesB[i]);
@@ -821,7 +1152,7 @@ export async function cropPdfPages(
     syncMediaBox?: boolean;
   }
 ): Promise<Uint8Array> {
-  const doc = await loadReadablePdf(bytes);
+  const doc = await openForPages(bytes);
   const topPt = readLength('top margin', options.top, options.unit);
   const rightPt = readLength('right margin', options.right, options.unit);
   const bottomPt = readLength('bottom margin', options.bottom, options.unit);
@@ -831,6 +1162,7 @@ export async function cropPdfPages(
   assertPageIndices(options.pageIndices ?? [], pages.length);
   const targetSet = options.pageIndices ? new Set(options.pageIndices) : null;
 
+  checkPages(doc, doc.getPageIndices());
   pages.forEach((page, idx) => {
     if (targetSet && !targetSet.has(idx)) return;
     const box = getVisiblePage(page);
@@ -880,7 +1212,7 @@ export async function addPdfMargins(
     dropAnnotations?: boolean;
   }
 ): Promise<Uint8Array> {
-  const src = await loadReadablePdf(bytes);
+  const src = await openForPages(bytes);
   const out = await PDFDocument.create();
   const topPt = readLength('top margin', options.top, options.unit);
   const rightPt = readLength('right margin', options.right, options.unit);
@@ -894,7 +1226,7 @@ export async function addPdfMargins(
   const changed = src.getPageIndices().filter((i) => !targetSet || targetSet.has(i));
   const unchanged = src.getPageIndices().filter((i) => targetSet && !targetSet.has(i));
   const redrawn = await embedVisiblePages(out, src, changed, options.dropAnnotations);
-  const copies = await out.copyPages(src, unchanged);
+  const copies = await copyIntactPages(out, src, unchanged);
   for (let i = 0; i < total; i++) {
     if (targetSet && !targetSet.has(i)) {
       out.addPage(copies[unchanged.indexOf(i)]);
@@ -955,7 +1287,7 @@ export async function resizePdfPages(
     dropAnnotations?: boolean;
   }
 ): Promise<Uint8Array> {
-  const src = await loadReadablePdf(bytes);
+  const src = await openForPages(bytes);
   const out = await PDFDocument.create();
   const [baseW, baseH] = resolvePageSizeDimensions(
     options.preset,
@@ -1020,7 +1352,7 @@ export async function createNUpPdf(
     dropAnnotations?: boolean;
   }
 ): Promise<Uint8Array> {
-  const src = await loadReadablePdf(bytes);
+  const src = await openForPages(bytes);
   const out = await PDFDocument.create();
   const [baseW, baseH] = resolvePageSizeDimensions(options.sheetPreset ?? 'A4');
 
@@ -1155,7 +1487,7 @@ export async function createBookletPdf(
     dropAnnotations?: boolean;
   } = {}
 ): Promise<{ bytes: Uint8Array; plan: BookletSheetPlan[]; paddedCount: number; blankPagesAdded: number }> {
-  const src = await loadReadablePdf(bytes);
+  const src = await openForPages(bytes);
   const sourceCount = src.getPageCount();
   const { paddedCount, sides } = computeBookletImposition(sourceCount);
   const out = await PDFDocument.create();
@@ -1219,7 +1551,8 @@ export async function flattenPdfForms(bytes: Uint8Array): Promise<{
   flattenedFieldCount: number;
   hadForms: boolean;
 }> {
-  const doc = await loadReadablePdf(bytes);
+  const doc = await openForPages(bytes);
+  checkPages(doc, doc.getPageIndices());
   let flattenedFieldCount = 0;
   try {
     const form = doc.getForm();

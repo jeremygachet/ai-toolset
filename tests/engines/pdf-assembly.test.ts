@@ -1,4 +1,5 @@
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
+import { deflateSync } from 'node:zlib';
 import { PDFDict, PDFDocument, PDFName, PDFString, StandardFonts, degrees } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it } from 'vitest';
@@ -148,6 +149,148 @@ describe('encrypted, damaged and empty input', () => {
   it('still reads a valid page that has no content', async () => {
     const file = rawPdf(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 1 /Kids [3 0 R] >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 101 100] >>']);
     expect(await order(await engine.mergePdfs([{ bytes: file }]))).toEqual([1]);
+  });
+});
+
+// A stream object whose /Length matches its data, so that only the data itself can show the damage.
+const latin1 = (data: Uint8Array) => Buffer.from(data).toString('latin1');
+const stream = (data: Uint8Array | string, dict = '') => {
+  const text = typeof data === 'string' ? data : latin1(data);
+  return `<< ${dict} /Length ${text.length} >>\nstream\n${text}\nendstream`;
+};
+const flate = (text: string, dict = '') => stream(deflateSync(Buffer.from(text, 'latin1')), `/Filter /FlateDecode ${dict}`);
+const IMAGE = '/Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceGray';
+/** Two pages. Page 1 (object 4) is intact. Page 2 (object 6) has the given content object and resources; `extra` starts at object 8. */
+function secondPage(content: string, resources = '', extra: string[] = [], page = '', fonts = '/F1 3 0 R'): Uint8Array {
+  return rawPdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count 2 /Kids [4 0 R 6 0 R] >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 101 300] /Contents 5 0 R /Resources << /Font << /F1 3 0 R >> >> >>',
+    flate('BT /F1 12 Tf 10 200 Td (Page 1) Tj ET'),
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 102 300] /Contents 7 0 R /Resources << /Font << ${fonts} >> ${resources} >> ${page} >>`,
+    content,
+    ...extra
+  ]);
+}
+
+describe('damaged pages', () => {
+  const merge = (bytes: Uint8Array, pageRange?: string) => engine.mergePdfs([{ bytes, pageRange }]);
+  const lines = Array.from({ length: 60 }, (_, i) => `BT /F1 10 Tf 20 ${780 - 12 * i} Td (Line ${i} amount ${i * 99}.00 EUR) Tj ET`).join('\n');
+  const packed = deflateSync(Buffer.from(lines));
+  const form = (content: string, resources: string) => stream(content, `/Type /XObject /Subtype /Form /BBox [0 0 9 9] /Resources << ${resources} >>`);
+
+  it.each([0.2, 0.4, 0.6, 0.8, 0.99])('refuses a page whose content stops at %s of its length', async (part) => {
+    const cut = stream(packed.subarray(0, Math.floor(packed.length * part)), '/Filter /FlateDecode');
+    await expect(merge(secondPage(cut))).rejects.toThrow(/damaged.*page 2/is);
+  });
+  it('refuses a page whose content fails its checksum', async () => {
+    for (const at of [20, 70, packed.length >> 1, packed.length - 1]) {
+      const changed = Buffer.from(packed);
+      changed[at] ^= 0x15;
+      await expect(merge(secondPage(stream(changed, '/Filter /FlateDecode')))).rejects.toThrow(/damaged.*page 2/is);
+    }
+  });
+  // The 9 LZW bytes are the example in ISO 32000-1, 7.4.4.2. The others are worked out by hand.
+  it.each([
+    ['LZW', 'LZWDecode', '\x80\x0b\x60\x50\x22\x0c\x0c\x85\x01', 7],
+    ['ASCII hexadecimal', 'ASCIIHexDecode', '30 20 67>', 8],
+    ['ASCII base-85', 'ASCII85Decode', '0E;(~>', 4],
+    ['run-length', 'RunLengthDecode', '\x020 g\x80', 4]
+  ])('refuses %s content without its end mark, and accepts it with the mark', async (_name, filter, data, cut) => {
+    expect(await order(await merge(secondPage(stream(data, `/Filter /${filter}`))))).toEqual([1, 2]);
+    await expect(merge(secondPage(stream(data.slice(0, cut), `/Filter /${filter}`)))).rejects.toThrow(/damaged.*page 2/is);
+  });
+  it('refuses unpacked content that is shorter than the file says', async () => {
+    await expect(merge(secondPage(stream('0 g 0 0 9 9 re f').replace('/Length 16', '/Length 60')))).rejects.toThrow(/damaged.*page 2/is);
+  });
+  it('refuses a cut JPEG image', async () => {
+    const jpeg = '\xff\xd8\xff\xda\x00\x02\x11\x22\x33\xff\xd9';
+    const page = (data: string) => secondPage(stream('/Im0 Do'), '/XObject << /Im0 8 0 R >>', [stream(data, `${IMAGE} /Filter /DCTDecode`)]);
+    expect(await order(await merge(page(jpeg)))).toEqual([1, 2]);
+    await expect(merge(page(jpeg.slice(0, 8)))).rejects.toThrow(/damaged.*page 2/is);
+  });
+
+  const missing: Array<[string, Uint8Array]> = [
+    ['an image', secondPage(stream('/Im0 Do'), '/XObject << /Im0 99 0 R >>')],
+    ['a font', secondPage(stream('BT /F2 9 Tf (x) Tj ET'), '', [], '', '/F2 99 0 R')],
+    ['a font that is not even listed', secondPage(stream('BT /F2 9 Tf (x) Tj ET'))],
+    ['the list of images', secondPage(stream('/Im0 Do'), '/XObject 99 0 R')],
+    ['a graphics state', secondPage(stream('/G0 gs'), '/ExtGState << /G0 99 0 R >>')],
+    ['a colour space', secondPage(stream('/C0 cs'), '/ColorSpace << /C0 [/ICCBased 99 0 R] >>')],
+    ['a pattern', secondPage(stream('/Pattern cs /P0 scn'), '/Pattern << /P0 99 0 R >>')],
+    ['a shading function', secondPage(stream('/S0 sh'), '/Shading << /S0 << /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 1 1] /Function 99 0 R >> >>')],
+    ['an image mask', secondPage(stream('/Im0 Do'), '/XObject << /Im0 8 0 R >>', [stream('a', `${IMAGE} /SMask 99 0 R`)])],
+    ['a font inside a form', secondPage(stream('/Fm0 Do'), '/XObject << /Fm0 8 0 R >>', [form('/Fm1 Do', '/XObject << /Fm1 9 0 R >>'), form('BT /F9 9 Tf (x) Tj ET', '/Font << /F9 99 0 R >>')])],
+    ['the picture of a comment', secondPage(stream('0 g'), '', [], '/Annots [<< /Type /Annot /Subtype /Stamp /Rect [0 0 9 9] /AP << /N 99 0 R >> >>]')],
+    ['one part of the content', bytesOf(latin1(secondPage(stream('0 g'))).replace('/Contents 7 0 R', '/Contents [7 0 R 99 0 R]'))]
+  ];
+  it.each(missing)('refuses a page when %s is missing', async (_name, file) => {
+    await expect(merge(file)).rejects.toThrow(/damaged.*page 2.*missing/is);
+    await expect(engine.createNUpPdf(file, { nUp: 2, dropAnnotations: true })).rejects.toThrow(/damaged.*page 2.*missing/is);
+  });
+  it('finds damage inside a form, a font program and an image', async () => {
+    const bad = (dict: string) => stream(packed.subarray(0, 100), `/Filter /FlateDecode ${dict}`);
+    const font = '<< /Type /Font /Subtype /TrueType /BaseFont /ABCDEF+X /FontDescriptor << /Type /FontDescriptor /FontName /ABCDEF+X /FontFile2 9 0 R >> >>';
+    for (const file of [
+      secondPage(stream('/Fm0 Do'), '/XObject << /Fm0 8 0 R >>', [bad('/Type /XObject /Subtype /Form /BBox [0 0 9 9]')]),
+      secondPage(stream('/Im0 Do'), '/XObject << /Im0 8 0 R >>', [bad(IMAGE)]),
+      secondPage(stream('BT /F2 9 Tf (x) Tj ET'), '', [font, bad('')], '', '/F2 8 0 R')
+    ]) await expect(merge(file)).rejects.toThrow(/damaged.*page 2/is);
+  });
+
+  const pageOperations: Array<[string, (bytes: Uint8Array) => Promise<unknown>]> = [
+    ['splitPdf', (b) => engine.splitPdf(b, { mode: 'single' })],
+    ['rotatePdfPages', (b) => engine.rotatePdfPages(b, 90)],
+    ['reorderPdfPages', (b) => engine.reorderPdfPages(b, [1, 0])],
+    ['duplicatePdfPages', (b) => engine.duplicatePdfPages(b, { mode: 'repeat-doc', repeatCount: 2 })],
+    ['interleavePdfs', async (b) => engine.interleavePdfs(await numbered(2), b)],
+    ['cropPdfPages', (b) => engine.cropPdfPages(b, { top: 1, right: 1, bottom: 1, left: 1 })],
+    ['addPdfMargins', (b) => engine.addPdfMargins(b, { top: 1, right: 1, bottom: 1, left: 1 })],
+    ['addPdfMargins on page 1', (b) => engine.addPdfMargins(b, { top: 1, right: 1, bottom: 1, left: 1, pageIndices: [0] })],
+    ['resizePdfPages', (b) => engine.resizePdfPages(b, { preset: 'A4' })],
+    ['createBookletPdf', (b) => engine.createBookletPdf(b)],
+    ['flattenPdfForms', (b) => engine.flattenPdfForms(b)]
+  ];
+  it.each(pageOperations)('%s names the damaged page', async (_name, run) => {
+    const cut = stream(packed.subarray(0, 100), '/Filter /FlateDecode');
+    await expect(run(secondPage(cut))).rejects.toThrow(/damaged.*page 2/is);
+    await expect(run(missing[0][1])).rejects.toThrow(/damaged.*page 2/is);
+  });
+
+  it('still copies the intact pages of a file with a damaged page', async () => {
+    const cut = stream(packed.subarray(0, 100), '/Filter /FlateDecode');
+    for (const file of [secondPage(cut), missing[0][1], bytesOf(latin1(secondPage(cut)).replace('/Contents 7 0 R', '/Contents 99 0 R'))]) {
+      expect(await order(await merge(file, '1'))).toEqual([1]);
+      expect(await order(await engine.deletePdfPages(file, [1]))).toEqual([1]);
+    }
+  });
+  it('accepts harmless oddities of real files', async () => {
+    for (const file of [
+      // Bytes after the end of the packed data.
+      secondPage(stream(Buffer.concat([packed, Buffer.from('\r\n\0\0')]), '/Filter /FlateDecode')),
+      // A font and an image that are listed but not used, and a comment that was removed.
+      secondPage(flate('0 g'), '/XObject << /Im0 99 0 R >>', [], '/Annots [99 0 R]'),
+      // A hidden-layer list may name deleted layers (ISO 32000-1, 8.11.2.2).
+      secondPage(stream('/Im0 Do'), '/XObject << /Im0 8 0 R >>', [stream('a', `${IMAGE} /OC << /Type /OCMD /OCGs [99 0 R] >>`)]),
+      // Packed data written as text.
+      secondPage(stream(`${packed.toString('hex')}>`, '/Filter [/ASCIIHexDecode /FlateDecode]'))
+    ]) expect(await order(await merge(file))).toEqual([1, 2]);
+  });
+  it('refuses a file whose compressed object group fails its checksum', async () => {
+    const doc = await PDFDocument.create();
+    for (let n = 1; n <= 3; n++) doc.addPage([100 + n, 300]);
+    const saved = await doc.save({ useObjectStreams: true });
+    const group = latin1(saved).indexOf('stream\n', latin1(saved).indexOf('/ObjStm')) + 7;
+    const end = latin1(saved).indexOf('endstream', group) - 1;
+    const accepted: number[] = [];
+    for (let at = group; at < end; at++) {
+      const changed = saved.slice();
+      changed[at] ^= 0x15;
+      await merge(changed).then(() => accepted.push(at - group), (error: Error) => expect(error.message).toMatch(/damaged/i));
+    }
+    expect(accepted).toEqual([]);
+    expect(await order(await merge(saved))).toEqual([1, 2, 3]);
   });
 });
 

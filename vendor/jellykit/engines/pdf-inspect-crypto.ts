@@ -21,7 +21,7 @@ import {
   rgb
 } from 'pdf-lib';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
-import { getPdfjsAssetConfig, getVisiblePage, loadReadablePdf, namesEncryption, parsePageRange, pdfjsLib } from './pdf-assembly';
+import { getPdfjsAssetConfig, getVisiblePage, loadReadablePdf, namesEncryption, parsePageRange, pdfjsLib, readCommands } from './pdf-assembly';
 
 interface PromiseWithResolversPolyfill<T> {
   promise: Promise<T>;
@@ -1237,49 +1237,6 @@ function readPageContent(doc: PDFDocument, pageNumber: number): string {
     return streams.map((item) => (item instanceof PDFStream ? decodeStream(item) : '')).join('\n');
   } catch (error) {
     throw damagedPageError(pageNumber, error);
-  }
-}
-
-/**
- * Calls `visit` for each drawing command with the names given to it, such as
- * ("cs", ["DeviceCMYK"]). Text, comments and image data are skipped. An inline
- * image is reported as "BI" with the names in its dictionary.
- */
-function readCommands(content: string, visit: (command: string, names: string[]) => void): void {
-  const token = /[\0\s]+|%[^\r\n]*|<<|>>|<[^>]*>|[[\]{}>)]|\/([^\0\s()<>[\]{}/%]*)|[^\0\s()<>[\]{}/%]+/y;
-  let names: string[] = [];
-  let at = 0;
-  while (at < content.length) {
-    if (content[at] === '(') {
-      let depth = 0;
-      do {
-        if (content[at] === '\\') at++;
-        else if (content[at] === '(') depth++;
-        else if (content[at] === ')') depth--;
-        at++;
-      } while (depth > 0 && at < content.length);
-      continue;
-    }
-    token.lastIndex = at;
-    const match = token.exec(content);
-    if (!match) {
-      at++;
-      continue;
-    }
-    at = token.lastIndex;
-    const word = match[0];
-    if (match[1] !== undefined) {
-      names.push(match[1]);
-    } else if (word === 'ID') {
-      visit('BI', names);
-      names = [];
-      const end = /[\0\s]EI(?=[\0\s]|$)/g;
-      end.lastIndex = at;
-      at = end.exec(content) ? end.lastIndex : content.length;
-    } else if (/^[A-Za-z'"]/.test(word) && !/^(?:true|false|null)$/.test(word)) {
-      visit(word, names);
-      names = [];
-    }
   }
 }
 
