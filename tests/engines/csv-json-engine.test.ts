@@ -935,3 +935,15 @@ describe('statistics', () => {
     expect(() => computePercentileRank([1], NaN)).toThrow(/finite/);
   });
 });
+
+describe('empty tables', () => {
+  it('says that the CSV is empty when a column is asked for', () => {
+    expect(() => engine.sortFilterCsv('', { sortColumn: 'a', sortDir: 'asc' })).toThrow(/CSV is empty/);
+    expect(() => engine.splitCsvColumn('\n', { column: 'a', splitBy: ' ' })).toThrow(/CSV is empty/);
+  });
+
+  it('fails on JSON rows without any field instead of writing blank lines', () => {
+    expect(() => engine.jsonToCsv('[{},{}]')).toThrow(/no fields/);
+    expect(engine.jsonToCsv('[]')).toMatchObject({ output: '', rows: [] });
+  });
+});

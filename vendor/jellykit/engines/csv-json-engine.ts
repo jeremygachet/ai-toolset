@@ -65,6 +65,7 @@ function assertOneOf(name: string, value: string, allowed: readonly string[]): v
 
 /** Positions of the named columns. An unknown name fails instead of being left out. */
 function columnIndices(headers: string[], names: string[]): number[] {
+  if (headers.length === 0 && names.length > 0) throw new Error('The CSV is empty, so it has no columns.');
   return names.map((name) => {
     const index = headers.indexOf(name);
     if (index < 0) {
@@ -917,9 +918,12 @@ export function formatCsv(
   return { output, ...counts, warnings: [...parsed.warnings, ...tableFormulaWarnings(parsed, parsed.rows)] };
 }
 
+const GRAPHEMES = new Intl.Segmenter('en', { granularity: 'grapheme' });
+
 /** Characters as a reader sees them: an accent or a joined emoji adds nothing. */
 function visibleLength(text: string): number {
-  return Array.from(new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(text)).length;
+  if (/^[\x20-\x7e]*$/.test(text)) return text.length;
+  return Array.from(GRAPHEMES.segment(text)).length;
 }
 
 export function mergeCsvColumns(
@@ -2288,6 +2292,7 @@ export function jsonToCsv(
     }
   }
   const headers = Array.from(sources.keys());
+  if (headers.length === 0) throw new Error('The objects have no fields, so there are no columns to write.');
   const rows = flatRows.map((record) =>
     headers.map((name) => {
       const cell = record.get(name);
