@@ -210,6 +210,16 @@ describe('evaluateExpression', () => {
     expect(evaluateExpression('sqrt(10^40)').exact).toBe('100000000000000000000');
   });
 
+  it('rounds halves away from zero, as Excel ROUND does', () => {
+    const cases: Array<[string, number]> = [
+      ['round(-2.5)', -3], ['round(2.5)', 3], ['round(-0.5)', -1], ['round(-2.4)', -2], ['round(-2.6)', -3],
+      // exp(0) is a rounded number, so these use the floating-point branch
+      ['round(-2.5 * exp(0))', -3], ['round(2.5 * exp(0))', 3], ['round(-2.4 * exp(0))', -2]
+    ];
+    for (const [expression, expected] of cases) expect(value(expression), expression).toBe(expected);
+    expect(Object.is(value('round(-0.2 * exp(0))'), 0)).toBe(true);
+  });
+
   it('rejects a double factorial, which would be read as (n!)!', () => {
     expect(() => evaluateExpression('5!!')).toThrow(/!!/);
     expect(value('(3!)!')).toBe(720);
@@ -336,6 +346,19 @@ describe('calculateAspectRatio', () => {
     expect(calculateAspectRatio(1920, 1080, { targetWidth: null, targetHeight: 720 }).scaledWidth).toBe(1280);
     expect(calculateAspectRatio(1000, 37).commonMatchIsExact).toBe(false);
   });
+
+  it('recognises an exact common ratio between decimal sizes', () => {
+    const formats = [[16, 9], [16, 10], [4, 3], [3, 2], [21, 9], [1, 1], [9, 16], [4, 5]];
+    for (const [w, h] of formats) {
+      for (let k = 1; k <= 400; k++) {
+        const result = calculateAspectRatio(Number(`${w * k}e-1`), Number(`${h * k}e-1`));
+        expect(result.commonMatchIsExact, `${w * k}:${h * k} / 10`).toBe(true);
+        expect(result.decimalRatio).toBe(w / h);
+      }
+    }
+    // The two sides differ by 1, but their ratio rounds to 1
+    expect(calculateAspectRatio(9007199254740991, 9007199254740990).commonMatchIsExact).toBe(false);
+  });
 });
 
 describe('calculateRatio', () => {
@@ -344,6 +367,12 @@ describe('calculateRatio', () => {
     expect(() => calculateRatio(1.23456, 1)).toThrow(/4 decimals/);
     expect(calculateRatio(0.0001, 1).simplifiedLabel).toBe('1 : 10000');
     expect(() => calculateRatio(1e300, 7)).toThrow(/too large/i);
+  });
+
+  it('divides the decimals as they are written', () => {
+    expect(calculateRatio(0.3, 0.1)).toMatchObject({ simplifiedLabel: '3 : 1', decimalValue: 3 });
+    expect(calculateRatio(0.7, 0.1).decimalValue).toBe(7);
+    expect(calculateRatio(1, 3).decimalValue).toBe(1 / 3);
   });
 
   it('rejects a total that is not a number above 0', () => {
@@ -413,6 +442,11 @@ describe('calculateExponent', () => {
     expect(() => calculateExponent(10, -400)).toThrow(/too small/i);
     expect(() => calculateExponent(0.5, 1e6)).toThrow(/too small/i);
     expect(calculateExponent(0, 5).value).toBe(0);
+  });
+
+  it('gives the reciprocal of the exact power', () => {
+    for (let n = 2; n <= 200; n++) expect(calculateExponent(n, -1).reciprocal, String(n)).toBe(n);
+    expect(calculateExponent(4, 0.5).reciprocal).toBe(0.5);
   });
 
   it('computes decimal and negative powers without binary noise', () => {

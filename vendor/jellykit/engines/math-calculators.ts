@@ -963,8 +963,11 @@ export function evaluateExpression(
         break;
       case 'round':
         requireArgs(1);
+        // Halves are rounded away from zero
         if (typeof first !== 'number') {
-          return wholeFraction(floorFraction(addFractions(first, { numerator: 1n, denominator: 2n })));
+          const half = { numerator: 1n, denominator: 2n };
+          if (first.numerator >= 0n) return wholeFraction(floorFraction(addFractions(first, half)));
+          return wholeFraction(-floorFraction(subtractFractions(half, first)));
         }
         break;
     }
@@ -1036,7 +1039,7 @@ export function evaluateExpression(
         return Math.ceil(args[0]);
       case 'round':
         requireArgs(1);
-        return Math.round(args[0]);
+        return Math.sign(args[0]) * Math.round(Math.abs(args[0]));
       case 'sign':
         requireArgs(1);
         return Math.sign(args[0]);
@@ -1475,27 +1478,27 @@ export function calculateAspectRatio(
   }
   const [ratioW, ratioH] = simplifyDecimalRatio(width, height, 3);
   const simplified = `${ratioW}:${ratioH}`;
-  const decimalRatio = width / height;
+  const decimalRatio = multiplyDivide(1, width, height);
 
   const orientation: AspectRatioResult['orientation'] =
     width === height ? 'Square' : width > height ? 'Landscape' : 'Portrait';
 
-  const known: Array<[number, string]> = [
-    [16 / 9, '16:9 Widescreen'],
-    [16 / 10, '16:10 Display'],
-    [4 / 3, '4:3 Classic'],
-    [3 / 2, '3:2 DSLR Photo'],
-    [21 / 9, '21:9 Ultrawide'],
-    [1, '1:1 Square'],
-    [9 / 16, '9:16 Vertical Video'],
-    [4 / 5, '4:5 Portrait Post']
+  const known: Array<[number, number, string]> = [
+    [16, 9, '16:9 Widescreen'],
+    [16, 10, '16:10 Display'],
+    [4, 3, '4:3 Classic'],
+    [3, 2, '3:2 DSLR Photo'],
+    [21, 9, '21:9 Ultrawide'],
+    [1, 1, '1:1 Square'],
+    [9, 16, '9:16 Vertical Video'],
+    [4, 5, '4:5 Portrait Post']
   ];
   let commonMatch = 'Custom ratio';
   let commonMatchIsExact = false;
-  for (const [target, label] of known) {
-    if (Math.abs(decimalRatio - target) < 0.015) {
+  for (const [w, h, label] of known) {
+    if (Math.abs(decimalRatio - w / h) < 0.015) {
       commonMatch = label;
-      commonMatchIsExact = decimalRatio === target;
+      commonMatchIsExact = BigInt(ratioW) * BigInt(h) === BigInt(ratioH) * BigInt(w);
       break;
     }
   }
@@ -1535,7 +1538,7 @@ export function calculateRatio(a: number, b: number, totalToSplit?: number | nul
     simplifiedA,
     simplifiedB,
     simplifiedLabel: `${simplifiedA} : ${simplifiedB}`,
-    decimalValue: a / b,
+    decimalValue: multiplyDivide(1, a, b),
     percentA: share(100, a),
     percentB: share(100, b),
     equivalents: [2, 3, 4, 5, 10].map((factor) => ({
@@ -1615,6 +1618,9 @@ export function calculateExponent(base: number, exponent: number): ExponentResul
     else if (!isExactInteger(value, power as FractionValue)) warnings.push(ROUNDED_VALUE_WARNING);
   }
 
+  let reciprocal = value !== 0 && Number.isFinite(1 / value) ? 1 / value : null;
+  if (reciprocal !== null && typeof power !== 'number') reciprocal = fractionToNumber(divideFractions(wholeFraction(1n), power));
+
   const table: Array<{ exp: number; value: string }> = [];
   for (let p = 0; p <= 8; p++) {
     const pv = Math.pow(base, p);
@@ -1627,7 +1633,7 @@ export function calculateExponent(base: number, exponent: number): ExponentResul
     value,
     formatted: exactDecimal ?? formatCleanNumber(value, 10),
     scientific: value === 0 ? '0' : value.toExponential(6),
-    reciprocal: value !== 0 && Number.isFinite(1 / value) ? 1 / value : null,
+    reciprocal,
     naturalExp: base > 0 ? formatCleanNumber(exponent * logarithm(numberToFraction(base)), 6) : 'N/A',
     table,
     exact,
