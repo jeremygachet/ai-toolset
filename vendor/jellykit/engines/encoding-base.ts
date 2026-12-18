@@ -1069,7 +1069,7 @@ export interface M41ToolConfig {
 
 export const M41_TOOL_CONFIGS: Record<string, M41ToolConfig> = {
   'ascii-converter': { direction: 'encode', sampleEncode: 'Hello, Jellykit! 123', sampleDecode: '72 101 108 108 111 33', encodeLabel: 'Text → ASCII', decodeLabel: 'ASCII → Text' },
-  'base32-encoder': { direction: 'encode', sampleEncode: 'Hello 🌍 café', sampleDecode: 'JBSWY3DPEB4I75KNEMQGGYLDMPRQ====', encodeLabel: 'Encode Base32', decodeLabel: 'Decode Base32' },
+  'base32-encoder': { direction: 'encode', sampleEncode: 'Hello 🌍 café', sampleDecode: 'JBSWY3DPEDYJ7DENEBRWCZWDVE======', encodeLabel: 'Encode Base32', decodeLabel: 'Decode Base32' },
   base64: { direction: 'encode', sampleEncode: 'Hello 🌍 café 日本語', sampleDecode: 'SGVsbG8g8J+MjSBjYWbDqSDml6XmnKzoqp4=', encodeLabel: 'Encode Base64', decodeLabel: 'Decode Base64' },
   'base64-decode': { direction: 'decode', sampleEncode: 'Hello 🌍 café 日本語', sampleDecode: 'SGVsbG8g8J+MjSBjYWbDqSDml6XmnKzoqp4=', encodeLabel: 'Encode Base64', decodeLabel: 'Decode Base64' },
   'binary-converter': { direction: 'encode', sampleEncode: 'Hi ⚡', sampleDecode: '01001000 01101001', encodeLabel: 'Text → Binary', decodeLabel: 'Binary → Text' },
@@ -1190,14 +1190,17 @@ export function conversionWarnings(slug: string, input: string, opts: M41RunOpti
         // Searched in the input, so that text which decoding produced is not taken for an escape.
         const rest = input.replace(uPlus ? ESCAPE_OR_U_PLUS_RE : ESCAPE_RE, ' ');
         report(
-          rest.match(uPlus ? /\\[uUx](?:\{[0-9a-fA-F]*\}?|[0-9a-fA-F]{0,8})|\b[Uu]\+[0-9a-fA-F]+/g : /\\[uUx](?:\{[0-9a-fA-F]*\}?|[0-9a-fA-F]{0,8})/g),
+          rest.match(uPlus ? /\\(?:[uUx](?:\{[0-9a-fA-F]*\}?|[0-9a-fA-F]{0,8})|[0-9a-fA-F]{1,6}|\S)?|\b[Uu]\+[0-9a-fA-F]+/gu : /\\(?:[uUx](?:\{[0-9a-fA-F]*\}?|[0-9a-fA-F]{0,8})|[0-9a-fA-F]{1,6}|\S)?/gu),
           'Escapes left undecoded (only \\uXXXX and \\u{XXXXX} are decoded)'
         );
       }
     } else if (opts.unicodeStyle === 'css') {
       report(input.match(/\\[0-9a-fA-F]{0,6}/g), 'The text already holds backslashes, which CSS reads as escapes. They were not escaped');
     } else {
-      report(input.match(/\\u(?:[0-9a-fA-F]{4}|\{[0-9a-fA-F]+\})/g), 'The text already holds escapes, which were not escaped again and will be decoded too');
+      report(input.match(ESCAPE_RE), 'The text already holds escapes, which were not escaped again and will be decoded too');
+      if (opts.unicodeStyle !== 'u-plus') {
+        report(input.replace(ESCAPE_RE, ' ').match(/\\\S?/gu), 'The text already holds backslashes, which JavaScript and JSON read as escapes. They were not escaped');
+      }
     }
   } else if (slug === 'morse-code' && /[\r\n]/.test(input.trim())) {
     warnings.push(decoding ? 'Line breaks were read as spaces; write " / " between words' : 'Line breaks became " / ", like spaces');

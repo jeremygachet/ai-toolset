@@ -341,7 +341,6 @@ describe('conversionWarnings', () => {
     expect(warn('url-encoder', 'a%20b', {})).toMatch(/%20/);
     expect(warn('url-encoder', '100% sure', {})).toBe('');
     expect(warn('unicode-converter', 'x\\u00E9', {})).toMatch(/\\u00E9/);
-    expect(warn('unicode-converter', 'C:\\temp', {})).toBe('');
     expect(warn('unicode-converter', 'C:\\temp', { unicodeStyle: 'css' })).toMatch(/\\/);
   });
   it('says when full URL decoding leaves codes', () => {
@@ -359,9 +358,41 @@ describe('conversionWarnings', () => {
     // \u005C is a backslash: what it starts was not an escape in the input.
     expect(warn('unicode-converter', '\\u005Cu0041 \\u{1F30D}', { direction: 'decode' })).toBe('');
   });
+  // Python json.loads reads these as a line break, a single backslash and a literal \u0041.
+  it('lists other backslash sequences left next to decoded escapes', () => {
+    const left = (text: string) => warn('unicode-converter', text, { direction: 'decode' });
+    expect(left('R\\u00e9sum\\u00e9\\nLigne 2')).toMatch(/undecoded.*: \\n$/);
+    expect(left('C:\\\\Donn\\u00e9es\\\\\\u00e9t\\u00e9')).toMatch(/undecoded.*: \\\\$/);
+    expect(left('\\u00E9 \\E9 a')).toMatch(/undecoded.*: \\E9$/);
+    expect(left('\\u00E9 \\\\u0041')).toMatch(/undecoded.*: \\$/);
+    expect(left('\\u00E9 a/b')).toBe('');
+  });
+  // Node reads the js-es6 output for this path as C:Données, a literal \u00E9, té, a line break, otes.
+  it('says when the text to escape for JavaScript already holds backslashes', () => {
+    const path = 'C:\\Données\\été\\notes';
+    expect(enc('unicode-converter', path)).toBe('C:\\Donn\\u00E9es\\\\u00E9t\\u00E9\\notes');
+    for (const unicodeStyle of [undefined, 'js-es6', 'js-utf16'] as const) {
+      expect(warn('unicode-converter', path, { unicodeStyle })).toMatch(/backslashes.*not escaped.*: \\D, \\é, \\n$/);
+    }
+    expect(warn('unicode-converter', 'C:\\temp', {})).toMatch(/: \\t$/);
+    expect(warn('unicode-converter', 'x\\u00E9', {})).not.toMatch(/backslashes/);
+    expect(warn('unicode-converter', 'Café / 日本語', {})).toBe('');
+  });
   it('says when Morse loses line breaks', () => {
     expect(warn('morse-code', 'SOS\r\nSOS', {})).toMatch(/line break/i);
     expect(warn('morse-code', '...\n---', { direction: 'decode' })).toMatch(/line break/i);
     expect(warn('morse-code', 'SOS SOS', {})).toBe('');
+  });
+});
+
+describe('M41_TOOL_CONFIGS', () => {
+  it('has samples that convert in both directions', () => {
+    for (const [slug, config] of Object.entries(base.M41_TOOL_CONFIGS)) {
+      expect(enc(slug, config.sampleEncode), slug).not.toBe('');
+      expect(dec(slug, config.sampleDecode), slug).not.toBe('');
+    }
+    // Python: base64.b32encode('Hello 🌍 café'.encode())
+    expect(base.M41_TOOL_CONFIGS['base32-encoder'].sampleDecode).toBe('JBSWY3DPEDYJ7DENEBRWCZWDVE======');
+    expect(dec('base32-encoder', base.M41_TOOL_CONFIGS['base32-encoder'].sampleDecode)).toBe('Hello 🌍 café');
   });
 });
