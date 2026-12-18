@@ -404,3 +404,37 @@ describe('calculateSplitBill', () => {
     expect(() => calculateSplitBill({ ...base, people: 3, rounding: 'up-half', decimals: 0 })).toThrow(/decimals/);
   });
 });
+
+describe('compareUnitPrices', () => {
+  const item = (id: string, price: number, quantity: number, unit: string) => ({ id, name: id.toUpperCase(), price, quantity, unit });
+
+  it('matches the reference', () => {
+    const r = compareUnitPrices([item('a', 2.5, 500, 'g'), item('b', 4, 1, 'kg')]);
+    expect(r.bestIds).toEqual(['b']);
+    expect(r.options.map((o) => [o.pricePerDisplayUnit, o.percentMoreThanBest])).toEqual([[0.5, 25], [0.4, 0]]);
+  });
+
+  it('reports every tied item as best', () => {
+    // 1.10 for 1 kg and 3.30 for 3 kg are the same price; floating point made the second look cheaper
+    const r = compareUnitPrices([item('a', 1.1, 1, 'kg'), item('b', 3.3, 3, 'kg'), item('c', 2, 1, 'kg')]);
+    expect(r.bestIds).toEqual(['a', 'b']);
+    expect(r.bestId).toBe('a');
+    expect(r.options.map((o) => o.isBest)).toEqual([true, true, false]);
+  });
+
+  it('gives null, not 0 %, when the best price is 0', () => {
+    const r = compareUnitPrices([item('a', 0, 1, 'kg'), item('b', 5, 1, 'kg')]);
+    expect(r.options.map((o) => o.percentMoreThanBest)).toEqual([0, null]);
+  });
+
+  it('keeps a very small unit price visible', () => {
+    // 0.01 per 1,000,000 g = 0.000001 per 100 g
+    const r = compareUnitPrices([item('a', 0.01, 1000, 'kg'), item('b', 0.02, 1000, 'kg')]);
+    expect(r.options.map((o) => o.pricePerDisplayUnit)).toEqual([0.000001, 0.000002]);
+  });
+
+  it('names an unsupported unit', () => {
+    expect(() => compareUnitPrices([item('a', 1, 1, 'constructor'), item('b', 1, 1, 'constructor')])).toThrow(/Unsupported unit: constructor/);
+    expect(() => compareUnitPrices([item('a', 1, 1, 'g')])).toThrow(/at least 2/);
+  });
+});

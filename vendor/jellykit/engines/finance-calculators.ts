@@ -175,6 +175,13 @@ function moneyDecimals(decimals = 2): number {
   return decimals;
 }
 
+/** Rounds a quantity or unit price, but keeps at least 3 significant digits so that a small one never shows as 0. */
+function roundSmall(value: Exact, decimals: number): number {
+  let places = decimals;
+  while (value.n > 0n && places < 20 && value.n * 10n ** BigInt(places) < 100n * value.d) places++;
+  return roundExact(value, places);
+}
+
 /** percent % of amount, rounded from the exact product */
 function percentOf(amount: number, percent: number, decimals: number): number {
   return roundExact(over(times(toExact(amount), toExact(percent)), HUNDRED), decimals);
@@ -1736,14 +1743,18 @@ export interface UnitPriceEvaluatedOption extends UnitPriceOptionInput {
   pricePerDisplayUnit: number;
   displayUnitLabel: string;
   isBest: boolean;
-  percentMoreThanBest: number;
+  /** null when the best price is 0 and this one is not. */
+  percentMoreThanBest: number | null;
   savingsVsWorstPercent: number;
 }
 
 export interface UnitPriceComparisonResult {
   family: UnitPriceFamily;
   displayUnitLabel: string;
+  /** The first of bestIds. */
   bestId: string;
+  /** Every option with the lowest unit price. */
+  bestIds: string[];
   options: UnitPriceEvaluatedOption[];
 }
 
@@ -1760,20 +1771,23 @@ function getDisplayScale(family: UnitPriceFamily): { factor: number; label: stri
   }
 }
 
-export function compareUnitPrices(options: readonly UnitPriceOptionInput[]): UnitPriceComparisonResult {
+export function compareUnitPrices(
+  options: readonly UnitPriceOptionInput[],
+  settings: { decimals?: number } = {}
+): UnitPriceComparisonResult {
+  const decimals = moneyDecimals(settings.decimals ?? 4);
   if (options.length < 2) {
     throw new Error('Provide at least 2 options to compare.');
   }
-  const firstUnit = UNIT_PRICE_UNITS[options[0].unit];
-  if (!firstUnit) {
-    throw new Error(`Unsupported unit: ${options[0].unit}`);
-  }
-  const family = firstUnit.family;
+  const unitOf = (option: UnitPriceOptionInput): UnitPriceUnitSpec => {
+    if (!Object.hasOwn(UNIT_PRICE_UNITS, option.unit)) throw new Error(`Unsupported unit: ${option.unit}`);
+    return UNIT_PRICE_UNITS[option.unit];
+  };
+  const family = unitOf(options[0]).family;
   const display = getDisplayScale(family);
 
   const computed = options.map((opt) => {
-    const u = UNIT_PRICE_UNITS[opt.unit];
-    if (!u) throw new Error(`Unsupported unit: ${opt.unit}`);
+    const u = unitOf(opt);
     if (u.family !== family) {
       throw new Error(`All options must use the same unit family (${family}).`);
     }
@@ -1783,34 +1797,31 @@ export function compareUnitPrices(options: readonly UnitPriceOptionInput[]): Uni
     if (!Number.isFinite(opt.quantity) || opt.quantity <= 0) {
       throw new Error(`Quantity for "${opt.name}" must be greater than 0.`);
     }
-    const baseQty = opt.quantity * u.toBase;
-    const pricePerBase = opt.price / baseQty;
-    const pricePerDisplayUnit = pricePerBase * display.factor;
-    return {
-      ...opt,
-      pricePerDisplayUnit
-    };
+    const baseQuantity = times(toExact(opt.quantity), toExact(u.toBase));
+    return { opt, unitPrice: over(times(toExact(opt.price), toExact(display.factor)), baseQuantity) };
   });
 
-  const minPrice = Math.min(...computed.map((o) => o.pricePerDisplayUnit));
-  const maxPrice = Math.max(...computed.map((o) => o.pricePerDisplayUnit));
-  const bestOption = computed.find((o) => o.pricePerDisplayUnit === minPrice) ?? computed[0];
+  // Exact comparison: 1.10 for 1 kg and 3.30 for 3 kg are the same price
+  const isLess = (a: Exact, b: Exact) => a.n * b.d < b.n * a.d;
+  const min = computed.reduce((best, { unitPrice }) => (isLess(unitPrice, best) ? unitPrice : best), computed[0].unitPrice);
+  const max = computed.reduce((worst, { unitPrice }) => (isLess(worst, unitPrice) ? unitPrice : worst), computed[0].unitPrice);
+  const shareOf = (part: Exact, whole: Exact) => roundSmall(over(times(part, HUNDRED), whole), 1);
+  const minus = (a: Exact, b: Exact) => plus(a, { n: -b.n, d: b.d });
 
-  return {
-    family,
-    displayUnitLabel: display.label,
-    bestId: bestOption.id,
-    options: computed.map((o) => ({
-      ...o,
-      pricePerDisplayUnit: roundMoney(o.pricePerDisplayUnit, 4),
+  const evaluated = computed.map(({ opt, unitPrice }) => {
+    const isBest = !isLess(min, unitPrice);
+    return {
+      ...opt,
+      pricePerDisplayUnit: roundSmall(unitPrice, decimals),
       displayUnitLabel: display.label,
-      isBest: o.id === bestOption.id,
-      percentMoreThanBest:
-        minPrice > 0 ? roundMoney(((o.pricePerDisplayUnit - minPrice) / minPrice) * 100, 1) : 0,
-      savingsVsWorstPercent:
-        maxPrice > 0 ? roundMoney(((maxPrice - o.pricePerDisplayUnit) / maxPrice) * 100, 1) : 0
-    }))
-  };
+      isBest,
+      percentMoreThanBest: isBest ? 0 : min.n === 0n ? null : shareOf(minus(unitPrice, min), min),
+      savingsVsWorstPercent: max.n === 0n ? 0 : shareOf(minus(max, unitPrice), max)
+    };
+  });
+  const bestIds = evaluated.filter((o) => o.isBest).map((o) => o.id);
+
+  return { family, displayUnitLabel: display.label, bestId: bestIds[0], bestIds, options: evaluated };
 }
 
 export interface ElectricityCostInput {
