@@ -877,20 +877,17 @@ function finalizeExtracted(rawMatches: string[], options: ExtractOptions = {}): 
   const caseSensitive = options.caseSensitive ?? false;
 
   const counts: Record<string, number> = {};
-  const seen = new Set<string>();
+  const firstSeen = new Map<string, string>();
   const ordered: string[] = [];
 
   for (const item of rawMatches) {
     const key = caseSensitive ? item : item.toLowerCase();
-    counts[item] = (counts[item] ?? 0) + 1;
-    if (deduplicate) {
-      if (!seen.has(key)) {
-        seen.add(key);
-        ordered.push(item);
-      }
-    } else {
-      ordered.push(item);
-    }
+    const known = firstSeen.get(key);
+    if (known === undefined) firstSeen.set(key, item);
+    if (known === undefined || !deduplicate) ordered.push(item);
+    // Merged entries are counted together, under the spelling that is returned.
+    const label = deduplicate ? (known ?? item) : item;
+    counts[label] = (counts[label] ?? 0) + 1;
   }
 
   let items = ordered;
@@ -902,41 +899,60 @@ function finalizeExtracted(rawMatches: string[], options: ExtractOptions = {}): 
 
   return {
     totalFound: rawMatches.length,
-    uniqueCount: seen.size > 0 ? seen.size : new Set(rawMatches.map((m) => (caseSensitive ? m : m.toLowerCase()))).size,
+    uniqueCount: firstSeen.size,
     items,
     counts
   };
 }
 
+const WEB_LINK_RE = /(?:https?:\/\/|(?<![\w.])www\.)[^\s<>"'`]+/gi;
+
+/** Matches of `regex` that are not part of a web link, such as https://example.com/#section. */
+function matchesOutsideLinks(text: string, regex: RegExp): RegExpMatchArray[] {
+  const links = [...text.matchAll(WEB_LINK_RE)].map((m) => [m.index, m.index + m[0].length]);
+  let next = 0;
+  return [...text.matchAll(regex)].filter((m) => {
+    while (next < links.length && links[next][1] <= m.index) next++;
+    return next === links.length || m.index < links[next][0];
+  });
+}
+
+/**
+ * The address must start where its run of characters starts, and not after a letter: otherwise
+ * "zoé-m@x.fr" would give "-m@x.fr". The length limits also keep the scan linear.
+ */
+const EMAIL_RE =
+  /(?<![\p{L}\p{M}\p{N}.!#$%&+^_~-])[a-zA-Z0-9.!#$%&+^_~-]{1,64}@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+(?![\p{L}\p{M}\p{N}_])/gu;
+
 export function extractEmails(text: string, options: ExtractOptions = {}): ExtractResult {
   const matches: string[] = [];
-  const regex = /[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+/g;
-  for (const m of text.matchAll(regex)) {
-    const email = m[0].replace(/\.+$/, '');
-    const parts = email.split('@');
-    if (parts.length !== 2) continue;
-    const [local, domain] = parts;
-    if (!local || local.startsWith('.') || local.endsWith('.') || local.includes('..')) continue;
+  for (const m of text.matchAll(EMAIL_RE)) {
+    const email = m[0];
+    const [local, domain] = email.split('@');
+    if (local.startsWith('.') || local.endsWith('.') || local.includes('..')) continue;
     const tld = domain.split('.').pop() ?? '';
-    if (tld.length < 2 || !/[a-zA-Z]{2,}/.test(tld)) continue;
+    if (!/^(?:[a-z]{2,}|xn--[a-z0-9-]+)$/i.test(tld)) continue;
     matches.push(email);
   }
   return finalizeExtracted(matches, options);
 }
 
 export function extractHashtags(text: string, options: ExtractOptions = {}): ExtractResult {
-  const regex = /(?<![\p{L}\p{N}_&])#([\p{L}\p{N}_]{1,100})/gu;
+  const regex = /(?<![\p{L}\p{M}\p{N}_&])#([\p{L}\p{M}\p{N}_]+)/gu;
   const matches: string[] = [];
-  for (const m of text.matchAll(regex)) {
+  // NFC, so that a tag typed with separate accents equals the same tag typed with composed letters.
+  for (const m of matchesOutsideLinks(text.normalize('NFC'), regex)) {
     matches.push(`#${m[1]}`);
   }
   return finalizeExtracted(matches, options);
 }
 
 export function extractMentions(text: string, options: ExtractOptions = {}): ExtractResult {
-  const regex = /(?<![\p{L}\p{N}_.])@([a-zA-Z0-9_](?:[a-zA-Z0-9_.]*[a-zA-Z0-9_])?)/gu;
+  // The end check drops "@zoé" instead of returning "@zo".
+  const regex =
+    /(?<![\p{L}\p{M}\p{N}_.])@([a-zA-Z0-9_](?:[a-zA-Z0-9_.]*[a-zA-Z0-9_])?)(?!\.*[\p{L}\p{M}\p{N}_])/gu;
   const matches: string[] = [];
-  for (const m of text.matchAll(regex)) {
+  for (const m of matchesOutsideLinks(text, regex)) {
     matches.push(`@${m[1]}`);
   }
   return finalizeExtracted(matches, options);
@@ -1013,7 +1029,7 @@ function cleanTrailingUrlPunctuation(raw: string): string {
   let url = raw;
   while (url.length > 0) {
     const last = url[url.length - 1];
-    if (/[.,;:!?]/.test(last)) {
+    if (/[.,;:!?…»›”’]/.test(last)) {
       url = url.slice(0, -1);
       continue;
     }
@@ -1040,18 +1056,17 @@ function cleanTrailingUrlPunctuation(raw: string): string {
 
 export function extractUrls(text: string, options: UrlExtractOptions = {}): ExtractResult {
   const includeWww = options.includeWww ?? true;
-  const regex = includeWww
-    ? /(?:https?:\/\/|(?<![\w.])www\.)[^\s<>"'`]+/gi
-    : /https?:\/\/[^\s<>"'`]+/gi;
+  const regex = includeWww ? WEB_LINK_RE : /https?:\/\/[^\s<>"'`]+/gi;
 
   const matches: string[] = [];
   for (const m of text.matchAll(regex)) {
     const cleaned = cleanTrailingUrlPunctuation(m[0]);
-    if (cleaned.length > 7) {
+    if (/^(?:https?:\/\/|www\.)[^/?#]/i.test(cleaned)) {
       matches.push(cleaned);
     }
   }
-  return finalizeExtracted(matches, options);
+  // Paths are case-sensitive: /Ab and /ab are two links.
+  return finalizeExtracted(matches, { ...options, caseSensitive: true });
 }
 
 function csvEscape(value: string | number): string {

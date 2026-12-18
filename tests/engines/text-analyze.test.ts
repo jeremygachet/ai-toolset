@@ -225,3 +225,80 @@ describe('whitespace', () => {
     expect(engine.visualizeWhitespace('a \r\nb\r\n').stats).toMatchObject({ crlf: 2, lf: 0, cr: 0, trailingWhitespaceLines: 1 });
   });
 });
+
+describe('extractors', () => {
+  const all = { deduplicate: false };
+
+  it('extracts the e-mail addresses of the catalogue example', () => {
+    const text = 'Write to a.b@example.com or Info@Example.org, not to a.b@example.com.';
+    expect(engine.extractEmails(text, all)).toMatchObject({ totalFound: 3, uniqueCount: 2, items: ['a.b@example.com', 'Info@Example.org', 'a.b@example.com'] });
+    expect(engine.extractEmails(text)).toMatchObject({ items: ['a.b@example.com', 'Info@Example.org'], counts: { 'a.b@example.com': 2, 'Info@Example.org': 1 } });
+  });
+
+  it('rejects an accented address instead of shortening it', () => {
+    for (const text of ['zoé-m@x.fr', 'zoe\u0301-m@x.fr', 'zoém@x.fr', 'jo@mail.exemplé.fr']) expect(engine.extractEmails(text, all).items, text).toEqual([]);
+  });
+
+  it('leaves out quotes and names that stick to an address', () => {
+    for (const text of ["'jo@x.fr'", 'email=jo@x.fr', '`jo@x.fr`', '*jo@x.fr*', 'a/jo@x.fr', '?jo@x.fr', '{jo@x.fr}', '|jo@x.fr|', '<jo@x.fr>', 'mailto:jo@x.fr', 'jo@x.fr-', 'jo@x.fr.']) {
+      expect(engine.extractEmails(text, all).items, text).toEqual(['jo@x.fr']);
+    }
+  });
+
+  it('limits the local part to 64 characters without returning a shortened address', () => {
+    expect(engine.extractEmails(`${'a'.repeat(64)}@x.fr`, all).totalFound).toBe(1);
+    expect(engine.extractEmails(`${'a'.repeat(65)}@x.fr`, all).totalFound).toBe(0);
+  });
+
+  it('scans long text without @ in linear time', () => {
+    const start = performance.now();
+    expect(engine.extractEmails('a'.repeat(40_000), all).totalFound).toBe(0);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
+  it('adds up the counts of entries merged by de-duplication', () => {
+    expect(engine.extractEmails('Jo@x.fr jo@x.fr').counts).toEqual({ 'Jo@x.fr': 2 });
+    expect(engine.extractEmails('Jo@x.fr jo@x.fr', { caseSensitive: true }).counts).toEqual({ 'Jo@x.fr': 1, 'jo@x.fr': 1 });
+  });
+
+  it('extracts hashtags, number-only ones included', () => {
+    expect(engine.extractHashtags('Vive #été et #Paris2026 ! #123', all).items).toEqual(['#été', '#Paris2026', '#123']);
+  });
+
+  it('keeps whole hashtags with combining marks', () => {
+    expect(engine.extractHashtags('#e\u0301te\u0301', all).items).toEqual(['#\u00E9t\u00E9']);
+    expect(engine.extractHashtags('#हिन्दी', all).items).toEqual(['#हिन्दी']);
+  });
+
+  it('does not cut a long hashtag', () => {
+    expect(engine.extractHashtags(`#${'a'.repeat(150)}`, all).items).toEqual([`#${'a'.repeat(150)}`]);
+  });
+
+  it('skips hashtags and mentions inside links', () => {
+    const text = 'https://x.com/#section www.x.com/#top https://medium.com/@anna #tag @paul';
+    expect(engine.extractHashtags(text, all).items).toEqual(['#tag']);
+    expect(engine.extractMentions(text, all).items).toEqual(['@paul']);
+  });
+
+  it('extracts mentions and rejects accented handles instead of cutting them', () => {
+    expect(engine.extractMentions('Merci @anna_b et @paul.r !', all).items).toEqual(['@anna_b', '@paul.r']);
+    expect(engine.extractMentions('Merci @paul.', all).items).toEqual(['@paul']);
+    for (const text of ['@zoé', '@zoe\u0301', '@anna.élise', 'zoe\u0301@x.fr']) expect(engine.extractMentions(text, all).items, text).toEqual([]);
+  });
+
+  it('extracts links without the punctuation around them', () => {
+    expect(engine.extractUrls('See https://example.com/a?b=1, and (www.example.org).', all).items).toEqual(['https://example.com/a?b=1', 'www.example.org']);
+    for (const text of ['«https://x.com/a»', '“https://x.com/a”', '‘https://x.com/a’', 'https://x.com/a…', '«https://x.com/a».']) {
+      expect(engine.extractUrls(text, all).items, text).toEqual(['https://x.com/a']);
+    }
+    expect(engine.extractUrls('https:// and https://.', all).items).toEqual([]);
+  });
+
+  it('does not merge links whose paths differ by case', () => {
+    expect(engine.extractUrls('https://x.com/Ab https://x.com/ab https://x.com/ab')).toMatchObject({ uniqueCount: 2, items: ['https://x.com/Ab', 'https://x.com/ab'] });
+  });
+
+  it('leaves www links out when asked', () => {
+    expect(engine.extractUrls('www.a.org https://b.org', { deduplicate: false, includeWww: false }).items).toEqual(['https://b.org']);
+  });
+});
