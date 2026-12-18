@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as engine from '../../vendor/jellykit/engines/code-formatters';
 
-const { escapeJsonString, flattenJson, minifyJson, sortJsonKeys, unescapeJsonString, unflattenJson } = engine;
+const { escapeJsonString, evaluateJsonPath, flattenJson, minifyJson, sortJsonKeys, unescapeJsonString, unflattenJson } = engine;
 
 describe('minifyJson and sortJsonKeys', () => {
   it('keeps every number and string as written', () => {
@@ -111,5 +111,108 @@ describe('unflattenJson', () => {
     for (const text of ['[1]', '1', 'null']) expect(() => nest(text)).toThrow(/object/);
     expect(() => nest('{"a":1,"a":2}')).toThrow(/Duplicate key/);
     expect(() => nest('{"__proto__.x":1}')).toThrow(/Unsafe property key/);
+  });
+});
+
+describe('evaluateJsonPath', () => {
+  const query = (doc: unknown, path: string) => evaluateJsonPath(JSON.stringify(doc), path).matches;
+  const books = { books: [{ t: 'A', p: 25 }, { t: 'B', p: 42 }] };
+
+  it('gives the worked example', () => {
+    const res = evaluateJsonPath(JSON.stringify(books), '$.books[?(@.p < 30)].t');
+    expect([res.matches, res.count]).toEqual([['A'], 1]);
+  });
+
+  it('stops on duplicate keys and inexact numbers', () => {
+    expect(() => evaluateJsonPath('{"a":1,"a":2}', '$.a')).toThrow(/Duplicate key/);
+    expect(() => evaluateJsonPath('{"a":9007199254740993}', '$.a')).toThrow(/exactly/);
+    expect(() => query([{ a: 1 }], '$[?@.a == 9007199254740993]')).toThrow(/exactly/);
+  });
+
+  it('fails on syntax it does not support instead of matching nothing', () => {
+    for (const path of [
+      '$.books.length()', '$.books[?length(@.t) == 1]', "$.books[?match(@.t, 'A')]", '$.books[(@.length-1)]', '$.books[t]',
+      '$[books]', '$.books[0,]', '$.books[,0]', '$.books[0 1]', '$.books[01]', '$.books[-0]', '$.books[1:2:3:4]', '$.a b', '$.', '$..', '$.books[',
+      "$['a", '$.books[?]', '$.books[?(@.p <)]', '$.books[?@.p = 1]', '$.books[?@.p < 30 and @.t]', '$.books[?(@.p < 30]', '$.books[?true]',
+      "$.books[?'x']", '$.books[?@.p == x]', '$.books[?!@.p == 1]', '$.books[?@[*] == 1]', "$['\\x']", '$.2024', 'books[]', '$x'
+    ]) {
+      expect(() => query({ empty: [] }, path), path).toThrow(/JSONPath/);
+    }
+  });
+
+  it('follows RFC 9535 in comparisons', () => {
+    // RFC 9535 section 2.3.5.3, table 11
+    const doc = { obj: { x: 'y' }, arr: [2, 3] };
+    const holds = (comparison: string) => query({ ...doc, probe: [1] }, `$.probe[?${comparison}]`).length === 1;
+    for (const [comparison, expected] of [
+      ['$.absent1 == $.absent2', true], ['$.absent1 <= $.absent2', true], ["$.absent == 'g'", false], ['$.absent1 != $.absent2', false],
+      ["$.absent != 'g'", true], ['1 <= 2', true], ['1 > 2', false], ["13 == '13'", false], ["'a' <= 'b'", true], ["'a' > 'b'", false],
+      ['$.obj == $.arr', false], ['$.obj != $.arr', true], ['$.obj == $.obj', true], ['$.obj != $.obj', false], ['$.arr == $.arr', true],
+      ['$.obj == 17', false], ['$.obj != 17', true], ['$.obj <= $.arr', false], ['$.obj < $.arr', false], ['$.obj <= $.obj', true],
+      ['$.arr <= $.arr', true], ["1 <= $.arr", false], ["1 >= $.arr", false], ['1 > $.arr', false], ['1 < $.arr', false], ['true <= true', true],
+      ['true > true', false], ["2 < '10'", false], ['1.0 == 1', true], ['1e2 == 100', true], ["'\uFB01' < '\u{1F600}'", true]
+    ] as const) {
+      expect([comparison, holds(comparison)]).toEqual([comparison, expected]);
+    }
+  });
+
+  it('counts a field that holds null or false as present', () => {
+    const doc = [{ a: null }, { a: false }, { b: 1 }, { a: 0 }];
+    expect(query(doc, '$[?@.a]')).toEqual([{ a: null }, { a: false }, { a: 0 }]);
+    expect(query(doc, '$[?!@.a]')).toEqual([{ b: 1 }]);
+    expect(query(doc, '$[?(@.a != 0)]')).toEqual([{ a: null }, { a: false }, { b: 1 }]);
+  });
+
+  it('gives the results of the RFC 9535 examples', () => {
+    const seg = { o: { j: 1, k: 2 }, a: [5, 3, [{ j: 4 }, { k: 6 }]] }; // section 2.5.2.3
+    expect(query(seg, '$..j')).toEqual([1, 4]);
+    expect(query(seg, '$..[0]')).toEqual([5, { j: 4 }]);
+    expect(query(seg, '$..*')).toEqual([{ j: 1, k: 2 }, [5, 3, [{ j: 4 }, { k: 6 }]], 1, 2, 5, 3, [{ j: 4 }, { k: 6 }], { j: 4 }, { k: 6 }, 4, 6]);
+    expect(query(seg, '$..o')).toEqual([{ j: 1, k: 2 }]);
+    expect(query(seg, '$.a..[0, 1]')).toEqual([5, 3, { j: 4 }, { k: 6 }]);
+    const letters = ['a', 'b', 'c', 'd', 'e', 'f', 'g']; // section 2.3.4.3
+    expect(query(letters, '$[1:3]')).toEqual(['b', 'c']);
+    expect(query(letters, '$[5:]')).toEqual(['f', 'g']);
+    expect(query(letters, '$[1:5:2]')).toEqual(['b', 'd']);
+    expect(query(letters, '$[5:1:-2]')).toEqual(['f', 'd']);
+    expect(query(letters, '$[::-1]')).toEqual([...letters].reverse());
+    expect(query(letters, '$[0:2, 5]')).toEqual(['a', 'b', 'f']);
+    expect(query(letters, '$[0, 0]')).toEqual(['a', 'a']);
+    const names = { o: { 'j j': { 'k.k': 3 } }, "'": { '@': 2 } }; // section 2.3.1.3
+    expect(query(names, "$.o['j j']['k.k']")).toEqual([3]);
+    expect(query(names, '$["\'"]["@"]')).toEqual([2]);
+    const filter = { a: [3, 5, 1, 2, 4, 6, { b: 'j' }, { b: 'k' }, { b: {} }, { b: 'kilo' }], o: { p: 1, q: 2, r: 3, s: 5, t: { u: 6 } }, e: 'f' };
+    expect(query(filter, "$.a[?@.b == 'kilo']")).toEqual([{ b: 'kilo' }]); // section 2.3.5.3, table 12
+    expect(query(filter, "$.a[?(@.b == 'kilo')]")).toEqual([{ b: 'kilo' }]);
+    expect(query(filter, '$.a[?@>3.5]')).toEqual([5, 4, 6]);
+    expect(query(filter, '$[?@.*]')).toEqual([filter.a, filter.o]);
+    expect(query(filter, '$[?@[?@.b]]')).toEqual([filter.a]);
+    expect(query(filter, '$.o[?@<3, ?@<3]')).toEqual([1, 2, 1, 2]);
+    expect(query(filter, '$.a[?@<2 || @.b == "k"]')).toEqual([1, { b: 'k' }]);
+    expect(query(filter, '$.o[?@>1 && @<4]')).toEqual([2, 3]);
+    expect(query(filter, '$.o[?@.u || @.x]')).toEqual([{ u: 6 }]);
+    expect(query(filter, '$.a[?@.b == $.x]')).toEqual([3, 5, 1, 2, 4, 6]);
+    expect(query(filter, '$.a[?@ == @]')).toEqual(filter.a);
+  });
+
+  it('reads escapes and non-Latin names', () => {
+    expect(query({ é: 1, 'a\tb': 2, 日本: { x: 3 }, 'first-name': 4 }, "$['\\u00e9','a\\tb']")).toEqual([1, 2]);
+    expect(query({ 日本: { x: 3 }, 'first-name': 4 }, '$.日本.x')).toEqual([3]);
+    expect(query({ 'first-name': 4 }, '$.first-name')).toEqual([4]);
+    expect(query({ '😀': 5 }, "$['\\ud83d\\ude00']")).toEqual([5]);
+  });
+
+  it('matches regular expressions with brackets and stops runaway ones', () => {
+    expect(query(books, '$.books[?(@.t =~ /^[A]$/)].p')).toEqual([25]);
+    expect(query(books, '$.books[?(@.t =~ /^[^A,)]$/i)].p')).toEqual([42]);
+    expect(query([5, '5'], '$[?@ =~ /5/]')).toEqual(['5']);
+    expect(() => query(books, '$.books[?@.t =~ /(/]')).toThrow(/pattern/);
+    expect(() => query(['a'.repeat(40) + '!'], '$[?@ =~ /^(a+)+$/]')).toThrow(/too long/);
+  });
+
+  it('handles very long lists', () => {
+    const long = Array.from({ length: 300000 }, (_, i) => i);
+    expect(query({ a: long }, '$.a[*]')).toHaveLength(300000);
+    expect(query({ a: long }, '$..*')).toHaveLength(300001);
   });
 });

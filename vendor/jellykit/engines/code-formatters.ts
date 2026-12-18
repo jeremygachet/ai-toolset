@@ -3,9 +3,13 @@ import * as yaml from 'js-yaml';
 import Papa from 'papaparse';
 import { format as sqlFormatterLib, type KeywordCase, type SqlLanguage } from 'sql-formatter';
 import {
+  compilePattern,
+  isExactNumber,
+  parseJsonExact,
   parseJsonNodes,
   renderJsonNode,
   sortJsonNode,
+  testPattern,
   type JsonEntry,
   type JsonNode
 } from './csv-json-engine';
@@ -208,482 +212,324 @@ export function sortJsonKeys(
 }
 
 // ---------------------------------------------------------------------------
-// 4. JSONPath Evaluator (Clean-room RFC 9535 / Goessner subset)
+// 4. JSONPath Evaluator (RFC 9535 without function extensions)
 // ---------------------------------------------------------------------------
+// Beyond the RFC: the leading "$" may be left out, names after a dot may hold "-", "===" and "!==" mean
+// "==" and "!=", and "=~ /pattern/flags" tests a string. Anything else that is not in the RFC is an error.
 
-type PathStep =
-  | { kind: 'child'; key: string }
+type Selector =
+  | { kind: 'name'; name: string }
   | { kind: 'wildcard' }
-  | { kind: 'recursive'; key: string | '*' }
   | { kind: 'index'; index: number }
-  | { kind: 'slice'; start?: number; end?: number; step?: number }
-  | { kind: 'union'; selectors: Array<string | number> }
-  | { kind: 'filter'; expr: string };
+  | { kind: 'slice'; start?: number; end?: number; step: number }
+  | { kind: 'filter'; test: Logical };
 
-function readQuoted(src: string, start: number): { value: string; next: number } {
-  const quote = src[start];
-  let out = '';
-  let i = start + 1;
-  while (i < src.length) {
-    const ch = src[i];
-    if (ch === '\\' && i + 1 < src.length) {
-      const next = src[i + 1];
-      if (next === 'n') out += '\n';
-      else if (next === 't') out += '\t';
-      else if (next === 'r') out += '\r';
-      else out += next;
-      i += 2;
-      continue;
-    }
-    if (ch === quote) {
-      return { value: out, next: i + 1 };
-    }
-    out += ch;
-    i++;
-  }
-  throw new Error('Unterminated string in JSONPath expression.');
+interface PathSegment {
+  descend: boolean;
+  selectors: Selector[];
 }
 
-function readBracketContent(src: string, start: number): { content: string; next: number } {
-  let depth = 1;
-  let i = start + 1;
-  while (i < src.length) {
-    const ch = src[i];
-    if (ch === '\'' || ch === '"') {
-      const q = readQuoted(src, i);
-      i = q.next;
-      continue;
-    }
-    if (ch === '/' && i > start + 1 && src[i - 1] === '~') {
-      // regex literal inside filter
-      i++;
-      while (i < src.length && src[i] !== '/') {
-        if (src[i] === '\\') i++;
-        i++;
-      }
-      i++;
-      continue;
-    }
-    if (ch === '[') depth++;
-    else if (ch === ']') {
-      depth--;
-      if (depth === 0) {
-        return { content: src.slice(start + 1, i), next: i + 1 };
-      }
-    }
-    i++;
-  }
-  throw new Error('Unclosed "[" in JSONPath expression.');
+interface PathQuery {
+  absolute: boolean;
+  segments: PathSegment[];
 }
 
-function parseJsonPath(expr: string): PathStep[] {
-  let src = expr.trim();
-  if (!src) throw new Error('JSONPath expression cannot be empty.');
-  if (src === '$') return [];
-  if (src.startsWith('$')) {
-    src = src.slice(1);
-  } else if (!src.startsWith('.') && !src.startsWith('[')) {
-    src = `.${src}`;
-  }
+type Operand = { literal: unknown } | { query: PathQuery };
 
-  const steps: PathStep[] = [];
+type Logical =
+  | { op: 'or' | 'and'; parts: Logical[] }
+  | { op: 'not'; part: Logical }
+  | { op: 'exists'; query: PathQuery }
+  | { op: 'match'; query: PathQuery; regex: RegExp }
+  | { op: 'compare'; operator: string; left: Operand; right: Operand };
+
+function parseJsonPath(expression: string): PathSegment[] {
+  let src = expression.trim();
+  if (!src) throw new Error('The JSONPath expression cannot be empty.');
+  if (!src.startsWith('$')) src = src.startsWith('.') || src.startsWith('[') ? `$${src}` : `$.${src}`;
   let i = 0;
 
-  while (i < src.length) {
-    if (src.startsWith('..', i)) {
-      i += 2;
-      if (src[i] === '*') {
-        steps.push({ kind: 'recursive', key: '*' });
-        i++;
-      } else if (src[i] === '[') {
-        steps.push({ kind: 'recursive', key: '*' });
-        // fall through on next iteration to handle bracket step on recursive matches
-      } else {
-        const start = i;
-        while (i < src.length && src[i] !== '.' && src[i] !== '[') i++;
-        const key = src.slice(start, i);
-        if (!key) throw new Error(`Invalid recursive descent at position ${i}.`);
-        steps.push({ kind: 'recursive', key });
-      }
-      continue;
-    }
+  const fail = (expected: string): never => {
+    const found = i < src.length ? `found ${JSON.stringify(src.slice(i, i + 12))}` : 'the expression ends';
+    throw new Error(`JSONPath ${JSON.stringify(src)}, character ${i + 1}: expected ${expected}, but ${found}.`);
+  };
+  const skipWs = () => {
+    while (i < src.length && ' \t\n\r'.includes(src[i])) i++;
+  };
+  const take = (text: string): boolean => {
+    if (!src.startsWith(text, i)) return false;
+    i += text.length;
+    return true;
+  };
+  const takeRe = (re: RegExp): string | undefined => {
+    re.lastIndex = i;
+    const match = re.exec(src)?.[0];
+    if (match) i += match.length;
+    return match;
+  };
 
-    if (src[i] === '.') {
+  const quoted = (): string => {
+    const quote = src[i++];
+    const escapes: Record<string, string> = { b: '\b', f: '\f', n: '\n', r: '\r', t: '\t', '/': '/', '\\': '\\', [quote]: quote };
+    let out = '';
+    for (; i < src.length; i++) {
+      if (src[i] === quote) {
+        i++;
+        return out;
+      }
+      if (src[i] !== '\\') {
+        out += src[i];
+        continue;
+      }
       i++;
-      if (src[i] === '*') {
-        steps.push({ kind: 'wildcard' });
-        i++;
+      const hex = /^u([0-9a-fA-F]{4})/.exec(src.slice(i, i + 5));
+      if (hex) {
+        out += String.fromCharCode(parseInt(hex[1], 16));
+        i += 4;
       } else {
-        const start = i;
-        while (i < src.length && src[i] !== '.' && src[i] !== '[') i++;
-        const key = src.slice(start, i);
-        if (!key) throw new Error(`Expected property name after "." at position ${i}.`);
-        steps.push({ kind: 'child', key });
+        out += escapes[src[i]] ?? fail('a valid escape');
       }
-      continue;
     }
+    return fail(`a closing ${quote}`);
+  };
 
-    if (src[i] === '[') {
-      const { content, next } = readBracketContent(src, i);
-      i = next;
-      const inner = content.trim();
-      if (!inner) throw new Error('Empty bracket selector "[]" in JSONPath.');
+  const integer = (): number | undefined => {
+    const text = takeRe(/-?\d+/y);
+    if (text === undefined) return undefined;
+    const value = Number(text);
+    if (!/^(?:0|-?[1-9]\d*)$/.test(text) || !Number.isSafeInteger(value)) {
+      i -= text.length;
+      fail('a whole number without leading zeros');
+    }
+    return value;
+  };
 
-      if (inner === '*') {
-        steps.push({ kind: 'wildcard' });
-      } else if (inner.startsWith('?(') && inner.endsWith(')')) {
-        steps.push({ kind: 'filter', expr: inner.slice(2, -1).trim() });
-      } else if (inner.startsWith('?')) {
-        steps.push({ kind: 'filter', expr: inner.slice(1).trim() });
-      } else if (/^-?\d+$/.test(inner)) {
-        steps.push({ kind: 'index', index: Number(inner) });
-      } else if (inner.includes(':') && !inner.startsWith('\'') && !inner.startsWith('"')) {
-        const parts = inner.split(':').map((p) => p.trim());
-        if (parts.length > 3) throw new Error(`Invalid slice "[${inner}]".`);
-        const toOptInt = (s: string | undefined) => {
-          if (!s) return undefined;
-          if (!/^-?\d+$/.test(s)) throw new Error(`Invalid slice bound "${s}".`);
-          return Number(s);
-        };
-        steps.push({
-          kind: 'slice',
-          start: toOptInt(parts[0]),
-          end: toOptInt(parts[1]),
-          step: toOptInt(parts[2])
-        });
+  const selector = (): Selector => {
+    if (take('*')) return { kind: 'wildcard' };
+    if (src[i] === '"' || src[i] === "'") return { kind: 'name', name: quoted() };
+    if (take('?')) return { kind: 'filter', test: logicalOr() };
+    const start = integer();
+    skipWs();
+    if (!take(':')) {
+      return start === undefined ? fail('a quoted name, a number, a slice, * or a ?filter') : { kind: 'index', index: start };
+    }
+    skipWs();
+    const end = integer();
+    skipWs();
+    let step: number | undefined;
+    if (take(':')) {
+      skipWs();
+      step = integer();
+    }
+    return { kind: 'slice', start, end, step: step ?? 1 };
+  };
+
+  const segments = (): PathSegment[] => {
+    const out: PathSegment[] = [];
+    for (;;) {
+      skipWs();
+      const descend = take('..');
+      if (take('[')) {
+        const selectors: Selector[] = [];
+        do {
+          skipWs();
+          selectors.push(selector());
+          skipWs();
+        } while (take(','));
+        if (!take(']')) fail('"," or "]"');
+        out.push({ descend, selectors });
+      } else if (descend || take('.')) {
+        if (take('*')) {
+          out.push({ descend, selectors: [{ kind: 'wildcard' }] });
+          continue;
+        }
+        const name =
+          takeRe(/[A-Za-z_\u0080-\u{10FFFF}][-\w\u0080-\u{10FFFF}]*/uy) ?? fail('a name or *; other names need brackets and quotes');
+        if (src[i] === '(') fail('no function, because functions such as length() are not supported');
+        out.push({ descend, selectors: [{ kind: 'name', name }] });
       } else {
-        // Single quoted key or comma-separated union
-        const selectors: Array<string | number> = [];
-        let p = 0;
-        while (p < inner.length) {
-          while (p < inner.length && (inner[p] === ' ' || inner[p] === ',')) p++;
-          if (p >= inner.length) break;
-          if (inner[p] === '\'' || inner[p] === '"') {
-            const q = readQuoted(inner, p);
-            selectors.push(q.value);
-            p = q.next;
-          } else {
-            const sStart = p;
-            while (p < inner.length && inner[p] !== ',') p++;
-            const raw = inner.slice(sStart, p).trim();
-            if (/^-?\d+$/.test(raw)) {
-              selectors.push(Number(raw));
-            } else {
-              selectors.push(raw);
-            }
-          }
-        }
-        if (selectors.length === 1 && typeof selectors[0] === 'string') {
-          steps.push({ kind: 'child', key: selectors[0] });
-        } else if (selectors.length === 1 && typeof selectors[0] === 'number') {
-          steps.push({ kind: 'index', index: selectors[0] });
-        } else {
-          steps.push({ kind: 'union', selectors });
-        }
+        return out;
       }
-      continue;
     }
+  };
 
-    throw new Error(`Unexpected token "${src[i]}" in JSONPath expression.`);
-  }
+  const query = (): PathQuery | undefined => {
+    if (src[i] !== '@' && src[i] !== '$') return undefined;
+    const absolute = src[i++] === '$';
+    return { absolute, segments: segments() };
+  };
 
-  return steps;
+  const operand = (): Operand => {
+    const path = query();
+    if (path) return { query: path };
+    if (src[i] === '"' || src[i] === "'") return { literal: quoted() };
+    const word = takeRe(/(?:true|false|null)(?![\w(])/y) ?? takeRe(/-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y);
+    if (word === undefined) return fail('@, $, a quoted text, a number, true, false or null; functions are not supported');
+    if (/\d/.test(word) && !isExactNumber(word)) throw new Error(`The number ${word} in the JSONPath cannot be kept exactly.`);
+    return { literal: JSON.parse(word) };
+  };
+
+  const isSingular = (value: Operand): boolean =>
+    !('query' in value) ||
+    value.query.segments.every((s) => !s.descend && s.selectors.length === 1 && ['name', 'index'].includes(s.selectors[0].kind));
+
+  const basic = (): Logical => {
+    skipWs();
+    const negated = take('!');
+    skipWs();
+    if (take('(')) {
+      const inner = logicalOr();
+      if (!take(')')) fail('")"');
+      return negated ? { op: 'not', part: inner } : inner;
+    }
+    const start = i;
+    const left = operand();
+    skipWs();
+    const operator = takeRe(/=~|===|!==|==|!=|<=|>=|<|>/y);
+    if (operator === undefined) {
+      if (!('query' in left)) return fail('a comparison after the value');
+      const exists: Logical = { op: 'exists', query: left.query };
+      return negated ? { op: 'not', part: exists } : exists;
+    }
+    skipWs();
+    if (operator === '=~') {
+      const literal = takeRe(/\/(?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\[])+\/[a-z]*/y) ?? fail('a pattern between slashes');
+      if (negated || !('query' in left) || !isSingular(left)) {
+        i = start;
+        return fail('a path to one value before =~, and parentheses after !');
+      }
+      const end = literal.lastIndexOf('/');
+      return { op: 'match', query: left.query, regex: compilePattern(literal.slice(1, end), literal.slice(end + 1)) };
+    }
+    const right = operand();
+    if (negated || !isSingular(left) || !isSingular(right)) {
+      i = start;
+      fail(negated ? 'parentheses around a comparison after !' : 'paths that give one value on both sides of a comparison');
+    }
+    return { op: 'compare', operator: operator.replace('===', '==').replace('!==', '!='), left, right };
+  };
+
+  const chain = (op: 'or' | 'and', sign: string, next: () => Logical) => (): Logical => {
+    const parts = [next()];
+    for (skipWs(); take(sign); skipWs()) parts.push(next());
+    return parts.length === 1 ? parts[0] : { op, parts };
+  };
+  const logicalOr = chain('or', '||', chain('and', '&&', basic));
+
+  i = 1; // after the "$"
+  const result = segments();
+  if (i < src.length) fail('".", ".." or "["');
+  return result;
 }
 
-function collectRecursive(node: unknown, key: string | '*'): unknown[] {
-  const results: unknown[] = [];
-  function visit(curr: unknown): void {
-    if (key === '*') {
-      results.push(curr);
-    }
-    if (Array.isArray(curr)) {
-      for (const item of curr) {
-        visit(item);
-      }
-    } else if (isPlainObject(curr)) {
-      for (const [k, v] of Object.entries(curr)) {
-        if (key !== '*' && k === key) {
-          results.push(v);
-        }
-        visit(v);
-      }
-    }
-  }
-  visit(node);
-  return results;
+function childValues(node: unknown): unknown[] {
+  if (Array.isArray(node)) return node;
+  return isPlainObject(node) ? Object.values(node) : [];
 }
 
-function resolveSimpleRef(ref: string, current: unknown, root: unknown): { found: boolean; value: unknown } {
-  const trimmed = ref.trim();
-  if (trimmed === '@') return { found: true, value: current };
-  if (trimmed === '$') return { found: true, value: root };
-  const base = trimmed.startsWith('$') ? root : current;
-  const subExpr = trimmed.startsWith('@') || trimmed.startsWith('$') ? `$${trimmed.slice(1)}` : `$${trimmed}`;
-  const steps = parseJsonPath(subExpr);
-  let nodes: unknown[] = [base];
-  for (const step of steps) {
-    nodes = applyStep(nodes, step, root);
-    if (nodes.length === 0) return { found: false, value: undefined };
-  }
-  return { found: true, value: nodes[0] };
+function collectDescendants(node: unknown, out: unknown[]): void {
+  out.push(node);
+  for (const child of childValues(node)) collectDescendants(child, out);
 }
 
-function parseFilterAtom(
-  token: string,
-  current: unknown,
-  root: unknown
-): { found: boolean; value: unknown } {
-  const t = token.trim();
-  if (t === 'true') return { found: true, value: true };
-  if (t === 'false') return { found: true, value: false };
-  if (t === 'null') return { found: true, value: null };
-  if (/^-?\d+(?:\.\d+)?$/.test(t)) return { found: true, value: Number(t) };
-  if ((t.startsWith('\'') && t.endsWith('\'')) || (t.startsWith('"') && t.endsWith('"'))) {
-    return { found: true, value: readQuoted(t, 0).value };
-  }
-  if (t.startsWith('@') || t.startsWith('$')) {
-    return resolveSimpleRef(t, current, root);
-  }
-  return { found: false, value: t };
-}
-
-function splitLogical(expr: string, op: '||' | '&&'): string[] {
-  const parts: string[] = [];
-  let depth = 0;
-  let quote: string | null = null;
-  let last = 0;
-  for (let i = 0; i < expr.length; i++) {
-    const ch = expr[i];
-    if (quote) {
-      if (ch === '\\') i++;
-      else if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === '\'' || ch === '"') {
-      quote = ch;
-      continue;
-    }
-    if (ch === '(') depth++;
-    else if (ch === ')') depth--;
-    else if (depth === 0 && expr.startsWith(op, i)) {
-      parts.push(expr.slice(last, i));
-      i += op.length - 1;
-      last = i + 1;
-    }
-  }
-  parts.push(expr.slice(last));
-  return parts;
-}
-
-function evaluateFilterExpr(expr: string, current: unknown, root: unknown): boolean {
-  let trimmed = expr.trim();
-  if (!trimmed) return false;
-
-  // Strip wrapping parentheses if balanced around the entire expression
-  while (trimmed.startsWith('(') && trimmed.endsWith(')')) {
-    let depth = 0;
-    let quote: string | null = null;
-    let wrapsAll = true;
-    for (let i = 0; i < trimmed.length; i++) {
-      const ch = trimmed[i];
-      if (quote) {
-        if (ch === '\\') i++;
-        else if (ch === quote) quote = null;
-        continue;
-      }
-      if (ch === '\'' || ch === '"') {
-        quote = ch;
-        continue;
-      }
-      if (ch === '(') depth++;
-      else if (ch === ')') {
-        depth--;
-        if (depth === 0 && i < trimmed.length - 1) {
-          wrapsAll = false;
-          break;
-        }
-      }
-    }
-    if (wrapsAll) {
-      trimmed = trimmed.slice(1, -1).trim();
-    } else {
-      break;
-    }
-  }
-
-  const orParts = splitLogical(trimmed, '||');
-  if (orParts.length > 1) {
-    return orParts.some((part) => evaluateFilterExpr(part, current, root));
-  }
-
-  const andParts = splitLogical(trimmed, '&&');
-  if (andParts.length > 1) {
-    return andParts.every((part) => evaluateFilterExpr(part, current, root));
-  }
-
-  if (trimmed.startsWith('!') && !trimmed.startsWith('!=')) {
-    return !evaluateFilterExpr(trimmed.slice(1), current, root);
-  }
-
-  // Regex match: @.prop =~ /pattern/flags
-  const regexMatch = trimmed.match(/^(.+?)\s*=~\s*\/((?:\\\/|[^/])+)\/([gimsuy]*)$/);
-  if (regexMatch) {
-    const left = parseFilterAtom(regexMatch[1], current, root);
-    if (!left.found || left.value === null || left.value === undefined) return false;
-    const re = new RegExp(regexMatch[2], regexMatch[3]);
-    return re.test(String(left.value));
-  }
-
-  // Comparison operators outside quotes
-  const ops = ['===', '!==', '==', '!=', '<=', '>=', '<', '>'] as const;
-  let quote: string | null = null;
-  let depth = 0;
-  for (let i = 0; i < trimmed.length; i++) {
-    const ch = trimmed[i];
-    if (quote) {
-      if (ch === '\\') i++;
-      else if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === '\'' || ch === '"') {
-      quote = ch;
-      continue;
-    }
-    if (ch === '(' || ch === '[') depth++;
-    else if (ch === ')' || ch === ']') depth--;
-    else if (depth === 0) {
-      const matchedOp = ops.find((op) => trimmed.startsWith(op, i));
-      if (matchedOp) {
-        const left = parseFilterAtom(trimmed.slice(0, i), current, root);
-        const right = parseFilterAtom(trimmed.slice(i + matchedOp.length), current, root);
-        if (!left.found || !right.found) return false;
-        const lv = left.value;
-        const rv = right.value;
-        switch (matchedOp) {
-          case '===':
-            return lv === rv;
-          case '!==':
-            return lv !== rv;
-          case '==':
-            return lv === rv;
-          case '!=':
-            return lv !== rv;
-          case '<':
-            return typeof lv === 'number' && typeof rv === 'number'
-              ? lv < rv
-              : String(lv) < String(rv);
-          case '<=':
-            return typeof lv === 'number' && typeof rv === 'number'
-              ? lv <= rv
-              : String(lv) <= String(rv);
-          case '>':
-            return typeof lv === 'number' && typeof rv === 'number'
-              ? lv > rv
-              : String(lv) > String(rv);
-          case '>=':
-            return typeof lv === 'number' && typeof rv === 'number'
-              ? lv >= rv
-              : String(lv) >= String(rv);
-        }
-      }
-    }
-  }
-
-  // Existence check e.g. @.isbn
-  const atom = parseFilterAtom(trimmed, current, root);
-  return atom.found && atom.value !== undefined && atom.value !== null && atom.value !== false;
-}
-
-function applyStep(nodes: unknown[], step: PathStep, root: unknown): unknown[] {
+/** RFC 9535 section 2.3.4.2.2 */
+function sliceItems(items: unknown[], { start, end, step }: { start?: number; end?: number; step: number }): unknown[] {
+  const length = items.length;
+  const bound = (n: number, low: number, high: number) => Math.min(Math.max(n >= 0 ? n : length + n, low), high);
   const out: unknown[] = [];
+  if (step > 0) {
+    const last = bound(end ?? length, 0, length);
+    for (let i = bound(start ?? 0, 0, length); i < last; i += step) out.push(items[i]);
+  } else if (step < 0) {
+    const last = end === undefined ? -1 : bound(end, -1, length - 1);
+    for (let i = start === undefined ? length - 1 : bound(start, -1, length - 1); i > last; i += step) out.push(items[i]);
+  }
+  return out;
+}
 
-  for (const node of nodes) {
-    switch (step.kind) {
-      case 'child': {
-        if (isPlainObject(node) && Object.prototype.hasOwnProperty.call(node, step.key)) {
-          out.push(node[step.key]);
-        }
-        break;
-      }
-      case 'wildcard': {
-        if (Array.isArray(node)) {
-          out.push(...node);
-        } else if (isPlainObject(node)) {
-          out.push(...Object.values(node));
-        }
-        break;
-      }
-      case 'recursive': {
-        out.push(...collectRecursive(node, step.key));
-        break;
-      }
-      case 'index': {
-        if (Array.isArray(node)) {
-          const idx = step.index < 0 ? node.length + step.index : step.index;
-          if (idx >= 0 && idx < node.length) {
-            out.push(node[idx]);
-          }
-        }
-        break;
-      }
-      case 'slice': {
-        if (Array.isArray(node)) {
-          const len = node.length;
-          const stepVal = step.step ?? 1;
-          if (stepVal === 0) break;
-          if (stepVal > 0) {
-            let start = step.start ?? 0;
-            let end = step.end ?? len;
-            if (start < 0) start = Math.max(0, len + start);
-            if (end < 0) end = Math.max(0, len + end);
-            start = Math.max(0, Math.min(len, start));
-            end = Math.max(0, Math.min(len, end));
-            for (let i = start; i < end; i += stepVal) out.push(node[i]);
-          } else {
-            let start = step.start ?? len - 1;
-            let end = step.end ?? -len - 1;
-            if (start < 0) start = len + start;
-            if (end < 0) end = len + end;
-            start = Math.min(len - 1, start);
-            end = Math.max(-1, end);
-            for (let i = start; i > end; i += stepVal) {
-              if (i >= 0 && i < len) out.push(node[i]);
-            }
-          }
-        }
-        break;
-      }
-      case 'union': {
-        for (const sel of step.selectors) {
-          if (typeof sel === 'number' && Array.isArray(node)) {
-            const idx = sel < 0 ? node.length + sel : sel;
-            if (idx >= 0 && idx < node.length) out.push(node[idx]);
-          } else if (typeof sel === 'string' && isPlainObject(node)) {
-            if (Object.prototype.hasOwnProperty.call(node, sel)) out.push(node[sel]);
-          }
-        }
-        break;
-      }
-      case 'filter': {
-        if (Array.isArray(node)) {
-          for (const item of node) {
-            if (evaluateFilterExpr(step.expr, item, root)) {
-              out.push(item);
-            }
-          }
-        } else if (isPlainObject(node)) {
-          for (const val of Object.values(node)) {
-            if (evaluateFilterExpr(step.expr, val, root)) {
-              out.push(val);
-            }
-          }
-        }
-        break;
+function applySelector(node: unknown, selector: Selector, root: unknown): unknown[] {
+  switch (selector.kind) {
+    case 'name':
+      return isPlainObject(node) && Object.hasOwn(node, selector.name) ? [node[selector.name]] : [];
+    case 'wildcard':
+      return childValues(node);
+    case 'index': {
+      if (!Array.isArray(node)) return [];
+      const index = selector.index < 0 ? node.length + selector.index : selector.index;
+      return index >= 0 && index < node.length ? [node[index]] : [];
+    }
+    case 'slice':
+      return Array.isArray(node) ? sliceItems(node, selector) : [];
+    case 'filter': {
+      const children = childValues(node);
+      const keep = evaluateFilter(selector.test, children, root);
+      return children.filter((_, i) => keep[i]);
+    }
+  }
+}
+
+function runSegments(segments: PathSegment[], start: unknown, root: unknown): unknown[] {
+  let nodes: unknown[] = [start];
+  for (const segment of segments) {
+    let inputs = nodes;
+    if (segment.descend) {
+      inputs = [];
+      for (const node of nodes) collectDescendants(node, inputs);
+    }
+    nodes = [];
+    for (const node of inputs) {
+      for (const selector of segment.selectors) {
+        for (const value of applySelector(node, selector, root)) nodes.push(value);
       }
     }
   }
+  return nodes;
+}
 
-  return out;
+/** Judges all items at once, so that a pattern runs over them with one time limit. */
+function evaluateFilter(test: Logical, items: unknown[], root: unknown): boolean[] {
+  if (items.length === 0) return [];
+  const run = (query: PathQuery, item: unknown) => runSegments(query.segments, query.absolute ? root : item, root);
+  switch (test.op) {
+    case 'or':
+    case 'and': {
+      const results = test.parts.map((part) => evaluateFilter(part, items, root));
+      return items.map((_, i) => (test.op === 'or' ? results.some((r) => r[i]) : results.every((r) => r[i])));
+    }
+    case 'not':
+      return evaluateFilter(test.part, items, root).map((value) => !value);
+    case 'exists':
+      return items.map((item) => run(test.query, item).length > 0);
+    case 'match': {
+      const values = items.map((item) => run(test.query, item)[0]);
+      const matches = testPattern(test.regex, values.map((v) => (typeof v === 'string' ? v : '')));
+      return values.map((v, i) => typeof v === 'string' && matches[i]);
+    }
+    case 'compare': {
+      const read = (operand: Operand, item: unknown) => ('query' in operand ? run(operand.query, item) : [operand.literal]);
+      return items.map((item) => compareNodes(test.operator, read(test.left, item), read(test.right, item)));
+    }
+  }
+}
+
+/** RFC 9535 section 2.3.5.2.2. An empty list stands for a path without a value. */
+function compareNodes(operator: string, left: unknown[], right: unknown[]): boolean {
+  const equal = left.length === right.length && (left.length === 0 || isSameJson(left[0], right[0]));
+  if (operator === '==') return equal;
+  if (operator === '!=') return !equal;
+  if (operator.endsWith('=') && equal) return true;
+  const [a, b] = operator.startsWith('<') ? [left[0], right[0]] : [right[0], left[0]];
+  if (typeof a === 'number' && typeof b === 'number') return a < b;
+  // UTF-8 bytes sort like characters; JavaScript's own comparison does not for emoji.
+  return typeof a === 'string' && typeof b === 'string' && Buffer.compare(Buffer.from(a), Buffer.from(b)) < 0;
+}
+
+function isSameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => isSameJson(v, b[i]));
+  if (!isPlainObject(a) || !isPlainObject(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && isSameJson(a[k], b[k]));
 }
 
 export function evaluateJsonPath(
@@ -691,17 +537,10 @@ export function evaluateJsonPath(
   expression: string,
   options: { indent?: IndentOption } = {}
 ): { matches: unknown[]; formatted: string; count: number } {
-  const root = parseJsonStrict(input);
-  const steps = parseJsonPath(expression);
-  let current: unknown[] = [root];
-  for (const step of steps) {
-    current = applyStep(current, step, root);
-  }
-  return {
-    matches: current,
-    formatted: JSON.stringify(current, null, options.indent ?? 2),
-    count: current.length
-  };
+  const segments = parseJsonPath(expression);
+  const root = parseJsonExact(input);
+  const matches = runSegments(segments, root, root);
+  return { matches, formatted: JSON.stringify(matches, null, jsonIndent(options.indent)), count: matches.length };
 }
 
 // ---------------------------------------------------------------------------
