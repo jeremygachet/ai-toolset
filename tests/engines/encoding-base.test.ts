@@ -55,3 +55,17 @@ describe('HTML entities', () => {
     expect(base.decodeHtmlEntities('&amp;eacute; ?a=1&copy=2')).toBe('&eacute; ?a=1&copy=2');
   });
 });
+
+describe('HTML entity encoding', () => {
+  it('follows html_mode', () => {
+    expect(enc('html-entities', '<b>é</b>')).toBe('&lt;b&gt;&#233;&lt;/b&gt;');
+    expect(enc('html-entities', '<b>é</b>', { htmlMode: 'minimal' })).toBe('&lt;b&gt;é&lt;/b&gt;');
+    expect(enc('html-entities', '<é', { htmlMode: 'numeric-dec' })).toBe('&#60;&#233;');
+    expect(enc('html-entities', '<é', { htmlMode: 'numeric-hex' })).toBe('&#x3C;&#xE9;');
+  });
+  it('keeps U+0080 to U+009F as they are, because &#128; means € in HTML', () => {
+    for (const htmlMode of ['named-and-non-ascii', 'numeric-dec', 'numeric-hex'] as const) {
+      expect(enc('html-entities', '\u0080\u0085', { htmlMode })).toBe('\u0080\u0085');
+    }
+  });
+});

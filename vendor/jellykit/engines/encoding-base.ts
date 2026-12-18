@@ -479,7 +479,10 @@ export function encodeHtmlEntities(input: string, mode: HtmlEncodeMode = 'named-
   let out = '';
   for (const ch of input) {
     const cp = ch.codePointAt(0) ?? 0;
-    if (mode === 'minimal') {
+    if (cp >= 0x80 && cp <= 0x9f) {
+      // HTML reads &#128; to &#159; as Windows-1252, so these have no numeric form.
+      out += ch;
+    } else if (mode === 'minimal') {
       if (ch === '&' || ch === '<' || ch === '>' || ch === '"' || ch === "'") {
         out += NAMED_ENCODE_MAP[ch];
       } else {
