@@ -1,5 +1,6 @@
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
 import { PDFDocument, PDFName, StandardFonts, degrees } from 'pdf-lib';
+import * as pdfjs from 'pdfjs-dist';
 import { describe, expect, it } from 'vitest';
 import * as engine from '../../vendor/jellykit/engines/pdf-assembly';
 
@@ -214,5 +215,191 @@ describe('page lists', () => {
     const four = await doc.save();
     expect((await engine.reorderPdfPages(four, [3, 2, 1, 0])).length).toBeLessThan(60_000);
     expect((await engine.interleavePdfs(four, four)).length).toBeLessThan(110_000);
+  });
+});
+
+// Text positions read by pdf.js directly: x and y from the bottom left corner, and the text direction in degrees.
+async function positions(bytes: Uint8Array): Promise<Array<Array<{ text: string; x: number; y: number; angle: number }>>> {
+  const doc = await pdfjs.getDocument({ data: bytes.slice(0), verbosity: 0 }).promise;
+  const pages = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const { items } = await (await doc.getPage(n)).getTextContent();
+    pages.push(
+      items.flatMap((i) =>
+        'str' in i && i.str.trim()
+          ? [{ text: i.str, x: Math.round(i.transform[4] * 10) / 10, y: Math.round(i.transform[5] * 10) / 10, angle: Math.round((Math.atan2(i.transform[1], i.transform[0]) * 180) / Math.PI) }]
+          : []
+      )
+    );
+  }
+  return pages;
+}
+async function onePage(setup: { media: [number, number, number, number]; crop?: [number, number, number, number]; rotate?: number; text?: [number, number]; userUnit?: number }): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const page = doc.addPage([100, 100]);
+  page.setMediaBox(...setup.media);
+  if (setup.crop) page.setCropBox(...setup.crop);
+  if (setup.rotate) page.setRotation(degrees(setup.rotate));
+  if (setup.userUnit) page.node.set(PDFName.of('UserUnit'), doc.context.obj(setup.userUnit));
+  if (setup.text) page.drawText('X', { x: setup.text[0], y: setup.text[1], size: 10, font });
+  return doc.save();
+}
+async function withLink(): Promise<Uint8Array> {
+  const doc = await PDFDocument.load(await onePage({ media: [0, 0, 100, 100], text: [10, 10] }));
+  const link = doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 10, 10] }));
+  doc.getPage(0).node.set(PDFName.of('Annots'), doc.context.obj([link]));
+  return doc.save();
+}
+const size = async (bytes: Uint8Array) => {
+  const { width, height } = (await PDFDocument.load(bytes)).getPage(0).getSize();
+  return [Math.round(width * 100) / 100, Math.round(height * 100) / 100];
+};
+const sides = (top: number, right: number, bottom: number, left: number) => ({ top, right, bottom, left });
+
+describe('cropPdfPages', () => {
+  it('takes 10 mm off each side of A4', async () => {
+    const out = await engine.cropPdfPages(await onePage({ media: [0, 0, 595.28, 841.89] }), { ...sides(10, 10, 10, 10), unit: 'mm' });
+    const [width, height] = await size(out);
+    expect([Math.round((width / 72) * 25.4), Math.round((height / 72) * 25.4)]).toEqual([190, 277]);
+  });
+  it.each([-1, NaN, Infinity])('refuses a margin of %s', async (value) => {
+    await expect(engine.cropPdfPages(await numbered(1), sides(value, 0, 0, 0))).rejects.toThrow(/top/);
+  });
+  it('refuses to crop everything away', async () => {
+    await expect(engine.cropPdfPages(await numbered(1), sides(0, 60, 0, 60))).rejects.toThrow(/leaves nothing/);
+  });
+  it('refuses a page that does not exist', async () => {
+    await expect(engine.cropPdfPages(await numbered(1), { ...sides(1, 1, 1, 1), pageIndices: [1] })).rejects.toThrow(/has 1 page/);
+  });
+  // Boxes worked out by hand for a 300 x 400 page: after a clockwise quarter turn, its left edge is on top.
+  it.each([
+    [0, { x: 40, y: 30, width: 240, height: 360 }],
+    [90, { x: 10, y: 40, width: 260, height: 340 }],
+    [180, { x: 20, y: 10, width: 240, height: 360 }],
+    [270, { x: 30, y: 20, width: 260, height: 340 }],
+    [-90, { x: 30, y: 20, width: 260, height: 340 }]
+  ])('crops the edges the reader sees on a page turned by %s degrees', async (rotate, box) => {
+    const out = await engine.cropPdfPages(await onePage({ media: [0, 0, 300, 400], rotate }), sides(10, 20, 30, 40));
+    expect((await PDFDocument.load(out)).getPage(0).getCropBox()).toEqual(box);
+  });
+  it('starts from an existing crop, and can keep the full page box', async () => {
+    const source = await onePage({ media: [0, 0, 300, 400], crop: [50, 50, 200, 200] });
+    const page = (await PDFDocument.load(await engine.cropPdfPages(source, { ...sides(10, 10, 10, 10), syncMediaBox: false }))).getPage(0);
+    expect(page.getCropBox()).toEqual({ x: 60, y: 60, width: 180, height: 180 });
+    expect(page.getMediaBox()).toEqual({ x: 0, y: 0, width: 300, height: 400 });
+  });
+  it('measures in real points on a page with a user unit', async () => {
+    const out = await engine.cropPdfPages(await onePage({ media: [0, 0, 100, 100], userUnit: 2 }), sides(0, 0, 0, 20));
+    expect((await PDFDocument.load(out)).getPage(0).getCropBox()).toEqual({ x: 10, y: 0, width: 90, height: 100 });
+  });
+});
+
+describe('unitToPoints', () => {
+  it('refuses a value or unit it cannot convert', () => {
+    expect(engine.unitToPoints(25.4, 'mm')).toBe(72);
+    expect(() => engine.unitToPoints(NaN, 'mm')).toThrow(/number/);
+    expect(() => engine.unitToPoints(1, 'cm' as 'mm')).toThrow(/pt, mm or in/);
+  });
+});
+
+describe('pages redrawn on new sheets', () => {
+  const layouts: Array<[string, (bytes: Uint8Array, dropAnnotations?: boolean) => Promise<Uint8Array>]> = [
+    ['addPdfMargins', (b, dropAnnotations) => engine.addPdfMargins(b, { ...sides(0, 0, 0, 0), dropAnnotations })],
+    ['resizePdfPages', (b, dropAnnotations) => engine.resizePdfPages(b, { preset: 'A4', dropAnnotations })],
+    ['createNUpPdf', (b, dropAnnotations) => engine.createNUpPdf(b, { nUp: 2, dropAnnotations })],
+    ['createBookletPdf', async (b, dropAnnotations) => (await engine.createBookletPdf(b, { dropAnnotations })).bytes]
+  ];
+  it.each(layouts)('%s accepts a page without content', async (_name, run) => {
+    expect((await PDFDocument.load(await run(await onePage({ media: [0, 0, 100, 100] })))).getPageCount()).toBeGreaterThan(0);
+  });
+  it.each(layouts)('%s refuses to drop links, comments or form fields unless told to', async (_name, run) => {
+    await expect(run(await withLink())).rejects.toThrow(/page 1 .*links, comments or form fields/i);
+    expect((await positions(await run(await withLink(), true))).flat()).toHaveLength(1);
+  });
+
+  it('adds 1 inch on the left of a Letter page', async () => {
+    const out = await engine.addPdfMargins(await onePage({ media: [0, 0, 612, 792], text: [10, 20] }), { ...sides(0, 0, 0, 1), unit: 'in' });
+    expect(await size(out)).toEqual([684, 792]);
+    expect(await positions(out)).toEqual([[{ text: 'X', x: 82, y: 20, angle: 0 }]]);
+  });
+  it('places a page whose box does not start at 0, and leaves out what its crop hides', async () => {
+    const source = await onePage({ media: [100, 200, 300, 400], crop: [110, 210, 200, 300], text: [120, 230] });
+    const out = await engine.addPdfMargins(source, sides(0, 0, 5, 7));
+    expect(await size(out)).toEqual([207, 305]);
+    expect(await positions(out)).toEqual([[{ text: 'X', x: 17, y: 25, angle: 0 }]]);
+  });
+  // A 300 x 400 page with text at (20, 30). By hand: turned 90 degrees clockwise, (u, v) becomes (v, 300 - u).
+  it.each([
+    [90, [410, 305], { x: 40, y: 285, angle: -90 }],
+    [180, [310, 405], { x: 290, y: 375, angle: 180 }],
+    [270, [410, 305], { x: 380, y: 25, angle: 90 }]
+  ])('keeps a page turned by %s degrees turned', async (rotate, expectedSize, at) => {
+    const out = await engine.addPdfMargins(await onePage({ media: [0, 0, 300, 400], rotate, text: [20, 30] }), sides(0, 0, 5, 10));
+    expect(await size(out)).toEqual(expectedSize);
+    const [[item]] = await positions(out);
+    expect({ ...item, angle: Math.abs(item.angle) === 180 ? 180 : item.angle }).toEqual({ text: 'X', ...at });
+  });
+  it('gives a page with a user unit its real size', async () => {
+    expect(await size(await engine.addPdfMargins(await onePage({ media: [0, 0, 100, 100], userUnit: 2 }), sides(0, 0, 0, 0)))).toEqual([200, 200]);
+  });
+  it('refuses bad margins, colours and pages', async () => {
+    const one = await numbered(1);
+    await expect(engine.addPdfMargins(one, sides(0, -1, 0, 0))).rejects.toThrow(/right/);
+    await expect(engine.addPdfMargins(one, { ...sides(0, 0, 0, 0), backgroundHex: 'red' })).rejects.toThrow(/#RRGGBB/);
+    await expect(engine.addPdfMargins(one, { ...sides(0, 0, 0, 0), backgroundHex: '#fff' })).rejects.toThrow(/#RRGGBB/);
+    await expect(engine.addPdfMargins(one, { ...sides(0, 0, 0, 0), pageIndices: [3] })).rejects.toThrow(/has 1 page/);
+  });
+
+  it('resizes A4 to Letter, scaled evenly and centred', async () => {
+    const out = await engine.resizePdfPages(await onePage({ media: [0, 0, 595.28, 841.89], text: [0.01, 0.01] }), { preset: 'Letter', orientation: 'portrait' });
+    expect(await size(out)).toEqual([612, 792]);
+    // 792 / 841.89 = 0.94074; (612 - 595.28 x 0.94074) / 2 = 26.0
+    expect(await positions(out)).toEqual([[{ text: 'X', x: 26, y: 0, angle: 0 }]]);
+  });
+  it('treats a portrait page turned by 90 degrees as landscape', async () => {
+    expect(await size(await engine.resizePdfPages(await onePage({ media: [0, 0, 300, 400], rotate: 90 }), { preset: 'Letter' }))).toEqual([792, 612]);
+  });
+  it.each([[35, 100], [100, 35], [undefined, 100], [100, undefined], [NaN, 100], [Infinity, 100]])('refuses the custom size %s x %s', async (customWidthPt, customHeightPt) => {
+    await expect(engine.resizePdfPages(await numbered(1), { preset: 'Custom', customWidthPt, customHeightPt })).rejects.toThrow(/36/);
+  });
+  it('refuses an unknown size, orientation or fit', async () => {
+    const one = await numbered(1);
+    await expect(engine.resizePdfPages(one, { preset: 'B4' as 'A4' })).rejects.toThrow(/page size/i);
+    await expect(engine.resizePdfPages(one, { preset: 'A4', orientation: 'wide' as 'auto' })).rejects.toThrow(/orientation/i);
+    await expect(engine.resizePdfPages(one, { preset: 'A4', fit: 'fill' as 'cover' })).rejects.toThrow(/fit/i);
+  });
+
+  it('puts 4 pages on a portrait A4 sheet, left to right then down', async () => {
+    const out = await engine.createNUpPdf(await numbered(5), { nUp: 4, sheetPreset: 'A4' });
+    expect(await size(out)).toEqual([595.28, 841.89]);
+    const [first, second] = await positions(out);
+    const readingOrder = [...first].sort((a, b) => (Math.abs(a.y - b.y) > 20 ? b.y - a.y : a.x - b.x)).map((i) => i.text);
+    expect(readingOrder).toEqual(['Page 1', 'Page 2', 'Page 3', 'Page 4']);
+    expect(second.map((i) => i.text)).toEqual(['Page 5']);
+  });
+  it.each([3, 1, 16, 0])('refuses %s pages per sheet', async (nUp) => {
+    await expect(engine.createNUpPdf(await numbered(1), { nUp: nUp as 4 })).rejects.toThrow(/2, 4, 6 or 9/);
+  });
+  it('refuses margins that are negative or leave no room', async () => {
+    const one = await numbered(1);
+    await expect(engine.createNUpPdf(one, { nUp: 4, marginPt: -1 })).rejects.toThrow(/margin/i);
+    await expect(engine.createNUpPdf(one, { nUp: 4, gutterPt: -1 })).rejects.toThrow(/gutter/i);
+    await expect(engine.createNUpPdf(one, { nUp: 4, marginPt: 290 })).rejects.toThrow(/no room/i);
+    await expect(engine.createBookletPdf(one, { marginPt: -1 })).rejects.toThrow(/margin/i);
+    await expect(engine.createBookletPdf(one, { marginPt: 305 })).rejects.toThrow(/no room/i);
+  });
+
+  it('orders an 8-page booklet 8|1, 2|7, 6|3, 4|5', async () => {
+    const out = await engine.createBookletPdf(await numbered(8), { sheetPreset: 'A4' });
+    expect(out.blankPagesAdded).toBe(0);
+    const sheets = (await positions(out.bytes)).map((s) => [...s].sort((a, b) => a.x - b.x).map((i) => Number(i.text.slice(5))));
+    expect(sheets).toEqual([[8, 1], [2, 7], [6, 3], [4, 5]]);
+    expect(await size(out.bytes)).toEqual([841.89, 595.28]);
+  });
+  it('reports the blank pages added to a booklet', async () => {
+    expect((await engine.createBookletPdf(await numbered(5), { sheetPreset: 'A4' })).blankPagesAdded).toBe(3);
+    expect(() => engine.computeBookletImposition(0)).toThrow(/at least 1/);
+    expect(() => engine.computeBookletImposition(2.5)).toThrow(/whole number/);
   });
 });

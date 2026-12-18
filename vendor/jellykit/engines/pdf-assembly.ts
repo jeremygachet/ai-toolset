@@ -3,6 +3,7 @@ import {
   PDFDocument,
   PDFName,
   PDFNull,
+  PDFNumber,
   PDFPageLeaf,
   PDFPageTree,
   PDFRef,
@@ -165,7 +166,10 @@ export function getVisiblePage(page: PDFPage): {
   width: number;
   height: number;
   rotation: number;
+  /** Points per unit of the page: 1, except on very large pages. */
+  userUnit: number;
 } {
+  const userUnit = page.node.lookupMaybe(PDFName.of('UserUnit'), PDFNumber)?.asNumber() ?? 1;
   const media = page.getMediaBox();
   const crop = page.getCropBox();
   const x = Math.max(media.x, crop.x);
@@ -174,17 +178,90 @@ export function getVisiblePage(page: PDFPage): {
   const height = Math.min(media.y + media.height, crop.y + crop.height) - y;
   const rotation = ((page.getRotation().angle % 360) + 360) % 360;
   // A crop box that misses the page is ignored by readers.
-  return width > 0 && height > 0 ? { x, y, width, height, rotation } : { ...media, rotation };
+  return width > 0 && height > 0
+    ? { x, y, width, height, rotation, userUnit }
+    : { ...media, rotation, userUnit };
+}
+
+interface RedrawnPage {
+  /** Size in points as the reader sees it, after rotation. */
+  width: number;
+  height: number;
+  draw: (target: PDFPage, box: { x: number; y: number; width: number; height: number }) => void;
+}
+
+/**
+ * Prepares pages to be drawn on new sheets as the reader sees them: visible part
+ * only, rotation applied. Drawing keeps no links, comments or form fields, so
+ * pages that have some are refused unless the caller accepts the loss.
+ */
+async function embedVisiblePages(
+  out: PDFDocument,
+  src: PDFDocument,
+  pageIndices: number[],
+  dropAnnotations = false
+): Promise<RedrawnPage[]> {
+  const pages = pageIndices.map((index) => src.getPage(index));
+  const annotated = pageIndices.filter((_, i) => (pages[i].node.Annots()?.size() ?? 0) > 0);
+  if (annotated.length > 0 && !dropAnnotations) {
+    const list = annotated.map((index) => index + 1).join(', ');
+    throw new Error(
+      `Redrawing page ${list} would drop its links, comments or form fields. Set dropAnnotations to true to accept that.`
+    );
+  }
+  // pdf-lib cannot embed a page without content: such a page is simply not drawn.
+  const drawable = pages.filter((page) => page.node.Contents());
+  const embedded = await out.embedPages(
+    drawable,
+    drawable.map((page) => {
+      const { x, y, width, height } = getVisiblePage(page);
+      return { left: x, bottom: y, right: x + width, top: y + height };
+    })
+  );
+  return pages.map((page) => {
+    const content = embedded[drawable.indexOf(page)];
+    const { width: w, height: h, rotation, userUnit } = getVisiblePage(page);
+    const sideways = rotation % 180 !== 0;
+    return {
+      width: (sideways ? h : w) * userUnit,
+      height: (sideways ? w : h) * userUnit,
+      draw: (target, box) => {
+        if (!content) return;
+        target.drawPage(content, {
+          // The corner of the box that the page turns around.
+          x: box.x + (rotation === 180 || rotation === 270 ? box.width : 0),
+          y: box.y + (rotation === 90 || rotation === 180 ? box.height : 0),
+          width: sideways ? box.height : box.width,
+          height: sideways ? box.width : box.height,
+          rotate: degrees(-rotation)
+        });
+      }
+    };
+  });
 }
 
 const ENCRYPTED_PDF_MESSAGE =
   'This PDF is encrypted, so its content cannot be read or copied correctly. Give an unprotected copy of the file.';
 
 export function unitToPoints(value: number, unit: PdfUnit = 'pt'): number {
-  const safe = Number.isFinite(value) ? value : 0;
-  if (unit === 'in') return safe * 72;
-  if (unit === 'mm') return (safe * 72) / 25.4;
-  return safe;
+  if (!Number.isFinite(value)) throw new Error(`${value} is not a length. Give a number.`);
+  if (unit === 'in') return value * 72;
+  if (unit === 'mm') return (value * 72) / 25.4;
+  if (unit === 'pt') return value;
+  throw new Error(`Unknown unit "${unit}". Use pt, mm or in.`);
+}
+
+function readLength(name: string, value: number, unit: PdfUnit = 'pt'): number {
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error(`The ${name} is ${value}. Give a number that is 0 or more.`);
+  }
+  return unitToPoints(value, unit);
+}
+
+function assertOneOf(name: string, value: string | number, allowed: ReadonlyArray<string | number>): void {
+  if (!allowed.includes(value)) {
+    throw new Error(`Unknown ${name} "${value}". Use ${allowed.slice(0, -1).join(', ')} or ${allowed.at(-1)}.`);
+  }
 }
 
 /**
@@ -722,22 +799,29 @@ export async function cropPdfPages(
   }
 ): Promise<Uint8Array> {
   const doc = await loadReadablePdf(bytes);
-  const unit = options.unit ?? 'pt';
-  const topPt = Math.max(0, unitToPoints(options.top, unit));
-  const rightPt = Math.max(0, unitToPoints(options.right, unit));
-  const bottomPt = Math.max(0, unitToPoints(options.bottom, unit));
-  const leftPt = Math.max(0, unitToPoints(options.left, unit));
+  const topPt = readLength('top margin', options.top, options.unit);
+  const rightPt = readLength('right margin', options.right, options.unit);
+  const bottomPt = readLength('bottom margin', options.bottom, options.unit);
+  const leftPt = readLength('left margin', options.left, options.unit);
 
   const pages = doc.getPages();
+  assertPageIndices(options.pageIndices ?? [], pages.length);
   const targetSet = options.pageIndices ? new Set(options.pageIndices) : null;
 
   pages.forEach((page, idx) => {
     if (targetSet && !targetSet.has(idx)) return;
-    const box = page.getMediaBox();
-    const newX = box.x + leftPt;
-    const newY = box.y + bottomPt;
-    const newW = Math.max(12, box.width - leftPt - rightPt);
-    const newH = Math.max(12, box.height - topPt - bottomPt);
+    const box = getVisiblePage(page);
+    // The margins are those of the page as shown. Turn them back to the page's own edges.
+    const shown = [topPt, rightPt, bottomPt, leftPt].map((margin) => margin / box.userUnit);
+    const [top, right, bottom, left] = shown.map((_, edge) => shown[(edge + box.rotation / 90) % 4]);
+    const newX = box.x + left;
+    const newY = box.y + bottom;
+    const newW = box.width - left - right;
+    const newH = box.height - top - bottom;
+    // 3 units is the smallest page that readers support (ISO 32000-1, annex C).
+    if (newW < 3 || newH < 3) {
+      throw new Error(`Cropping page ${idx + 1} by these margins leaves nothing to show. Use smaller margins.`);
+    }
     page.setCropBox(newX, newY, newW, newH);
     if (options.syncMediaBox !== false) {
       page.setMediaBox(newX, newY, newW, newH);
@@ -748,8 +832,10 @@ export async function cropPdfPages(
 }
 
 function parseHexRgb(hex?: string): [number, number, number] {
-  const clean = (hex || '#ffffff').replace('#', '').trim();
-  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [1, 1, 1];
+  const clean = (hex ?? '#ffffff').trim().replace(/^#/, '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) {
+    throw new Error(`"${hex}" is not a colour. Use the form #RRGGBB, such as #ffffff.`);
+  }
   return [
     parseInt(clean.slice(0, 2), 16) / 255,
     parseInt(clean.slice(2, 4), 16) / 255,
@@ -767,38 +853,36 @@ export async function addPdfMargins(
     unit?: PdfUnit;
     backgroundHex?: string;
     pageIndices?: number[];
+    /** Accept that links, comments and form fields of the changed pages are lost. */
+    dropAnnotations?: boolean;
   }
 ): Promise<Uint8Array> {
   const src = await loadReadablePdf(bytes);
   const out = await PDFDocument.create();
-  const unit = options.unit ?? 'pt';
-  const topPt = Math.max(0, unitToPoints(options.top, unit));
-  const rightPt = Math.max(0, unitToPoints(options.right, unit));
-  const bottomPt = Math.max(0, unitToPoints(options.bottom, unit));
-  const leftPt = Math.max(0, unitToPoints(options.left, unit));
+  const topPt = readLength('top margin', options.top, options.unit);
+  const rightPt = readLength('right margin', options.right, options.unit);
+  const bottomPt = readLength('bottom margin', options.bottom, options.unit);
+  const leftPt = readLength('left margin', options.left, options.unit);
   const [br, bg, bb] = parseHexRgb(options.backgroundHex);
   const targetSet = options.pageIndices ? new Set(options.pageIndices) : null;
 
   const total = src.getPageCount();
+  assertPageIndices(options.pageIndices ?? [], total);
+  const changed = src.getPageIndices().filter((i) => !targetSet || targetSet.has(i));
+  const unchanged = src.getPageIndices().filter((i) => targetSet && !targetSet.has(i));
+  const redrawn = await embedVisiblePages(out, src, changed, options.dropAnnotations);
+  const copies = await out.copyPages(src, unchanged);
   for (let i = 0; i < total; i++) {
     if (targetSet && !targetSet.has(i)) {
-      const [copied] = await out.copyPages(src, [i]);
-      out.addPage(copied);
+      out.addPage(copies[unchanged.indexOf(i)]);
       continue;
     }
-    const srcPage = src.getPage(i);
-    const { width, height } = srcPage.getSize();
-    const embedded = await out.embedPage(srcPage);
-    const newW = width + leftPt + rightPt;
-    const newH = height + topPt + bottomPt;
+    const page = redrawn[changed.indexOf(i)];
+    const newW = page.width + leftPt + rightPt;
+    const newH = page.height + topPt + bottomPt;
     const outPage = out.addPage([newW, newH]);
     outPage.drawRectangle({ x: 0, y: 0, width: newW, height: newH, color: rgb(br, bg, bb) });
-    outPage.drawPage(embedded, {
-      x: leftPt,
-      y: bottomPt,
-      width,
-      height
-    });
+    page.draw(outPage, { x: leftPt, y: bottomPt, width: page.width, height: page.height });
   }
 
   return out.save();
@@ -808,8 +892,8 @@ export type PageSizePreset = 'A4' | 'Letter' | 'Legal' | 'A3' | 'A5' | 'Tabloid'
 
 export function resolvePageSizeDimensions(
   preset: PageSizePreset,
-  customWidthPt = 595.28,
-  customHeightPt = 841.89
+  customWidthPt?: number,
+  customHeightPt?: number
 ): [number, number] {
   switch (preset) {
     case 'A4':
@@ -824,9 +908,15 @@ export function resolvePageSizeDimensions(
       return [...PageSizes.A5];
     case 'Tabloid':
       return [...PageSizes.Tabloid];
-    case 'Custom':
+    case 'Custom': {
+      const isUsable = (value?: number): value is number => Number.isFinite(value) && value! >= 36;
+      if (!isUsable(customWidthPt) || !isUsable(customHeightPt)) {
+        throw new Error('A custom page size needs a width and a height of at least 36 pt (0.5 in, 12.7 mm).');
+      }
+      return [customWidthPt, customHeightPt];
+    }
     default:
-      return [Math.max(36, customWidthPt), Math.max(36, customHeightPt)];
+      throw new Error(`Unknown page size "${preset}". Use A4, Letter, Legal, A3, A5, Tabloid or Custom.`);
   }
 }
 
@@ -838,6 +928,8 @@ export async function resizePdfPages(
     customHeightPt?: number;
     orientation?: 'auto' | 'portrait' | 'landscape';
     fit?: 'contain' | 'cover' | 'stretch';
+    /** Accept that links, comments and form fields are lost. */
+    dropAnnotations?: boolean;
   }
 ): Promise<Uint8Array> {
   const src = await loadReadablePdf(bytes);
@@ -849,11 +941,11 @@ export async function resizePdfPages(
   );
   const orient = options.orientation ?? 'auto';
   const fit = options.fit ?? 'contain';
-  const total = src.getPageCount();
+  assertOneOf('orientation', orient, ['auto', 'portrait', 'landscape']);
+  assertOneOf('fit', fit, ['contain', 'cover', 'stretch']);
 
-  for (let i = 0; i < total; i++) {
-    const srcPage = src.getPage(i);
-    const { width: srcW, height: srcH } = srcPage.getSize();
+  for (const page of await embedVisiblePages(out, src, src.getPageIndices(), options.dropAnnotations)) {
+    const { width: srcW, height: srcH } = page;
     const isSrcLandscape = srcW > srcH;
 
     let targetW = Math.min(baseW, baseH);
@@ -868,7 +960,6 @@ export async function resizePdfPages(
 
     const outPage = out.addPage([targetW, targetH]);
     outPage.drawRectangle({ x: 0, y: 0, width: targetW, height: targetH, color: rgb(1, 1, 1) });
-    const embedded = await out.embedPage(srcPage);
 
     let drawW = targetW;
     let drawH = targetH;
@@ -882,7 +973,7 @@ export async function resizePdfPages(
       drawH = srcH * scale;
     }
 
-    outPage.drawPage(embedded, {
+    page.draw(outPage, {
       x: (targetW - drawW) / 2,
       y: (targetH - drawH) / 2,
       width: drawW,
@@ -902,6 +993,8 @@ export async function createNUpPdf(
     marginPt?: number;
     gutterPt?: number;
     drawBorders?: boolean;
+    /** Accept that links, comments and form fields are lost. */
+    dropAnnotations?: boolean;
   }
 ): Promise<Uint8Array> {
   const src = await loadReadablePdf(bytes);
@@ -909,6 +1002,8 @@ export async function createNUpPdf(
   const [baseW, baseH] = resolvePageSizeDimensions(options.sheetPreset ?? 'A4');
 
   const nUp = options.nUp;
+  // Any other number gets a layout that does not fit, and 0 never ends.
+  assertOneOf('number of pages per sheet', nUp, [2, 4, 6, 9]);
   let cols = 2;
   let rows = 1;
   let autoLandscape = true;
@@ -927,6 +1022,7 @@ export async function createNUpPdf(
   }
 
   const orient = options.orientation ?? 'auto';
+  assertOneOf('orientation', orient, ['auto', 'portrait', 'landscape']);
   const useLandscape = orient === 'landscape' || (orient === 'auto' && autoLandscape);
   const sheetW = useLandscape ? Math.max(baseW, baseH) : Math.min(baseW, baseH);
   const sheetH = useLandscape ? Math.min(baseW, baseH) : Math.max(baseW, baseH);
@@ -941,10 +1037,14 @@ export async function createNUpPdf(
     rows = 3;
   }
 
-  const margin = Math.max(0, options.marginPt ?? 18);
-  const gutter = Math.max(0, options.gutterPt ?? 10);
-  const cellW = Math.max(10, (sheetW - margin * 2 - gutter * (cols - 1)) / cols);
-  const cellH = Math.max(10, (sheetH - margin * 2 - gutter * (rows - 1)) / rows);
+  const margin = readLength('margin', options.marginPt ?? 18);
+  const gutter = readLength('gutter', options.gutterPt ?? 10);
+  const cellW = (sheetW - margin * 2 - gutter * (cols - 1)) / cols;
+  const cellH = (sheetH - margin * 2 - gutter * (rows - 1)) / rows;
+  if (cellW < 10 || cellH < 10) {
+    throw new Error('The margin and gutter leave no room for the pages. Use smaller values.');
+  }
+  const pages = await embedVisiblePages(out, src, src.getPageIndices(), options.dropAnnotations);
 
   const total = src.getPageCount();
   for (let start = 0; start < total; start += nUp) {
@@ -952,9 +1052,8 @@ export async function createNUpPdf(
     sheet.drawRectangle({ x: 0, y: 0, width: sheetW, height: sheetH, color: rgb(1, 1, 1) });
 
     for (let slot = 0; slot < nUp && start + slot < total; slot++) {
-      const srcPage = src.getPage(start + slot);
-      const { width: srcW, height: srcH } = srcPage.getSize();
-      const embedded = await out.embedPage(srcPage);
+      const page = pages[start + slot];
+      const { width: srcW, height: srcH } = page;
 
       const col = slot % cols;
       const rowFromTop = Math.floor(slot / cols);
@@ -965,7 +1064,7 @@ export async function createNUpPdf(
       const drawW = srcW * scale;
       const drawH = srcH * scale;
 
-      sheet.drawPage(embedded, {
+      page.draw(sheet, {
         x: cellX + (cellW - drawW) / 2,
         y: cellY + (cellH - drawH) / 2,
         width: drawW,
@@ -993,8 +1092,10 @@ export function computeBookletImposition(sourcePageCount: number): {
   sheetCount: number;
   sides: BookletSheetPlan[];
 } {
-  const safeCount = Math.max(1, sourcePageCount);
-  const paddedCount = Math.max(4, Math.ceil(safeCount / 4) * 4);
+  if (!Number.isInteger(sourcePageCount) || sourcePageCount < 1) {
+    throw new Error('The page count must be a whole number of at least 1.');
+  }
+  const paddedCount = Math.ceil(sourcePageCount / 4) * 4;
   const sheetCount = paddedCount / 4;
   const sides: BookletSheetPlan[] = [];
 
@@ -1027,8 +1128,10 @@ export async function createBookletPdf(
     sheetPreset?: 'A4' | 'Letter';
     marginPt?: number;
     drawFoldLine?: boolean;
+    /** Accept that links, comments and form fields are lost. */
+    dropAnnotations?: boolean;
   } = {}
-): Promise<{ bytes: Uint8Array; plan: BookletSheetPlan[]; paddedCount: number }> {
+): Promise<{ bytes: Uint8Array; plan: BookletSheetPlan[]; paddedCount: number; blankPagesAdded: number }> {
   const src = await loadReadablePdf(bytes);
   const sourceCount = src.getPageCount();
   const { paddedCount, sides } = computeBookletImposition(sourceCount);
@@ -1037,23 +1140,26 @@ export async function createBookletPdf(
   const [baseW, baseH] = resolvePageSizeDimensions(options.sheetPreset ?? 'Letter');
   const sheetW = Math.max(baseW, baseH);
   const sheetH = Math.min(baseW, baseH);
-  const margin = Math.max(0, options.marginPt ?? 12);
+  const margin = readLength('margin', options.marginPt ?? 12);
   const halfW = (sheetW - margin * 2) / 2;
   const slotH = sheetH - margin * 2;
+  if (halfW < 10 || slotH < 10) {
+    throw new Error('The margin leaves no room for the pages. Use a smaller value.');
+  }
+  const pages = await embedVisiblePages(out, src, src.getPageIndices(), options.dropAnnotations);
 
-  const drawHalf = async (
+  const drawHalf = (
     outPage: ReturnType<PDFDocument['addPage']>,
     pageOneBased: number | null,
     xOrigin: number
   ) => {
     if (!pageOneBased) return;
-    const srcPage = src.getPage(pageOneBased - 1);
-    const { width: srcW, height: srcH } = srcPage.getSize();
-    const embedded = await out.embedPage(srcPage);
+    const page = pages[pageOneBased - 1];
+    const { width: srcW, height: srcH } = page;
     const scale = Math.min(halfW / Math.max(1, srcW), slotH / Math.max(1, srcH));
     const drawW = srcW * scale;
     const drawH = srcH * scale;
-    outPage.drawPage(embedded, {
+    page.draw(outPage, {
       x: xOrigin + (halfW - drawW) / 2,
       y: margin + (slotH - drawH) / 2,
       width: drawW,
@@ -1064,8 +1170,8 @@ export async function createBookletPdf(
   for (const side of sides) {
     const outPage = out.addPage([sheetW, sheetH]);
     outPage.drawRectangle({ x: 0, y: 0, width: sheetW, height: sheetH, color: rgb(1, 1, 1) });
-    await drawHalf(outPage, side.leftPage, margin);
-    await drawHalf(outPage, side.rightPage, margin + halfW);
+    drawHalf(outPage, side.leftPage, margin);
+    drawHalf(outPage, side.rightPage, margin + halfW);
 
     if (options.drawFoldLine) {
       outPage.drawLine({
@@ -1080,7 +1186,8 @@ export async function createBookletPdf(
   return {
     bytes: await out.save(),
     plan: sides,
-    paddedCount
+    paddedCount,
+    blankPagesAdded: paddedCount - sourceCount
   };
 }
 
