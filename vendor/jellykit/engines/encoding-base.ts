@@ -46,10 +46,13 @@ export function decodeBase64ToBytes(input: string): Uint8Array {
     throw new Error('Invalid Base64 characters');
   }
   const padNeeded = (4 - (cleaned.length % 4)) % 4;
-  if (padNeeded === 3) {
-    throw new Error('Invalid Base64 length');
+  if (cleaned.includes('=') && padNeeded !== 0) {
+    throw new Error('Invalid Base64 padding: with "=", the length must be a multiple of 4. Correct the "=" signs or remove them');
   }
-  const padded = cleaned.includes('=') ? cleaned : cleaned + '='.repeat(padNeeded);
+  if (padNeeded === 3) {
+    throw new Error('Invalid Base64 length: one character is missing or in excess');
+  }
+  const padded = cleaned + '='.repeat(padNeeded);
   const binary = atob(padded);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {

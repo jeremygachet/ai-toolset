@@ -69,3 +69,25 @@ describe('HTML entity encoding', () => {
     }
   });
 });
+
+describe('Base64', () => {
+  it('matches RFC 4648 and Python', () => {
+    expect(['', 'f', 'fo', 'foo', 'foob', 'fooba', 'foobar'].map((t) => base.encodeBase64(t)))
+      .toEqual(['', 'Zg==', 'Zm8=', 'Zm9v', 'Zm9vYg==', 'Zm9vYmE=', 'Zm9vYmFy']);
+    expect(enc('base64', 'Café')).toBe('Q2Fmw6k=');
+    expect(enc('base64', 'Cafe\u0301')).toBe('Q2FmZcyB');
+    expect(dec('base64-decode', 'Q2Fmw6k=')).toBe('Café');
+    expect(dec('base64-decode', 'Q2Fm\r\nw6k')).toBe('Café');
+  });
+  it('keeps padding in the URL-safe form unless told otherwise', () => {
+    expect(enc('base64', 'a?>?', { base64UrlSafe: true })).toBe('YT8-Pw==');
+    expect(enc('base64', 'a?>?', { base64UrlSafe: true, base64NoPad: true })).toBe('YT8-Pw');
+  });
+  it('reports wrong padding as invalid Base64, not as a text problem', () => {
+    for (const bad of ['QQ=', 'QUI==', 'Zm9v=', '==', '=']) expect(() => dec('base64-decode', bad), bad).toThrow(/Invalid Base64.*padding/);
+    expect(() => dec('base64-decode', 'Zm9vY')).toThrow(/Invalid Base64/);
+  });
+  it('says when the bytes are not UTF-8 text', () => {
+    expect(() => dec('base64-decode', '/w==')).toThrow(/not valid UTF-8/);
+  });
+});
