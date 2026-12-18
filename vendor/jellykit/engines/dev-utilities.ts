@@ -1230,8 +1230,16 @@ export function generateNanoids(opts: NanoidOptions = {}): NanoidBatchResult {
 export type UuidVersion = 'v4' | 'v7' | 'nil';
 export type UuidFormat = 'standard' | 'uppercase' | 'no-hyphens' | 'braces' | 'urn';
 
-let lastV7Ms = 0;
-let lastV7Seq = 0;
+interface V7State {
+  /** The time asked for. ms runs ahead of it once the counter has run out. */
+  requestedMs: number;
+  ms: number;
+  seq: number;
+}
+
+// Separate, so that a caller's own time does not shift later clock-based values
+const v7Clock: V7State = { requestedMs: -1, ms: -1, seq: 0 };
+const v7Given: V7State = { requestedMs: -1, ms: -1, seq: 0 };
 
 function bytesToUuidHex(bytes: Uint8Array): string {
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -1246,17 +1254,29 @@ export function generateUuidV4(): string {
   return bytesToUuidHex(bytes);
 }
 
-export function generateUuidV7(nowMs = Date.now()): string {
+/** Values rise strictly within a process, also when the clock stands still or goes back. */
+export function generateUuidV7(nowMs?: number): string {
+  const requestedMs = nowMs ?? Date.now();
+  if (!Number.isInteger(requestedMs) || requestedMs < 0 || requestedMs >= 2 ** 48) {
+    throw new Error('nowMs must be a whole number of milliseconds from 0 to 2^48 - 1.');
+  }
   const bytes = new Uint8Array(16);
   globalThis.crypto.getRandomValues(bytes);
 
-  const ms = Math.floor(nowMs);
-  if (ms === lastV7Ms) {
-    lastV7Seq = (lastV7Seq + 1) & 0x0fff;
+  const state = nowMs === undefined ? v7Clock : v7Given;
+  const continues = nowMs === undefined ? requestedMs <= state.ms : requestedMs === state.requestedMs;
+  if (!continues) {
+    state.requestedMs = requestedMs;
+    state.ms = requestedMs;
+    state.seq = ((bytes[6] & 0x0f) << 8) | bytes[7];
+  } else if (state.seq < 0x0fff) {
+    state.seq++;
   } else {
-    lastV7Ms = ms;
-    lastV7Seq = ((bytes[6] & 0x0f) << 8) | bytes[7];
+    // Counter used up: move on to the next millisecond (RFC 9562, section 6.2)
+    state.ms++;
+    state.seq = 0;
   }
+  const ms = state.ms;
 
   // 48-bit big-endian Unix ms timestamp
   const hi = Math.floor(ms / 0x100000000);
@@ -1269,8 +1289,8 @@ export function generateUuidV7(nowMs = Date.now()): string {
   bytes[5] = lo & 0xff;
 
   // Version 7 (0111) + 12-bit monotonic sequence in rand_a
-  bytes[6] = 0x70 | ((lastV7Seq >>> 8) & 0x0f);
-  bytes[7] = lastV7Seq & 0xff;
+  bytes[6] = 0x70 | ((state.seq >>> 8) & 0x0f);
+  bytes[7] = state.seq & 0xff;
 
   // RFC 4122/9562 Variant (10xx)
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
@@ -1288,8 +1308,10 @@ export function formatUuidString(uuid: string, format: UuidFormat): string {
       return `{${clean}}`;
     case 'urn':
       return `urn:uuid:${clean}`;
-    default:
+    case 'standard':
       return clean;
+    default:
+      throw new Error(`Unknown format "${format}". Use standard, uppercase, no-hyphens, braces or urn.`);
   }
 }
 
@@ -1300,7 +1322,10 @@ export function generateUuidBatch(options?: {
   nowMs?: number;
 }): string[] {
   const version = options?.version ?? 'v4';
-  const count = Math.max(1, Math.min(500, Math.floor(options?.count ?? 5)));
+  if (!['v4', 'v7', 'nil'].includes(version)) {
+    throw new Error(`Unknown version "${version}". Use v4, v7 or nil.`);
+  }
+  const count = requireWholeNumber('count', options?.count ?? 5, 500);
   const format = options?.format ?? 'standard';
   const out: string[] = [];
 
