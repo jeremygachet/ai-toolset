@@ -245,6 +245,7 @@ interface CsvRecords {
 }
 
 const isBlankRecord = (record: string[]) => record.every((cell) => cell.trim() === '');
+const isEmptyLine = (record: string[]) => record.length === 1 && isBlankRecord(record);
 
 function readCsvRecords(text: string, delimiter: string): CsvRecords {
   const source = normalizeRecordBreaks(text, delimiter);
@@ -264,21 +265,26 @@ function readCsvRecords(text: string, delimiter: string): CsvRecords {
   };
 }
 
-/** Finds the delimiter, or fails: a guess between two that fit could silently change every cell. */
+/** Finds the delimiter, or fails: a wrong guess silently changes every cell. The colon is left out, because times and URLs hold it. */
 function detectCsvRecords(text: string): CsvRecords {
-  const present = [',', '\t', '|', ';', ':']
+  const present = [',', ';', '\t', '|']
     .map((delimiter) => readCsvRecords(text, delimiter))
     .filter(({ records }) => records.some((record) => record.length > 1));
-  const regular = present.filter(({ records, errors }) => {
-    const filled = records.filter((record) => !isBlankRecord(record));
-    return errors.length === 0 && filled.every((record) => record.length === filled[0].length);
+  if (present.length === 0) return readCsvRecords(text, ',');
+  const labels = (list: CsvRecords[]) => list.map(({ delimiter }) => encodeDelimiterLabel(delimiter).toLowerCase()).join(', ');
+  const regular = present.filter(({ records }) => {
+    const filled = records.filter((record) => !isEmptyLine(record));
+    return filled[0].length > 1 && filled.every((record) => record.length === filled[0].length);
   });
-  const candidates = regular.length > 0 ? regular : present;
-  if (candidates.length === 0) return readCsvRecords(text, ',');
-  if (candidates.length > 1) {
-    const labels = candidates.map(({ delimiter }) => encodeDelimiterLabel(delimiter).toLowerCase()).join(', ');
-    throw new Error(`The delimiter is not clear, because several fit: ${labels}. State which one it is.`);
+  if (regular.length === 0) {
+    throw new Error(
+      `The delimiter is not clear: the text contains ${labels(present)}, but none of them gives every record the same number of fields. State the delimiter.`
+    );
   }
+  // Broken quotes count only when nothing else fits; the caller then reports them.
+  const clean = regular.filter(({ errors }) => errors.length === 0);
+  const candidates = clean.length > 0 ? clean : regular;
+  if (candidates.length > 1) throw new Error(`The delimiter is not clear, because several fit: ${labels(candidates)}. State which one it is.`);
   return candidates[0];
 }
 

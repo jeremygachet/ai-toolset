@@ -422,6 +422,27 @@ describe('reading CSV', () => {
     expect(() => auto('a,b;c\n1\n2,3;4;5')).toThrow(/delimiter/i);
   });
 
+  it('never cuts a one-column file at a character inside its values', () => {
+    const json = (text: string) => engine.csvToJson(text, { delimiter: 'auto', indent: 0 });
+    expect(json('url\nhttps://a.example/x\nhttps://b.example/y\n').output).toBe('[{"url":"https://a.example/x"},{"url":"https://b.example/y"}]');
+    expect(json('time\r\n10:30\r\n11:30\r\n').output).toBe('[{"time":"10:30"},{"time":"11:30"}]');
+    expect(json('note\n"Hello, world"\nfoo\n').output).toBe('[{"note":"Hello, world"},{"note":"foo"}]');
+    expect(json('time\n10:30').warnings.join()).toMatch(/one column/);
+    expect(json('time:zone\n10:30').output).toBe('[{"time:zone":"10:30"}]');
+    expect(engine.validateCsv('url\nhttps://a.example/x\n').valid).toBe(true);
+    expect(engine.sortFilterCsv('url\nhttps://a.example/x\n', { filterColumn: 'url', filterOp: 'contains', filterValue: 'a.' }).headers).toEqual(['url']);
+  });
+
+  it('asks for the delimiter when the records do not all have the same number of fields', () => {
+    for (const text of ['note\nHello, world\nfoo\n', 'a,b\n1,2\n3', 'a;b\n1;2;3', 'a|b\n1|2\n||\n']) {
+      expect(() => parseCsvData(text, { delimiter: 'auto' }), text).toThrow(/same number of fields.*State the delimiter/);
+      expect(() => engine.validateCsv(text), text).toThrow(/State the delimiter/);
+    }
+    expect(parseCsvData('a,b\n1,2\n\n3,4\n\n').delimiter).toBe(',');
+    expect(parseCsvData('a;b\n;\n1;2').delimiter).toBe(';');
+    expect(() => engine.csvToJson('a,b\n1,"2\n3,4')).toThrow(/quote.*record 2/i);
+  });
+
   it('understands delimiter names and refuses characters CSV needs for itself', () => {
     expect(convertCsvDelimiter('a,b\n1,2', { fromDelimiter: 'comma', toDelimiter: 'pipe' }).output).toBe('a|b\n1|2');
     expect(convertCsvDelimiter('a,b\n1,2', { fromDelimiter: 'auto', toDelimiter: 'semicolon' }).output).toBe('a;b\n1;2');
