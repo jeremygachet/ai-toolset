@@ -599,3 +599,125 @@ describe('second review: links', () => {
     }
   });
 });
+
+describe('third review', () => {
+  const all = { deduplicate: false };
+  const links = (text: string) => {
+    const { items, notices } = engine.extractUrls(text, all);
+    return { items, notices: notices!.join('\n') };
+  };
+
+  it('decodes the JSON escapes inside a link', () => {
+    for (const json of [
+      '{"u":"https://x.com/search?q=a\\u0026page=2"}',
+      '{"u":"https://www.youtube.com/watch?v\\u003dabc\\u0026t\\u003d10"}',
+      '{"u":"https://x.com/caf\\u00e9/menu"}',
+      '{"u":"https://x.com/\\ud83d\\ude00/a"}',
+      '{"u":"https:\\/\\/x.com\\/a\\/b"}',
+      '{"u":"www.x.com\\/a"}'
+    ]) {
+      // JSON.parse is the independent decoder.
+      const expected = { items: [JSON.parse(json).u], notices: '' };
+      expect(links(json), json).toEqual(expected);
+      expect(links(JSON.stringify(json)), `${json} as a string in JSON`).toEqual(expected);
+    }
+  });
+
+  it('ends a link at an escaped character that cannot belong to it', () => {
+    for (const text of ['\\u003chttps://x.com/a\\u003e', '\\u0022https://x.com/a\\u0022b', '\\u0027https://x.com/a\\u0027b', 'https://x.com/a\\u000ab', 'https://x.com/a\\u0000b', 'https://x.com/a\\u0020b']) {
+      expect(links(text).items, text).toEqual(['https://x.com/a']);
+    }
+    expect(links('\\u003cwww.x.com\\u003e')).toEqual({ items: ['www.x.com'], notices: '' });
+  });
+
+  it('says so when a link ends at a backslash that is not a known escape', () => {
+    for (const text of ['https://x.com/a\\x26b=2', 'https://x.com/a\\u{26}b', 'https://x.com/a\\\\b', "'https://x.com/a\\'b'"]) {
+      expect(links(text).items, text).toEqual(['https://x.com/a']);
+      expect(links(text).notices, text).toMatch(/ended.*https:\/\/x\.com\/a/);
+    }
+    for (const text of ['"https://x.com/a\\\\nb"', "\\'https://x.com/a\\'", 'https://x.com/a\\\\\nb', 'https://x.com/a\\']) {
+      expect(links(text), text).toEqual({ items: ['https://x.com/a'], notices: '' });
+    }
+  });
+
+  it('decodes JSON escapes before it looks for hashtags and mentions', () => {
+    expect(engine.extractHashtags('{"u":"https://x.com/?a=1\\u0026b=2/#section"}', all).items).toEqual([]);
+    expect(engine.extractHashtags('{"u":"https:\\/\\/x.com\\/#section"}', all).items).toEqual([]);
+    expect(engine.extractHashtags('"#caf\\u00e9 #\\u00e9t\\u00e9"', all).items).toEqual(['#café', '#été']);
+    expect(engine.extractMentions('"https:\\/\\/medium.com\\/@anna \\u003c@paul\\u003e @zo\\u00e9"', all).items).toEqual(['@paul']);
+  });
+
+  it('decodes long runs of backslashes in linear time', () => {
+    const start = performance.now();
+    links('\\'.repeat(200_000));
+    links(`https://x.com/a${'\\'.repeat(200_000)}`);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it('keeps a quoted value inside a link', () => {
+    for (const link of [
+      "https://contoso.sharepoint.com/_api/web/lists/getbytitle('Documents')/items",
+      "https://services.odata.org/V4/Products('A1')",
+      "https://x.com/search?q='a'&p=2",
+      "https://x.com/search?q='a'",
+      "https://x.com/search?q=''&p=2",
+      "https://x.com/P?$filter=Name%20eq%20'Milk'&$top=2",
+      "https://x.com/P?$filter=Name%20eq%20'O''Neil'%20or%20Name%20eq%20'L'Or'&$top=2",
+      "https://x.com/P?$filter=startswith(Name,'Al')",
+      'https://x.com/getbytitle(‘Documents’)/items',
+      'https://x.com/getbytitle(’Documents’)/items'
+    ]) {
+      // A comma in a link has a notice of its own.
+      const notices = link.includes(',') ? expect.stringMatching(/comma/) : '';
+      for (const text of [link, `(${link}).`, `Voir ${link} puis`, `"${link}"`]) expect(links(text), text).toEqual({ items: [link], notices });
+    }
+  });
+
+  it('says so when a link ends at an apostrophe that may belong to it', () => {
+    for (const [text, item] of [
+      ["'https://x.com/getbytitle('Documents')/items'", 'https://x.com/getbytitle('],
+      ["https://x.com/a'&p=2", 'https://x.com/a'],
+      ["https://x.com/(a')", 'https://x.com/(a']
+    ]) {
+      expect(links(text).items, text).toEqual([item]);
+      expect(links(text).notices, text).toMatch(/ended/);
+    }
+    for (const text of ["'Voir https://x.com/a'", "('Voir https://x.com/a')", "'Voir https://x.com/a', puis", "''Voir https://x.com/a''"]) {
+      expect(links(text), text).toEqual({ items: ['https://x.com/a'], notices: '' });
+    }
+  });
+
+  it('ends a link at a zero-width space or a direction mark', () => {
+    expect(links('https://a.fr\u200Bhttps://b.fr')).toEqual({ items: ['https://a.fr', 'https://b.fr'], notices: '' });
+    expect(links('https://a.fr\u200B\u200Bwww.b.fr')).toEqual({ items: ['https://a.fr', 'www.b.fr'], notices: '' });
+    expect(links('Voir https://a.fr/b\u200B.')).toEqual({ items: ['https://a.fr/b'], notices: '' });
+    for (const text of ['\u202Ahttps://x.com/a\u202C', '\u2066https://x.com/a\u2069', 'https://x.com/a\u200E', 'https://x.com/a.\u200F', 'https://x.com/a\u2060', 'https://x.com/a\u00AD.']) {
+      expect(links(text), text).toEqual({ items: ['https://x.com/a'], notices: '' });
+    }
+    for (const text of ['https://x.com/a\u200Bb', 'https://x.com/a\u200B/b', 'https://x.com/a\u200E\u200Bb']) {
+      expect(links(text).items, text).toEqual(['https://x.com/a']);
+      expect(links(text).notices, text).toMatch(/ended.*https:\/\/x\.com\/a/);
+    }
+  });
+
+  it('names a link that has an invisible character inside', () => {
+    for (const link of ['https://x.com/do\u00ADcument', 'https://x.com/do\u2060cument']) {
+      expect(links(link).items).toEqual([link]);
+      expect(links(link).notices).toMatch(/invisible/);
+    }
+  });
+
+  it('names addresses with another script on both sides of the @', () => {
+    const emails = (text: string) => engine.extractEmails(text, all);
+    for (const text of ['用户@例え.jp', '用户@mail.例え.jp', '用户@例え.テスト', '用户@example.例え', 'משה@דוגמה.co.il']) {
+      expect(emails(text).items, text).toEqual([]);
+      expect(emails(text).notices!.join(), text).toMatch(/left out/i);
+      expect(emails(text).notices!.join(), text).toContain(text);
+    }
+    for (const text of ['用户@例え.jp和jo@x.fr', '用户@example.com.谢谢jo@x.fr', '用户@例え.テストjo@x.fr']) expect(emails(text).items, text).toEqual(['jo@x.fr']);
+    expect(emails('感谢@张三。谢谢')).toMatchObject({ items: [], notices: [] });
+    const mentions = engine.extractMentions('用户@mail.例え.jp 感谢@paul.谢谢', all);
+    expect(mentions.items).toEqual(['@paul']);
+    expect(mentions.notices!.join()).toMatch(/left out.*@mail/i);
+  });
+});

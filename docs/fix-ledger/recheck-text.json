@@ -106,5 +106,59 @@
     "status": "known-limit",
     "test": null,
     "note": "Not in the review; also in upstream. Handles have letters, digits, _ and dots only. The tool description must say so."
+  },
+  {
+    "finding": "extractUrls: links were cut at \\u0026 and other \\u escapes of a JSON file",
+    "status": "engine-fixed",
+    "test": "decodes the JSON escapes inside a link",
+    "note": "Escapes are decoded first, so the link is returned as JSON.parse gives it, also for a JSON file inside a JSON string. An escaped space, quote, < or > still ends the link."
+  },
+  {
+    "finding": "extractUrls: links written as https:\\/\\/x.com were not found",
+    "status": "engine-fixed",
+    "test": "decodes the JSON escapes inside a link",
+    "note": "Found while fixing the record above. PHP writes JSON this way by default."
+  },
+  {
+    "finding": "extractHashtags: #caf\\u00e9 gave #caf, and a cut link gave #section",
+    "status": "engine-fixed",
+    "test": "decodes JSON escapes before it looks for hashtags and mentions",
+    "note": "Same cause. extractMentions now also drops @zo\\u00e9, as it drops @zoé."
+  },
+  {
+    "finding": "extractUrls: a link followed by two backslashes and a word, \\u{26} or \\' was cut without a notice",
+    "status": "engine-fixed",
+    "test": "says so when a link ends at a backslash that is not a known escape",
+    "note": "Same cause. \\n, \\r, \\t and \\\" give no notice."
+  },
+  {
+    "finding": "extractUrls: getbytitle('Documents')/items and ?q='a'&p=2 were cut at the second apostrophe",
+    "status": "engine-fixed",
+    "test": "keeps a quoted value inside a link",
+    "note": "A link that stands directly behind an apostrophe still ends at the next one, with a notice if a word follows."
+  },
+  {
+    "finding": "extractUrls: a link that ended at an apostrophe before & or inside an open bracket had no notice",
+    "status": "engine-fixed",
+    "test": "says so when a link ends at an apostrophe that may belong to it",
+    "note": "Same cause."
+  },
+  {
+    "finding": "extractUrls: U+200B and direction marks were part of a link",
+    "status": "engine-fixed",
+    "test": "ends a link at a zero-width space or a direction mark",
+    "note": "A notice names a link when a word, a digit or one of %/?#=&_ follows the mark. Control characters end a link too."
+  },
+  {
+    "finding": "extractUrls: a soft hyphen or U+2060 inside a link was returned without a notice",
+    "status": "engine-fixed",
+    "test": "names a link that has an invisible character inside",
+    "note": "Same cause. The link is returned as written, with a notice. At the end of a link the character is removed."
+  },
+  {
+    "finding": "extractEmails: 用户@例え.jp gave no item and no notice",
+    "status": "engine-fixed",
+    "test": "names addresses with another script on both sides of the @",
+    "note": "Left out, with a notice. extractMentions no longer returns @mail from 用户@mail.例え.jp."
   }
 ]
