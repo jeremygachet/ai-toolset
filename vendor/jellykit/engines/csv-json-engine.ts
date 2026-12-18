@@ -2241,13 +2241,11 @@ export function jsonToCsv(
     const list = root.entries.find(({ value }) => value.kind === 'array' && ['object', 'array', 'null'].includes(jsonNodeType(value.items[0])));
     if (list && list.value.kind === 'array') {
       const others = root.entries.filter((entry) => entry !== list).map((entry) => JSON.stringify(entry.key));
-      if (others.length > 0) {
-        throw new Error(
-          `The object holds the list ${JSON.stringify(list.key)} and also ${others.join(', ')}, which would be lost. Pass only the list, or put the object in an array to get one row.`
-        );
-      }
       items = list.value.items;
       warnings.push(`The rows come from the list ${JSON.stringify(list.key)}; that name is not in the CSV.`);
+      if (others.length > 0) {
+        warnings.push(`The fields ${others.join(', ')} next to the list are not in the CSV. Put the object in an array to get one row with every field.`);
+      }
     }
   }
 

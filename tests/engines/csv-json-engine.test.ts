@@ -199,8 +199,10 @@ describe('jsonToCsv', () => {
     expect(() => jsonToCsv('[{"a":1,"a":2}]')).toThrow(/Duplicate key/);
   });
 
-  it('does not drop the other fields of an object that holds an array', () => {
-    expect(() => jsonToCsv('{"total":2,"users":[{"id":1}]}')).toThrow(/total/);
+  it('names the fields that are lost when the rows come from a list inside an object', () => {
+    const partial = jsonToCsv('{"total":2,"users":[{"id":1}]}');
+    expect(partial.output).toBe('id\n1');
+    expect(partial.warnings.join()).toMatch(/"total".*not in the CSV/);
     const only = jsonToCsv('{"users":[{"id":1}]}');
     expect(only.output).toBe('id\n1');
     expect(only.warnings.join()).toMatch(/users/);
