@@ -144,3 +144,33 @@ describe('convertNumberBase', () => {
     expect(convertNumberBase('255', 10, 16, { uppercase: false }).targetValue).toBe('ff');
   });
 });
+
+describe('screen and print sizes', () => {
+  it('rejects pixel counts that are not whole', () => {
+    expect(() => calculateDpiMetrics(1920.4, 1080, 24)).toThrow(/whole/);
+    expect(() => calculateResolutionMetrics(3000, 2400.5, 300)).toThrow(/whole/);
+    expect(() => formatAspectRatio(1920.4, 1080)).toThrow(/whole/);
+    expect(() => gcdInt(1.5, 3)).toThrow(/whole/);
+    expect(formatAspectRatio(1080, 1920)).toBe('9:16');
+  });
+
+  it('uses the exact PPI in its print sizes', () => {
+    // sqrt(1920^2 + 1080^2) / 24 = 91.7877987534291
+    const screen = calculateDpiMetrics(1920, 1080, 24);
+    expect(screen.ppi).toBeCloseTo(91.7877987534291, 10);
+    expect(screen.aspectRatio).toBe('16:9');
+    const own = screen.printSizes.find((p) => p.label.includes('Custom'))!;
+    expect(own.dpi).toBe(screen.ppi);
+    expect(own.label).toBe('91.79 DPI (Custom)');
+    expect(own.widthIn).toBeCloseTo(screen.physicalWidthIn, 12);
+    expect(computePrintSizes(100, 100, 0.4).every((p) => Number.isFinite(p.widthIn))).toBe(true);
+    expect(computePrintSizes(100, 100, 300)).toHaveLength(5);
+  });
+
+  it('computes the print size of an image', () => {
+    expect(calculateResolutionMetrics(3000, 2400, 300)).toMatchObject({
+      printWidthIn: 10, printHeightIn: 8, printWidthCm: 25.4, megapixels: 7.2, aspectRatio: '5:4'
+    });
+    expect(() => calculateResolutionMetrics(3000, 2400, 0)).toThrow(/DPI/);
+  });
+});

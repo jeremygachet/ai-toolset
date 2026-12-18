@@ -604,9 +604,14 @@ export interface ResolutionMetrics {
   }>;
 }
 
+function requireWholePixels(...sizes: number[]): void {
+  if (!sizes.every(Number.isSafeInteger)) throw new Error('Width and height must be whole numbers of pixels.');
+}
+
 export function gcdInt(a: number, b: number): number {
-  let x = Math.abs(Math.round(a));
-  let y = Math.abs(Math.round(b));
+  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b)) throw new Error('gcdInt requires whole numbers.');
+  let x = Math.abs(a);
+  let y = Math.abs(b);
   while (y !== 0) {
     const t = y;
     y = x % y;
@@ -616,11 +621,10 @@ export function gcdInt(a: number, b: number): number {
 }
 
 export function formatAspectRatio(width: number, height: number): string {
-  const w = Math.round(width);
-  const h = Math.round(height);
-  if (w <= 0 || h <= 0) return '0:0';
-  const g = gcdInt(w, h);
-  return `${w / g}:${h / g}`;
+  requireWholePixels(width, height);
+  if (width <= 0 || height <= 0) return '0:0';
+  const g = gcdInt(width, height);
+  return `${width / g}:${height / g}`;
 }
 
 export function classifyResolutionTier(widthPx: number, heightPx: number): string {
@@ -637,8 +641,8 @@ export function classifyResolutionTier(widthPx: number, heightPx: number): strin
 
 export function computePrintSizes(widthPx: number, heightPx: number, extraDpi?: number): PrintSizeRow[] {
   const dpis = [72, 96, 150, 300, 600];
-  if (extraDpi && extraDpi > 0 && !dpis.includes(Math.round(extraDpi))) {
-    dpis.push(Math.round(extraDpi));
+  if (extraDpi && extraDpi > 0 && !dpis.includes(extraDpi)) {
+    dpis.push(extraDpi);
     dpis.sort((a, b) => a - b);
   }
   return dpis.map((dpi) => {
@@ -657,7 +661,7 @@ export function computePrintSizes(widthPx: number, heightPx: number, extraDpi?: 
               ? '300 DPI (Photo / Offset)'
               : dpi === 600
                 ? '600 DPI (Fine Art)'
-                : `${dpi} DPI (Custom)`;
+                : `${Number(dpi.toFixed(2))} DPI (Custom)`;
     return {
       dpi,
       label,
@@ -675,6 +679,7 @@ export function calculateDpiMetrics(widthPx: number, heightPx: number, diagonalI
   if (!Number.isFinite(widthPx) || widthPx <= 0 || !Number.isFinite(heightPx) || heightPx <= 0) {
     throw new Error('Width and height must be positive numbers.');
   }
+  requireWholePixels(widthPx, heightPx);
   if (!Number.isFinite(diagonalInches) || diagonalInches <= 0) {
     throw new Error('Diagonal size in inches must be a positive number.');
   }
@@ -715,6 +720,7 @@ export function calculateResolutionMetrics(
   if (!Number.isFinite(widthPx) || widthPx <= 0 || !Number.isFinite(heightPx) || heightPx <= 0) {
     throw new Error('Width and height must be positive numbers.');
   }
+  requireWholePixels(widthPx, heightPx);
   if (!Number.isFinite(targetDpi) || targetDpi <= 0) {
     throw new Error('Target DPI must be a positive number.');
   }
