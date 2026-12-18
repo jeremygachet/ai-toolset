@@ -270,3 +270,23 @@ describe('inspectUnicode', () => {
     expect(base.inspectUnicode('\ud83c')[0]).toMatchObject({ char: null, hex: 'U+D83C', utf8Bytes: '', htmlEntity: null });
   });
 });
+
+describe('Nothing is normalised or replaced', () => {
+  it.each(['base64', 'base32-encoder', 'hex-encoder', 'binary-converter', 'octal-converter', 'html-entities', 'url-encoder', 'rot13', 'unicode-converter', 'code-point-converter'])('%s gives the same text back', (slug) => {
+    for (const text of FAITHFUL) expect(dec(slug, enc(slug, text))).toBe(text);
+  });
+  it('keeps a byte order mark when decoding bytes', () => {
+    expect(dec('base64-decode', '77u/YWJj')).toBe('\ufeffabc');
+    expect(dec('hex-decoder', 'efbbbf616263')).toBe('\ufeffabc');
+  });
+  it('refuses half a surrogate pair instead of writing U+FFFD', () => {
+    for (const slug of ['base64', 'base32-encoder', 'hex-encoder', 'binary-converter', 'octal-converter', 'html-entities', 'url-encoder', 'unicode-converter', 'code-point-converter']) {
+      expect(() => enc(slug, 'a\ud83c'), slug).toThrow(/surrogate/);
+    }
+  });
+  it('rotates ASCII letters only', () => {
+    expect(enc('rot13', 'Hello é')).toBe('Uryyb é');
+    expect(dec('rot13', 'Uryyb')).toBe('Hello');
+    expect(enc('rot13', 'Hello 1', { rotVariant: 'rot47' })).toBe('w6==@ `');
+  });
+});

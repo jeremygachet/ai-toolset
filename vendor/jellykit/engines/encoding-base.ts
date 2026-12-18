@@ -2,9 +2,10 @@ import { decodeHTMLStrict } from 'entities';
 import { replaceCodePoint } from 'entities/decode';
 
 const textEncoder = new TextEncoder();
-const textDecoder = new TextDecoder('utf-8', { fatal: true });
+const textDecoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 export function utf8ToBytes(input: string): Uint8Array {
+  refuseHalfPairs(input);
   return textEncoder.encode(input);
 }
 
@@ -499,6 +500,7 @@ const NAMED_ENCODE_MAP: Record<string, string> = {
 export type HtmlEncodeMode = 'minimal' | 'named-and-non-ascii' | 'numeric-dec' | 'numeric-hex';
 
 export function encodeHtmlEntities(input: string, mode: HtmlEncodeMode = 'named-and-non-ascii'): string {
+  refuseHalfPairs(input);
   let out = '';
   for (const ch of input) {
     const cp = ch.codePointAt(0) ?? 0;
@@ -559,6 +561,7 @@ export function encodeUrl(input: string, options: UrlOptions = {}): string {
   if (mode === 'full' && plusForSpace && input.includes('+')) {
     throw new Error('The text holds a "+", which full mode keeps, so it could not be told from a space. Turn off plusForSpace or use component mode.');
   }
+  refuseHalfPairs(input);
   const encoded = mode === 'full' ? encodeURI(input) : encodeURIComponent(input);
   return plusForSpace ? encoded.replace(/%20/g, '+') : encoded;
 }
@@ -809,6 +812,7 @@ export function encodeUnicodeEscapes(
   escapeAscii = false
 ): string {
   let out = '';
+  refuseHalfPairs(input);
   let endsWithSeparator = false;
   for (const ch of input) {
     const cp = ch.codePointAt(0) ?? 0;
@@ -850,6 +854,7 @@ export function decodeUnicodeEscapes(input: string, options: { uPlus?: boolean }
 }
 
 export function textToCodePoints(input: string, radix: 16 | 10 = 16): string {
+  refuseHalfPairs(input);
   const parts: string[] = [];
   for (const ch of input) {
     const cp = ch.codePointAt(0) ?? 0;
