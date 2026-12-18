@@ -39,6 +39,21 @@ describe('evaluateExpression', () => {
     expect(value('max(1, 0, 5)')).toBe(5);
   });
 
+  it('rejects thousands commas in min() and max() when other commas are followed by a space', () => {
+    for (const bad of ['max(1,500, 2,300)', 'min(1,234, 2)', 'max(2, 1,500.5)', 'max(3, min(1,234, 2))']) {
+      expect(() => evaluateExpression(bad), bad).toThrow(/thousands/i);
+    }
+  });
+
+  it('warns when a comma in min() or max() could group thousands', () => {
+    expect(evaluateExpression('max(1,500)').warnings.join()).toMatch(/"1,500".*two arguments/);
+    for (const fine of ['max(1, 500)', 'max(1500, 2300)', 'max(0,500)', 'max(1,50)', 'max(1000,500)', 'max(pow(2,100), 3)', 'ncr(10,2)']) {
+      expect(evaluateExpression(fine).warnings.join(), fine).not.toMatch(/two arguments/);
+    }
+    expect(value('max(1, 500)')).toBe(500);
+    expect(value('max(pow(2,100), 3)')).toBe(2 ** 100);
+  });
+
   it('keeps the standard implicit multiplications', () => {
     expect(value('2(3 + 4)')).toBe(14);
     expect(value('(2)(3)')).toBe(6);
@@ -480,6 +495,26 @@ describe('calculateFractions', () => {
     expect(calculateFractions('-7/3', '1', '*').mixed).toBe('-2 1/3');
   });
 
+  it('rejects a space inside a numerator instead of reading a mixed number', () => {
+    // Read as French numbers: 1000/3, 1500/4 and 10000/4
+    for (const bad of ['1 000/3', '1\u00a0000/3', '1\u202f500/4', '10 000/4', '-1 000 / 3', '3 7/4', '1 3/3', '1 05/8']) {
+      expect(() => calculateFractions(bad, '1', '*'), bad).toThrow(/ambiguous.*without spaces/);
+      expect(() => calculateFractions('1', bad, '*'), bad).toThrow(/ambiguous/);
+    }
+    expect(calculateFractions('1 0/3', '1', '*').improper).toBe('1');
+  });
+
+  it('warns when a mixed number could also be a number with a thousands space', () => {
+    // 1 + 200/365 = 565/365 = 113/73, while 1200/365 = 240/73
+    const result = calculateFractions('1 200/365', '1', '*');
+    expect(result.improper).toBe('113/73');
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toMatch(/1200\/365/);
+    expect(calculateFractions('1', '2\u202f125/1000', '*').warnings).toHaveLength(1);
+    expect(calculateFractions('1 1/2', '11 15/16', '+').warnings).toEqual([]);
+    expect(calculateFractions('1234 125/256', '1200/365', '+').warnings).toEqual([]);
+  });
+
   it('rejects a comma decimal and a zero denominator', () => {
     expect(() => calculateFractions('0,75', '1', '+')).toThrow(/Invalid fraction/);
     expect(() => calculateFractions('1/0', '1', '+')).toThrow(/Denominator/);
@@ -498,6 +533,18 @@ describe('calculateGcdLcm', () => {
   it('needs at least two integers', () => {
     expect(() => calculateGcdLcm('48')).toThrow(/two/);
     expect(() => calculateGcdLcm('48,1.5')).toThrow(/not a valid integer/);
+  });
+
+  it('rejects a thousands separator inside a list instead of splitting the number', () => {
+    for (const bad of ['1 000, 500', '1,000 500', '1 000', '1 500, 300', '-1 500;300', '1,500, 300', '1\u00a0500 300', '1\u202f500', '1 500 000', '1,500,000']) {
+      expect(() => calculateGcdLcm(bad), bad).toThrow(/one number or two/);
+      expect(() => calculateAverageStats(bad), bad).toThrow(/one number or two/);
+    }
+    for (const list of ['1 500 300', '1,500,300', '1, 500, 300', '1; 500; 300', '1\t500\n300', '1\n500, 300']) {
+      expect(calculateGcdLcm(list).values, list).toEqual([1n, 500n, 300n]);
+      expect(calculateAverageStats(list).sorted, list).toEqual([1, 300, 500]);
+    }
+    expect(calculateAverageStats('1.5 200, 1e5 300, 1e-5 400, 0 500').count).toBe(8);
   });
 
   it('limits how many integers and digits it accepts', () => {

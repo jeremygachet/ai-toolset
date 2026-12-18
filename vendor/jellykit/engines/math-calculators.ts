@@ -161,6 +161,7 @@ export interface FractionCalcResult {
   decimal: string;
   percent: string;
   steps: string;
+  warnings: string[];
 }
 
 export interface GcdLcmResult {
@@ -588,12 +589,13 @@ function nPr(n: bigint, r: bigint): bigint {
 // ============================================================================
 
 type ExprToken =
-  | { type: 'num'; value: number; raw: string }
+  /** thousandsGroup: exactly three digits after "1," to "999,", without a space */
+  | { type: 'num'; value: number; raw: string; thousandsGroup?: boolean }
   | { type: 'ident'; name: string }
   | { type: 'op'; op: '+' | '-' | '*' | '/' | '%' | '^' | '!' }
   | { type: 'lparen' }
   | { type: 'rparen' }
-  | { type: 'comma' };
+  | { type: 'comma'; spaced?: boolean };
 
 const EXPR_CONSTANTS: Record<string, number> = {
   pi: Math.PI,
@@ -668,7 +670,8 @@ export function tokenizeExpression(input: string): ExprToken[] {
       if (!Number.isFinite(value) || (value === 0 && /[1-9]/.test(raw.split(/e/i)[0]))) {
         throw new Error(`Invalid number "${raw}": it is outside the range of a number.`);
       }
-      tokens.push({ type: 'num', value, raw });
+      const thousandsGroup = /^\d{3}(\.\d+)?$/.test(raw) && /(?<![\w.])[1-9]\d{0,2},$/.test(cleaned.slice(0, start));
+      tokens.push(thousandsGroup ? { type: 'num', value, raw, thousandsGroup } : { type: 'num', value, raw });
       continue;
     }
 
@@ -691,7 +694,7 @@ export function tokenizeExpression(input: string): ExprToken[] {
       continue;
     }
     if (ch === ',') {
-      tokens.push({ type: 'comma' });
+      tokens.push({ type: 'comma', spaced: /\s/.test(cleaned[i - 1] ?? '') || /\s/.test(cleaned[i + 1] ?? '') });
       i++;
       continue;
     }
@@ -751,6 +754,7 @@ export function evaluateExpression(
   let pos = 0;
   let depth = 0;
   const MAX_DEPTH = 64;
+  const warnings: string[] = [];
 
   const requireAngleMode = (name: string) => {
     if (!options.angleMode) throw new Error(`${name}() needs an angle mode: DEG or RAD.`);
@@ -1132,12 +1136,25 @@ export function evaluateExpression(
       if (next?.type === 'lparen') {
         consume();
         const args: ExactOrRounded[] = [];
+        let grouped = '';
+        let hasSpacedComma = false;
         if (peek()?.type !== 'rparen') {
           args.push(parseExpression());
-          while (peek()?.type === 'comma') {
+          for (let comma = peek(); comma?.type === 'comma'; comma = peek()) {
+            const before = tokens[pos - 1];
             consume();
+            const after = peek();
+            if (before.type === 'num' && after?.type === 'num' && after.thousandsGroup) grouped = `${before.raw},${after.raw}`;
+            if (comma.spaced) hasSpacedComma = true;
             args.push(parseExpression());
           }
+        }
+        // Only min() and max() take any number of arguments: elsewhere the extra argument is an error
+        if (grouped && (t.name === 'min' || t.name === 'max')) {
+          if (hasSpacedComma) {
+            throw new Error(`"${grouped}" looks like a thousands separator: write the number without commas, or put a space after every comma.`);
+          }
+          warnings.push(`"${grouped}" was read as two arguments: a comma never groups thousands.`);
         }
         if (peek()?.type !== 'rparen') {
           throw new Error(`Missing closing ")" after ${t.name}(...).`);
@@ -1175,7 +1192,6 @@ export function evaluateExpression(
   }
   const normalized = checkRange(toNumber(result), true);
   const exact = typeof result === 'number' ? null : shortExactText(result);
-  const warnings: string[] = [];
   if (Math.abs(normalized) > Number.MAX_SAFE_INTEGER) {
     if (exact === null) warnings.push(INEXACT_VALUE_WARNING);
     else if (!isExactInteger(normalized, result as FractionValue)) warnings.push(ROUNDED_VALUE_WARNING);
@@ -1671,6 +1687,11 @@ export function parseFractionString(raw: string): FractionValue {
     const num = BigInt(mixedMatch[2]);
     const den = BigInt(mixedMatch[3]);
     if (den === 0n) throw new Error('Denominator cannot be 0.');
+    if (num >= den || /^0\d/.test(mixedMatch[2])) {
+      throw new Error(
+        `"${s}" is ambiguous: write ${mixedMatch[1]}${mixedMatch[2]}/${mixedMatch[3]} without spaces, or a mixed number such as 1 1/2, with a numerator below the denominator.`
+      );
+    }
     const sign = whole < 0n || mixedMatch[1].startsWith('-') ? -1n : 1n;
     const absWhole = whole < 0n ? -whole : whole;
     return simplifyFraction({ numerator: sign * (absWhole * den + num), denominator: den });
@@ -1729,6 +1750,14 @@ export function calculateFractions(
   if (!['+', '-', '*', '/'].includes(op)) throw new Error(`Unknown operator "${op}": use +, -, * or /.`);
   const left = parseFractionString(leftInput);
   const right = parseFractionString(rightInput);
+  const warnings: string[] = [];
+  for (const input of [leftInput, rightInput]) {
+    const match = /^([+-]?[1-9]\d{0,2})\s+(\d{3})\s*\/\s*(\d+)$/.exec(input.trim());
+    if (match) {
+      const [, whole, num, den] = match;
+      warnings.push(`"${input.trim()}" was read as a mixed number, ${whole} and ${num}/${den}: for ${whole}${num}/${den}, write it without spaces.`);
+    }
+  }
   let raw: FractionValue;
   let steps = '';
 
@@ -1762,14 +1791,23 @@ export function calculateFractions(
   const hundredfold = multiplyFractions(result, wholeFraction(100n));
   const percent = `${exactDecimal === null ? formatCleanNumber(fractionToNumber(hundredfold), 6) : fractionToDecimalString(hundredfold)}%`;
 
-  return { op, left, right, result, improper, mixed, decimal, percent, steps };
+  return { op, left, right, result, improper, mixed, decimal, percent, steps, warnings };
+}
+
+/** Splits at spaces, commas and semicolons. Throws when a separator could also group thousands. */
+function splitNumberList(raw: string): string[] {
+  const text = raw.trim();
+  for (const [start, separator, digits] of text.matchAll(/(?<![\w.]|[eE][+-])[1-9]\d{0,2}([, \u00a0\u2009\u202f])(?=(\d{3})(?!\d))/g)) {
+    const otherSeparator = separator === ' ' ? /[,;]/ : separator === ',' ? /[; \u00a0\u2009\u202f]/ : /^/;
+    if (digits.startsWith('0') || otherSeparator.test(text)) {
+      throw new Error(`"${start}${digits}" could be one number or two: write numbers without thousands separators, and separate them all in the same way.`);
+    }
+  }
+  return text.split(/[\s,;]+/).filter(Boolean);
 }
 
 export function parseBigIntList(raw: string): bigint[] {
-  const tokens = raw
-    .split(/[\s,;]+/)
-    .map((t) => t.trim())
-    .filter(Boolean);
+  const tokens = splitNumberList(raw);
   if (tokens.length === 0) throw new Error('Enter at least two integers.');
   const values: bigint[] = [];
   for (const t of tokens) {
@@ -2228,10 +2266,7 @@ export function solveQuadratic(a: number, b: number, c: number): QuadraticResult
 // ============================================================================
 
 export function parseNumberList(raw: string): number[] {
-  const tokens = raw
-    .split(/[\s,;]+/)
-    .map((t) => t.trim())
-    .filter(Boolean);
+  const tokens = splitNumberList(raw);
   if (tokens.length === 0) throw new Error('Enter at least one number.');
   const nums: number[] = [];
   for (const t of tokens) {
