@@ -57,17 +57,49 @@ export interface ScheduleRow {
   cumulativePrincipal: number;
 }
 
+/** A fraction of whole numbers (d > 0), so that everyday money sums carry no floating-point noise. */
+interface Exact {
+  n: bigint;
+  d: bigint;
+}
+
+function toExact(value: number | string): Exact {
+  const match = /^(-?)(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(String(value));
+  if (!match) {
+    throw new Error(`The amount is not a finite number (${value}). Use less extreme values.`);
+  }
+  const [, sign, int, frac = '', exponent = '0'] = match;
+  const n = BigInt(`${sign}${int}${frac}`);
+  const shift = Number(exponent) - frac.length;
+  return shift >= 0 ? { n: n * 10n ** BigInt(shift), d: 1n } : { n, d: 10n ** BigInt(-shift) };
+}
+
+/** Rounds half away from zero, or up for a positive amount. Throws when a number cannot hold that many digits. */
+function roundExact(value: Exact, decimals: number, mode: 'nearest' | 'up' = 'nearest'): number {
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 20) {
+    throw new Error('decimals must be a whole number from 0 to 20.');
+  }
+  const negative = value.n < 0n;
+  const scaled = (negative ? -value.n : value.n) * 10n ** BigInt(decimals);
+  const units =
+    mode === 'up' ? (scaled + value.d - 1n) / value.d : (2n * scaled + value.d) / (2n * value.d);
+  if (units > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new Error(`The amount is too large to be exact to ${decimals} decimals. Use fewer decimals or smaller values.`);
+  }
+  return units === 0n ? 0 : Number(`${negative ? '-' : ''}${units}e-${decimals}`);
+}
+
+/** Decimal rounding, half away from zero: 10.075 gives 10.08. Noise past the 15th digit is ignored. */
 export function roundMoney(value: number, decimals = 2): number {
-  if (!Number.isFinite(value)) return 0;
-  const factor = 10 ** decimals;
-  return Math.round((value + Number.EPSILON) * factor) / factor;
+  const integerDigits = Math.trunc(Math.abs(value)).toString().length;
+  const hasSpareDigits = Number.isFinite(value) && 15 - integerDigits > decimals;
+  return roundExact(toExact(hasSpareDigits ? value.toPrecision(15) : value), decimals);
 }
 
 export function formatMoney(value: number, symbol = '$', decimals = 2): string {
-  if (!Number.isFinite(value)) return `${symbol}0.00`;
-  const sign = value < 0 ? '-' : '';
-  const abs = Math.abs(value);
-  const fixed = abs.toLocaleString('en-US', {
+  const rounded = roundMoney(value, decimals);
+  const sign = rounded < 0 ? '-' : '';
+  const fixed = Math.abs(rounded).toLocaleString('en-US', {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals
   });
@@ -75,10 +107,9 @@ export function formatMoney(value: number, symbol = '$', decimals = 2): string {
 }
 
 export function formatIndianNumber(value: number, symbol = '₹', decimals = 2): string {
-  if (!Number.isFinite(value)) return `${symbol}0.00`;
-  const sign = value < 0 ? '-' : '';
-  const abs = Math.abs(value);
-  const formatted = abs.toLocaleString('en-IN', {
+  const rounded = roundMoney(value, decimals);
+  const sign = rounded < 0 ? '-' : '';
+  const formatted = Math.abs(rounded).toLocaleString('en-IN', {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals
   });
