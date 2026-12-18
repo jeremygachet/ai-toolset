@@ -353,3 +353,90 @@ describe('inferJsonSchema', () => {
     expect(() => engine.inferJsonSchema('{"a":1,"a":"x"}')).toThrow(/Duplicate/);
   });
 });
+
+describe('reading CSV', () => {
+  const { parseCsvData, convertCsvDelimiter } = engine;
+  const toSemicolon = (input: string, fromDelimiter: string | undefined = ',') =>
+    convertCsvDelimiter(input, { fromDelimiter, toDelimiter: ';' });
+
+  it('fails on broken quotes instead of returning a damaged table', () => {
+    expect(() => toSemicolon('a,b\n1,"2\n3,4')).toThrow(/quote.*record 2/i);
+    expect(() => toSemicolon('a,b\n"1"x,2')).toThrow(/quote.*record 2/i);
+    for (const run of [
+      (t: string) => engine.analyzeCsv(t, { delimiter: ',' }),
+      (t: string) => engine.cleanCsv(t, { delimiter: ',' }),
+      (t: string) => engine.processCsvDuplicates(t, { mode: 'remove', delimiter: ',' }),
+      (t: string) => engine.formatCsv(t, { mode: 'minimal', delimiter: ',' }),
+      (t: string) => engine.mergeCsvColumns(t, { columns: ['a', 'b'], separator: ' ', newColumnName: 'c', delimiter: ',' }),
+      (t: string) => engine.handleCsvMissing(t, { strategy: 'drop-row', delimiter: ',' }),
+      (t: string) => engine.sortFilterCsv(t, { sortColumn: 'a', sortDir: 'asc', delimiter: ',' }),
+      (t: string) => engine.splitCsvColumn(t, { column: 'a', splitBy: ' ', delimiter: ',' }),
+      (t: string) => engine.csvToJson(t, { delimiter: ',' })
+    ]) {
+      expect(() => run('a,b\n1,"2\n3,4')).toThrow(/quote/i);
+    }
+  });
+
+  it('reads files that mix line ends', () => {
+    expect(parseCsvData('a,b\r\n1,2\n3,4\r\n', { delimiter: ',' }).rows).toEqual([['1', '2'], ['3', '4']]);
+    expect(parseCsvData('a,b\n1,2\r\n3,4\r\n', { delimiter: ',' }).rows).toEqual([['1', '2'], ['3', '4']]);
+    expect(parseCsvData('a,b\r1,2\r3,4', { delimiter: ',' }).rows).toEqual([['1', '2'], ['3', '4']]);
+    expect(parseCsvData('a,b\r\n1,"x\r\ny"\n2,"p""\nq"\r\n', { delimiter: ',' }).rows).toEqual([['1', 'x\r\ny'], ['2', 'p"\nq']]);
+  });
+
+  it('gives the same table with CRLF, a byte order mark and a final line break', () => {
+    const plain = parseCsvData('a,b\n1,2', { delimiter: ',' });
+    const windows = parseCsvData('\uFEFFa,b\r\n1,2\r\n', { delimiter: ',' });
+    expect([windows.headers, windows.rows, windows.warnings]).toEqual([plain.headers, plain.rows, []]);
+  });
+
+  it('gives every column its own name', () => {
+    expect(parseCsvData('a,a,a_2\n1,2,3', { delimiter: ',' }).headers).toEqual(['a', 'a_3', 'a_2']);
+    expect(parseCsvData(',col_1\n1,2', { delimiter: ',' }).headers).toEqual(['col_1_2', 'col_1']);
+    expect(parseCsvData('__proto__,b\n1,2', { delimiter: ',' }).records).toEqual([JSON.parse('{"__proto__":"1","b":"2"}')]);
+  });
+
+  it('warns about renamed headers, short and long records, and blank lines, by record number', () => {
+    const { warnings } = toSemicolon(' a,a\n\n1\n1,2,3\n1,2');
+    expect(warnings.find((w) => /Header/.test(w))).toMatch(/" a" became "a".*"a" became "a_2"/);
+    expect(warnings.find((w) => /fewer/.test(w))).toMatch(/: 3\b/);
+    expect(warnings.find((w) => /more fields/.test(w))).toMatch(/col_3.*: 4\b/);
+    expect(warnings.find((w) => /blank/.test(w))).toMatch(/1 blank record.*: 2\b/);
+    expect(toSemicolon(' a,a\n\n1\n1,2,3\n1,2').blankRowsDropped).toBe(1);
+    expect(toSemicolon('a,b\n1,2').warnings).toEqual([]);
+  });
+
+  it('warns when only one column is found and about formula cells', () => {
+    expect(toSemicolon('a|b\n1|2').warnings.join()).toMatch(/one column/);
+    expect(toSemicolon('a,b\n"=HYPERLINK(1)",-5').warnings.join()).toMatch(/formula in 1 cell/);
+  });
+
+  it('detects the delimiter only when one fits', () => {
+    const auto = (text: string) => parseCsvData(text).delimiter;
+    expect(auto('a;b\n1,5;2,5\n3,5;4,5')).toBe(';');
+    expect(auto('name,at\nAda,10:30\nBob,11:45')).toBe(',');
+    expect(auto('name\nAda')).toBe(',');
+    expect(() => auto('a,b;c\n1,2;3')).toThrow(/comma.*semicolon|semicolon.*comma/);
+    expect(() => auto('a,b;c\n1\n2,3;4;5')).toThrow(/delimiter/i);
+  });
+
+  it('understands delimiter names and refuses characters CSV needs for itself', () => {
+    expect(convertCsvDelimiter('a,b\n1,2', { fromDelimiter: 'comma', toDelimiter: 'pipe' }).output).toBe('a|b\n1|2');
+    expect(convertCsvDelimiter('a,b\n1,2', { fromDelimiter: 'auto', toDelimiter: 'semicolon' }).output).toBe('a;b\n1;2');
+    expect(() => convertCsvDelimiter('a,b', { fromDelimiter: ',', toDelimiter: '"' })).toThrow(/delimiter/i);
+    expect(() => convertCsvDelimiter('a,b', { fromDelimiter: '\n', toDelimiter: ';' })).toThrow(/delimiter/i);
+    expect(() => convertCsvDelimiter('a,b', { fromDelimiter: ',', toDelimiter: '' })).toThrow(/delimiter/i);
+  });
+
+  it('gives the worked conversion examples', () => {
+    expect(toSemicolon('name,note\nAda,"a;b"').output).toBe('name;note\nAda;"a;b"');
+    expect(convertCsvDelimiter('name\tcity\nAda\tParis, FR', { fromDelimiter: 'tab', toDelimiter: 'comma' }).output).toBe(
+      'name,city\nAda,"Paris, FR"'
+    );
+    expect(convertCsvDelimiter('1,1\n2,2', { fromDelimiter: ',', toDelimiter: ';', hasHeader: false }).output).toBe('1;1\n2;2');
+  });
+
+  it('keeps an empty cell of a one-column table visible', () => {
+    expect(engine.unparseCsvData(['a'], [['1'], [''], ['2']])).toBe('a\n1\n""\n2');
+  });
+});

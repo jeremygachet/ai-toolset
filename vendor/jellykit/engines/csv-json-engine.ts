@@ -31,11 +31,29 @@ export function readFileAsText(file: File): Promise<string> {
   });
 }
 
+const DELIMITER_NAMES: Record<string, string> = {
+  '\\t': '\t',
+  '\\n': '\n',
+  tab: '\t',
+  space: ' ',
+  comma: ',',
+  semicolon: ';',
+  pipe: '|',
+  colon: ':'
+};
+
 export function decodeDelimiterToken(token: string): string {
-  if (token === '\\t' || token === 'tab' || token === 'TAB') return '\t';
-  if (token === '\\n') return '\n';
-  if (token === 'space') return ' ';
-  return token;
+  const name = token.toLowerCase();
+  return Object.hasOwn(DELIMITER_NAMES, name) ? DELIMITER_NAMES[name] : token;
+}
+
+/** Papa silently falls back to a comma for these, so they have to be refused first. */
+function requireDelimiter(token: string): string {
+  const delimiter = decodeDelimiterToken(token);
+  if (!delimiter || /["\r\n\uFEFF]/.test(delimiter)) {
+    throw new Error(`${JSON.stringify(token)} cannot be a delimiter. Use comma, semicolon, tab, pipe, colon or space.`);
+  }
+  return delimiter;
 }
 
 function assertOneOf(name: string, value: string, allowed: readonly string[]): void {
@@ -81,18 +99,124 @@ export interface CsvParsedTable {
   colCount: number;
   errors: CsvParseIssue[];
   jaggedRows: number[];
+  /** Record numbers of blank records, whether or not they were skipped. */
   emptyRowIndices: number[];
   hasBom: boolean;
+  /** Blank records left out of the rows. */
+  blankRowsSkipped: number;
+  /** Everything that was changed or guessed while reading, in words for the caller. */
+  warnings: string[];
 }
 
 function normalizeHeaderNames(rawHeaders: string[], trimHeaders: boolean): string[] {
-  const seen = new Map<string, number>();
-  return rawHeaders.map((h, idx) => {
-    const base = (trimHeaders ? h.trim() : h) || `col_${idx + 1}`;
-    const count = seen.get(base) ?? 0;
-    seen.set(base, count + 1);
-    return count === 0 ? base : `${base}_${count + 1}`;
+  const bases = rawHeaders.map((h, idx) => (trimHeaders ? h.trim() : h) || `col_${idx + 1}`);
+  const written = new Set(rawHeaders.map((h) => (trimHeaders ? h.trim() : h)));
+  const used = new Set<string>();
+  return bases.map((base, idx) => {
+    const isWritten = (trimHeaders ? rawHeaders[idx].trim() : rawHeaders[idx]) !== '';
+    let name = base;
+    for (let n = 2; used.has(name) || (written.has(name) && !(isWritten && name === base)); n++) name = `${base}_${n}`;
+    used.add(name);
+    return name;
   });
+}
+
+/**
+ * Turns the line breaks between records into \\n and leaves those inside quoted cells alone.
+ * Papa picks one kind of line break for the whole file, which merges records when a file mixes them.
+ */
+function normalizeRecordBreaks(text: string, delimiter: string): string {
+  if (!text.includes('\r')) return text;
+  const convert = (loneCrIsBreak: boolean): { out: string; hasLf: boolean } => {
+    let out = '';
+    let copied = 0;
+    let hasLf = false;
+    let fieldStart = true;
+    for (let i = 0; i < text.length; ) {
+      if (fieldStart && text[i] === '"') {
+        i++;
+        for (;;) {
+          const close = text.indexOf('"', i);
+          if (close < 0) return { out: out + text.slice(copied), hasLf };
+          i = close + 1;
+          if (text[i] !== '"') break;
+          i++;
+        }
+        fieldStart = false;
+      } else if (text.startsWith(delimiter, i)) {
+        i += delimiter.length;
+        fieldStart = true;
+      } else if (text[i] === '\n') {
+        i++;
+        hasLf = true;
+        fieldStart = true;
+      } else if (text[i] === '\r' && (text[i + 1] === '\n' || loneCrIsBreak)) {
+        out += `${text.slice(copied, i)}\n`;
+        i += text[i + 1] === '\n' ? 2 : 1;
+        copied = i;
+        hasLf = true;
+        fieldStart = true;
+      } else {
+        i++;
+        fieldStart = false;
+      }
+    }
+    return { out: out + text.slice(copied), hasLf };
+  };
+  const result = convert(false);
+  return result.hasLf ? result.out : convert(true).out;
+}
+
+interface CsvRecords {
+  records: string[][];
+  delimiter: string;
+  errors: CsvParseIssue[];
+}
+
+const isBlankRecord = (record: string[]) => record.every((cell) => cell.trim() === '');
+
+function readCsvRecords(text: string, delimiter: string): CsvRecords {
+  const source = normalizeRecordBreaks(text, delimiter);
+  const parsed = Papa.parse<string[]>(source, { delimiter, newline: '\n', header: false, skipEmptyLines: false });
+  const records = parsed.data;
+  // The line break at the end of the file does not start another record.
+  const last = records[records.length - 1];
+  if (records.length > 1 && last.length === 1 && last[0] === '' && source.endsWith('\n')) records.pop();
+  return {
+    records,
+    delimiter,
+    errors: parsed.errors.map((err) => ({
+      row: typeof err.row === 'number' ? err.row + 1 : undefined,
+      code: err.code || 'ParseError',
+      message: err.message
+    }))
+  };
+}
+
+/** Finds the delimiter, or fails: a guess between two that fit could silently change every cell. */
+function detectCsvRecords(text: string): CsvRecords {
+  const present = [',', '\t', '|', ';', ':']
+    .map((delimiter) => readCsvRecords(text, delimiter))
+    .filter(({ records }) => records.some((record) => record.length > 1));
+  const regular = present.filter(({ records, errors }) => {
+    const filled = records.filter((record) => !isBlankRecord(record));
+    return errors.length === 0 && filled.every((record) => record.length === filled[0].length);
+  });
+  const candidates = regular.length > 0 ? regular : present;
+  if (candidates.length === 0) return readCsvRecords(text, ',');
+  if (candidates.length > 1) {
+    const labels = candidates.map(({ delimiter }) => encodeDelimiterLabel(delimiter).toLowerCase()).join(', ');
+    throw new Error(`The delimiter is not clear, because several fit: ${labels}. State which one it is.`);
+  }
+  return candidates[0];
+}
+
+function readWithDelimiter(text: string, delimiter?: string): CsvRecords {
+  return !delimiter || delimiter === 'auto' ? detectCsvRecords(text) : readCsvRecords(text, requireDelimiter(delimiter));
+}
+
+function listNumbers(numbers: number[]): string {
+  return numbers.slice(0, 10).join(', ') + (numbers.length > 10 ? ` and ${numbers.length - 10} more` : '');
 }
 
 export function parseCsvData(input: string, opts: CsvParseOptions = {}): CsvParsedTable {
@@ -107,99 +231,85 @@ export function parseCsvData(input: string, opts: CsvParseOptions = {}): CsvPars
       headers: [],
       rows: [],
       records: [],
-      delimiter: opts.delimiter ? decodeDelimiterToken(opts.delimiter) : ',',
+      delimiter: opts.delimiter && opts.delimiter !== 'auto' ? requireDelimiter(opts.delimiter) : ',',
       hasHeader,
       rowCount: 0,
       colCount: 0,
       errors: [],
       jaggedRows: [],
       emptyRowIndices: [],
-      hasBom
+      hasBom,
+      blankRowsSkipped: 0,
+      warnings: []
     };
   }
 
-  const explicitDelim = opts.delimiter ? decodeDelimiterToken(opts.delimiter) : '';
-  const parsed = Papa.parse<string[]>(cleanText, {
-    delimiter: explicitDelim,
-    header: false,
-    skipEmptyLines: skipEmptyLines ? 'greedy' : false,
-    delimitersToGuess: [',', '\t', '|', ';', ':']
-  });
+  const { records: allRecords, delimiter, errors } = readWithDelimiter(cleanText, opts.delimiter);
+  const numbered = allRecords.map((cells, idx) => ({ cells, number: idx + 1, blank: isBlankRecord(cells) }));
+  const emptyRowIndices = numbered.filter((r) => r.blank).map((r) => r.number);
+  // Blank lines above the header are never the header.
+  const firstFilled = numbered.findIndex((r) => !r.blank);
+  const kept = numbered.filter((r, idx) => !r.blank || (!skipEmptyLines && !(hasHeader && idx < firstFilled)));
+  const keptNumbers = new Set(kept.map((r) => r.number));
+  const skippedBlank = emptyRowIndices.filter((n) => !keptNumbers.has(n));
 
-  const rawRows = parsed.data.map((r) => (Array.isArray(r) ? r.map((c) => (c == null ? '' : String(c))) : [String(r)]));
-  const detectedDelimiter = explicitDelim || parsed.meta.delimiter || ',';
+  const colCount = kept.reduce((m, r) => Math.max(m, r.cells.length), 0);
+  const rawHeader = hasHeader ? (kept[0]?.cells ?? []) : [];
+  const headers = hasHeader
+    ? normalizeHeaderNames(Array.from({ length: colCount }, (_, i) => rawHeader[i] ?? ''), trimHeaders)
+    : Array.from({ length: colCount }, (_, i) => `col_${i + 1}`);
+  const dataRows = hasHeader ? kept.slice(1) : kept;
 
-  // Ignore trailing single empty row caused by final newline when skipEmptyLines is false
-  const normalizedRaw = [...rawRows];
-  if (
-    !skipEmptyLines &&
-    normalizedRaw.length > 1 &&
-    normalizedRaw[normalizedRaw.length - 1].length === 1 &&
-    normalizedRaw[normalizedRaw.length - 1][0] === '' &&
-    cleanText.endsWith('\n')
-  ) {
-    normalizedRaw.pop();
+  // The first record sets the expected width. Blank lines are counted separately.
+  const expected = kept[0]?.cells.length ?? 0;
+  const short = dataRows.filter((r) => !r.blank && r.cells.length < expected).map((r) => r.number);
+  const long = dataRows.filter((r) => !r.blank && r.cells.length > expected).map((r) => r.number);
+  const rows = dataRows.map(({ cells }) => Array.from({ length: colCount }, (_, i) => cells[i] ?? ''));
+  // fromEntries also keeps a column called __proto__.
+  const records = rows.map((row) => Object.fromEntries(headers.map((h, i) => [h, row[i]])) as Record<string, string>);
+
+  const warnings: string[] = [];
+  const renamed = rawHeader
+    .map((raw, i) => (raw === headers[i] ? '' : `column ${i + 1} ${JSON.stringify(raw)} became ${JSON.stringify(headers[i])}`))
+    .filter(Boolean);
+  if (renamed.length > 0) warnings.push(`Header names were changed: ${renamed.join('; ')}.`);
+  if (short.length > 0) {
+    warnings.push(`${short.length} record(s) have fewer fields than the ${expected} of the first record and were filled with empty cells. Records: ${listNumbers(short)}.`);
   }
-
-  const emptyRowIndices: number[] = [];
-  normalizedRaw.forEach((r, idx) => {
-    if (r.every((cell) => cell.trim() === '')) {
-      emptyRowIndices.push(idx + 1);
-    }
-  });
-
-  const maxCols = normalizedRaw.reduce((m, r) => Math.max(m, r.length), 0);
-  let headers: string[] = [];
-  let dataRows: string[][] = [];
-
-  if (hasHeader && normalizedRaw.length > 0) {
-    const rawHeader = normalizedRaw[0];
-    const paddedHeader = Array.from({ length: Math.max(maxCols, rawHeader.length) }, (_, i) => rawHeader[i] ?? '');
-    headers = normalizeHeaderNames(paddedHeader, trimHeaders);
-    dataRows = normalizedRaw.slice(1);
-  } else {
-    headers = Array.from({ length: maxCols }, (_, i) => `col_${i + 1}`);
-    dataRows = normalizedRaw;
+  if (long.length > 0) {
+    warnings.push(`${long.length} record(s) have more fields than the ${expected} of the first record, so ${headers.slice(expected).join(', ')} was added. Records: ${listNumbers(long)}.`);
   }
-
-  const colCount = headers.length;
-  const jaggedRows: number[] = [];
-  const paddedRows = dataRows.map((row, idx) => {
-    if (row.length !== colCount && !(row.length === 1 && row[0] === '')) {
-      jaggedRows.push(hasHeader ? idx + 2 : idx + 1);
-    }
-    return Array.from({ length: colCount }, (_, cIdx) => row[cIdx] ?? '');
-  });
-
-  const records = paddedRows.map((row) => {
-    const obj: Record<string, string> = {};
-    headers.forEach((h, i) => {
-      obj[h] = row[i] ?? '';
-    });
-    return obj;
-  });
-
-  const errors: CsvParseIssue[] = parsed.errors
-    .filter((err) => !(err.code === 'UndetectableDelimiter' && colCount <= 1))
-    .map((err) => ({
-      row: typeof err.row === 'number' ? err.row + 1 : undefined,
-      code: err.code || 'ParseError',
-      message: err.message
-    }));
+  if (skippedBlank.length > 0) {
+    warnings.push(`${skippedBlank.length} blank record(s) were left out. Records: ${listNumbers(skippedBlank)}.`);
+  }
+  if (colCount === 1) warnings.push('Only one column was found. If the data has more, the delimiter is wrong.');
 
   return {
     headers,
-    rows: paddedRows,
+    rows,
     records,
-    delimiter: detectedDelimiter,
+    delimiter,
     hasHeader,
-    rowCount: paddedRows.length,
+    rowCount: rows.length,
     colCount,
     errors,
-    jaggedRows,
+    jaggedRows: [...short, ...long].sort((a, b) => a - b),
     emptyRowIndices,
-    hasBom
+    hasBom,
+    blankRowsSkipped: skippedBlank.length,
+    warnings
   };
+}
+
+/** parseCsvData for the functions that produce a result from the table: broken quotes stop the call. */
+function readCsvTable(input: string, opts: CsvParseOptions): CsvParsedTable {
+  const parsed = parseCsvData(input, opts);
+  if (parsed.errors.length > 0) {
+    const { row, message } = parsed.errors[0];
+    const more = parsed.errors.length > 1 ? ` ${parsed.errors.length - 1} more problem(s) follow.` : '';
+    throw new Error(`The quotes are broken in record ${row ?? '?'}: ${message}. Fix the quotes, or check the delimiter.${more}`);
+  }
+  return parsed;
 }
 
 export function unparseCsvData(
@@ -207,18 +317,16 @@ export function unparseCsvData(
   rows: string[][],
   opts: { delimiter?: string; quotes?: boolean; newline?: '\n' | '\r\n'; header?: boolean } = {}
 ): string {
-  const delimiter = opts.delimiter ? decodeDelimiterToken(opts.delimiter) : ',';
+  const delimiter = requireDelimiter(opts.delimiter ?? ',');
   const newline = opts.newline ?? '\n';
   const quotes = opts.quotes ?? false;
   const includeHeader = opts.header ?? true;
 
-  if (includeHeader) {
-    return Papa.unparse(
-      { fields: headers, data: rows },
-      { delimiter, quotes, newline, header: true }
-    );
-  }
-  return Papa.unparse(rows, { delimiter, quotes, newline, header: false });
+  const lines = includeHeader ? [headers, ...rows] : rows;
+  // An empty cell alone on its line would read back as no record at all.
+  return lines
+    .map((cells) => (cells.length === 1 && cells[0] === '' ? '""' : Papa.unparse([cells], { delimiter, quotes, newline })))
+    .join(newline);
 }
 
 /** Excel and LibreOffice run a cell that starts with one of these, unless it is a plain signed number. */
@@ -237,6 +345,11 @@ function formulaWarnings(headers: string[], rows: string[][]): string[] {
   if (count === 0) return [];
   const sample = JSON.stringify(first.length > 40 ? `${first.slice(0, 40)}...` : first);
   return [`A spreadsheet would run text as a formula in ${count} cell(s), for example ${sample}. The text is unchanged.`];
+}
+
+/** Without a header record the column names are made up here and are not in the file. */
+function tableFormulaWarnings(parsed: CsvParsedTable, rows: string[][], headers = parsed.headers): string[] {
+  return formulaWarnings(parsed.hasHeader ? headers : [], rows);
 }
 
 export type CsvColumnType = 'integer' | 'number' | 'boolean' | 'date' | 'email' | 'url' | 'string' | 'empty';
@@ -290,7 +403,7 @@ function inferCsvColumnType(nonNullValues: string[]): CsvColumnType {
 }
 
 export function analyzeCsv(input: string, opts: { delimiter?: string; hasHeader?: boolean } = {}): CsvAnalysisReport {
-  const parsed = parseCsvData(input, { ...opts, skipEmptyLines: true });
+  const parsed = readCsvTable(input, { ...opts, skipEmptyLines: true });
   const totalCells = parsed.rowCount * parsed.colCount;
   let nonNullCells = 0;
 
@@ -388,7 +501,7 @@ export interface CsvCleanOptions {
 }
 
 export function cleanCsv(input: string, opts: CsvCleanOptions = {}) {
-  const parsed = parseCsvData(input, { delimiter: opts.delimiter, hasHeader: opts.hasHeader ?? true, skipEmptyLines: false });
+  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: opts.hasHeader ?? true, skipEmptyLines: false });
   if (parsed.colCount === 0) {
     return {
       output: '',
@@ -465,26 +578,28 @@ export function convertCsvDelimiter(
   input: string,
   opts: { fromDelimiter?: string; toDelimiter: string; quoteAll?: boolean; hasHeader?: boolean }
 ) {
-  const parsed = parseCsvData(input, {
+  const toDelimiter = requireDelimiter(opts.toDelimiter);
+  const parsed = readCsvTable(input, {
     delimiter: opts.fromDelimiter,
     hasHeader: opts.hasHeader ?? true,
     skipEmptyLines: true
   });
   if (parsed.colCount === 0) {
-    return { output: '', fromDelimiter: parsed.delimiter, toDelimiter: decodeDelimiterToken(opts.toDelimiter), rowCount: 0, colCount: 0 };
+    return { output: '', fromDelimiter: parsed.delimiter, toDelimiter, rowCount: 0, colCount: 0, blankRowsDropped: 0, warnings: [] as string[] };
   }
-  const toDelim = decodeDelimiterToken(opts.toDelimiter || ',');
   const output = unparseCsvData(parsed.headers, parsed.rows, {
-    delimiter: toDelim,
+    delimiter: toDelimiter,
     quotes: opts.quoteAll ?? false,
     header: parsed.hasHeader
   });
   return {
     output,
     fromDelimiter: parsed.delimiter,
-    toDelimiter: toDelim,
+    toDelimiter,
     rowCount: parsed.rowCount,
-    colCount: parsed.colCount
+    colCount: parsed.colCount,
+    blankRowsDropped: parsed.blankRowsSkipped,
+    warnings: [...parsed.warnings, ...tableFormulaWarnings(parsed, parsed.rows)]
   };
 }
 
@@ -506,7 +621,7 @@ export function processCsvDuplicates(
     delimiter?: string;
   }
 ) {
-  const parsed = parseCsvData(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
+  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
   if (parsed.colCount === 0) {
     return { output: '', totalRows: 0, uniqueRows: 0, duplicateRowCount: 0, duplicateGroupCount: 0 };
   }
@@ -583,7 +698,7 @@ export function formatCsv(
   input: string,
   opts: { mode: 'rfc4180' | 'align-table' | 'quote-all' | 'minimal'; delimiter?: string; padding?: number; lineEnding?: '\n' | '\r\n' }
 ) {
-  const parsed = parseCsvData(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
+  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
   if (parsed.colCount === 0) return { output: '', rowCount: 0, colCount: 0 };
 
   if (opts.mode === 'align-table') {
@@ -625,7 +740,7 @@ export function mergeCsvColumns(
     delimiter?: string;
   }
 ) {
-  const parsed = parseCsvData(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
+  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
   if (parsed.colCount === 0) return { output: '', headers: [], mergedRows: 0 };
 
   const targetIndices = opts.columns.map((c) => parsed.headers.indexOf(c)).filter((i) => i >= 0);
@@ -666,7 +781,7 @@ export function handleCsvMissing(
     delimiter?: string;
   }
 ) {
-  const parsed = parseCsvData(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
+  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
   if (parsed.colCount === 0) {
     return { output: '', missingBefore: 0, missingAfter: 0, rowsDropped: 0, cellsFilled: 0, perColumnMissing: [] };
   }
@@ -807,7 +922,7 @@ export interface CsvSortFilterOptions {
 }
 
 export function sortFilterCsv(input: string, opts: CsvSortFilterOptions = {}) {
-  const parsed = parseCsvData(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
+  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
   if (parsed.colCount === 0) {
     return { output: '', totalRows: 0, matchedRows: 0, headers: [], rows: [] as string[][] };
   }
@@ -926,7 +1041,7 @@ export function splitCsvColumn(
     delimiter?: string;
   }
 ) {
-  const parsed = parseCsvData(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
+  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
   if (parsed.colCount === 0) return { output: '', headers: [], generatedColumns: [], rowCount: 0 };
 
   const colIdx = parsed.headers.indexOf(opts.column);
@@ -1028,7 +1143,7 @@ export function csvToJson(
     indent?: number;
   } = {}
 ) {
-  const parsed = parseCsvData(input, { delimiter: opts.delimiter, hasHeader: opts.hasHeader ?? true, skipEmptyLines: true });
+  const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: opts.hasHeader ?? true, skipEmptyLines: true });
   if (parsed.colCount === 0) return { output: '[]', recordCount: 0 };
 
   const format = opts.format ?? 'array-of-objects';
