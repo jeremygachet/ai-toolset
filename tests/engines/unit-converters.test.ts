@@ -92,3 +92,55 @@ describe('convertUnitValue', () => {
     }
   });
 });
+
+describe('convertNumberBase', () => {
+  it('converts fractions that end with all their digits', () => {
+    // Python fractions: 0x0.0000000000001 = 2^-52
+    expect(convertNumberBase('0.0000000000001', 16, 10)).toMatchObject({
+      targetValue: '0.0000000000000002220446049250313080847263336181640625', truncated: false
+    });
+    expect(convertNumberBase('0.00001', 16, 2).targetValue).toBe('0.00000000000000000001');
+    expect(convertNumberBase('0.123456789012345678901', 10, 10).targetValue).toBe('0.123456789012345678901');
+    expect(convertNumberBase('10.5', 10, 2)).toMatchObject({ targetValue: '1010.1', truncated: false });
+    expect(convertNumberBase('-A.8', 16, 10).targetValue).toBe('-10.5');
+  });
+
+  it('says when a fraction is cut', () => {
+    expect(convertNumberBase('0.1', 10, 2)).toMatchObject({ targetValue: '0.0001100110011001100', truncated: true });
+    expect(convertNumberBase('0.1', 3, 10)).toMatchObject({ targetValue: '0.3333333333333333', truncated: true });
+    expect(convertNumberBase('0.1', 10, 2, { fractionPrecision: 4 })).toMatchObject({ targetValue: '0.0001', truncated: true });
+    expect(convertNumberBase('0.5', 10, 2, { fractionPrecision: 4 }).truncated).toBe(false);
+    const common = convertNumberBase('0.1', 10, 10).commonBases;
+    expect(common.find((c) => c.base === 10)).toMatchObject({ value: '0.1', truncated: false });
+    expect(common.find((c) => c.base === 2)).toMatchObject({ truncated: true });
+  });
+
+  it('never shows a non-zero fraction as 0 without saying so', () => {
+    const tiny = convertNumberBase(`0.${'0'.repeat(30)}1`, 10, 2);
+    expect(tiny.truncated).toBe(true);
+    expect(tiny.hasFraction).toBe(true);
+    expect(tiny.targetValue).toMatch(/1/);
+  });
+
+  it('rejects inner spaces', () => {
+    expect(() => convertNumberBase('1 000', 10, 16)).toThrow(/spaces/);
+    expect(() => convertNumberBase('FF\u00a0FF', 16, 10)).toThrow(/spaces/);
+    expect(convertNumberBase(' 255 ', 10, 16).targetValue).toBe('FF');
+    expect(convertNumberBase('1111_0000', 2, 16).targetValue).toBe('F0');
+  });
+
+  it('rejects letters that only become digits in upper case', () => {
+    // The ligature U+FB06 becomes the two letters "ST"
+    expect(() => convertNumberBase('\ufb06', 36, 10)).toThrow(/Invalid digit/);
+    expect(() => convertNumberBase('\u0131', 36, 10)).toThrow(/Invalid digit/);
+    expect(() => convertNumberBase('102', 2, 10)).toThrow(/Invalid digit/);
+    expect(() => convertNumberBase('1,000', 10, 16)).toThrow(/Invalid digit/);
+  });
+
+  it('keeps whole numbers beyond 2^53 and the sign', () => {
+    expect(convertNumberBase('255', 10, 16).targetValue).toBe('FF');
+    expect(convertNumberBase('18446744073709551615', 10, 16)).toMatchObject({ targetValue: 'FFFFFFFFFFFFFFFF', bitLength: 64 });
+    expect(convertNumberBase('-255', 10, 16)).toMatchObject({ targetValue: '-FF', isNegative: true });
+    expect(convertNumberBase('255', 10, 16, { uppercase: false }).targetValue).toBe('ff');
+  });
+});

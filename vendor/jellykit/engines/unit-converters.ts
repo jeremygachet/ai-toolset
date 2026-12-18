@@ -364,13 +364,19 @@ export interface BaseConversionResult {
     base: number;
     label: string;
     value: string;
+    truncated: boolean;
   }>;
+  /** True when targetValue leaves out fraction digits. */
+  truncated: boolean;
 }
 
 function stripBasePrefix(raw: string, fromBase: number): { negative: boolean; body: string } {
-  let s = raw.trim().replace(/[\s_]/g, '');
+  let s = raw.trim().replace(/_/g, '');
   if (!s) {
     throw new Error('Enter a number to convert.');
+  }
+  if (/\s/.test(s)) {
+    throw new Error('The number contains spaces: write its digits together.');
   }
   let negative = false;
   if (s.startsWith('-')) {
@@ -393,12 +399,15 @@ function stripBasePrefix(raw: string, fromBase: number): { negative: boolean; bo
   return { negative, body: s };
 }
 
+function digitValue(ch: string): number {
+  return /^[0-9A-Za-z]$/.test(ch) ? BASE_DIGITS.indexOf(ch.toUpperCase()) : -1;
+}
+
 function parseBigIntInBase(digits: string, base: number): bigint {
   const b = BigInt(base);
   let acc = 0n;
   for (let i = 0; i < digits.length; i++) {
-    const ch = digits[i].toUpperCase();
-    const val = BASE_DIGITS.indexOf(ch);
+    const val = digitValue(digits[i]);
     if (val < 0 || val >= base) {
       throw new Error(`Invalid digit "${digits[i]}" for base ${base}. Allowed: 0–${BASE_DIGITS[base - 1]}.`);
     }
@@ -421,35 +430,33 @@ function formatBigIntInBase(value: bigint, base: number, uppercase: boolean): st
   return uppercase ? out : out.toLowerCase();
 }
 
-function parseFractionInBase(fracDigits: string, base: number): number {
-  let acc = 0;
-  let divisor = base;
-  for (let i = 0; i < fracDigits.length; i++) {
-    const ch = fracDigits[i].toUpperCase();
-    const val = BASE_DIGITS.indexOf(ch);
-    if (val < 0 || val >= base) {
-      throw new Error(`Invalid fractional digit "${fracDigits[i]}" for base ${base}.`);
-    }
-    acc += val / divisor;
-    divisor *= base;
-  }
-  return acc;
-}
+const MAX_FRACTION_DIGITS = 1000;
+const DEFAULT_CUT_DIGITS = 16;
 
-function formatFractionInBase(frac: number, base: number, precision: number, uppercase: boolean): string {
-  if (frac <= 0) return '';
-  let rem = frac;
+/**
+ * Digits of a fraction below 1. Without a precision, a fraction that ends is given in full and
+ * any other is cut 16 digits after its leading zeros.
+ */
+function formatFractionInBase(
+  frac: FractionValue,
+  base: number,
+  precision: number | undefined,
+  uppercase: boolean
+): { digits: string; truncated: boolean } {
+  const b = BigInt(base);
+  let rem = frac.numerator;
   let out = '';
-  for (let i = 0; i < precision && rem > 1e-15; i++) {
-    rem *= base;
-    let digit = Math.floor(rem + 1e-12);
-    if (digit >= base) digit = base - 1;
-    out += BASE_DIGITS[digit];
-    rem -= digit;
-    if (rem < 0) rem = 0;
+  while (rem > 0n && out.length < (precision ?? MAX_FRACTION_DIGITS)) {
+    rem *= b;
+    out += BASE_DIGITS[Number(rem / frac.denominator)];
+    rem %= frac.denominator;
   }
-  out = out.replace(/0+$/, '');
-  return uppercase ? out : out.toLowerCase();
+  const truncated = rem > 0n;
+  if (truncated && precision === undefined) {
+    const leadingZeros = out.length - out.replace(/^0+/, '').length;
+    out = out.slice(0, leadingZeros + DEFAULT_CUT_DIGITS);
+  }
+  return { digits: uppercase ? out : out.toLowerCase(), truncated };
 }
 
 export function groupDigits(str: string, base: number): string {
@@ -477,7 +484,6 @@ export function convertNumberBase(
   }
 
   const uppercase = options.uppercase ?? true;
-  const fractionPrecision = options.fractionPrecision ?? 16;
   const group = options.group ?? false;
 
   const { negative, body } = stripBasePrefix(input, fromBase);
@@ -493,17 +499,21 @@ export function convertNumberBase(
   }
 
   const intBig = parseBigIntInBase(intStr, fromBase);
-  const fracVal = fracStr ? parseFractionInBase(fracStr, fromBase) : 0;
-  const hasFraction = fracStr.length > 0 && fracVal > 0;
+  const fracVal = simplifyFraction({
+    numerator: parseBigIntInBase(fracStr, fromBase),
+    denominator: BigInt(fromBase) ** BigInt(fracStr.length)
+  });
+  const hasFraction = fracVal.numerator > 0n;
   const isZero = intBig === 0n && !hasFraction;
   const isNegative = negative && !isZero;
 
-  const renderForBase = (base: number): string => {
+  const renderForBase = (base: number): { value: string; truncated: boolean } => {
     const intFormatted = formatBigIntInBase(intBig, base, uppercase);
-    const fracFormatted = hasFraction ? formatFractionInBase(fracVal, base, fractionPrecision, uppercase) : '';
-    const combined = `${isNegative ? '-' : ''}${intFormatted}${fracFormatted ? `.${fracFormatted}` : ''}`;
-    return group ? groupDigits(combined, base) : combined;
+    const { digits, truncated } = formatFractionInBase(fracVal, base, options.fractionPrecision, uppercase);
+    const combined = `${isNegative ? '-' : ''}${intFormatted}${digits ? `.${digits}` : ''}`;
+    return { value: group ? groupDigits(combined, base) : combined, truncated };
   };
+  const target = renderForBase(toBase);
 
   const bitLength = hasFraction ? null : intBig === 0n ? 1 : intBig.toString(2).length;
   const byteLength = bitLength !== null ? Math.ceil(bitLength / 8) : null;
@@ -519,7 +529,8 @@ export function convertNumberBase(
 
   return {
     normalizedInput: `${isNegative ? '-' : ''}${intStr}${fracStr ? `.${fracStr}` : ''}`,
-    targetValue: renderForBase(toBase),
+    targetValue: target.value,
+    truncated: target.truncated,
     isNegative,
     hasFraction,
     bitLength,
@@ -527,7 +538,7 @@ export function convertNumberBase(
     commonBases: commonList.map((item) => ({
       base: item.base,
       label: item.label,
-      value: renderForBase(item.base)
+      ...renderForBase(item.base)
     }))
   };
 }
