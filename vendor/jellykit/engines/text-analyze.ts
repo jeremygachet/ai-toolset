@@ -182,6 +182,8 @@ export interface ExtractResult {
   uniqueCount: number;
   items: string[];
   counts: Record<string, number>;
+  /** Uncertain items and items left out, for the caller to pass on. Set by extractEmails only. */
+  notices?: string[];
 }
 
 export interface NumberExtractOptions extends ExtractOptions {
@@ -875,6 +877,9 @@ function finalizeExtracted(rawMatches: string[], options: ExtractOptions = {}): 
   const deduplicate = options.deduplicate ?? true;
   const sort = options.sort ?? 'appearance';
   const caseSensitive = options.caseSensitive ?? false;
+  if (!['appearance', 'asc', 'desc'].includes(sort)) {
+    throw new Error(`The sort order must be "appearance", "asc" or "desc", not "${sort}".`);
+  }
 
   const counts: Record<string, number> = {};
   const firstSeen = new Map<string, string>();
@@ -918,23 +923,84 @@ function matchesOutsideLinks(text: string, regex: RegExp): RegExpMatchArray[] {
 }
 
 /**
- * The address must start where its run of characters starts, and not after a letter: otherwise
- * "zoé-m@x.fr" would give "-m@x.fr". The length limits also keep the scan linear.
+ * Letters that can belong to one word with ASCII letters, or look like them, with accents and digits.
+ * Text in other scripts, such as Chinese or Thai, may touch an address or a mention without a space.
  */
-const EMAIL_RE =
-  /(?<![\p{L}\p{M}\p{N}.!#$%&+^_~-])[a-zA-Z0-9.!#$%&+^_~-]{1,64}@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+(?![\p{L}\p{M}\p{N}_])/gu;
+const WORD_CHARS = String.raw`\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\u0300-\u036f0-9`;
+const INVISIBLE = String.raw`\u00ad\u200b-\u200d\u2060\ufeff`;
 
+/**
+ * Matches whole runs of characters, so that an invalid address is left out and never shortened, and
+ * the scan stays linear. Group 1 is the domain. Group 2 is set when the domain goes on after the run:
+ * a label in another script, a second @, or an escaped character.
+ */
+const EMAIL_RUN_RE = new RegExp(
+  String.raw`[${WORD_CHARS}${INVISIBLE}.!#$%&'’ʼ+^_~\\\-]+(?:@([${WORD_CHARS}${INVISIBLE}._~\-]+)` +
+    String.raw`(?:(?=((?<=[^.]\.)\p{L}|(?:(?!\p{Script=Latin})[\p{L}\p{M}])+\.[\p{L}\p{N}]|@[\p{L}\p{N}]|\\[._\-]+[\p{L}\p{N}]|%[89A-F]))|))?`,
+  'gu'
+);
+const EMAIL_LOCAL_RE = /^(?!\.)(?!.*\.\.)[a-zA-Z0-9.!#$%&'’ʼ+^_~-]{1,64}(?<![.'’ʼ])$/;
+const EMAIL_DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{0,58}[a-z0-9])$/i;
+const DOMAIN_END_RE = new RegExp(String.raw`[${INVISIBLE}._~\-]`, 'u');
+const QUOTE_OR_INVISIBLE_RE = new RegExp(`['’ʼ${INVISIBLE}]`, 'u');
+const CLOSING_MARKS_RE = new RegExp(String.raw`^['’ʼ${INVISIBLE}._~*\-]*`, 'u');
+
+/** Removes opening quotes, and Markdown marks that `after`, the text behind the domain, closes again. */
+function cleanLocalPart(raw: string, after: string, followsAddress: boolean): string {
+  // A backslash before a letter belongs to a path or to \n; before a mark it is a Markdown escape.
+  const local = raw.split(/\\(?=[\p{L}\p{N}])/u).pop()!;
+  const closing = CLOSING_MARKS_RE.exec(after)![0];
+  const closed: Record<string, number> = { _: closing.split('_').length - 1, '~': closing.split('~').length - 1 };
+  let start = 0;
+  for (; start < local.length; start++) {
+    const ch = local[start];
+    if (QUOTE_OR_INVISIBLE_RE.test(ch)) continue;
+    if (closed[ch] > 0) closed[ch]--;
+    else if (!followsAddress || !/[!#$%&+^]/.test(ch)) break;
+  }
+  return local.slice(start).replace(/\\/g, '');
+}
+
+/** An address is returned whole or left out. `notices` names uncertain addresses and those left out. */
 export function extractEmails(text: string, options: ExtractOptions = {}): ExtractResult {
   const matches: string[] = [];
-  for (const m of text.matchAll(EMAIL_RE)) {
-    const email = m[0];
-    const [local, domain] = email.split('@');
-    if (local.startsWith('.') || local.endsWith('.') || local.includes('..')) continue;
-    const tld = domain.split('.').pop() ?? '';
-    if (!/^(?:[a-z]{2,}|xn--[a-z0-9-]+)$/i.test(tld)) continue;
-    matches.push(email);
+  const leftOut: string[] = [];
+  let previousEnd = -1;
+  for (const m of text.matchAll(EMAIL_RUN_RE)) {
+    const [run, rawDomain, goesOn] = m;
+    if (rawDomain === undefined) continue;
+    const at = run.indexOf('@');
+    let domain = rawDomain.split('...')[0];
+    let end = domain.length;
+    while (end > 0 && DOMAIN_END_RE.test(domain[end - 1])) end--;
+    domain = domain.slice(0, end);
+    const domainEnd = m.index + at + 1 + end;
+    const local = cleanLocalPart(run.slice(0, at), text.slice(domainEnd, domainEnd + 20), m.index === previousEnd);
+    previousEnd = m.index + run.length;
+    if (!goesOn && EMAIL_LOCAL_RE.test(local) && EMAIL_DOMAIN_RE.test(domain)) {
+      matches.push(`${local}@${domain}`);
+    } else if (local && /\.[^.]*\p{L}{2}/u.test(domain)) {
+      leftOut.push(`${local}@${domain}${goesOn ? '…' : ''}`);
+    }
   }
-  return finalizeExtracted(matches, options);
+
+  const notices: string[] = [];
+  const notify = (found: string[], message: string): void => {
+    const distinct = [...new Set(found)].map((item) => (item.length > 100 ? `${item.slice(0, 100)}…` : item));
+    if (distinct.length === 0) return;
+    const more = distinct.length - 10;
+    notices.push(`${message}: ${distinct.slice(0, 10).join(', ')}${more > 0 ? ` and ${more} more` : ''}`);
+  };
+  notify(
+    matches.filter((email) => /['’ʼ]/.test(email)),
+    "Addresses with an apostrophe are returned as written, but the part before it may be a word: in French text, d'anna@x.fr may mean anna@x.fr. Check"
+  );
+  notify(
+    matches.filter((email) => /^[_~]/.test(email)),
+    'Addresses that start with _ or ~ are returned as written, but the mark may be Markdown. Check'
+  );
+  notify(leftOut, 'Left out, because they are not valid e-mail addresses as written');
+  return { ...finalizeExtracted(matches, options), notices };
 }
 
 export function extractHashtags(text: string, options: ExtractOptions = {}): ExtractResult {
@@ -949,8 +1015,10 @@ export function extractHashtags(text: string, options: ExtractOptions = {}): Ext
 
 export function extractMentions(text: string, options: ExtractOptions = {}): ExtractResult {
   // The end check drops "@zoé" instead of returning "@zo".
-  const regex =
-    /(?<![\p{L}\p{M}\p{N}_.])@([a-zA-Z0-9_](?:[a-zA-Z0-9_.]*[a-zA-Z0-9_])?)(?!\.*[\p{L}\p{M}\p{N}_])/gu;
+  const regex = new RegExp(
+    String.raw`(?<![${WORD_CHARS}_.])@([a-zA-Z0-9_](?:[a-zA-Z0-9_.]*[a-zA-Z0-9_])?)(?!\.*[${WORD_CHARS}_])`,
+    'gu'
+  );
   const matches: string[] = [];
   for (const m of matchesOutsideLinks(text, regex)) {
     matches.push(`@${m[1]}`);

@@ -245,6 +245,77 @@ describe('extractors', () => {
     }
   });
 
+  it('returns an address whole or not at all, whatever follows the domain', () => {
+    const found: [string, string[]][] = [
+      ['jo@x.co.jpまで', ['jo@x.co.jp']],
+      ['联系方式 jo@sina.com.cn或电话', ['jo@sina.com.cn']],
+      ['jo@www.info.münchen.de', []],
+      ['jo@mail.corp.exemplé.fr', []],
+      ['jo@mail.corp.пример.рф', []],
+      ['jo@mail.corp.例え.jp', []],
+      ['jo@mail.co例え.jp', []],
+      ['jo@mail.corp_old.fr', []],
+      ['jo@mail.corp-.fr', []],
+      ['jo@mail.ex\u00ADample.fr', []],
+      ['jo@mail.corp\\.fr', []],
+      ['jo@mail.ex%C3%A9.fr', []],
+      ['jo@x.fr@y.fr', []],
+      ['jo@x.fr...merci', ['jo@x.fr']],
+      ['jo@x.fr²', ['jo@x.fr']]
+    ];
+    for (const [text, items] of found) expect(engine.extractEmails(text, all).items, text).toEqual(items);
+  });
+
+  it('finds addresses that touch text in scripts written without spaces', () => {
+    expect(engine.extractEmails('Mail: jo@x.fr和ann@y.fr', all).items).toEqual(['jo@x.fr', 'ann@y.fr']);
+    // Thai vowel signs are combining marks; the envelope ends with a variation selector.
+    for (const text of ['请联系jo@x.fr。', 'メールはjo@x.frまで', 'jo@x.fr로 보내', 'อีเมลที่jo@x.frนะ', '✉️jo@x.fr', '①jo@x.fr', '\uFEFFjo@x.fr\u200B']) {
+      expect(engine.extractEmails(text, all).items, text).toEqual(['jo@x.fr']);
+    }
+  });
+
+  it('finds addresses inside Markdown marks', () => {
+    for (const text of ['_jo@x.fr_', '__jo@x.fr__', '**_jo@x.fr_**', '_**jo@x.fr**_', '~~jo@x.fr~~', "_'jo@x.fr'_", '_Write to jo@x.fr._', '[jo@x.fr]']) {
+      expect(engine.extractEmails(text, all), text).toMatchObject({ items: ['jo@x.fr'], notices: [] });
+    }
+    expect(engine.extractEmails('jo\\_b@x.fr', all).items).toEqual(['jo_b@x.fr']);
+    expect(engine.extractEmails('CORP\\jo@x.fr', all).items).toEqual(['jo@x.fr']);
+  });
+
+  it('keeps a leading underscore that nothing closes, and says so', () => {
+    const { items, notices } = engine.extractEmails('_jo@x.fr or ann@y.fr_', all);
+    expect(items).toEqual(['_jo@x.fr', 'ann@y.fr']);
+    expect(notices?.join()).toMatch(/Markdown.*_jo@x\.fr/);
+  });
+
+  it('returns an address with an inner apostrophe as written, with a notice', () => {
+    for (const email of ["o'brien@x.ie", 'o’brien@x.ie', "d'anna@x.fr"]) {
+      for (const text of [email, `Write to ${email}.`, `'${email}'`]) {
+        const { items, notices } = engine.extractEmails(text, all);
+        expect(items, text).toEqual([email]);
+        expect(notices, text).toHaveLength(1);
+        expect(notices?.[0]).toMatch(/apostrophe/);
+        expect(notices?.[0]).toContain(email);
+      }
+    }
+    expect(engine.extractEmails("'jo@x.fr','ann@y.fr' jo@x.fr's", all)).toMatchObject({ items: ['jo@x.fr', 'ann@y.fr', 'jo@x.fr'], notices: [] });
+  });
+
+  it('names what looks like an address but is left out', () => {
+    for (const text of ['zoé-m@x.fr', 'jo@x.fr_old', 'jo@mail.exemplé.fr', 'иванp@x.ru', 'jo\u00ADhn@x.fr']) {
+      const { items, notices } = engine.extractEmails(text, all);
+      expect(items, text).toEqual([]);
+      expect(notices?.join(), text).toMatch(/left out/i);
+      expect(notices?.join(), text).toContain(text);
+    }
+    expect(engine.extractEmails('@paul.fr npm i foo@1.2.3 root@localhost jo@x.fr', all)).toMatchObject({ items: ['jo@x.fr'], notices: [] });
+  });
+
+  it('separates addresses joined by & or +', () => {
+    expect(engine.extractEmails('a@x.fr&b@y.fr+c@z.fr', all).items).toEqual(['a@x.fr', 'b@y.fr', 'c@z.fr']);
+    expect(engine.extractEmails('a+b&c@x.fr', all).items).toEqual(['a+b&c@x.fr']);
+  });
+
   it('limits the local part to 64 characters without returning a shortened address', () => {
     expect(engine.extractEmails(`${'a'.repeat(64)}@x.fr`, all).totalFound).toBe(1);
     expect(engine.extractEmails(`${'a'.repeat(65)}@x.fr`, all).totalFound).toBe(0);
@@ -253,6 +324,7 @@ describe('extractors', () => {
   it('scans long text without @ in linear time', () => {
     const start = performance.now();
     expect(engine.extractEmails('a'.repeat(40_000), all).totalFound).toBe(0);
+    for (const long of [`a@x.${'-'.repeat(40_000)}a`, `${'_'.repeat(40_000)}a@x.fr`, `a@x.fr${'漢'.repeat(40_000)}`, 'a@x.fr+'.repeat(10_000), '\\a'.repeat(20_000) + '@x.fr']) engine.extractEmails(long, all);
     expect(performance.now() - start).toBeLessThan(2000);
   });
 
@@ -284,6 +356,19 @@ describe('extractors', () => {
     expect(engine.extractMentions('Merci @anna_b et @paul.r !', all).items).toEqual(['@anna_b', '@paul.r']);
     expect(engine.extractMentions('Merci @paul.', all).items).toEqual(['@paul']);
     for (const text of ['@zoé', '@zoe\u0301', '@anna.élise', 'zoe\u0301@x.fr']) expect(engine.extractMentions(text, all).items, text).toEqual([]);
+  });
+
+  it('finds mentions that touch text in scripts written without spaces', () => {
+    expect(engine.extractMentions('感谢@anna和@paul。', all).items).toEqual(['@anna', '@paul']);
+    expect(engine.extractMentions('ที่@annaนะ', all).items).toEqual(['@anna']);
+    for (const text of ['@annaи', 'é@anna']) expect(engine.extractMentions(text, all).items, text).toEqual([]);
+  });
+
+  it('rejects an unknown sort order', () => {
+    const sort = 'ascending' as 'asc';
+    for (const run of [engine.extractEmails, engine.extractHashtags, engine.extractMentions, engine.extractUrls, engine.extractNumbers, engine.extractPhoneNumbers]) {
+      expect(() => run('', { sort }), run.name).toThrow(/sort.*"appearance", "asc" or "desc"/);
+    }
   });
 
   it('extracts links without the punctuation around them', () => {
