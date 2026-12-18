@@ -65,3 +65,67 @@ describe('roundMoney', () => {
     expect(() => roundMoney(1.234, -1)).toThrow(/decimals/);
   });
 });
+
+describe('calculateLoan', () => {
+  it('matches the reference payments and interest', () => {
+    const a = calculateLoan({ principal: 10000, annualRatePercent: 5, termMonths: 60 });
+    expect([a.periodicPayment, a.totalInterest, a.actualPeriods]).toEqual([188.71, 1322.74, 60]);
+    const b = calculateLoan({ principal: 200000, annualRatePercent: 6, termMonths: 360 });
+    expect([b.periodicPayment, b.totalInterest, b.actualPeriods]).toEqual([1199.1, 231676.38, 360]);
+    expect(b.yearlySchedule[0].interestPart).toBe(11933.19);
+    expect(b.monthlySchedule[359].principalPart).toBe(1193.14);
+    const weekly = calculateLoan({ principal: 52000, annualRatePercent: 5, termMonths: 6, frequency: 'weekly' });
+    expect(weekly.scheduledPeriods).toBe(26);
+  });
+
+  it('does not add a period through rounding error', () => {
+    const loan = calculateLoan({ principal: 1e9, annualRatePercent: 7, termMonths: 360 });
+    expect(loan.actualPeriods).toBe(360);
+    expect(loan.monthlySchedule).toHaveLength(360);
+    expect(loan.yearlySchedule).toHaveLength(30);
+    expect(loan.monthlySchedule[359].endingBalance).toBe(0);
+    expect(loan.totalInterest).toBe(1395088982.65);
+  });
+
+  it('pays off a loan whose first payments are almost only interest', () => {
+    // payment = 100000 / 6 up to 1e-80, so interest = 1200 * 100000 / 6 - 100000
+    const loan = calculateLoan({ principal: 100000, annualRatePercent: 200, termMonths: 1200 });
+    expect([loan.periodicPayment, loan.actualPeriods, loan.totalInterest]).toEqual([16666.67, 1200, 19900000]);
+    expect(loan.monthlySchedule[1199].endingBalance).toBe(0);
+    expect(loan.monthlySchedule[1199].principalPart).toBe(14285.71);
+  });
+
+  it('keeps the payment right at a rate close to zero', () => {
+    const loan = calculateLoan({ principal: 100000, annualRatePercent: 1e-12, termMonths: 120 });
+    expect([loan.periodicPayment, loan.totalInterest, loan.actualPeriods]).toEqual([833.33, 0, 120]);
+  });
+
+  it('applies an extra payment and counts the saved periods', () => {
+    const loan = calculateLoan({ principal: 100000, annualRatePercent: 6, termMonths: 120, extraPayment: 250 });
+    expect([loan.actualPeriods, loan.periodsSaved, loan.totalInterest, loan.interestSaved]).toEqual([92, 28, 24966.37, 8258.23]);
+  });
+
+  it('totals add up to the cent', () => {
+    const loan = calculateLoan({ principal: 1000.006, annualRatePercent: 0.4, termMonths: 1, originationFee: 0.004 });
+    // principal 1000.01, interest 0.333 -> 0.33, fee 0.00
+    expect([loan.totalPrincipal, loan.totalInterest, loan.originationFee, loan.totalCost]).toEqual([1000.01, 0.33, 0, 1000.34]);
+  });
+
+  it('refuses a part month, a part payment period and an unknown frequency', () => {
+    const base = { principal: 1000, annualRatePercent: 5 };
+    expect(() => calculateLoan({ ...base, termMonths: 12.5 })).toThrow(/whole number of months/);
+    expect(() => calculateLoan({ ...base, termMonths: 5, frequency: 'weekly' })).toThrow(/whole number of weekly payments/);
+    expect(() => calculateLoan({ ...base, termMonths: 12, frequency: bad('quarterly') })).toThrow(/frequency/i);
+    expect(calculateLoan({ ...base, termMonths: 6, frequency: 'biweekly' }).scheduledPeriods).toBe(13);
+  });
+
+  it('rounds amounts to the requested decimals', () => {
+    const loan = { principal: 10000, annualRatePercent: 5, termMonths: 60 };
+    expect(calculateLoan({ ...loan, decimals: 0 }).periodicPayment).toBe(189);
+    expect(calculateLoan({ ...loan, decimals: 0 }).totalInterest).toBe(1323);
+    const four = calculateLoan({ ...loan, decimals: 4 });
+    expect(four.periodicPayment).toBe(188.7123);
+    expect(scheduleToCsv(four.monthlySchedule, undefined, 4).split('\n')[1]).toContain('188.7123');
+    expect(() => calculateLoan({ ...loan, decimals: 7 })).toThrow(/decimals/);
+  });
+});

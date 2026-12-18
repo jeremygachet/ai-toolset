@@ -123,7 +123,7 @@ export function scheduleToCsv(rows: readonly ScheduleRow[], headers?: {
   principal?: string;
   interest?: string;
   ending?: string;
-}): string {
+}, decimals = 2): string {
   const h = {
     period: headers?.period ?? 'Period',
     opening: headers?.opening ?? 'Opening Balance',
@@ -148,17 +148,66 @@ export function scheduleToCsv(rows: readonly ScheduleRow[], headers?: {
     lines.push(
       [
         `"${r.label.replace(/"/g, '""')}"`,
-        r.openingBalance.toFixed(2),
-        r.contributionOrPayment.toFixed(2),
-        r.principalPart.toFixed(2),
-        r.interestPart.toFixed(2),
-        r.endingBalance.toFixed(2),
-        r.cumulativePrincipal.toFixed(2),
-        r.cumulativeInterest.toFixed(2)
+        r.openingBalance.toFixed(decimals),
+        r.contributionOrPayment.toFixed(decimals),
+        r.principalPart.toFixed(decimals),
+        r.interestPart.toFixed(decimals),
+        r.endingBalance.toFixed(decimals),
+        r.cumulativePrincipal.toFixed(decimals),
+        r.cumulativeInterest.toFixed(decimals)
       ].join(',')
     );
   }
   return lines.join('\n');
+}
+
+/** Decimals for the money amounts of a result: 2 unless the caller asks otherwise. */
+function moneyDecimals(decimals = 2): number {
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 6) {
+    throw new Error('decimals must be a whole number from 0 to 6.');
+  }
+  return decimals;
+}
+
+function requireOneOf(field: string, value: string, allowed: readonly string[]): void {
+  if (!allowed.includes(value)) {
+    throw new Error(`Unknown ${field} "${value}". Use one of: ${allowed.join(', ')}.`);
+  }
+}
+
+function roundSchedule(rows: readonly ScheduleRow[], decimals: number): ScheduleRow[] {
+  return rows.map((row) => ({
+    period: row.period,
+    label: row.label,
+    openingBalance: roundMoney(row.openingBalance, decimals),
+    contributionOrPayment: roundMoney(row.contributionOrPayment, decimals),
+    principalPart: roundMoney(row.principalPart, decimals),
+    interestPart: roundMoney(row.interestPart, decimals),
+    endingBalance: roundMoney(row.endingBalance, decimals),
+    cumulativeInterest: roundMoney(row.cumulativeInterest, decimals),
+    cumulativePrincipal: roundMoney(row.cumulativePrincipal, decimals)
+  }));
+}
+
+/** Groups unrounded rows into years, so that the yearly sums carry no added rounding. */
+function groupByYear(rows: readonly ScheduleRow[], periodsPerYear: number): ScheduleRow[] {
+  const years: ScheduleRow[] = [];
+  for (let i = 0; i < rows.length; i += periodsPerYear) {
+    const slice = rows.slice(i, i + periodsPerYear);
+    const last = slice[slice.length - 1];
+    const sum = (key: 'contributionOrPayment' | 'principalPart' | 'interestPart') =>
+      slice.reduce((total, row) => total + row[key], 0);
+    years.push({
+      ...last,
+      period: years.length + 1,
+      label: `Year ${years.length + 1}`,
+      openingBalance: slice[0].openingBalance,
+      contributionOrPayment: sum('contributionOrPayment'),
+      principalPart: sum('principalPart'),
+      interestPart: sum('interestPart')
+    });
+  }
+  return years;
 }
 
 // ============================================================================
@@ -499,6 +548,7 @@ export interface LoanInput {
   extraPayment?: number;
   frequency?: PaymentFrequency;
   originationFee?: number;
+  decimals?: number;
 }
 
 export interface LoanResult {
@@ -518,6 +568,7 @@ export interface LoanResult {
 }
 
 function getPeriodsPerYear(freq: PaymentFrequency = 'monthly'): number {
+  requireOneOf('payment frequency', freq, ['monthly', 'biweekly', 'weekly']);
   if (freq === 'biweekly') return 26;
   if (freq === 'weekly') return 52;
   return 12;
@@ -528,6 +579,7 @@ export function calculateLoan(input: LoanInput): LoanResult {
   const extraPayment = input.extraPayment ?? 0;
   const freq = input.frequency ?? 'monthly';
   const originationFee = input.originationFee ?? 0;
+  const decimals = moneyDecimals(input.decimals);
 
   if (!Number.isFinite(principal) || principal <= 0) {
     throw new Error('Loan principal must be greater than 0.');
@@ -538,6 +590,9 @@ export function calculateLoan(input: LoanInput): LoanResult {
   if (!Number.isFinite(termMonths) || termMonths <= 0 || termMonths > 1200) {
     throw new Error('Loan term must be between 1 and 1,200 months.');
   }
+  if (!Number.isInteger(termMonths)) {
+    throw new Error('Loan term must be a whole number of months.');
+  }
   if (!Number.isFinite(extraPayment) || extraPayment < 0) {
     throw new Error('Extra payment cannot be negative.');
   }
@@ -546,85 +601,75 @@ export function calculateLoan(input: LoanInput): LoanResult {
   }
 
   const periodsPerYear = getPeriodsPerYear(freq);
-  const scheduledPeriods = Math.max(1, Math.round((termMonths / 12) * periodsPerYear));
+  if ((termMonths * periodsPerYear) % 12 !== 0) {
+    throw new Error(
+      `${termMonths} months is not a whole number of ${freq} payments. Use a multiple of ${freq === 'weekly' ? 3 : 6} months.`
+    );
+  }
+  const scheduledPeriods = (termMonths * periodsPerYear) / 12;
   const periodRate = annualRatePercent / 100 / periodsPerYear;
 
-  const basePayment =
+  // Principal repaid in the first period. Each later period repays (1 + rate) times as much.
+  // expm1 and log1p keep this exact enough at rates near zero and for very long terms.
+  const firstPrincipal =
     periodRate === 0
       ? principal / scheduledPeriods
-      : (principal * (periodRate * Math.pow(1 + periodRate, scheduledPeriods))) /
-        (Math.pow(1 + periodRate, scheduledPeriods) - 1);
+      : (principal * periodRate) / Math.expm1(scheduledPeriods * Math.log1p(periodRate));
+  const basePayment = firstPrincipal + principal * periodRate;
 
   // Baseline interest without extra payment
-  const baselineTotalCost = basePayment * scheduledPeriods;
-  const baselineTotalInterest = Math.max(0, baselineTotalCost - principal);
+  const baselineTotalInterest = Math.max(0, basePayment * scheduledPeriods - principal);
 
   const schedule: ScheduleRow[] = [];
   let balance = principal;
+  let principalPart = firstPrincipal + extraPayment;
   let cumulativeInterest = 0;
   let cumulativePrincipal = 0;
   const periodPrefix = freq === 'monthly' ? 'Month' : freq === 'biweekly' ? 'Biweek' : 'Week';
 
-  for (let p = 1; p <= scheduledPeriods + 600 && balance > 1e-6; p++) {
+  for (let p = 1; balance > 0; p++) {
     const opening = balance;
     const interest = opening * periodRate;
-    const scheduledPrincipal = Math.max(0, basePayment - interest);
-    const principalPaid = Math.min(opening, scheduledPrincipal + extraPayment);
-    const payment = principalPaid + interest;
-    balance = Math.max(0, opening - principalPaid);
+    // The last payment clears the balance, rounding error included
+    const isLast = p === scheduledPeriods || opening - principalPart <= principal * 1e-12;
+    const principalPaid = isLast ? opening : principalPart;
+    principalPart *= 1 + periodRate;
+    balance = opening - principalPaid;
     cumulativeInterest += interest;
     cumulativePrincipal += principalPaid;
 
     schedule.push({
       period: p,
       label: `${periodPrefix} ${p}`,
-      openingBalance: roundMoney(opening),
-      contributionOrPayment: roundMoney(payment),
-      principalPart: roundMoney(principalPaid),
-      interestPart: roundMoney(interest),
-      endingBalance: roundMoney(balance),
-      cumulativeInterest: roundMoney(cumulativeInterest),
-      cumulativePrincipal: roundMoney(cumulativePrincipal)
+      openingBalance: opening,
+      contributionOrPayment: principalPaid + interest,
+      principalPart: principalPaid,
+      interestPart: interest,
+      endingBalance: balance,
+      cumulativeInterest,
+      cumulativePrincipal
     });
   }
 
-  const yearlySchedule: ScheduleRow[] = [];
-  for (let i = 0; i < schedule.length; i += periodsPerYear) {
-    const slice = schedule.slice(i, i + periodsPerYear);
-    const yearNum = Math.floor(i / periodsPerYear) + 1;
-    const first = slice[0];
-    const last = slice[slice.length - 1];
-    yearlySchedule.push({
-      period: yearNum,
-      label: `Year ${yearNum}`,
-      openingBalance: first.openingBalance,
-      contributionOrPayment: roundMoney(slice.reduce((s, r) => s + r.contributionOrPayment, 0)),
-      principalPart: roundMoney(slice.reduce((s, r) => s + r.principalPart, 0)),
-      interestPart: roundMoney(slice.reduce((s, r) => s + r.interestPart, 0)),
-      endingBalance: last.endingBalance,
-      cumulativeInterest: last.cumulativeInterest,
-      cumulativePrincipal: last.cumulativePrincipal
-    });
-  }
-
-  const totalInterest = roundMoney(cumulativeInterest);
-  const totalCost = roundMoney(principal + totalInterest + originationFee);
+  const totalPrincipal = roundMoney(principal, decimals);
+  const totalInterest = roundMoney(cumulativeInterest, decimals);
+  const fee = roundMoney(originationFee, decimals);
   const actualPeriods = schedule.length;
 
   return {
-    periodicPayment: roundMoney(basePayment + extraPayment),
-    basePeriodicPayment: roundMoney(basePayment),
+    periodicPayment: roundMoney(basePayment + extraPayment, decimals),
+    basePeriodicPayment: roundMoney(basePayment, decimals),
     totalInterest,
-    totalPrincipal: roundMoney(principal),
-    totalCost,
-    originationFee: roundMoney(originationFee),
+    totalPrincipal,
+    totalCost: roundMoney(totalPrincipal + totalInterest + fee, decimals),
+    originationFee: fee,
     actualPeriods,
     scheduledPeriods,
-    periodsSaved: Math.max(0, scheduledPeriods - actualPeriods),
-    interestSaved: roundMoney(Math.max(0, baselineTotalInterest - cumulativeInterest)),
+    periodsSaved: scheduledPeriods - actualPeriods,
+    interestSaved: roundMoney(Math.max(0, baselineTotalInterest - cumulativeInterest), decimals),
     periodsPerYear,
-    monthlySchedule: schedule,
-    yearlySchedule
+    monthlySchedule: roundSchedule(schedule, decimals),
+    yearlySchedule: roundSchedule(groupByYear(schedule, periodsPerYear), decimals)
   };
 }
 
