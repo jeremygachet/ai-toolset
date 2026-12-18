@@ -112,3 +112,170 @@ describe('calendar dates', () => {
     expect(engine.calculateWorkingDays('2026-05-01', '2026-05-01').workingDays).toBe(1);
   });
 });
+
+describe('date-time input', () => {
+  const at = (text: string, zone?: string) => engine.parseFlexibleDateTime(text, zone).toISOString();
+
+  it('reads strict ISO 8601 with an offset', () => {
+    expect(at('2026-12-07T15:30:00Z')).toBe('2026-12-07T15:30:00.000Z');
+    expect(at('2026-12-07T15:30+05:30')).toBe('2026-12-07T10:00:00.000Z');
+    expect(at('2026-12-07T15:30:00.125-03:00')).toBe('2026-12-07T18:30:00.125Z');
+  });
+
+  it('rejects a time without offset and without time zone instead of using the machine zone', () => {
+    expect(() => at('2026-12-07T15:30:00')).toThrow(/time zone/i);
+    expect(() => at('2026-12-07')).toThrow(/time zone/i);
+    expect(at('2026-12-07T15:30:00', 'Europe/Paris')).toBe('2026-12-07T14:30:00.000Z');
+    expect(at('2026-12-07', 'Europe/Paris')).toBe('2026-12-06T23:00:00.000Z');
+  });
+
+  it('lets an offset in the value win over the time zone and says whether the zone was used', () => {
+    expect(at('2026-12-07T15:30:00Z', 'Europe/Paris')).toBe('2026-12-07T15:30:00.000Z');
+    expect(engine.parseIsoDateTime('2026-12-07T15:30:00Z', 'Europe/Paris').usedTimeZone).toBe(false);
+    expect(engine.parseIsoDateTime('2026-12-07T15:30:00', 'Europe/Paris').usedTimeZone).toBe(true);
+  });
+
+  it('rejects US-style dates, loose text and bare numbers', () => {
+    for (const bad of ['03/04/2026', 'March 4 2026', '2026', '1700000000', '20261207T153000Z', '2026-12-07T15:30:00z', 'now', '']) {
+      expect(() => at(bad, 'UTC'), bad).toThrow();
+    }
+  });
+
+  it('rejects dates, times and offsets that do not exist', () => {
+    for (const bad of ['2026-02-30T10:00:00Z', '2026-02-31T10:00:00Z', '2026-13-01T10:00:00Z', '2026-01-01T25:00:00Z', '2026-01-01T24:00:00Z', '2026-01-01T10:60:00Z', '2026-01-01T10:00:60Z', '2026-01-01T10:00:00+25:00']) {
+      expect(() => at(bad), bad).toThrow();
+    }
+  });
+
+  it('rejects digits finer than a millisecond instead of cutting them', () => {
+    expect(() => at('2026-01-01T00:00:00.123456Z')).toThrow(/millisecond/i);
+    expect(at('2026-01-01T00:00:00.123000Z')).toBe('2026-01-01T00:00:00.123Z');
+    expect(at('2026-01-01T00:00:00.5Z')).toBe('2026-01-01T00:00:00.500Z');
+  });
+
+  it('formats the catalogue example', () => {
+    expect(engine.formatIso8601('2026-12-07T15:30:00Z')).toMatchObject({
+      utcIso: '2026-12-07T15:30:00.000Z', weekDate: '2026-W50-1', ordinalDate: '2026-341', unixSeconds: 1796657400
+    });
+  });
+
+  it('builds the local form from the given zone and leaves it out without one', () => {
+    expect(engine.formatIso8601('2026-12-07T15:30:00Z').localOffsetIso).toBeNull();
+    expect(engine.formatIso8601('2026-12-07T15:30:00Z', 'Europe/Paris').localOffsetIso).toBe('2026-12-07T16:30:00+01:00');
+    expect(engine.formatIso8601('2026-12-07T15:30:00', 'Asia/Kolkata')).toMatchObject({
+      utcIso: '2026-12-07T10:00:00.000Z', localOffsetIso: '2026-12-07T15:30:00+05:30'
+    });
+    expect(engine.formatIso8601('2026-12-07T15:30:00.250Z', 'UTC').localOffsetIso).toBe('2026-12-07T15:30:00.250+00:00');
+  });
+
+  it('writes four-digit years in week and ordinal dates', () => {
+    // Python: date(500, 3, 1).isocalendar() is (500, 9, 1); day 60 of the year.
+    expect(engine.formatIso8601('0500-03-01T00:00:00Z')).toMatchObject({ weekDate: '0500-W09-1', ordinalDate: '0500-060' });
+  });
+});
+
+describe('time zones', () => {
+  it('converts the catalogue example', () => {
+    expect(engine.convertTimezone('2026-07-01T14:30:00', 'Europe/Paris', 'America/New_York')).toMatchObject({
+      toDateOnly: '2026-07-01', toTime24: '08:30:00', toOffsetLabel: 'UTC-04:00', hourDifference: -6
+    });
+  });
+
+  it('rejects a local time skipped at a clock change and names the choices', () => {
+    const run = () => engine.convertTimezone('2026-03-29T02:30:00', 'Europe/Paris', 'UTC');
+    expect(run).toThrow(/does not exist/);
+    expect(run).toThrow(/01:30:00\+01:00/);
+    expect(run).toThrow(/03:30:00\+02:00/);
+    expect(() => engine.wallClockInTimezoneToUtc('2011-12-30T12:00:00', 'Pacific/Apia')).toThrow(/does not exist/);
+  });
+
+  it('rejects a local time repeated at a clock change and names the choices', () => {
+    const run = () => engine.convertTimezone('2026-10-25T02:30:00', 'Europe/Paris', 'UTC');
+    expect(run).toThrow(/twice/);
+    expect(run).toThrow(/2026-10-25T00:30:00Z/);
+    expect(run).toThrow(/2026-10-25T01:30:00Z/);
+    expect(() => engine.wallClockInTimezoneToUtc('2026-04-05T01:45:00', 'Australia/Lord_Howe')).toThrow(/twice/);
+  });
+
+  it('accepts the minutes just outside a clock change', () => {
+    const utc = (t: string) => engine.wallClockInTimezoneToUtc(t, 'Europe/Paris').toISOString();
+    expect(utc('2026-03-29T01:59:59')).toBe('2026-03-29T00:59:59.000Z');
+    expect(utc('2026-03-29T03:00:00')).toBe('2026-03-29T01:00:00.000Z');
+    expect(utc('2026-10-25T01:59:59')).toBe('2026-10-24T23:59:59.000Z');
+    expect(utc('2026-10-25T03:00:00')).toBe('2026-10-25T02:00:00.000Z');
+  });
+
+  it('applies the skipped and repeated rule everywhere a zone is used', () => {
+    expect(() => engine.formatIso8601('2026-03-29T02:30:00', 'Europe/Paris')).toThrow(/does not exist/);
+    expect(() => engine.parseFlexibleDateTime('2026-10-25T02:30:00', 'Europe/Paris')).toThrow(/twice/);
+    expect(() => engine.calculateDurationBetween('2026-10-25T02:30:00', '2026-10-25T04:00:00', 'Europe/Paris')).toThrow(/twice/);
+  });
+
+  it('rejects impossible wall-clock values, values with an offset and dates alone', () => {
+    for (const bad of ['2026-02-31T10:00:00', '2026-01-01T25:00:00', '2026-01-01T10:00:00Z', '2026-01-01T10:00:00+02:00', '2026-01-01', '1700000000', 'noon']) {
+      expect(() => engine.convertTimezone(bad, 'Europe/Paris', 'UTC'), bad).toThrow();
+    }
+  });
+
+  it('accepts only UTC and Region/City zone names', () => {
+    for (const bad of ['EST', '+02:00', 'GMT', 'CET', 'Etc/GMT+5', 'Mars/Base', '', undefined as unknown as string]) {
+      expect(() => engine.convertTimezone('2026-07-01T12:00:00', bad, 'UTC'), bad).toThrow(/time zone/i);
+      expect(() => engine.convertTimezone('2026-07-01T12:00:00', 'UTC', bad), bad).toThrow(/time zone/i);
+      expect(() => engine.getWorldClockSnapshot([bad]), bad).toThrow(/time zone/i);
+    }
+    for (const zone of engine.getSupportedTimezones()) expect(() => engine.assertTimeZone(zone), zone).not.toThrow();
+  });
+
+  it('keeps the seconds of old local-time offsets', () => {
+    // Paris was 9 minutes 21 seconds ahead of UTC in 1900.
+    expect(engine.wallClockInTimezoneToUtc('1900-01-01T12:00:00', 'Europe/Paris').toISOString()).toBe('1900-01-01T11:50:39.000Z');
+    expect(engine.formatOffsetLabel(engine.getTimezoneOffsetMinutes(new Date('1900-01-01T00:00:00Z'), 'Europe/Paris'))).toBe('UTC+00:09:21');
+  });
+
+  it('returns an ISO date and time with the year for each world clock zone', () => {
+    const snap = engine.getWorldClockSnapshot(['Europe/Paris', 'Asia/Tokyo', 'America/New_York'], new Date('2026-01-15T12:00:00Z'));
+    expect(snap.map((z) => z.isoDateTime)).toEqual(['2026-01-15T13:00:00+01:00', '2026-01-15T21:00:00+09:00', '2026-01-15T07:00:00-05:00']);
+  });
+});
+
+describe('durations', () => {
+  it('measures real elapsed time across a clock change', () => {
+    expect(engine.calculateDurationBetween('2026-03-29T01:00:00', '2026-03-29T04:00:00', 'Europe/Paris')).toMatchObject({
+      totalHours: 2, formattedHms: '02:00:00', direction: 'forward'
+    });
+  });
+
+  it('returns the direction when the end is earlier', () => {
+    expect(engine.calculateDurationBetween('2026-01-02T00:00:00Z', '2026-01-01T00:00:00Z')).toMatchObject({ direction: 'backward', totalDays: 1 });
+    expect(engine.calculateDurationBetween('2026-01-02T00:00:00Z', '2026-01-02T01:00:00+01:00')).toMatchObject({ direction: 'same', totalMs: 0 });
+  });
+
+  it('needs a time in both values and refuses a zone that no value needs', () => {
+    expect(() => engine.calculateDurationBetween('2026-01-01', '2026-01-02', 'UTC')).toThrow(/time/i);
+    expect(() => engine.calculateDurationBetween('2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', 'Europe/Paris')).toThrow(/time zone/i);
+    expect(() => engine.calculateDurationBetween('2026-01-01T00:00:00', '2026-01-02T00:00:00Z')).toThrow(/time zone/i);
+  });
+
+  it('keeps milliseconds', () => {
+    expect(engine.calculateDurationBetween('2026-01-01T00:00:00.250Z', '2026-01-01T00:00:01.500Z')).toMatchObject({
+      totalMs: 1250, totalSeconds: 1.25, seconds: 1, milliseconds: 250, formattedHms: '00:00:01.250'
+    });
+  });
+
+  it('adds and subtracts HH:MM:SS values', () => {
+    expect(engine.calculateTimeArithmetic([{ op: 'add', value: '02:30:00' }, { op: 'add', value: '01:45:30' }])).toMatchObject({ formattedHms: '04:15:30', totalSeconds: 15330 });
+    expect(engine.calculateTimeArithmetic([{ op: 'add', value: '30:00:00' }, { op: 'sub', value: '31:00:00' }])).toMatchObject({ formattedHms: '-01:00:00', totalSeconds: -3600 });
+  });
+
+  it('accepts only HH:MM:SS, with minutes and seconds up to 59 and no sign', () => {
+    for (const bad of ['', '02:30', '90', '01:60:00', '01:00:60', '-01:00:00', '+01:00:00', '01:00:00.5', '0x10:00:00', '1e2:00:00', '1:2:3:4']) {
+      expect(() => engine.parseHmsDuration(bad), bad).toThrow(/HH:MM:SS/);
+    }
+    expect(() => engine.parseHmsDuration('99999999999999999:00:00')).toThrow(/too large/i);
+  });
+
+  it('rejects an empty list and an unknown operation', () => {
+    expect(() => engine.calculateTimeArithmetic([])).toThrow(/at least one/i);
+    expect(() => engine.calculateTimeArithmetic([{ op: 'subtract' as 'sub', value: '01:00:00' }])).toThrow(/"add" or "sub"/);
+  });
+});

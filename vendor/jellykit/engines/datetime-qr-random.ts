@@ -134,24 +134,66 @@ export function ymdToUtcDate(ymd: string): Date {
   return utcDate(year, month - 1, day);
 }
 
-export function parseFlexibleDateTime(input: string): Date {
-  const trimmed = input.trim();
-  if (!trimmed) throw new Error('Enter a date or timestamp.');
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    return ymdToUtcDate(trimmed);
+export interface IsoDateTime {
+  date: Date;
+  /** False for a date alone, which is read as midnight in the given time zone. */
+  hasTime: boolean;
+  /** True when the value has no offset, so the given time zone decided the instant. */
+  usedTimeZone: boolean;
+}
+
+const ISO_DATE_TIME =
+  /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+
+/** Splits a strict ISO 8601 value. `localMs` is its clock reading, written as if it were UTC. */
+function readIsoDateTime(input: string): { localMs: number; hasTime: boolean; offset: string | undefined } {
+  const match = ISO_DATE_TIME.exec(input.trim());
+  if (!match) {
+    throw new Error(
+      `"${input}" is not an ISO 8601 date and time. Use YYYY-MM-DDTHH:MM:SS, with Z or an offset such as +02:00 if it has one.`
+    );
   }
-  if (/^-?\d+(\.\d+)?$/.test(trimmed)) {
-    const num = Number(trimmed);
-    const ms = Math.abs(num) >= 1e12 ? num : num * 1000;
-    const d = new Date(ms);
-    if (!Number.isFinite(d.getTime())) throw new Error('Invalid numeric timestamp.');
-    return d;
+  const { year, month, day } = parseDateYmd(match[1]);
+  const [hour, minute, second] = [match[2], match[3], match[4]].map((part) => Number(part ?? '0'));
+  if (hour > 23 || minute > 59 || second > 59) {
+    throw new Error('Hours must be 00-23, minutes and seconds 00-59. For 24:00 use 00:00 of the next day.');
   }
-  const d = new Date(trimmed);
-  if (!Number.isFinite(d.getTime())) {
-    throw new Error('Unable to parse date/time string.');
+  const fraction = match[5] ?? '';
+  if (/[^0]/.test(fraction.slice(3))) {
+    throw new Error('Times are exact to the millisecond. Give at most 3 digits after the seconds.');
   }
-  return d;
+  const ms = Number(fraction.slice(0, 3).padEnd(3, '0'));
+  return {
+    localMs: utcDate(year, month - 1, day, hour, minute, second, ms).getTime(),
+    hasTime: match[2] !== undefined,
+    offset: match[6]
+  };
+}
+
+/**
+ * Reads strict ISO 8601. An offset in the value wins; without one, `timeZone` is needed.
+ * Nothing is taken from the time zone of the machine.
+ */
+export function parseIsoDateTime(input: string, timeZone?: string): IsoDateTime {
+  const { localMs, hasTime, offset } = readIsoDateTime(input);
+  if (offset === undefined) {
+    if (timeZone === undefined) {
+      throw new Error(`"${input}" has no UTC offset. Give a time zone, or write a time with Z or an offset such as +02:00.`);
+    }
+    return { date: localToUtc(localMs, timeZone), hasTime, usedTimeZone: true };
+  }
+  let offsetMinutes = 0;
+  if (offset !== 'Z') {
+    const hours = Number(offset.slice(1, 3));
+    const minutes = Number(offset.slice(4));
+    if (hours > 23 || minutes > 59) throw new Error(`The UTC offset ${offset} does not exist.`);
+    offsetMinutes = (hours * 60 + minutes) * (offset[0] === '-' ? -1 : 1);
+  }
+  return { date: new Date(localMs - offsetMinutes * 60_000), hasTime, usedTimeZone: false };
+}
+
+export function parseFlexibleDateTime(input: string, timeZone?: string): Date {
+  return parseIsoDateTime(input, timeZone).date;
 }
 
 export interface AddDaysResult {
@@ -501,7 +543,8 @@ export interface Iso8601Result {
   utcIso: string;
   utcNoMs: string;
   utcBasic: string;
-  localOffsetIso: string;
+  /** Local form in the given time zone; null when no zone is given. */
+  localOffsetIso: string | null;
   dateOnly: string;
   timeOnlyUtc: string;
   weekDate: string;
@@ -511,8 +554,9 @@ export interface Iso8601Result {
   unixMilliseconds: number;
 }
 
-export function formatIso8601(input: Date | string): Iso8601Result {
-  const d = typeof input === 'string' ? parseFlexibleDateTime(input) : input;
+/** `timeZone` reads a value without offset and sets the zone of the local form. */
+export function formatIso8601(input: Date | string, timeZone?: string): Iso8601Result {
+  const d = typeof input === 'string' ? parseFlexibleDateTime(input, timeZone) : input;
   if (!Number.isFinite(d.getTime())) {
     throw new Error('Invalid date provided.');
   }
@@ -521,20 +565,13 @@ export function formatIso8601(input: Date | string): Iso8601Result {
   const utcNoMs = utcIso.replace(/\.\d{3}Z$/, 'Z');
   const utcBasic = utcNoMs.replace(/[-:]/g, '');
 
-  const offsetMin = -d.getTimezoneOffset();
-  const offsetSign = offsetMin >= 0 ? '+' : '-';
-  const absOffset = Math.abs(offsetMin);
-  const offsetStr = `${offsetSign}${pad2(Math.floor(absOffset / 60))}:${pad2(absOffset % 60)}`;
-
-  const localOffsetIso = `${pad4(d.getFullYear())}-${pad2(d.getMonth() + 1)}-${pad2(
-    d.getDate()
-  )}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}${offsetStr}`;
+  const localOffsetIso = timeZone === undefined ? null : localIsoInZone(d, timeZone);
 
   const dateOnly = toYmdUtc(d);
   const timeOnlyUtc = utcNoMs.slice(11, 19);
   const weekInfo = getIsoWeekInfo(dateOnly);
-  const weekDate = `${weekInfo.isoYear}-W${pad2(weekInfo.isoWeek)}-${weekInfo.isoWeekday}`;
-  const ordinalDate = `${d.getUTCFullYear()}-${String(weekInfo.dayOfYear).padStart(3, '0')}`;
+  const weekDate = `${pad4(weekInfo.isoYear)}-W${pad2(weekInfo.isoWeek)}-${weekInfo.isoWeekday}`;
+  const ordinalDate = `${pad4(d.getUTCFullYear())}-${String(weekInfo.dayOfYear).padStart(3, '0')}`;
 
   return {
     utcIso,
@@ -712,20 +749,15 @@ export interface TimeArithmeticResult {
 }
 
 export function parseHmsDuration(text: string): number {
-  const trimmed = text.trim();
-  if (!trimmed) return 0;
-  const neg = trimmed.startsWith('-');
-  const clean = trimmed.replace(/^[+-]/, '');
-  const parts = clean.split(':').map((p) => Number(p.trim()));
-  if (parts.some((n) => !Number.isFinite(n) || n < 0)) {
-    throw new Error('Time must use HH:MM:SS, MM:SS, or numeric seconds.');
+  const match = /^(\d{2,}):([0-5]\d):([0-5]\d)$/.exec(text.trim());
+  if (!match) {
+    throw new Error(
+      `"${text}" is not a duration. Use HH:MM:SS without a sign, with minutes and seconds 00-59, for example 02:30:00.`
+    );
   }
-  let secs = 0;
-  if (parts.length === 1) secs = parts[0];
-  else if (parts.length === 2) secs = parts[0] * 3600 + parts[1] * 60;
-  else if (parts.length === 3) secs = parts[0] * 3600 + parts[1] * 60 + parts[2];
-  else throw new Error('Too many colon-separated segments in time.');
-  return Math.round(secs) * (neg ? -1 : 1);
+  const secs = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+  if (!Number.isSafeInteger(secs)) throw new Error('The duration is too large to add exactly.');
+  return secs;
 }
 
 export function formatSecondsBreakdown(totalSeconds: number): TimeArithmeticResult {
@@ -757,15 +789,20 @@ export function formatSecondsBreakdown(totalSeconds: number): TimeArithmeticResu
 export function calculateTimeArithmetic(
   entries: Array<{ op: 'add' | 'sub'; value: string }>
 ): TimeArithmeticResult {
+  if (entries.length === 0) throw new Error('Give at least one duration.');
   let total = 0;
   for (const entry of entries) {
+    if (entry.op !== 'add' && entry.op !== 'sub') throw new Error('Each entry needs op "add" or "sub".');
     const secs = parseHmsDuration(entry.value);
     total += entry.op === 'sub' ? -secs : secs;
+    if (!Number.isSafeInteger(total)) throw new Error('The total is too large to add exactly.');
   }
   return formatSecondsBreakdown(total);
 }
 
 export interface DurationCalcResult {
+  /** The amounts are never negative: "backward" means the end is before the start. */
+  direction: 'forward' | 'backward' | 'same';
   totalMs: number;
   totalSeconds: number;
   totalMinutes: number;
@@ -776,14 +813,27 @@ export interface DurationCalcResult {
   hours: number;
   minutes: number;
   seconds: number;
+  milliseconds: number;
   formattedHms: string;
 }
 
-export function calculateDurationBetween(startIso: string, endIso: string): DurationCalcResult {
-  const start = parseFlexibleDateTime(startIso);
-  const end = parseFlexibleDateTime(endIso);
-  const totalMs = Math.abs(end.getTime() - start.getTime());
+export function calculateDurationBetween(
+  startIso: string,
+  endIso: string,
+  timeZone?: string
+): DurationCalcResult {
+  const start = parseIsoDateTime(startIso, timeZone);
+  const end = parseIsoDateTime(endIso, timeZone);
+  if (!start.hasTime || !end.hasTime) {
+    throw new Error('Both values need a time. For dates alone, use the date difference.');
+  }
+  if (timeZone !== undefined && !start.usedTimeZone && !end.usedTimeZone) {
+    throw new Error('Both values carry an offset, so the time zone has no effect. Leave it out.');
+  }
+  const diffMs = end.date.getTime() - start.date.getTime();
+  const totalMs = Math.abs(diffMs);
   const totalSeconds = Math.floor(totalMs / 1000);
+  const milliseconds = totalMs % 1000;
   const weeks = Math.floor(totalSeconds / (7 * 86400));
   const days = Math.floor((totalSeconds % (7 * 86400)) / 86400);
   const hours = Math.floor((totalSeconds % 86400) / 3600);
@@ -792,8 +842,9 @@ export function calculateDurationBetween(startIso: string, endIso: string): Dura
   const totalHoursInt = Math.floor(totalSeconds / 3600);
 
   return {
+    direction: diffMs > 0 ? 'forward' : diffMs < 0 ? 'backward' : 'same',
     totalMs,
-    totalSeconds,
+    totalSeconds: totalMs / 1000,
     totalMinutes: totalMs / 60_000,
     totalHours: totalMs / 3_600_000,
     totalDays: totalMs / 86_400_000,
@@ -802,7 +853,8 @@ export function calculateDurationBetween(startIso: string, endIso: string): Dura
     hours,
     minutes,
     seconds,
-    formattedHms: `${String(totalHoursInt).padStart(2, '0')}:${pad2(minutes)}:${pad2(seconds)}`
+    milliseconds,
+    formattedHms: `${String(totalHoursInt).padStart(2, '0')}:${pad2(minutes)}:${pad2(seconds)}${fractionLabel(milliseconds)}`
   };
 }
 
@@ -849,17 +901,40 @@ export function getSupportedTimezones(): string[] {
   return [...CURATED_TIMEZONES];
 }
 
+const zoneFormats = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * Accepts "UTC" and Region/City names only. Intl also takes "EST" (fixed at UTC-05:00, also in
+ * summer), "+02:00" and "Etc/GMT+5" (which means UTC-05:00).
+ */
+export function assertTimeZone(timeZone: string): void {
+  zoneFormat(timeZone);
+}
+
+function zoneFormat(timeZone: string): Intl.DateTimeFormat {
+  const cached = zoneFormats.get(timeZone);
+  if (cached) return cached;
+  try {
+    if (timeZone !== 'UTC' && !/^(?!Etc\/)[A-Za-z_]+\//i.test(timeZone)) throw new Error('not a region name');
+    const format = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23'
+    });
+    zoneFormats.set(timeZone, format);
+    return format;
+  } catch {
+    throw new Error(`Unknown time zone "${timeZone}". Use "UTC" or a Region/City name such as Europe/Paris.`);
+  }
+}
+
 function getZoneParts(date: Date, timeZone: string) {
-  const dtf = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23'
-  });
+  const dtf = zoneFormat(timeZone);
   const map: Record<string, string> = {};
   for (const part of dtf.formatToParts(date)) {
     if (part.type !== 'literal') map[part.type] = part.value;
@@ -876,44 +951,78 @@ function getZoneParts(date: Date, timeZone: string) {
 
 export function getTimezoneOffsetMinutes(date: Date, timeZone: string): number {
   const p = getZoneParts(date, timeZone);
-  const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  const asUtc = utcDate(p.year, p.month - 1, p.day, p.hour, p.minute, p.second).getTime();
   const cleanUtc = Math.floor(date.getTime() / 1000) * 1000;
-  return Math.round((asUtc - cleanUtc) / 60_000);
+  // Not rounded: local times before about 1910 often have an offset with seconds.
+  return (asUtc - cleanUtc) / 60_000;
+}
+
+function offsetSuffix(offsetMinutes: number): string {
+  const abs = Math.abs(Math.round(offsetMinutes * 60));
+  const seconds = abs % 60;
+  return `${offsetMinutes >= 0 ? '+' : '-'}${pad2(Math.floor(abs / 3600))}:${pad2(Math.floor((abs % 3600) / 60))}${
+    seconds ? `:${pad2(seconds)}` : ''
+  }`;
+}
+
+function fractionLabel(ms: number): string {
+  return ms ? `.${String(ms).padStart(3, '0')}` : '';
+}
+
+function localIsoInZone(instant: Date, timeZone: string): string {
+  const offsetMinutes = getTimezoneOffsetMinutes(instant, timeZone);
+  const local = new Date(instant.getTime() + Math.round(offsetMinutes * 60) * 1000);
+  return `${isoWithoutZone(local)}${offsetSuffix(offsetMinutes)}`;
+}
+
+function isoWithoutZone(date: Date): string {
+  return date.toISOString().replace(/(\.000)?Z$/, '');
+}
+
+/** Turns a clock reading in `timeZone` into an instant. Skipped and repeated readings are errors. */
+function localToUtc(localMs: number, timeZone: string): Date {
+  // Offsets stay below 16 hours, so the instant and any clock change that matters lie within a day.
+  const offsets = new Set<number>();
+  for (let hours = -24; hours <= 24; hours += 6) {
+    const probe = new Date(localMs + hours * 3_600_000);
+    offsets.add(Math.round(getTimezoneOffsetMinutes(probe, timeZone) * 60) * 1000);
+  }
+  const instants = [...offsets].map((offsetMs) => new Date(localMs - offsetMs)).sort((a, b) => a.getTime() - b.getTime());
+  const exact = instants.filter(
+    (instant) => instant.getTime() + Math.round(getTimezoneOffsetMinutes(instant, timeZone) * 60) * 1000 === localMs
+  );
+  if (exact.length === 1) return exact[0];
+  const shown = isoWithoutZone(new Date(localMs));
+  if (exact.length === 0) {
+    throw new Error(
+      `${shown} does not exist in ${timeZone}: the clock skips it. Use ${instants.map((i) => localIsoInZone(i, timeZone)).join(' or ')}.`
+    );
+  }
+  throw new Error(
+    `${shown} happens twice in ${timeZone}, at a clock change. Use ${exact
+      .map((i) => `${isoWithoutZone(i)}Z (${localIsoInZone(i, timeZone)})`)
+      .join(' or ')}.`
+  );
 }
 
 export function formatOffsetLabel(offsetMinutes: number): string {
-  const sign = offsetMinutes >= 0 ? '+' : '-';
-  const abs = Math.abs(offsetMinutes);
-  return `UTC${sign}${pad2(Math.floor(abs / 60))}:${pad2(abs % 60)}`;
+  return `UTC${offsetSuffix(offsetMinutes)}`;
 }
 
 /**
  * Converts a wall-clock datetime string (`YYYY-MM-DDTHH:mm` or `YYYY-MM-DD HH:mm:ss`)
- * interpreted in `fromTimeZone` into an exact UTC Date, iteratively handling DST boundaries.
+ * interpreted in `fromTimeZone` into an exact UTC Date. A reading that a clock change skips or
+ * repeats is an error, and so is a value with an offset, which would ignore `fromTimeZone`.
  */
 export function wallClockInTimezoneToUtc(wallClock: string, fromTimeZone: string): Date {
-  const match = /^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(
-    wallClock.trim()
-  );
-  if (!match) {
-    return parseFlexibleDateTime(wallClock);
+  const { localMs, hasTime, offset } = readIsoDateTime(wallClock);
+  if (offset !== undefined) {
+    throw new Error(
+      `"${wallClock}" carries an offset, so ${fromTimeZone} would be ignored. Remove it; for a value ending in Z, use "UTC" as the time zone.`
+    );
   }
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const hour = Number(match[4]);
-  const minute = Number(match[5]);
-  const second = Number(match[6] ?? '0');
-
-  const targetAsUtcMs = Date.UTC(year, month - 1, day, hour, minute, second);
-  let guessMs = targetAsUtcMs;
-  for (let i = 0; i < 3; i++) {
-    const offsetMin = getTimezoneOffsetMinutes(new Date(guessMs), fromTimeZone);
-    const nextMs = targetAsUtcMs - offsetMin * 60_000;
-    if (nextMs === guessMs) break;
-    guessMs = nextMs;
-  }
-  return new Date(guessMs);
+  if (!hasTime) throw new Error('Give a time as well, as YYYY-MM-DDTHH:MM:SS.');
+  return localToUtc(localMs, fromTimeZone);
 }
 
 export interface TimezoneConversionResult {
@@ -970,7 +1079,7 @@ export function convertTimezone(
     fromFormatted: fmtFull(fromTimeZone),
     toFormatted: fmtFull(toTimeZone),
     toDateOnly: `${pad4(toParts.year)}-${pad2(toParts.month)}-${pad2(toParts.day)}`,
-    toTime24: `${pad2(toParts.hour)}:${pad2(toParts.minute)}:${pad2(toParts.second)}`,
+    toTime24: `${pad2(toParts.hour)}:${pad2(toParts.minute)}:${pad2(toParts.second)}${fractionLabel(instant.getUTCMilliseconds())}`,
     fromOffsetLabel: formatOffsetLabel(fromOffset),
     toOffsetLabel: formatOffsetLabel(toOffset),
     hourDifference: (toOffset - fromOffset) / 60,
@@ -981,6 +1090,8 @@ export function convertTimezone(
 export interface WorldClockEntry {
   timeZone: string;
   city: string;
+  /** Local date, time and offset, for example 2026-01-15T13:00:00+01:00. */
+  isoDateTime: string;
   time24: string;
   time12: string;
   dateLabel: string;
@@ -1012,6 +1123,7 @@ export function getWorldClockSnapshot(
     return {
       timeZone: tz,
       city,
+      isoDateTime: localIsoInZone(now, tz),
       time24: `${pad2(parts.hour)}:${pad2(parts.minute)}:${pad2(parts.second)}`,
       time12,
       dateLabel,
