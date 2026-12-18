@@ -629,41 +629,61 @@ const MORSE_DECODE_MAP: Record<string, string> = Object.fromEntries(
   Object.entries(MORSE_ENCODE_MAP).map(([ch, code]) => [code, ch])
 );
 
+function listSome(items: string[]): string {
+  const distinct = [...new Set(items)];
+  const more = distinct.length - 10;
+  return distinct.slice(0, 10).join(', ') + (more > 0 ? ` and ${more} more` : '');
+}
+
 export function encodeMorse(input: string): string {
-  const words = input.trim().split(/\s+/).filter(Boolean);
-  return words
-    .map((word) => {
-      const letters: string[] = [];
-      for (const ch of word.toUpperCase()) {
-        const mapped = MORSE_ENCODE_MAP[ch];
-        if (mapped) {
-          letters.push(mapped);
-        }
-      }
-      return letters.join(' ');
-    })
+  const missing: string[] = [];
+  const out = input
+    .trim()
+    .split(/\s+/)
     .filter(Boolean)
+    .map((word) =>
+      Array.from(word, (ch) => {
+        // ASCII letters only: toUpperCase would turn "ß" into "SS".
+        const code = MORSE_ENCODE_MAP[/^[a-z]$/.test(ch) ? ch.toUpperCase() : ch];
+        if (!code) missing.push(`"${ch}" (U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')})`);
+        return code;
+      }).join(' ')
+    )
     .join(' / ');
+  if (missing.length > 0) {
+    throw new Error(`No Morse code for ${listSome(missing)}. Remove or replace these characters`);
+  }
+  return out;
 }
 
 export function decodeMorse(input: string): string {
   const normalized = input
     .trim()
+    .replace(/\r\n/g, '\n')
     .replace(/[·•]/g, '.')
     .replace(/[−—–]/g, '-');
   if (!normalized) return '';
-  const words = normalized.split(/\s*\/\s*|\s{3,}/);
-  return words
+  const unknown: string[] = [];
+  const out = normalized
+    .split(/\s*\/\s*|\s{3,}/)
     .map((word) =>
       word
         .trim()
         .split(/\s+/)
         .filter(Boolean)
-        .map((code) => MORSE_DECODE_MAP[code] ?? '?')
+        .map((code) => {
+          if (Object.hasOwn(MORSE_DECODE_MAP, code)) return MORSE_DECODE_MAP[code];
+          unknown.push(`"${code}"`);
+          return '';
+        })
         .join('')
     )
     .filter(Boolean)
     .join(' ');
+  if (unknown.length > 0) {
+    throw new Error(`Unknown Morse code: ${listSome(unknown)}. Put a space between letters and " / " between words`);
+  }
+  return out;
 }
 
 export interface MorsePlaybackHandle {

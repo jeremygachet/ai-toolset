@@ -198,3 +198,25 @@ describe('Code points', () => {
     expect(() => dec('code-point-converter', 'U+110000')).toThrow(/range/);
   });
 });
+
+describe('Morse', () => {
+  it('matches ITU-R M.1677-1', () => {
+    expect(enc('morse-code', 'SOS')).toBe('... --- ...');
+    expect(enc('morse-code', 'Paris 73?')).toBe('.--. .- .-. .. ... / --... ...-- ..--..');
+    expect(dec('morse-code', '.--. .- .-. .. ... / --... ...-- ..--..')).toBe('PARIS 73?');
+  });
+  it('lists characters that have no Morse code', () => {
+    expect(() => enc('morse-code', 'Café #1')).toThrow(/é.*#/);
+    expect(() => enc('morse-code', 'Cafe\u0301')).toThrow(/U\+0301/);
+    expect(() => enc('morse-code', 'Straße')).toThrow(/ß/);
+  });
+  it('lists codes that stand for no character instead of writing ?', () => {
+    expect(() => dec('morse-code', '... ........ ...')).toThrow(/\.{8}/);
+    expect(() => dec('morse-code', 'constructor')).toThrow(/constructor/);
+    expect(dec('morse-code', '..--..')).toBe('?');
+  });
+  it('reads Windows and Unix line ends the same way', () => {
+    expect(dec('morse-code', '...\r\n ---')).toBe('SO');
+    expect(dec('morse-code', '...\n ---')).toBe('SO');
+  });
+});
