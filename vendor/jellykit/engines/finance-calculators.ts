@@ -813,7 +813,9 @@ export interface CompoundInterestInput {
   annualRatePercent: number;
   years: number;
   frequency: CompoundingFrequency;
+  /** Paid at the end of each month. */
   monthlyContribution?: number;
+  decimals?: number;
 }
 
 export interface CompoundInterestResult {
@@ -826,6 +828,14 @@ export interface CompoundInterestResult {
 }
 
 function getCompoundingPeriods(freq: CompoundingFrequency): number {
+  requireOneOf('compounding frequency', freq, [
+    'annually',
+    'semi-annually',
+    'quarterly',
+    'monthly',
+    'daily',
+    'continuous'
+  ]);
   switch (freq) {
     case 'annually':
       return 1;
@@ -844,6 +854,7 @@ function getCompoundingPeriods(freq: CompoundingFrequency): number {
 
 export function calculateCompoundInterest(input: CompoundInterestInput): CompoundInterestResult {
   const { principal, annualRatePercent, years, frequency, monthlyContribution = 0 } = input;
+  const decimals = moneyDecimals(input.decimals);
   if (!Number.isFinite(principal) || principal < 0) {
     throw new Error('Principal must be 0 or greater.');
   }
@@ -851,7 +862,7 @@ export function calculateCompoundInterest(input: CompoundInterestInput): Compoun
     throw new Error('Annual interest rate must be between 0% and 200%.');
   }
   if (!Number.isFinite(years) || years <= 0 || years > 100) {
-    throw new Error('Time period must be between 0.1 and 100 years.');
+    throw new Error('Time period must be more than 0 and at most 100 years.');
   }
   if (!Number.isFinite(monthlyContribution) || monthlyContribution < 0) {
     throw new Error('Monthly contribution cannot be negative.');
@@ -862,63 +873,43 @@ export function calculateCompoundInterest(input: CompoundInterestInput): Compoun
 
   const r = annualRatePercent / 100;
   const n = getCompoundingPeriods(frequency);
-  const effectiveMonthlyRate =
-    n === Infinity ? Math.exp(r / 12) - 1 : Math.pow(1 + r / n, n / 12) - 1;
-  const effectiveAnnualRate =
-    n === Infinity ? (Math.exp(r) - 1) * 100 : (Math.pow(1 + r / n, n) - 1) * 100;
+  // Growth per month as a logarithm, so that balance(m) = principal * exp(m * logGrowth)
+  const logGrowth = n === Infinity ? r / 12 : (n / 12) * Math.log1p(r / n);
+  const monthlyRate = Math.expm1(logGrowth);
 
-  const totalMonths = Math.max(1, Math.round(years * 12));
-  const monthlySchedule: ScheduleRow[] = [];
+  const totalMonths = wholeMonths(years);
+  const schedule: ScheduleRow[] = [];
   let balance = principal;
-  let cumulativePrincipal = principal;
-  let cumulativeInterest = 0;
 
   for (let m = 1; m <= totalMonths; m++) {
     const opening = balance;
-    const interest = opening * effectiveMonthlyRate;
-    balance = opening + interest + monthlyContribution;
-    cumulativePrincipal += monthlyContribution;
-    cumulativeInterest += interest;
+    const contributionGrowth = monthlyRate === 0 ? m : Math.expm1(m * logGrowth) / monthlyRate;
+    balance = principal * Math.exp(m * logGrowth) + monthlyContribution * contributionGrowth;
+    const cumulativePrincipal = principal + monthlyContribution * m;
 
-    monthlySchedule.push({
+    schedule.push({
       period: m,
       label: `Month ${m}`,
-      openingBalance: roundMoney(opening),
-      contributionOrPayment: roundMoney(monthlyContribution),
-      principalPart: roundMoney(monthlyContribution),
-      interestPart: roundMoney(interest),
-      endingBalance: roundMoney(balance),
-      cumulativeInterest: roundMoney(cumulativeInterest),
-      cumulativePrincipal: roundMoney(cumulativePrincipal)
+      openingBalance: opening,
+      contributionOrPayment: monthlyContribution,
+      principalPart: monthlyContribution,
+      interestPart: opening * monthlyRate,
+      endingBalance: balance,
+      cumulativeInterest: balance - cumulativePrincipal,
+      cumulativePrincipal
     });
   }
 
-  const yearlySchedule: ScheduleRow[] = [];
-  for (let i = 0; i < monthlySchedule.length; i += 12) {
-    const slice = monthlySchedule.slice(i, i + 12);
-    const yearNum = Math.floor(i / 12) + 1;
-    const first = slice[0];
-    const last = slice[slice.length - 1];
-    yearlySchedule.push({
-      period: yearNum,
-      label: `Year ${yearNum}`,
-      openingBalance: first.openingBalance,
-      contributionOrPayment: roundMoney(slice.reduce((s, row) => s + row.contributionOrPayment, 0)),
-      principalPart: roundMoney(slice.reduce((s, row) => s + row.principalPart, 0)),
-      interestPart: roundMoney(slice.reduce((s, row) => s + row.interestPart, 0)),
-      endingBalance: last.endingBalance,
-      cumulativeInterest: last.cumulativeInterest,
-      cumulativePrincipal: last.cumulativePrincipal
-    });
-  }
+  const finalBalance = roundMoney(balance, decimals);
+  const totalContributions = roundMoney(principal + monthlyContribution * totalMonths, decimals);
 
   return {
-    finalBalance: roundMoney(balance),
-    totalContributions: roundMoney(cumulativePrincipal),
-    totalInterest: roundMoney(cumulativeInterest),
-    effectiveAnnualRatePercent: roundMoney(effectiveAnnualRate, 3),
-    yearlySchedule,
-    monthlySchedule
+    finalBalance,
+    totalContributions,
+    totalInterest: roundMoney(finalBalance - totalContributions, decimals),
+    effectiveAnnualRatePercent: roundMoney(Math.expm1(12 * logGrowth) * 100, 3),
+    yearlySchedule: roundSchedule(groupByYear(schedule, 12), decimals),
+    monthlySchedule: roundSchedule(schedule, decimals)
   };
 }
 
@@ -926,6 +917,7 @@ export interface SimpleInterestInput {
   principal: number;
   annualRatePercent: number;
   years: number;
+  decimals?: number;
 }
 
 export interface SimpleInterestResult {
@@ -939,6 +931,7 @@ export interface SimpleInterestResult {
 
 export function calculateSimpleInterest(input: SimpleInterestInput): SimpleInterestResult {
   const { principal, annualRatePercent, years } = input;
+  const decimals = moneyDecimals(input.decimals);
   if (!Number.isFinite(principal) || principal <= 0) {
     throw new Error('Principal must be greater than 0.');
   }
@@ -946,12 +939,11 @@ export function calculateSimpleInterest(input: SimpleInterestInput): SimpleInter
     throw new Error('Annual rate must be between 0% and 500%.');
   }
   if (!Number.isFinite(years) || years <= 0 || years > 100) {
-    throw new Error('Time period must be between 0.01 and 100 years.');
+    throw new Error('Time period must be more than 0 and at most 100 years.');
   }
 
   const annualInterest = principal * (annualRatePercent / 100);
-  const totalInterest = annualInterest * years;
-  const totalAmount = principal + totalInterest;
+  const totalInterest = roundMoney(annualInterest * years, decimals);
 
   const fullYears = Math.ceil(years);
   const yearlySchedule: ScheduleRow[] = [];
@@ -965,23 +957,23 @@ export function calculateSimpleInterest(input: SimpleInterestInput): SimpleInter
     yearlySchedule.push({
       period: y,
       label: fraction < 1 ? `Year ${y} (${roundMoney(fraction, 2)} yr)` : `Year ${y}`,
-      openingBalance: roundMoney(opening),
+      openingBalance: opening,
       contributionOrPayment: 0,
       principalPart: 0,
-      interestPart: roundMoney(interest),
-      endingBalance: roundMoney(principal + cumulativeInterest),
-      cumulativeInterest: roundMoney(cumulativeInterest),
-      cumulativePrincipal: roundMoney(principal)
+      interestPart: interest,
+      endingBalance: principal + cumulativeInterest,
+      cumulativeInterest,
+      cumulativePrincipal: principal
     });
   }
 
   return {
-    totalInterest: roundMoney(totalInterest),
-    totalAmount: roundMoney(totalAmount),
-    annualInterest: roundMoney(annualInterest),
-    monthlyInterest: roundMoney(annualInterest / 12),
-    dailyInterest: roundMoney(annualInterest / 365),
-    yearlySchedule
+    totalInterest,
+    totalAmount: roundMoney(principal + totalInterest, decimals),
+    annualInterest: roundMoney(annualInterest, decimals),
+    monthlyInterest: roundMoney(annualInterest / 12, decimals),
+    dailyInterest: roundMoney(annualInterest / 365, decimals),
+    yearlySchedule: roundSchedule(yearlySchedule, decimals)
   };
 }
 
@@ -990,6 +982,7 @@ export interface SipInput {
   annualReturnPercent: number;
   years: number;
   annualStepUpPercent?: number;
+  decimals?: number;
 }
 
 export interface SipResult {
@@ -1004,6 +997,7 @@ export interface SipResult {
 
 export function calculateSip(input: SipInput): SipResult {
   const { monthlyInvestment, annualReturnPercent, years, annualStepUpPercent = 0 } = input;
+  const decimals = moneyDecimals(input.decimals);
   if (!Number.isFinite(monthlyInvestment) || monthlyInvestment <= 0) {
     throw new Error('Monthly SIP investment must be greater than 0.');
   }
@@ -1011,15 +1005,15 @@ export function calculateSip(input: SipInput): SipResult {
     throw new Error('Expected annual return must be between 0% and 100%.');
   }
   if (!Number.isFinite(years) || years <= 0 || years > 60) {
-    throw new Error('Investment duration must be between 1 and 60 years.');
+    throw new Error('Investment duration must be more than 0 and at most 60 years.');
   }
   if (!Number.isFinite(annualStepUpPercent) || annualStepUpPercent < 0 || annualStepUpPercent > 100) {
     throw new Error('Annual step-up must be between 0% and 100%.');
   }
 
   const monthlyRate = annualReturnPercent / 100 / 12;
-  const totalMonths = Math.max(1, Math.round(years * 12));
-  const monthlySchedule: ScheduleRow[] = [];
+  const totalMonths = wholeMonths(years);
+  const schedule: ScheduleRow[] = [];
 
   let balance = 0;
   let totalInvested = 0;
@@ -1037,46 +1031,30 @@ export function calculateSip(input: SipInput): SipResult {
     totalInvested += currentMonthlySip;
     totalGain += gain;
 
-    monthlySchedule.push({
+    schedule.push({
       period: m,
       label: `Month ${m}`,
-      openingBalance: roundMoney(opening),
-      contributionOrPayment: roundMoney(currentMonthlySip),
-      principalPart: roundMoney(currentMonthlySip),
-      interestPart: roundMoney(gain),
-      endingBalance: roundMoney(balance),
-      cumulativeInterest: roundMoney(totalGain),
-      cumulativePrincipal: roundMoney(totalInvested)
+      openingBalance: opening,
+      contributionOrPayment: currentMonthlySip,
+      principalPart: currentMonthlySip,
+      interestPart: gain,
+      endingBalance: balance,
+      cumulativeInterest: totalGain,
+      cumulativePrincipal: totalInvested
     });
   }
 
-  const yearlySchedule: ScheduleRow[] = [];
-  for (let i = 0; i < monthlySchedule.length; i += 12) {
-    const slice = monthlySchedule.slice(i, i + 12);
-    const yearNum = Math.floor(i / 12) + 1;
-    const first = slice[0];
-    const last = slice[slice.length - 1];
-    yearlySchedule.push({
-      period: yearNum,
-      label: `Year ${yearNum}`,
-      openingBalance: first.openingBalance,
-      contributionOrPayment: roundMoney(slice.reduce((s, r) => s + r.contributionOrPayment, 0)),
-      principalPart: roundMoney(slice.reduce((s, r) => s + r.principalPart, 0)),
-      interestPart: roundMoney(slice.reduce((s, r) => s + r.interestPart, 0)),
-      endingBalance: last.endingBalance,
-      cumulativeInterest: last.cumulativeInterest,
-      cumulativePrincipal: last.cumulativePrincipal
-    });
-  }
+  const maturityValue = roundMoney(balance, decimals);
+  const invested = roundMoney(totalInvested, decimals);
 
   return {
-    maturityValue: roundMoney(balance),
-    totalInvested: roundMoney(totalInvested),
-    estimatedGain: roundMoney(totalGain),
-    absoluteReturnPercent: totalInvested > 0 ? roundMoney((totalGain / totalInvested) * 100) : 0,
-    finalMonthlySip: roundMoney(currentMonthlySip),
-    yearlySchedule,
-    monthlySchedule
+    maturityValue,
+    totalInvested: invested,
+    estimatedGain: roundMoney(maturityValue - invested, decimals),
+    absoluteReturnPercent: roundMoney((totalGain / totalInvested) * 100),
+    finalMonthlySip: roundMoney(currentMonthlySip, decimals),
+    yearlySchedule: roundSchedule(groupByYear(schedule, 12), decimals),
+    monthlySchedule: roundSchedule(schedule, decimals)
   };
 }
 
@@ -1085,9 +1063,11 @@ export interface SavingsGoalInput {
   currentSavings: number;
   annualReturnPercent: number;
   months: number;
+  decimals?: number;
 }
 
 export interface SavingsGoalResult {
+  /** Paid at the end of each month, rounded up so that the target is reached. */
   requiredMonthlyDeposit: number;
   requiredWeeklyDeposit: number;
   totalPrincipalContributed: number;
@@ -1100,6 +1080,7 @@ export interface SavingsGoalResult {
 
 export function calculateSavingsGoal(input: SavingsGoalInput): SavingsGoalResult {
   const { targetAmount, currentSavings, annualReturnPercent, months } = input;
+  const decimals = moneyDecimals(input.decimals);
   if (!Number.isFinite(targetAmount) || targetAmount <= 0) {
     throw new Error('Target savings goal must be greater than 0.');
   }
@@ -1112,75 +1093,63 @@ export function calculateSavingsGoal(input: SavingsGoalInput): SavingsGoalResult
   if (!Number.isFinite(months) || months <= 0 || months > 1200) {
     throw new Error('Timeframe must be between 1 and 1,200 months.');
   }
+  if (!Number.isInteger(months)) {
+    throw new Error('Timeframe must be a whole number of months.');
+  }
 
   const r = annualReturnPercent / 100 / 12;
-  const n = Math.round(months);
-  const futureOfCurrent = currentSavings * Math.pow(1 + r, n);
-  const shortfall = Math.max(0, targetAmount - futureOfCurrent);
-  const alreadyFunded = shortfall <= 1e-6;
+  const logGrowth = months * Math.log1p(r);
+  const futureOfCurrent = currentSavings * Math.exp(logGrowth);
+  // Final value of a deposit of 1 at the end of every month
+  const annuity = r === 0 ? months : Math.expm1(logGrowth) / r;
+  const tolerance = targetAmount * 1e-12;
+  const shortfall = targetAmount - futureOfCurrent;
+  const alreadyFunded = shortfall <= tolerance;
 
   let monthlyDeposit = 0;
   if (!alreadyFunded) {
-    if (r === 0) {
-      monthlyDeposit = shortfall / n;
-    } else {
-      monthlyDeposit = (shortfall * r) / (Math.pow(1 + r, n) - 1);
+    monthlyDeposit = roundMoney(shortfall / annuity, decimals);
+    if (shortfall - monthlyDeposit * annuity > tolerance) {
+      monthlyDeposit = roundMoney(monthlyDeposit + 10 ** -decimals, decimals);
     }
   }
 
-  const monthlySchedule: ScheduleRow[] = [];
+  const schedule: ScheduleRow[] = [];
   let balance = currentSavings;
-  let cumulativePrincipal = currentSavings;
   let cumulativeInterest = 0;
 
-  for (let m = 1; m <= n; m++) {
+  for (let m = 1; m <= months; m++) {
     const opening = balance;
     const interest = opening * r;
     balance = opening + interest + monthlyDeposit;
-    cumulativePrincipal += monthlyDeposit;
     cumulativeInterest += interest;
 
-    monthlySchedule.push({
+    schedule.push({
       period: m,
       label: `Month ${m}`,
-      openingBalance: roundMoney(opening),
-      contributionOrPayment: roundMoney(monthlyDeposit),
-      principalPart: roundMoney(monthlyDeposit),
-      interestPart: roundMoney(interest),
-      endingBalance: roundMoney(balance),
-      cumulativeInterest: roundMoney(cumulativeInterest),
-      cumulativePrincipal: roundMoney(cumulativePrincipal)
+      openingBalance: opening,
+      contributionOrPayment: monthlyDeposit,
+      principalPart: monthlyDeposit,
+      interestPart: interest,
+      endingBalance: balance,
+      cumulativeInterest,
+      cumulativePrincipal: currentSavings + monthlyDeposit * m
     });
   }
 
-  const yearlySchedule: ScheduleRow[] = [];
-  for (let i = 0; i < monthlySchedule.length; i += 12) {
-    const slice = monthlySchedule.slice(i, i + 12);
-    const yearNum = Math.floor(i / 12) + 1;
-    const first = slice[0];
-    const last = slice[slice.length - 1];
-    yearlySchedule.push({
-      period: yearNum,
-      label: `Year ${yearNum}`,
-      openingBalance: first.openingBalance,
-      contributionOrPayment: roundMoney(slice.reduce((s, row) => s + row.contributionOrPayment, 0)),
-      principalPart: roundMoney(slice.reduce((s, row) => s + row.principalPart, 0)),
-      interestPart: roundMoney(slice.reduce((s, row) => s + row.interestPart, 0)),
-      endingBalance: last.endingBalance,
-      cumulativeInterest: last.cumulativeInterest,
-      cumulativePrincipal: last.cumulativePrincipal
-    });
-  }
+  const finalBalance = roundMoney(balance, decimals);
+  const totalPrincipal = roundMoney(currentSavings + monthlyDeposit * months, decimals);
 
   return {
-    requiredMonthlyDeposit: roundMoney(monthlyDeposit),
-    requiredWeeklyDeposit: roundMoney((monthlyDeposit * 12) / 52),
-    totalPrincipalContributed: roundMoney(cumulativePrincipal),
-    totalInterestEarned: roundMoney(cumulativeInterest),
-    finalBalance: roundMoney(balance),
+    requiredMonthlyDeposit: monthlyDeposit,
+    // Does not reach the target exactly: 12 / 52 of a monthly deposit. Do not present it as a result.
+    requiredWeeklyDeposit: roundMoney((monthlyDeposit * 12) / 52, decimals),
+    totalPrincipalContributed: totalPrincipal,
+    totalInterestEarned: roundMoney(finalBalance - totalPrincipal, decimals),
+    finalBalance,
     alreadyFunded,
-    monthlySchedule,
-    yearlySchedule
+    monthlySchedule: roundSchedule(schedule, decimals),
+    yearlySchedule: roundSchedule(groupByYear(schedule, 12), decimals)
   };
 }
 

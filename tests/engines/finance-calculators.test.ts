@@ -169,3 +169,92 @@ describe('calculateMortgage', () => {
     expect(calculateMortgage({ homePrice: 1e9, downPayment: 0, annualRatePercent: 7, termYears: 30 }).monthsToPayoff).toBe(360);
   });
 });
+
+describe('calculateCompoundInterest', () => {
+  const base = { principal: 1000, annualRatePercent: 5, years: 10 };
+  it.each([
+    [{ ...base, frequency: 'annually' }, 1628.89],
+    [{ ...base, years: 3, frequency: 'annually' }, 1157.63], // exactly 1157.625
+    [{ ...base, principal: 100.5, annualRatePercent: 1, years: 1, frequency: 'annually' }, 101.51], // exactly 101.505
+    [{ ...base, frequency: 'daily' }, 1648.66],
+    [{ ...base, frequency: 'continuous' }, 1648.72],
+    [{ ...base, frequency: 'monthly', monthlyContribution: 100 }, 17175.24]
+  ] as const)('%o gives %d', (input, expected) => {
+    const r = calculateCompoundInterest(input);
+    expect(r.finalBalance).toBe(expected);
+    expect(roundMoney(r.totalContributions + r.totalInterest)).toBe(expected);
+  });
+
+  it('refuses an unknown compounding frequency instead of returning 0', () => {
+    expect(() => calculateCompoundInterest({ ...base, frequency: bad('yearly') })).toThrow(/frequency/i);
+  });
+
+  it('refuses a duration that is not a whole number of months', () => {
+    expect(() => calculateCompoundInterest({ ...base, years: 0.01, frequency: 'annually' })).toThrow(/whole number of months/);
+    expect(() => calculateCompoundInterest({ ...base, years: 1.3, frequency: 'annually' })).toThrow(/whole number of months/);
+  });
+
+  it('refuses a result that cannot be exact to the cent', () => {
+    expect(() => calculateCompoundInterest({ ...base, annualRatePercent: 200, years: 100, frequency: 'annually' })).toThrow(/too large/);
+  });
+});
+
+describe('calculateSimpleInterest', () => {
+  it('matches the reference and adds up', () => {
+    const r = calculateSimpleInterest({ principal: 1000, annualRatePercent: 5, years: 3 });
+    expect([r.totalInterest, r.totalAmount]).toEqual([150, 1150]);
+    const s = calculateSimpleInterest({ principal: 201.5, annualRatePercent: 1, years: 1 });
+    expect([s.totalInterest, s.totalAmount]).toEqual([2.02, 203.52]); // exactly 2.015
+    const u = calculateSimpleInterest({ principal: 10.004, annualRatePercent: 10, years: 0.044 });
+    expect([u.totalInterest, u.totalAmount]).toEqual([0.04, 10.04]); // separately: 0.04 and 10.048 -> 10.05
+  });
+});
+
+describe('calculateSip', () => {
+  it('matches the reference', () => {
+    const r = calculateSip({ monthlyInvestment: 5000, annualReturnPercent: 12, years: 10 });
+    expect([r.maturityValue, r.totalInvested, r.estimatedGain]).toEqual([1161695.38, 600000, 561695.38]);
+    expect(calculateSip({ monthlyInvestment: 1000, annualReturnPercent: 12, years: 10, annualStepUpPercent: 10 }).maturityValue).toBe(337432.63);
+  });
+
+  it('invested plus gain equals the final value', () => {
+    const r = calculateSip({ monthlyInvestment: 1000.5, annualReturnPercent: 7, years: 5, annualStepUpPercent: 3 });
+    expect([r.maturityValue, r.totalInvested, r.estimatedGain]).toEqual([76186.32, 63741.48, 12444.84]);
+  });
+
+  it('refuses a duration that is not a whole number of months', () => {
+    expect(() => calculateSip({ monthlyInvestment: 100, annualReturnPercent: 5, years: 1.3 })).toThrow(/whole number of months/);
+  });
+});
+
+describe('calculateSavingsGoal', () => {
+  const goal = (targetAmount: number, currentSavings: number, annualReturnPercent: number, months: number) =>
+    calculateSavingsGoal({ targetAmount, currentSavings, annualReturnPercent, months });
+
+  it('matches the reference when the deposit is a round amount', () => {
+    const r = goal(12000, 0, 0, 12);
+    expect([r.requiredMonthlyDeposit, r.finalBalance]).toEqual([1000, 12000]);
+  });
+
+  it('rounds the deposit up so the target is reached, and reports what that deposit gives', () => {
+    const a = goal(1000, 0, 0, 12);
+    expect([a.requiredMonthlyDeposit, a.finalBalance, a.totalPrincipalContributed]).toEqual([83.34, 1000.08, 1000.08]);
+    const b = goal(20000, 5000, 6, 24);
+    expect([b.requiredMonthlyDeposit, b.finalBalance, b.totalPrincipalContributed, b.totalInterestEarned]).toEqual([564.81, 20000.02, 18555.44, 1444.58]);
+    const c = goal(50000, 0, 4, 60);
+    expect([c.requiredMonthlyDeposit, c.finalBalance]).toEqual([754.16, 50000.04]);
+  });
+
+  it('keeps the deposit right at a rate close to zero', () => {
+    expect(goal(10000, 0, 1e-12, 120).requiredMonthlyDeposit).toBe(83.34);
+  });
+
+  it('asks for nothing when the savings already reach the target', () => {
+    const r = goal(1000, 1000, 0, 12);
+    expect([r.alreadyFunded, r.requiredMonthlyDeposit, r.finalBalance]).toEqual([true, 0, 1000]);
+  });
+
+  it('refuses a part month', () => {
+    expect(() => goal(1000, 0, 0, 2.4)).toThrow(/whole number of months/);
+  });
+});
