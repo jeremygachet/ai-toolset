@@ -440,3 +440,163 @@ describe('reading CSV', () => {
     expect(engine.unparseCsvData(['a'], [['1'], [''], ['2']])).toBe('a\n1\n""\n2');
   });
 });
+
+describe('analyzeCsv', () => {
+  const analyze = (text: string, opts: Parameters<typeof engine.analyzeCsv>[1] = {}) => engine.analyzeCsv(text, { delimiter: ',', ...opts });
+
+  it('gives the worked example', () => {
+    const res = analyze('name,score\nAda,1\nBob,2\nCy,3\nDi,4');
+    const score = res.columns[1];
+    expect([res.rowCount, res.colCount, res.completenessPct]).toEqual([4, 2, 100]);
+    expect([score.numericMin, score.numericMax, score.numericMean, score.numericMedian]).toEqual([1, 4, 2.5, 2.5]);
+    expect(score.numericStdDev).toBeCloseTo(1.2909944487358056, 12); // Python statistics.stdev
+  });
+
+  it('types codes with leading zeros as text', () => {
+    const [zip, zero] = analyze('zip,n\n02134,0\n10001,0.5').columns;
+    expect([zip.inferredType, zip.numericMean]).toEqual(['string', undefined]);
+    expect(zero.inferredType).toBe('number');
+  });
+
+  it('reads decimal commas when told so', () => {
+    const text = 'v;w\n1,5;1.5\n2,5;2';
+    const comma = engine.analyzeCsv(text, { delimiter: ';', decimalSeparator: 'comma' });
+    expect([comma.columns[0].inferredType, comma.columns[0].numericMean]).toEqual(['number', 2]);
+    expect(comma.columns[1].inferredType).toBe('string');
+    const point = engine.analyzeCsv(text, { delimiter: ';' });
+    expect(point.columns[0].inferredType).toBe('string');
+    expect(point.warnings.join()).toMatch(/"v".*"1,5".*text/);
+  });
+
+  it('says when thousands separators keep a column from being numeric', () => {
+    expect(analyze('v,n\n"1,234",1\n12,2').warnings.join()).toMatch(/"v".*"1,234"/);
+  });
+
+  it('does not round integers beyond 2^53 in the figures', () => {
+    const res = analyze('id,n\n9007199254740993,1\n9007199254740995,2');
+    expect(res.columns[0].inferredType).toBe('integer');
+    expect(res.columns[0].numericMax).toBeUndefined();
+    expect(res.warnings.join()).toMatch(/"id".*exactly/);
+  });
+
+  it('has no standard deviation for one value', () => {
+    expect(analyze('a,b\n1,2').columns[0].numericStdDev).toBeUndefined();
+  });
+
+  it('does not call an impossible day a date', () => {
+    expect(analyze('a,b\n2025-13-45,2025-02-28').columns.map((c) => c.inferredType)).toEqual(['string', 'date']);
+  });
+
+  it('reports blank records and counts characters, not code units', () => {
+    const res = analyze('a,b\n\n👍,2\n,\n');
+    expect(res.blankRowsIgnored).toBe(2);
+    expect(res.columns[0].maxLength).toBe(1);
+  });
+});
+
+describe('cleanCsv', () => {
+  const clean = (text: string, opts: Parameters<typeof engine.cleanCsv>[1] = {}) => engine.cleanCsv(text, { delimiter: ',', ...opts });
+
+  it('gives the worked example', () => {
+    const res = clean('name,city\n  Ada  ,Paris\n,\nNA,Lyon');
+    expect(res.output).toBe('name,city\nAda,Paris\nNA,Lyon');
+    expect([res.cellsTrimmed, res.emptyRowsRemoved, res.nullsNormalized]).toEqual([1, 1, 0]);
+  });
+
+  it('writes title case with accents, combining marks and contractions', () => {
+    const out = clean("a,b\nélodie ÖZIL,don't l'école\ne\u0301lodie,o'neil 3d", { textCase: 'title' }).output;
+    expect(out).toBe("a,b\nÉlodie Özil,Don't L'École\nE\u0301lodie,O'Neil 3d");
+  });
+
+  it('keeps joiners in emoji and Persian unless asked', () => {
+    const text = 'a,b\n👩\u200d👧,می\u200cخواهم';
+    expect(clean(text).output).toBe(text);
+    expect(clean('a,b\nx\u200by,1', { stripZeroWidth: true }).output).toBe('a,b\nxy,1');
+  });
+
+  it('finds the header below blank lines', () => {
+    const res = clean('\n\na,b\n1,2');
+    expect([res.output, res.emptyRowsRemoved]).toEqual(['a,b\n1,2', 2]);
+    expect(clean('\na,b\n\n1,2', { removeEmptyRows: false }).output).toBe('a,b\n,\n1,2');
+  });
+
+  it('counts collapsed spaces and keeps cleaned headers distinct', () => {
+    const res = clean('a  b,a b\nx  y,2');
+    expect(res.output).toBe('a b,a b_2\nx y,2');
+    expect(res.cellsCollapsed).toBe(1);
+    expect(res.warnings.join()).toMatch(/a b_2/);
+  });
+
+  it('writes no header for a file without one, and refuses an unknown case', () => {
+    expect(clean('1, 2\n3,4', { hasHeader: false }).output).toBe('1,2\n3,4');
+    expect(() => clean('a,b', { textCase: 'camel' as never })).toThrow(/camel/);
+  });
+});
+
+describe('processCsvDuplicates', () => {
+  const run = (text: string, opts: Partial<Parameters<typeof engine.processCsvDuplicates>[1]> = {}) =>
+    engine.processCsvDuplicates(text, { mode: 'remove', delimiter: ',', ...opts });
+
+  it('gives the worked example with clearly named counts', () => {
+    const res = run('id,name\n1,Ada\n2,Bob\n1,Ada');
+    expect(res.output).toBe('id,name\n1,Ada\n2,Bob');
+    expect(res).toMatchObject({ totalRows: 3, rowsOut: 2, rowsRemoved: 1, extraCopyCount: 1, duplicateRowCount: 2 });
+  });
+
+  it('fails on an unknown column', () => {
+    expect(() => run('id,name\n1,Ada\n1,Bob', { columns: ['nam'] })).toThrow(/"nam".*id, name/);
+    expect(() => run('id,name\n1,Ada\n1,Bob', { columns: ['id', 'nam'] })).toThrow(/"nam"/);
+  });
+
+  it('treats record 1 as data when there is no header', () => {
+    const res = run('1,1\n1,1\n2,2', { hasHeader: false });
+    expect([res.output, res.totalRows]).toEqual(['1,1\n2,2', 3]);
+  });
+
+  it('gives the added columns names that are free', () => {
+    const once = run('id,v\n1,a\n1,a', { mode: 'mark' });
+    expect(once.output).toBe('id,v,_is_duplicate,_occurrences\n1,a,false,2\n1,a,true,2');
+    const twice = run(once.output, { mode: 'mark', columns: ['id'] });
+    expect(twice.addedColumns).toEqual(['_is_duplicate_2', '_occurrences_2']);
+  });
+
+  it('refuses keep outside remove, and unknown modes', () => {
+    expect(() => run('a,b\n1,2', { mode: 'mark', keep: 'last' })).toThrow(/keep/);
+    expect(() => run('a,b\n1,2', { mode: 'only_duplicates' as never })).toThrow(/only_duplicates/);
+    expect(run('id,v\n1,a\n1,b', { columns: ['id'], keep: 'last' }).output).toBe('id,v\n1,b');
+  });
+
+  it('keeps strings apart that differ only in Unicode form', () => {
+    expect(run('a,b\n\u00e9,1\ne\u0301,1').rowsRemoved).toBe(0);
+  });
+});
+
+describe('formatCsv', () => {
+  const run = (text: string, opts: Partial<Parameters<typeof engine.formatCsv>[1]> = {}) =>
+    engine.formatCsv(text, { mode: 'minimal', delimiter: ',', ...opts });
+
+  it('gives the worked example', () => {
+    expect(run('name,city\nAda,Paris', { mode: 'quote-all' }).output).toBe('"name","city"\n"Ada","Paris"');
+  });
+
+  it('treats record 1 as data when there is no header', () => {
+    expect(run('1,1\n,2', { hasHeader: false }).output).toBe('1,1\n,2');
+    expect(run('1,1\n22,2', { hasHeader: false, mode: 'align-table', padding: 1 }).output).toBe('1   | 1\n22  | 2');
+  });
+
+  it('fails on a padding out of range or without effect', () => {
+    expect(() => run('a,b\n1,2', { mode: 'align-table', padding: 7 })).toThrow(/1 to 6/);
+    expect(() => run('a,b\n1,2', { mode: 'align-table', padding: 1.5 })).toThrow(/1 to 6/);
+    expect(() => run('a,b\n1,2', { padding: 2 })).toThrow(/padding/i);
+  });
+
+  it('fails on line breaks in an aligned table', () => {
+    expect(() => run('a,b\n"x\ny",2', { mode: 'align-table' })).toThrow(/line break/);
+  });
+
+  it('aligns accents and emoji by visible characters', () => {
+    expect(run('a,b\ne\u0301,1\n👍,2\nxy,3', { mode: 'align-table', padding: 1 }).output.split('\n')).toEqual([
+      'a   | b', '----+--', 'e\u0301   | 1', '👍   | 2', 'xy  | 3'
+    ]);
+  });
+});
