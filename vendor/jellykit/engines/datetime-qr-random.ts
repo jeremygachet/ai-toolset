@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import JsBarcode from 'jsbarcode';
 import jsQR from 'jsqr';
 import QRCode from 'qrcode';
@@ -1527,7 +1528,7 @@ export function renderBarcodeSvg(
 }
 
 // ============================================================================
-// 4. CSPRNG RANDOMIZERS (crypto.getRandomValues)
+// 4. CSPRNG RANDOMIZERS (node:crypto)
 // ============================================================================
 
 export function cryptoRandomFloat(): number {
@@ -1536,19 +1537,20 @@ export function cryptoRandomFloat(): number {
   return buf[0] / 4_294_967_296;
 }
 
+/** Draws a whole number; min and max are both possible results. */
 export function cryptoRandomInt(min: number, max: number): number {
-  const lo = Math.ceil(Math.min(min, max));
-  const hi = Math.floor(Math.max(min, max));
-  const span = hi - lo + 1;
-  if (span <= 0) throw new Error('Invalid integer bounds.');
-  if (span === 1) return lo;
-  const maxValid = Math.floor(4_294_967_296 / span) * span;
-  const buf = new Uint32Array(1);
-  while (true) {
-    crypto.getRandomValues(buf);
-    if (buf[0] < maxValid) {
-      return lo + (buf[0] % span);
-    }
+  if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)) {
+    throw new Error('The bounds must be whole numbers within ±9007199254740991.');
+  }
+  if (min > max) throw new Error('The minimum is above the maximum. Swap them.');
+  if (max - min >= 2 ** 48 - 1) throw new Error('The bounds must be less than 281474976710655 apart.');
+  // Drawing from 0 keeps the excluded upper end of randomInt a safe integer.
+  return min + randomInt(0, max - min + 1);
+}
+
+function assertWholeInRange(label: string, value: number, min: number, max: number): void {
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${label} must be a whole number between ${min} and ${max}.`);
   }
 }
 
@@ -1576,16 +1578,19 @@ export interface DiceRollResult {
 }
 
 export function rollDiceExpression(expression: string): DiceRollResult {
-  const clean = expression.trim().toLowerCase().replace(/\s+/g, '');
-  const match = /^(\d*)d(\d+)([+-]\d+)?$/.exec(clean);
+  const clean = expression.trim().toLowerCase();
+  const match = /^(\d*)d(\d+)(?:\s*([+-])\s*(\d+))?$/.exec(clean);
   if (!match) {
-    throw new Error('Use dice notation like 2d6, d20, or 3d8+4.');
+    throw new Error('Use dice notation like 2d6, d20, or 3d8+4, with one group of dice only.');
   }
   const count = match[1] ? Number(match[1]) : 1;
   const sides = Number(match[2]);
-  const modifier = match[3] ? Number(match[3]) : 0;
+  const modifier = match[3] ? Number(`${match[3]}${match[4]}`) : 0;
   if (count < 1 || count > 200) throw new Error('Dice count must be between 1 and 200.');
   if (sides < 2 || sides > 10000) throw new Error('Dice sides must be between 2 and 10,000.');
+  if (!Number.isSafeInteger(modifier) || !Number.isSafeInteger(count * sides + modifier)) {
+    throw new Error('The modifier is too large to add exactly.');
+  }
 
   const rolls: number[] = [];
   let subtotal = 0;
@@ -1608,59 +1613,60 @@ export function rollDiceExpression(expression: string): DiceRollResult {
   };
 }
 
+/** Draws numbers from min to max, both included. */
 export function generateRandomNumbers(options: {
   min: number;
   max: number;
-  count: number;
+  /** 1 when absent. */
+  count?: number;
   allowDuplicates: boolean;
-  decimals: number;
+  /** 0 when absent. */
+  decimals?: number;
   sortOrder?: 'none' | 'asc' | 'desc';
 }): number[] {
-  const { min, max, count, allowDuplicates, decimals, sortOrder = 'none' } = options;
+  const { min, max, count = 1, allowDuplicates, decimals = 0, sortOrder = 'none' } = options;
   if (!Number.isFinite(min) || !Number.isFinite(max)) {
     throw new Error('Minimum and maximum must be finite numbers.');
   }
-  if (count < 1 || count > 500) {
-    throw new Error('Count must be between 1 and 500.');
+  assertWholeInRange('Count', count, 1, 500);
+  assertWholeInRange('Decimals', decimals, 0, 6);
+  if (min > max) throw new Error('The minimum is above the maximum. Swap them.');
+  if (!['none', 'asc', 'desc'].includes(sortOrder)) {
+    throw new Error('The sort order must be "none", "asc" or "desc".');
   }
-  const lo = Math.min(min, max);
-  const hi = Math.max(min, max);
+
+  // Whole numbers are drawn, then divided, so every result is in range and has the asked decimals.
+  const factor = 10 ** decimals;
+  const scale = (bound: number): number => {
+    const scaled = Math.round(bound * factor);
+    if (!Number.isSafeInteger(scaled)) {
+      throw new Error(`${bound} is too large for exact results with ${decimals} decimals.`);
+    }
+    if (scaled / factor !== bound) {
+      throw new Error(`${bound} has more than ${decimals} decimals. Raise decimals or round the bound.`);
+    }
+    return scaled;
+  };
+  const lo = scale(min);
+  const hi = scale(max);
+  const available = hi - lo + 1;
 
   let results: number[] = [];
-
-  if (decimals <= 0) {
-    const intLo = Math.ceil(lo);
-    const intHi = Math.floor(hi);
-    if (intLo > intHi) throw new Error('No integers exist inside that range.');
-    const available = intHi - intLo + 1;
-    if (!allowDuplicates && count > available) {
-      throw new Error(`Cannot pick ${count} unique integers from ${available} values.`);
-    }
-    if (allowDuplicates) {
-      for (let i = 0; i < count; i++) results.push(cryptoRandomInt(intLo, intHi));
-    } else if (available <= 5000) {
-      const pool = Array.from({ length: available }, (_, i) => intLo + i);
-      results = cryptoShuffle(pool).slice(0, count);
-    } else {
-      const seen = new Set<number>();
-      while (seen.size < count) {
-        seen.add(cryptoRandomInt(intLo, intHi));
-      }
-      results = Array.from(seen);
-    }
+  if (allowDuplicates) {
+    for (let i = 0; i < count; i++) results.push(cryptoRandomInt(lo, hi));
+  } else if (count > available) {
+    throw new Error(`Cannot pick ${count} unique numbers from ${available} values.`);
+  } else if (available <= 5000) {
+    const pool = Array.from({ length: available }, (_, i) => lo + i);
+    results = cryptoShuffle(pool).slice(0, count);
   } else {
-    const factor = 10 ** Math.min(6, decimals);
     const seen = new Set<number>();
-    let guard = 0;
-    while (results.length < count && guard < count * 25) {
-      guard += 1;
-      const val = Math.round((lo + cryptoRandomFloat() * (hi - lo)) * factor) / factor;
-      if (allowDuplicates || !seen.has(val)) {
-        seen.add(val);
-        results.push(val);
-      }
+    while (seen.size < count) {
+      seen.add(cryptoRandomInt(lo, hi));
     }
+    results = Array.from(seen);
   }
+  results = results.map((n) => n / factor);
 
   if (sortOrder === 'asc') results.sort((a, b) => a - b);
   else if (sortOrder === 'desc') results.sort((a, b) => b - a);
@@ -1669,21 +1675,22 @@ export function generateRandomNumbers(options: {
 
 export function pickRandomItems(
   items: readonly string[],
-  count: number,
+  count = 1,
   allowDuplicates = false
 ): string[] {
-  const clean = items.map((s) => s.trim()).filter(Boolean);
-  if (clean.length === 0) throw new Error('Provide at least one item to pick from.');
-  if (count < 1 || count > 200) throw new Error('Pick count must be between 1 and 200.');
-  if (!allowDuplicates && count > clean.length) {
-    throw new Error(`Cannot pick ${count} unique items from ${clean.length} candidates.`);
+  if (items.length === 0) throw new Error('Provide at least one item to pick from.');
+  const blank = items.findIndex((s) => s.trim() === '');
+  if (blank !== -1) throw new Error(`Item ${blank + 1} is blank. Remove it or give it a name.`);
+  assertWholeInRange('Pick count', count, 1, 200);
+  if (!allowDuplicates && count > items.length) {
+    throw new Error(`Cannot pick ${count} unique items from ${items.length} candidates.`);
   }
   if (!allowDuplicates) {
-    return cryptoShuffle(clean).slice(0, count);
+    return cryptoShuffle(items).slice(0, count);
   }
   const picked: string[] = [];
   for (let i = 0; i < count; i++) {
-    picked.push(clean[cryptoRandomInt(0, clean.length - 1)]);
+    picked.push(items[cryptoRandomInt(0, items.length - 1)]);
   }
   return picked;
 }
@@ -1712,13 +1719,17 @@ const LAST_NAMES = [
 export type NameStyle = 'any' | 'neutral' | 'feminine' | 'masculine';
 
 export function generateRandomNames(options: {
-  count: number;
+  /** 1 when absent. */
+  count?: number;
   style?: NameStyle;
   includeLastName?: boolean;
   includeHandle?: boolean;
 }): Array<{ fullName: string; handle?: string }> {
-  const { count, style = 'any', includeLastName = true, includeHandle = false } = options;
-  if (count < 1 || count > 100) throw new Error('Count must be between 1 and 100.');
+  const { count = 1, style = 'any', includeLastName = true, includeHandle = false } = options;
+  assertWholeInRange('Count', count, 1, 100);
+  if (!['any', 'neutral', 'feminine', 'masculine'].includes(style)) {
+    throw new Error(`Unknown style "${style}". Use any, neutral, feminine or masculine.`);
+  }
 
   const pool =
     style === 'neutral'
@@ -1797,11 +1808,14 @@ export function generateRandomColors(
   count = 5,
   mode: ColorHarmonyMode = 'random'
 ): RandomColorItem[] {
-  const safeCount = Math.max(1, Math.min(24, count));
+  assertWholeInRange('Count', count, 1, 24);
+  if (!['random', 'pastel', 'vibrant', 'dark', 'monochrome'].includes(mode)) {
+    throw new Error(`Unknown mode "${mode}". Use random, pastel, vibrant, dark or monochrome.`);
+  }
   const baseHue = cryptoRandomInt(0, 359);
   const colors: RandomColorItem[] = [];
 
-  for (let i = 0; i < safeCount; i++) {
+  for (let i = 0; i < count; i++) {
     let h = cryptoRandomInt(0, 359);
     let s = cryptoRandomInt(25, 95);
     let l = cryptoRandomInt(20, 82);
@@ -1818,7 +1832,7 @@ export function generateRandomColors(
     } else if (mode === 'monochrome') {
       h = baseHue;
       s = cryptoRandomInt(45, 75);
-      l = Math.round(18 + (i / Math.max(1, safeCount - 1)) * 66);
+      l = Math.round(18 + (i / Math.max(1, count - 1)) * 66);
     }
 
     const { r, g, b } = hslToRgb(h, s, l);
