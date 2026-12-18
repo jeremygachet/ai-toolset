@@ -21,7 +21,7 @@ import {
   formatMoney,
   roundMoney,
   scheduleToCsv
-} from '../../vendor/jellykit/engines/finance-calculators.ts';
+} from '../../vendor/jellykit/engines/finance-calculators';
 
 const bad = (value: string) => value as never;
 
