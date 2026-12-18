@@ -1,4 +1,18 @@
-import { PDFDocument, PageSizes, StandardFonts, degrees, rgb, type PDFFont } from 'pdf-lib';
+import {
+  PDFArray,
+  PDFDocument,
+  PDFName,
+  PDFNull,
+  PDFPageLeaf,
+  PDFPageTree,
+  PDFRef,
+  PDFStream,
+  PageSizes,
+  StandardFonts,
+  degrees,
+  rgb,
+  type PDFFont
+} from 'pdf-lib';
 import { zipSync } from 'fflate';
 import * as pdfjsLib from 'pdfjs-dist';
 import { resolveAssetUrl } from '../utils/assets';
@@ -76,6 +90,60 @@ export async function openPdfJsDocument(pdfBytes: Uint8Array) {
   return pdfjsLib.getDocument(initParams).promise;
 }
 
+/** True when the raw file names an encryption dictionary, even if it cannot be parsed. */
+export function namesEncryption(pdfBytes: Uint8Array): boolean {
+  return /\/Encrypt\s*(?:\d+\s+\d+\s+R\b|<<)/.test(new TextDecoder('latin1').decode(pdfBytes));
+}
+
+/**
+ * Opens a PDF with pdf-lib, or throws an error that says what is wrong. pdf-lib
+ * cannot decrypt, and it drops missing pages and content without a word.
+ */
+export async function loadReadablePdf(
+  pdfBytes: Uint8Array,
+  options: { updateMetadata?: boolean } = {}
+): Promise<PDFDocument> {
+  if (pdfBytes.length === 0) throw new Error('The PDF file is empty (0 bytes). Give a complete PDF file.');
+  const problems: string[] = [];
+  let doc: PDFDocument;
+  try {
+    doc = await PDFDocument.load(pdfBytes, { ...options, ignoreEncryption: true });
+    if (!doc.isEncrypted) {
+      let pageNumber = 0;
+      const isMissing = (ref: unknown) => {
+        const value = doc.context.lookup(ref as PDFRef);
+        return !(value instanceof PDFStream || value === PDFNull);
+      };
+      doc.catalog.Pages().traverse((node, ref) => {
+        if (node instanceof PDFPageTree) return;
+        pageNumber++;
+        if (!((node as unknown) instanceof PDFPageLeaf)) {
+          problems.push(`page ${pageNumber} (object ${ref}) is missing`);
+          return;
+        }
+        const entry = node.get(PDFName.of('Contents'));
+        const contents = doc.context.lookup(entry);
+        const parts = contents instanceof PDFArray ? contents.asArray() : entry ? [entry] : [];
+        if (parts.some(isMissing)) problems.push(`the content of page ${pageNumber} is missing`);
+      });
+      if (pageNumber === 0) throw new Error('it has no pages');
+    }
+  } catch (error) {
+    if (namesEncryption(pdfBytes)) throw new Error(ENCRYPTED_PDF_MESSAGE);
+    throw new Error(
+      `This file is damaged or not a PDF: ${error instanceof Error ? error.message : String(error)}. Give an intact PDF file.`
+    );
+  }
+  if (doc.isEncrypted) throw new Error(ENCRYPTED_PDF_MESSAGE);
+  if (problems.length > 0) {
+    throw new Error(`This PDF is damaged: ${problems.slice(0, 5).join('; ')}. Give an intact PDF file.`);
+  }
+  return doc;
+}
+
+const ENCRYPTED_PDF_MESSAGE =
+  'This PDF is encrypted, so its content cannot be read or copied correctly. Give an unprotected copy of the file.';
+
 export function unitToPoints(value: number, unit: PdfUnit = 'pt'): number {
   const safe = Number.isFinite(value) ? value : 0;
   if (unit === 'in') return safe * 72;
@@ -142,7 +210,7 @@ export function parsePageRange(
 }
 
 export async function inspectPdfMetadata(pdfBytes: Uint8Array): Promise<PdfMetadataInfo> {
-  const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const doc = await loadReadablePdf(pdfBytes);
   const pages = doc.getPages().map((page, index) => {
     const { width, height } = page.getSize();
     return {
@@ -340,7 +408,7 @@ export async function mergePdfs(
   }
   const merged = await PDFDocument.create();
   for (const item of items) {
-    const src = await PDFDocument.load(item.bytes, { ignoreEncryption: true });
+    const src = await loadReadablePdf(item.bytes);
     const count = src.getPageCount();
     const { indices } = parsePageRange(item.pageRange ?? 'all', count);
     const copied = await merged.copyPages(src, indices);
@@ -364,7 +432,7 @@ export async function splitPdf(
     baseName?: string;
   }
 ): Promise<PdfSplitOutput[]> {
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const src = await loadReadablePdf(bytes);
   const total = src.getPageCount();
   const base =
     (options.baseName || '')
@@ -428,7 +496,7 @@ export async function rotatePdfPages(
   bytes: Uint8Array,
   perPageDelta: Record<number, number> | number
 ): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const doc = await loadReadablePdf(bytes);
   const pages = doc.getPages();
   pages.forEach((page, idx) => {
     const delta = typeof perPageDelta === 'number' ? perPageDelta : (perPageDelta[idx] ?? 0);
@@ -452,7 +520,7 @@ export async function organizePdfPages(
   if (items.length === 0) {
     throw new Error('At least one page must remain in the output PDF.');
   }
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const src = await loadReadablePdf(bytes);
   const total = src.getPageCount();
   const firstSize = total > 0 ? src.getPage(0).getSize() : { width: PageSizes.Letter[0], height: PageSizes.Letter[1] };
 
@@ -485,7 +553,7 @@ export async function reorderPdfPages(bytes: Uint8Array, order0Based: number[]):
 }
 
 export async function deletePdfPages(bytes: Uint8Array, deleteIndices0Based: number[]): Promise<Uint8Array> {
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const src = await loadReadablePdf(bytes);
   const total = src.getPageCount();
   const removeSet = new Set(deleteIndices0Based);
   const kept = Array.from({ length: total }, (_, i) => i).filter((i) => !removeSet.has(i));
@@ -503,7 +571,7 @@ export async function extractPdfPages(bytes: Uint8Array, extractIndices0Based: n
 }
 
 export async function extractOddEvenPdf(bytes: Uint8Array, mode: 'odd' | 'even'): Promise<Uint8Array> {
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const src = await loadReadablePdf(bytes);
   const total = src.getPageCount();
   const indices: number[] = [];
   for (let i = 0; i < total; i++) {
@@ -518,7 +586,7 @@ export async function extractOddEvenPdf(bytes: Uint8Array, mode: 'odd' | 'even')
 }
 
 export async function reversePdfPages(bytes: Uint8Array): Promise<Uint8Array> {
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const src = await loadReadablePdf(bytes);
   const total = src.getPageCount();
   const reversed = Array.from({ length: total }, (_, i) => total - 1 - i);
   return reorderPdfPages(bytes, reversed);
@@ -532,7 +600,7 @@ export async function duplicatePdfPages(
     pageCopies?: number[];
   }
 ): Promise<Uint8Array> {
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const src = await loadReadablePdf(bytes);
   const total = src.getPageCount();
   const indices: number[] = [];
 
@@ -560,8 +628,8 @@ export async function interleavePdfs(
   bytesB: Uint8Array,
   options: { reverseB?: boolean } = {}
 ): Promise<Uint8Array> {
-  const docA = await PDFDocument.load(bytesA, { ignoreEncryption: true });
-  const docB = await PDFDocument.load(bytesB, { ignoreEncryption: true });
+  const docA = await loadReadablePdf(bytesA);
+  const docB = await loadReadablePdf(bytesB);
   const countA = docA.getPageCount();
   const countB = docB.getPageCount();
 
@@ -597,7 +665,7 @@ export async function cropPdfPages(
     syncMediaBox?: boolean;
   }
 ): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const doc = await loadReadablePdf(bytes);
   const unit = options.unit ?? 'pt';
   const topPt = Math.max(0, unitToPoints(options.top, unit));
   const rightPt = Math.max(0, unitToPoints(options.right, unit));
@@ -645,7 +713,7 @@ export async function addPdfMargins(
     pageIndices?: number[];
   }
 ): Promise<Uint8Array> {
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const src = await loadReadablePdf(bytes);
   const out = await PDFDocument.create();
   const unit = options.unit ?? 'pt';
   const topPt = Math.max(0, unitToPoints(options.top, unit));
@@ -716,7 +784,7 @@ export async function resizePdfPages(
     fit?: 'contain' | 'cover' | 'stretch';
   }
 ): Promise<Uint8Array> {
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const src = await loadReadablePdf(bytes);
   const out = await PDFDocument.create();
   const [baseW, baseH] = resolvePageSizeDimensions(
     options.preset,
@@ -780,7 +848,7 @@ export async function createNUpPdf(
     drawBorders?: boolean;
   }
 ): Promise<Uint8Array> {
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const src = await loadReadablePdf(bytes);
   const out = await PDFDocument.create();
   const [baseW, baseH] = resolvePageSizeDimensions(options.sheetPreset ?? 'A4');
 
@@ -905,7 +973,7 @@ export async function createBookletPdf(
     drawFoldLine?: boolean;
   } = {}
 ): Promise<{ bytes: Uint8Array; plan: BookletSheetPlan[]; paddedCount: number }> {
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const src = await loadReadablePdf(bytes);
   const sourceCount = src.getPageCount();
   const { paddedCount, sides } = computeBookletImposition(sourceCount);
   const out = await PDFDocument.create();
@@ -965,7 +1033,7 @@ export async function flattenPdfForms(bytes: Uint8Array): Promise<{
   flattenedFieldCount: number;
   hadForms: boolean;
 }> {
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const doc = await loadReadablePdf(bytes);
   let flattenedFieldCount = 0;
   let hadForms = false;
   try {

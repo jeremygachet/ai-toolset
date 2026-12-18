@@ -79,5 +79,73 @@ describe('mergePdfs and splitPdf ranges', () => {
   });
 });
 
-void encryptPDF;
-void bytesOf;
+// A hand-written PDF: objects[0] is object 1, the catalog. Offsets are left to the reader's repair.
+function rawPdf(objects: string[], trailer = ''): Uint8Array {
+  const body = objects.map((o, i) => `${i + 1} 0 obj\n${o}\nendobj\n`).join('');
+  return bytesOf(`%PDF-1.4\n${body}trailer\n<< /Root 1 0 R /Size ${objects.length + 1} ${trailer} >>\nstartxref\n0\n%%EOF\n`);
+}
+
+describe('encrypted, damaged and empty input', () => {
+  const box = { top: 0, right: 0, bottom: 0, left: 0 };
+  const everyFunction: Array<[string, (bytes: Uint8Array) => Promise<unknown>]> = [
+    ['inspectPdfMetadata', (b) => engine.inspectPdfMetadata(b)],
+    ['mergePdfs', (b) => engine.mergePdfs([{ bytes: b }])],
+    ['splitPdf', (b) => engine.splitPdf(b, { mode: 'single' })],
+    ['rotatePdfPages', (b) => engine.rotatePdfPages(b, 90)],
+    ['organizePdfPages', (b) => engine.organizePdfPages(b, [{ sourceIndex: 0 }])],
+    ['reorderPdfPages', (b) => engine.reorderPdfPages(b, [1, 0])],
+    ['deletePdfPages', (b) => engine.deletePdfPages(b, [0])],
+    ['extractPdfPages', (b) => engine.extractPdfPages(b, [0])],
+    ['extractOddEvenPdf', (b) => engine.extractOddEvenPdf(b, 'odd')],
+    ['reversePdfPages', (b) => engine.reversePdfPages(b)],
+    ['duplicatePdfPages', (b) => engine.duplicatePdfPages(b, { mode: 'repeat-doc', repeatCount: 2 })],
+    ['interleavePdfs', async (b) => engine.interleavePdfs(await numbered(2), b)],
+    ['cropPdfPages', (b) => engine.cropPdfPages(b, box)],
+    ['addPdfMargins', (b) => engine.addPdfMargins(b, box)],
+    ['resizePdfPages', (b) => engine.resizePdfPages(b, { preset: 'A4' })],
+    ['createNUpPdf', (b) => engine.createNUpPdf(b, { nUp: 2 })],
+    ['createBookletPdf', (b) => engine.createBookletPdf(b)],
+    ['flattenPdfForms', (b) => engine.flattenPdfForms(b)]
+  ];
+
+  it.each(everyFunction)('%s refuses an encrypted file', async (_name, run) => {
+    await expect(run(await encryptPDF(await numbered(2), 'secret', {}))).rejects.toThrow(/encrypted/i);
+    // Owner password only: the file opens freely, but its content is still encrypted.
+    await expect(run(await encryptPDF(await numbered(2), '', { ownerPassword: 'owner' }))).rejects.toThrow(/encrypted/i);
+  });
+  it.each(everyFunction)('%s refuses empty input and input that is not a PDF', async (_name, run) => {
+    await expect(run(new Uint8Array(0))).rejects.toThrow(/empty/i);
+    await expect(run(bytesOf('hello world'))).rejects.toThrow(/damaged|not a PDF/i);
+  });
+  it('names encryption even when the encrypted object groups cannot be read', async () => {
+    // Object 1 stands for the compressed, encrypted group that holds the catalog.
+    const noise = '\x9c\x01\xff\x7f\x33\xee\x81\x02';
+    const file = bytesOf(
+      `%PDF-1.5\n1 0 obj\n<< /Type /ObjStm /N 2 /First 10 /Filter /FlateDecode /Length 8 >>\nstream\n${noise}\nendstream\nendobj\n` +
+        `9 0 obj\n<< /Type /XRef /Size 10 /W [1 2 1] /Root 2 0 R /Encrypt 8 0 R /Length 0 >>\nstream\n\nendstream\nendobj\nstartxref\n0\n%%EOF`
+    );
+    await expect(engine.mergePdfs([{ bytes: file }])).rejects.toThrow(/encrypted/i);
+  });
+  it('refuses a truncated file', async () => {
+    const whole = await numbered(5);
+    for (const part of [0.3, 0.6, 0.9]) {
+      await expect(engine.mergePdfs([{ bytes: whole.slice(0, whole.length * part) }])).rejects.toThrow(/damaged/i);
+    }
+  });
+  it('refuses a file whose page list names a missing page', async () => {
+    const file = rawPdf(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 2 /Kids [3 0 R 7 0 R] >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>']);
+    await expect(engine.mergePdfs([{ bytes: file }])).rejects.toThrow(/damaged.*page 2/is);
+  });
+  it('refuses a page whose content is missing, instead of copying a blank page', async () => {
+    const file = rawPdf(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 1 /Kids [3 0 R] >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 9 0 R >>']);
+    await expect(engine.extractPdfPages(file, [0])).rejects.toThrow(/damaged.*page 1/is);
+  });
+  it('refuses a file with no pages', async () => {
+    const file = rawPdf(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 0 /Kids [] >>']);
+    await expect(engine.rotatePdfPages(file, 90)).rejects.toThrow(/no pages/i);
+  });
+  it('still reads a valid page that has no content', async () => {
+    const file = rawPdf(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 1 /Kids [3 0 R] >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 101 100] >>']);
+    expect(await order(await engine.mergePdfs([{ bytes: file }]))).toEqual([1]);
+  });
+});
