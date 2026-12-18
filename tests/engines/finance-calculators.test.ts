@@ -129,3 +129,43 @@ describe('calculateLoan', () => {
     expect(() => calculateLoan({ ...loan, decimals: 7 })).toThrow(/decimals/);
   });
 });
+
+describe('calculateMortgage', () => {
+  const base = { homePrice: 300000, downPayment: 30000, annualRatePercent: 6, termYears: 30 };
+
+  it('adds no mortgage insurance unless a rate is given', () => {
+    const m = calculateMortgage(base);
+    expect([m.loanAmount, m.monthlyPrincipalAndInterest, m.monthlyPmi, m.totalMonthlyPayment]).toEqual([270000, 1618.79, 0, 1618.79]);
+    expect(m.totalInterest).toBe(312763.11);
+  });
+
+  it('applies a given insurance rate only above 80 % loan to value', () => {
+    expect(calculateMortgage({ ...base, pmiRatePercent: 0.5 }).monthlyPmi).toBe(112.5);
+    expect(calculateMortgage({ ...base, downPayment: 60000, pmiRatePercent: 0.5 }).monthlyPmi).toBe(0);
+    expect(calculateMortgage({ ...base, downPayment: 59999.99, pmiRatePercent: 0.5 }).monthlyPmi).toBe(100);
+  });
+
+  it.each(['annualPropertyTax', 'annualInsurance', 'monthlyHoa', 'pmiRatePercent', 'extraMonthlyPayment'])(
+    'refuses a negative or non-finite %s',
+    (field) => {
+      expect(() => calculateMortgage({ ...base, [field]: -1 })).toThrow(/negative/);
+      expect(() => calculateMortgage({ ...base, [field]: NaN })).toThrow(/negative/);
+    }
+  );
+
+  it('refuses a term that is not a whole number of months', () => {
+    expect(() => calculateMortgage({ ...base, termYears: 10.3 })).toThrow(/whole number of months/);
+    expect(calculateMortgage({ ...base, termYears: 2.5 }).monthsToPayoff).toBe(30);
+    expect(calculateMortgage({ ...base, termYears: 7 / 12 }).monthsToPayoff).toBe(7);
+  });
+
+  it('the monthly parts add up to the monthly total', () => {
+    // 100 / 12 = 8.333 -> 8.33 twice, so 1618.79 + 8.33 + 8.33 + 0.33 = 1635.78
+    const m = calculateMortgage({ ...base, annualPropertyTax: 100, annualInsurance: 100, monthlyHoa: 0.334 });
+    expect([m.monthlyPropertyTax, m.monthlyInsurance, m.monthlyHoa, m.totalMonthlyPayment]).toEqual([8.33, 8.33, 0.33, 1635.78]);
+  });
+
+  it('does not add a month through rounding error', () => {
+    expect(calculateMortgage({ homePrice: 1e9, downPayment: 0, annualRatePercent: 7, termYears: 30 }).monthsToPayoff).toBe(360);
+  });
+});

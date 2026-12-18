@@ -210,6 +210,14 @@ function groupByYear(rows: readonly ScheduleRow[], periodsPerYear: number): Sche
   return years;
 }
 
+function wholeMonths(years: number): number {
+  const months = Math.round(years * 12);
+  if (months < 1 || Math.abs(years * 12 - months) > 1e-9) {
+    throw new Error(`${years} years is not a whole number of months. Use a duration such as 2.5 years (30 months).`);
+  }
+  return months;
+}
+
 // ============================================================================
 // 1. AMOUNT IN WORDS (USD, EUR, GBP, INR lakh/crore, JPY)
 // ============================================================================
@@ -681,8 +689,10 @@ export interface MortgageInput {
   annualPropertyTax?: number;
   annualInsurance?: number;
   monthlyHoa?: number;
+  /** Yearly mortgage insurance in percent of the loan. None unless given; applies above 80 % loan to value. */
   pmiRatePercent?: number;
   extraMonthlyPayment?: number;
+  decimals?: number;
 }
 
 export interface MortgageResult {
@@ -712,9 +722,10 @@ export function calculateMortgage(input: MortgageInput): MortgageResult {
     annualPropertyTax = 0,
     annualInsurance = 0,
     monthlyHoa = 0,
-    pmiRatePercent = 0.5,
+    pmiRatePercent = 0,
     extraMonthlyPayment = 0
   } = input;
+  const decimals = moneyDecimals(input.decimals);
 
   if (!Number.isFinite(homePrice) || homePrice <= 0) {
     throw new Error('Home price must be greater than 0.');
@@ -723,7 +734,13 @@ export function calculateMortgage(input: MortgageInput): MortgageResult {
     throw new Error('Down payment must be at least 0 and less than the home price.');
   }
   if (!Number.isFinite(termYears) || termYears <= 0 || termYears > 50) {
-    throw new Error('Mortgage term must be between 1 and 50 years.');
+    throw new Error('Mortgage term must be more than 0 and at most 50 years.');
+  }
+  const extras = { annualPropertyTax, annualInsurance, monthlyHoa, pmiRatePercent, extraMonthlyPayment };
+  for (const [field, value] of Object.entries(extras)) {
+    if (!Number.isFinite(value) || value < 0) {
+      throw new Error(`${field} cannot be negative and must be a finite number.`);
+    }
   }
 
   const loanAmount = homePrice - downPayment;
@@ -733,40 +750,46 @@ export function calculateMortgage(input: MortgageInput): MortgageResult {
   const loan = calculateLoan({
     principal: loanAmount,
     annualRatePercent,
-    termMonths: Math.round(termYears * 12),
+    termMonths: wholeMonths(termYears),
     extraPayment: extraMonthlyPayment,
-    frequency: 'monthly'
+    frequency: 'monthly',
+    decimals
   });
 
-  const monthlyPropertyTax = Math.max(0, annualPropertyTax) / 12;
-  const monthlyInsurance = Math.max(0, annualInsurance) / 12;
-  const monthlyPmi = ltvPercent > 80 && pmiRatePercent > 0 ? (loanAmount * (pmiRatePercent / 100)) / 12 : 0;
-  const cleanHoa = Math.max(0, monthlyHoa);
+  const monthlyPropertyTax = roundMoney(annualPropertyTax / 12, decimals);
+  const monthlyInsurance = roundMoney(annualInsurance / 12, decimals);
+  // More than 80 % loan to value means less than one fifth paid down
+  const price = toExact(homePrice);
+  const down = toExact(downPayment);
+  const aboveEightyPercent = 5n * down.n * price.d < price.n * down.d;
+  const monthlyPmi = aboveEightyPercent ? roundMoney((loanAmount * (pmiRatePercent / 100)) / 12, decimals) : 0;
+  const hoa = roundMoney(monthlyHoa, decimals);
   const totalMonthlyPayment =
     loan.basePeriodicPayment +
-    extraMonthlyPayment +
+    roundMoney(extraMonthlyPayment, decimals) +
     monthlyPropertyTax +
     monthlyInsurance +
     monthlyPmi +
-    cleanHoa;
+    hoa;
 
+  // A guess: insurance is counted for half the term. Do not present it as a result.
   const escrowOverTerm =
-    (monthlyPropertyTax + monthlyInsurance + cleanHoa) * loan.actualPeriods +
-    monthlyPmi * Math.min(loan.actualPeriods, Math.ceil(loan.actualPeriods * 0.5));
+    (monthlyPropertyTax + monthlyInsurance + hoa) * loan.actualPeriods +
+    monthlyPmi * Math.ceil(loan.actualPeriods * 0.5);
 
   return {
-    loanAmount: roundMoney(loanAmount),
+    loanAmount: roundMoney(loanAmount, decimals),
     downPaymentPercent: roundMoney(downPaymentPercent),
     ltvPercent: roundMoney(ltvPercent),
-    monthlyPrincipalAndInterest: roundMoney(loan.basePeriodicPayment),
-    monthlyPropertyTax: roundMoney(monthlyPropertyTax),
-    monthlyInsurance: roundMoney(monthlyInsurance),
-    monthlyPmi: roundMoney(monthlyPmi),
-    monthlyHoa: roundMoney(cleanHoa),
-    totalMonthlyPayment: roundMoney(totalMonthlyPayment),
+    monthlyPrincipalAndInterest: loan.basePeriodicPayment,
+    monthlyPropertyTax,
+    monthlyInsurance,
+    monthlyPmi,
+    monthlyHoa: hoa,
+    totalMonthlyPayment: roundMoney(totalMonthlyPayment, decimals),
     totalInterest: loan.totalInterest,
     totalLoanCost: loan.totalCost,
-    totalWithEscrow: roundMoney(loan.totalCost + escrowOverTerm),
+    totalWithEscrow: roundMoney(loan.totalCost + escrowOverTerm, decimals),
     monthsToPayoff: loan.actualPeriods,
     monthlySchedule: loan.monthlySchedule,
     yearlySchedule: loan.yearlySchedule
