@@ -835,25 +835,26 @@ export function textToCodePoints(input: string, radix: 16 | 10 = 16): string {
   return parts.join(' ');
 }
 
-export function codePointsToText(input: string): string {
+/** Bare digits are ambiguous ("0041" is A in hex, ")" in decimal), so they need `radix`. */
+export function codePointsToText(input: string, radix?: 16 | 10): string {
   const trimmed = input.trim();
   if (!trimmed) return '';
   const tokens = trimmed.split(/[\s,]+/).filter(Boolean);
   let out = '';
   for (const tok of tokens) {
+    const prefixed = /^(?:U\+|0x|\\u)(?:([0-9a-f]{1,6})|\{([0-9a-f]{1,6})\})$/i.exec(tok);
     let cp: number;
-    if (/^(?:U\+|0x|\\u)/i.test(tok)) {
-      const hex = tok.replace(/^(?:U\+|0x|\\u)/i, '').replace(/^\{|\}$/g, '');
-      if (!/^[0-9a-fA-F]{1,6}$/.test(hex)) {
-        throw new Error(`Invalid code point "${tok}"`);
-      }
-      cp = parseInt(hex, 16);
-    } else if (/^\d+$/.test(tok)) {
-      cp = parseInt(tok, 10);
-    } else if (/^[0-9a-fA-F]{4,6}$/.test(tok)) {
-      cp = parseInt(tok, 16);
+    if (prefixed && radix !== 10) {
+      cp = parseInt(prefixed[1] ?? prefixed[2], 16);
+    } else if (!prefixed && radix === undefined && /^[0-9a-f]+$/i.test(tok)) {
+      throw new Error(`Code point "${tok}" is ambiguous: write U+ before hex digits, or give the number base`);
+    } else if (!prefixed && (radix === 16 ? /^[0-9a-f]+$/i : /^[0-9]+$/).test(tok)) {
+      cp = parseInt(tok, radix);
     } else {
-      throw new Error(`Invalid code point "${tok}"`);
+      throw new Error(`Invalid code point "${tok}"${radix === 10 ? ' for decimal' : ''}`);
+    }
+    if (cp >= 0xd800 && cp <= 0xdfff) {
+      throw new Error(`Code point ${tok} is half of a surrogate pair, not a character. Give the full code point, such as U+1F30D`);
     }
     if (cp < 0 || cp > 0x10ffff) {
       throw new Error(`Code point ${tok} out of Unicode range (0..10FFFF)`);
@@ -1064,7 +1065,7 @@ export function runM41Conversion(slug: string, input: string, opts: M41RunOption
     case 'code-point-converter':
       return direction === 'encode'
         ? textToCodePoints(input, opts.codePointRadix ?? 16)
-        : codePointsToText(input);
+        : codePointsToText(input, opts.codePointRadix);
     default:
       throw new Error(`Unsupported converter slug: ${slug}`);
   }

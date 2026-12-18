@@ -177,3 +177,24 @@ describe('ASCII codes', () => {
     expect(dec('ascii-converter', '48 69 0B', { asciiFmt: 'hex' })).toBe('Hi\v');
   });
 });
+
+describe('Code points', () => {
+  it('encodes in hex or decimal', () => {
+    expect(enc('code-point-converter', 'é€')).toBe('U+00E9 U+20AC');
+    expect(enc('code-point-converter', 'é🌍', { codePointRadix: 10 })).toBe('233 127757');
+  });
+  it('needs a prefix or a number base for bare digits', () => {
+    for (const bare of ['0041', '65', '00E9']) expect(() => dec('code-point-converter', bare), bare).toThrow(/U\+|number base/);
+    expect(dec('code-point-converter', 'U+0041 0x42 \\u0043 \\u{1F30D}')).toBe('ABC🌍');
+  });
+  it('reads bare digits in the stated base', () => {
+    expect(dec('code-point-converter', '0041 E9', { codePointRadix: 16 })).toBe('Aé');
+    expect(dec('code-point-converter', '65 127757', { codePointRadix: 10 })).toBe('A🌍');
+    expect(() => dec('code-point-converter', '00E9', { codePointRadix: 10 })).toThrow(/Invalid code point/);
+    expect(() => dec('code-point-converter', 'U+0041', { codePointRadix: 10 })).toThrow(/Invalid code point/);
+  });
+  it('refuses surrogates and values above U+10FFFF', () => {
+    for (const bad of ['U+D800', 'U+DFFF', 'U+D83C U+DF0D']) expect(() => dec('code-point-converter', bad), bad).toThrow(/surrogate/);
+    expect(() => dec('code-point-converter', 'U+110000')).toThrow(/range/);
+  });
+});
