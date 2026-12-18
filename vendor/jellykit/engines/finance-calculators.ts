@@ -1157,6 +1157,7 @@ export interface CagrInput {
   startValue: number;
   endValue: number;
   years: number;
+  decimals?: number;
 }
 
 export interface CagrResult {
@@ -1169,6 +1170,7 @@ export interface CagrResult {
 
 export function calculateCagr(input: CagrInput): CagrResult {
   const { startValue, endValue, years } = input;
+  const decimals = moneyDecimals(input.decimals);
   if (!Number.isFinite(startValue) || startValue <= 0) {
     throw new Error('Beginning value must be greater than 0.');
   }
@@ -1197,13 +1199,13 @@ export function calculateCagr(input: CagrInput): CagrResult {
     yearlySchedule.push({
       period: y,
       label: t < y ? `Year ${roundMoney(t, 2)}` : `Year ${y}`,
-      openingBalance: roundMoney(prev),
+      openingBalance: prev,
       contributionOrPayment: 0,
       principalPart: 0,
-      interestPart: roundMoney(delta),
-      endingBalance: roundMoney(end),
-      cumulativeInterest: roundMoney(cumInterest),
-      cumulativePrincipal: roundMoney(startValue)
+      interestPart: delta,
+      endingBalance: end,
+      cumulativeInterest: cumInterest,
+      cumulativePrincipal: startValue
     });
     prev = end;
   }
@@ -1211,9 +1213,9 @@ export function calculateCagr(input: CagrInput): CagrResult {
   return {
     cagrPercent: roundMoney(cagr * 100, 3),
     totalGrowthPercent: roundMoney(totalGrowthPercent, 2),
-    absoluteGain: roundMoney(absoluteGain),
+    absoluteGain: roundMoney(absoluteGain, decimals),
     doublingYears: doublingYears !== null ? roundMoney(doublingYears, 2) : null,
-    yearlySchedule
+    yearlySchedule: roundSchedule(yearlySchedule, decimals)
   };
 }
 
@@ -1222,6 +1224,7 @@ export interface InflationInput {
   annualInflationPercent: number;
   years: number;
   direction: 'future-cost' | 'purchasing-power';
+  decimals?: number;
 }
 
 export interface InflationResult {
@@ -1235,6 +1238,8 @@ export interface InflationResult {
 
 export function calculateInflation(input: InflationInput): InflationResult {
   const { amount, annualInflationPercent, years, direction } = input;
+  const decimals = moneyDecimals(input.decimals);
+  requireOneOf('direction', direction, ['future-cost', 'purchasing-power']);
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new Error('Amount must be greater than 0.');
   }
@@ -1242,7 +1247,7 @@ export function calculateInflation(input: InflationInput): InflationResult {
     throw new Error('Inflation rate must be between -50% and 200%.');
   }
   if (!Number.isFinite(years) || years <= 0 || years > 150) {
-    throw new Error('Years must be between 0.1 and 150.');
+    throw new Error('Years must be more than 0 and at most 150.');
   }
 
   const r = annualInflationPercent / 100;
@@ -1263,26 +1268,27 @@ export function calculateInflation(input: InflationInput): InflationResult {
     yearlySchedule.push({
       period: y,
       label: t < y ? `Year ${roundMoney(t, 2)}` : `Year ${y}`,
-      openingBalance: roundMoney(prev),
+      openingBalance: prev,
       contributionOrPayment: 0,
       principalPart: 0,
-      interestPart: roundMoney(change),
-      endingBalance: roundMoney(current),
-      cumulativeInterest: roundMoney(current - amount),
-      cumulativePrincipal: roundMoney(amount)
+      interestPart: change,
+      endingBalance: current,
+      cumulativeInterest: current - amount,
+      cumulativePrincipal: amount
     });
     prev = current;
   }
 
   return {
     adjustedAmount: roundMoney(
-      direction === 'future-cost' ? futureCostEquivalent : purchasingPowerOfOriginal
+      direction === 'future-cost' ? futureCostEquivalent : purchasingPowerOfOriginal,
+      decimals
     ),
-    purchasingPowerOfOriginal: roundMoney(purchasingPowerOfOriginal),
-    futureCostEquivalent: roundMoney(futureCostEquivalent),
+    purchasingPowerOfOriginal: roundMoney(purchasingPowerOfOriginal, decimals),
+    futureCostEquivalent: roundMoney(futureCostEquivalent, decimals),
     cumulativeInflationPercent: roundMoney(cumulativeInflationPercent, 2),
-    valueLost: roundMoney(amount - purchasingPowerOfOriginal),
-    yearlySchedule
+    valueLost: roundMoney(amount - purchasingPowerOfOriginal, decimals),
+    yearlySchedule: roundSchedule(yearlySchedule, decimals)
   };
 }
 
@@ -1290,6 +1296,7 @@ export interface RuleOf72Input {
   annualRatePercent: number;
   principal?: number;
   solveFor?: 'years' | 'rate';
+  /** Required with solveFor 'rate'. */
   targetYears?: number;
 }
 
@@ -1306,21 +1313,24 @@ export interface RuleOf72Result {
 }
 
 export function calculateRuleOf72(input: RuleOf72Input): RuleOf72Result {
-  const { annualRatePercent, principal = 10000, solveFor = 'years', targetYears = 10 } = input;
-  const cleanPrincipal = Number.isFinite(principal) && principal > 0 ? principal : 10000;
+  const { annualRatePercent, principal = 10000, solveFor = 'years', targetYears } = input;
+  requireOneOf('solveFor', solveFor, ['years', 'rate']);
+  if (!Number.isFinite(principal) || principal <= 0) {
+    throw new Error('The principal must be greater than 0.');
+  }
 
   if (solveFor === 'rate') {
-    if (!Number.isFinite(targetYears) || targetYears <= 0 || targetYears > 200) {
-      throw new Error('Target doubling years must be between 0.1 and 200.');
+    if (targetYears === undefined || !Number.isFinite(targetYears) || targetYears <= 0 || targetYears > 200) {
+      throw new Error('Give the target doubling years: more than 0 and at most 200.');
     }
     const requiredRateExact = (Math.pow(2, 1 / targetYears) - 1) * 100;
     const requiredRateRule72 = 72 / targetYears;
     const r = requiredRateExact / 100;
     const schedule: ScheduleRow[] = [];
-    let prev = cleanPrincipal;
+    let prev = principal;
     const steps = Math.min(40, Math.ceil(targetYears));
     for (let y = 1; y <= steps; y++) {
-      const end = cleanPrincipal * Math.pow(1 + r, y);
+      const end = principal * Math.pow(1 + r, y);
       schedule.push({
         period: y,
         label: `Year ${y}`,
@@ -1329,8 +1339,8 @@ export function calculateRuleOf72(input: RuleOf72Input): RuleOf72Result {
         principalPart: 0,
         interestPart: roundMoney(end - prev),
         endingBalance: roundMoney(end),
-        cumulativeInterest: roundMoney(end - cleanPrincipal),
-        cumulativePrincipal: roundMoney(cleanPrincipal)
+        cumulativeInterest: roundMoney(end - principal),
+        cumulativePrincipal: roundMoney(principal)
       });
       prev = end;
     }
@@ -1360,10 +1370,10 @@ export function calculateRuleOf72(input: RuleOf72Input): RuleOf72Result {
   const exactTriplingYears = Math.log(3) / Math.log(1 + r);
 
   const schedule: ScheduleRow[] = [];
-  let prev = cleanPrincipal;
+  let prev = principal;
   const yearsHorizon = Math.min(50, Math.max(5, Math.ceil(exactDoublingYears * 2)));
   for (let y = 1; y <= yearsHorizon; y++) {
-    const end = cleanPrincipal * Math.pow(1 + r, y);
+    const end = principal * Math.pow(1 + r, y);
     schedule.push({
       period: y,
       label: `Year ${y}`,
@@ -1372,8 +1382,8 @@ export function calculateRuleOf72(input: RuleOf72Input): RuleOf72Result {
       principalPart: 0,
       interestPart: roundMoney(end - prev),
       endingBalance: roundMoney(end),
-      cumulativeInterest: roundMoney(end - cleanPrincipal),
-      cumulativePrincipal: roundMoney(cleanPrincipal)
+      cumulativeInterest: roundMoney(end - principal),
+      cumulativePrincipal: roundMoney(principal)
     });
     prev = end;
   }

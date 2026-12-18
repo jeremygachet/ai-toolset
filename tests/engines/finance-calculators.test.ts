@@ -258,3 +258,31 @@ describe('calculateSavingsGoal', () => {
     expect(() => goal(1000, 0, 0, 2.4)).toThrow(/whole number of months/);
   });
 });
+
+describe('calculateCagr, calculateInflation and calculateRuleOf72', () => {
+  it('match the reference values', () => {
+    expect(calculateCagr({ startValue: 1000, endValue: 2000, years: 10 }).cagrPercent).toBe(7.177);
+    const i = calculateInflation({ amount: 1000, annualInflationPercent: 3, years: 10, direction: 'future-cost' });
+    expect([i.futureCostEquivalent, i.purchasingPowerOfOriginal]).toEqual([1343.92, 744.09]);
+    const r = calculateRuleOf72({ annualRatePercent: 8 });
+    expect([r.rule72Years, r.exactDoublingYears]).toEqual([9, 9.01]);
+    const rate = calculateRuleOf72({ annualRatePercent: 8, solveFor: 'rate', targetYears: 9 });
+    expect([rate.requiredRateRule72, rate.requiredRateExact]).toEqual([8, 8.006]);
+  });
+
+  it('refuse an overflowing result instead of returning 0', () => {
+    expect(() => calculateCagr({ startValue: 1, endValue: 1e10, years: 0.01 })).toThrow(/not a finite number/);
+  });
+
+  it('refuse an unknown direction or solveFor instead of picking one', () => {
+    const inflation = { amount: 1000, annualInflationPercent: 3, years: 10 };
+    expect(() => calculateInflation({ ...inflation, direction: bad('future') })).toThrow(/direction/);
+    expect(() => calculateRuleOf72({ annualRatePercent: 8, solveFor: bad('target') })).toThrow(/solveFor/);
+  });
+
+  it('refuse a missing target and an invalid principal instead of assuming values', () => {
+    expect(() => calculateRuleOf72({ annualRatePercent: 8, solveFor: 'rate' })).toThrow(/target/i);
+    expect(() => calculateRuleOf72({ annualRatePercent: 8, principal: -5 })).toThrow(/principal/i);
+    expect(() => calculateRuleOf72({ annualRatePercent: 8, principal: NaN })).toThrow(/principal/i);
+  });
+});
