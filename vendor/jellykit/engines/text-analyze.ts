@@ -1026,32 +1026,21 @@ export function extractPhoneNumbers(text: string, options: ExtractOptions = {}):
 }
 
 function cleanTrailingUrlPunctuation(raw: string): string {
-  let url = raw;
-  while (url.length > 0) {
-    const last = url[url.length - 1];
-    if (/[.,;:!?…»›”’]/.test(last)) {
-      url = url.slice(0, -1);
-      continue;
-    }
-    if (last === ')') {
-      const openCount = (url.match(/\(/g) ?? []).length;
-      const closeCount = (url.match(/\)/g) ?? []).length;
-      if (closeCount > openCount) {
-        url = url.slice(0, -1);
-        continue;
-      }
-    }
-    if (last === ']') {
-      const openCount = (url.match(/\[/g) ?? []).length;
-      const closeCount = (url.match(/\]/g) ?? []).length;
-      if (closeCount > openCount) {
-        url = url.slice(0, -1);
-        continue;
-      }
-    }
-    break;
+  // Closing minus opening brackets, counted once and updated while cutting.
+  const surplus = { ')': 0, ']': 0 };
+  for (const ch of raw) {
+    if (ch === ')' || ch === ']') surplus[ch]++;
+    else if (ch === '(') surplus[')']--;
+    else if (ch === '[') surplus[']']--;
   }
-  return url;
+  let end = raw.length;
+  while (end > 0) {
+    const last = raw[end - 1];
+    if ((last === ')' || last === ']') && surplus[last] > 0) surplus[last]--;
+    else if (!/[.,;:!?…»›”’]/.test(last)) break;
+    end--;
+  }
+  return raw.slice(0, end);
 }
 
 export function extractUrls(text: string, options: UrlExtractOptions = {}): ExtractResult {

@@ -294,6 +294,12 @@ describe('extractors', () => {
     expect(engine.extractUrls('https:// and https://.', all).items).toEqual([]);
   });
 
+  it('cleans a link with many closing brackets in linear time', () => {
+    const start = performance.now();
+    expect(engine.extractUrls(`https://x.com/(a)${')]'.repeat(20_000)}`, all).items).toEqual(['https://x.com/(a)']);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it('does not merge links whose paths differ by case', () => {
     expect(engine.extractUrls('https://x.com/Ab https://x.com/ab https://x.com/ab')).toMatchObject({ uniqueCount: 2, items: ['https://x.com/Ab', 'https://x.com/ab'] });
   });
