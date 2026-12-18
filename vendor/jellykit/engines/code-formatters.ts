@@ -549,15 +549,24 @@ export function evaluateJsonPath(
 
 function toPascalCase(raw: string): string {
   const cleaned = raw
-    .replace(/[^a-zA-Z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{M}\p{Nd}]+/gu, ' ')
     .trim()
     .split(/\s+/)
     .filter(Boolean)
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join('');
-  if (!cleaned) return 'GeneratedType';
-  return /^[0-9]/.test(cleaned) ? `_${cleaned}` : cleaned;
+  return cleaned || 'GeneratedType';
 }
+
+// Names TypeScript has already taken: a declaration with one of them does not compile.
+const TS_RESERVED_NAMES = new Set(
+  (
+    'any unknown never void null undefined string number boolean symbol object bigint ' +
+    'break case catch class const continue debugger default delete do else enum export extends false finally for function if import in ' +
+    'instanceof new return super switch this throw true try typeof var while with implements interface let package private protected ' +
+    'public static yield await'
+  ).split(' ')
+);
 
 function formatTsPropertyKey(key: string): string {
   return /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) ? key : JSON.stringify(key);
@@ -572,8 +581,14 @@ export function jsonToTypeScript(
     optionalNullables?: boolean;
   } = {}
 ): string {
+  parseJsonNodes(input); // stops on duplicate keys
   const root = parseJsonStrict(input);
-  const rootName = toPascalCase(options.rootName || 'Root');
+  const rootName = options.rootName ?? 'Root';
+  if (!/^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(rootName) || TS_RESERVED_NAMES.has(rootName)) {
+    throw new Error(
+      `The root name ${JSON.stringify(rootName)} cannot be the name of a TypeScript type. Use letters, digits and "_", and no reserved word.`
+    );
+  }
   const exportPrefix = options.exportTypes !== false ? 'export ' : '';
   const useTypeAlias = Boolean(options.useTypeAlias);
   const optionalNullables = Boolean(options.optionalNullables);
@@ -582,8 +597,7 @@ export function jsonToTypeScript(
   const usedNames = new Set<string>();
   const signatureToName = new Map<string, string>();
 
-  function reserveName(preferred: string): string {
-    let candidate = toPascalCase(preferred);
+  function reserveName(candidate: string): string {
     if (!usedNames.has(candidate)) {
       usedNames.add(candidate);
       return candidate;
@@ -607,7 +621,7 @@ export function jsonToTypeScript(
       else if (typeof s === 'string') primitives.add('string');
       else if (typeof s === 'number') primitives.add('number');
       else if (typeof s === 'boolean') primitives.add('boolean');
-      else if (Array.isArray(s)) arraySamples.push(...s);
+      else if (Array.isArray(s)) for (const item of s) arraySamples.push(item); // a spread overflows the stack on long lists
       else if (isPlainObject(s)) objectSamples.push(s);
     }
 

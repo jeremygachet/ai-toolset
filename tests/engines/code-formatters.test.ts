@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as engine from '../../vendor/jellykit/engines/code-formatters';
 
-const { escapeJsonString, evaluateJsonPath, flattenJson, minifyJson, sortJsonKeys, unescapeJsonString, unflattenJson } = engine;
+const { escapeJsonString, evaluateJsonPath, flattenJson, jsonToTypeScript, minifyJson, sortJsonKeys, unescapeJsonString, unflattenJson } = engine;
 
 describe('minifyJson and sortJsonKeys', () => {
   it('keeps every number and string as written', () => {
@@ -214,5 +214,54 @@ describe('evaluateJsonPath', () => {
     const long = Array.from({ length: 300000 }, (_, i) => i);
     expect(query({ a: long }, '$.a[*]')).toHaveLength(300000);
     expect(query({ a: long }, '$..*')).toHaveLength(300001);
+  });
+});
+
+describe('jsonToTypeScript', () => {
+  it('gives the worked example', () => {
+    expect(jsonToTypeScript('{"id":1,"name":"Ada","tags":["dev"]}', { rootName: 'User' })).toBe(
+      'export interface User {\n  id: number;\n  name: string;\n  tags: string[];\n}'
+    );
+  });
+
+  it('fails on a root name TypeScript cannot use, and keeps a valid one as given', () => {
+    for (const rootName of ['my-type', '2Fast', 'a b', '', 'string', 'class', 'any', 'User!']) {
+      expect(() => jsonToTypeScript('{"a":1}', { rootName }), rootName).toThrow(/root name/i);
+    }
+    expect(jsonToTypeScript('{"a":1}', { rootName: 'Élève' })).toContain('interface Élève {');
+    expect(jsonToTypeScript('{"a":1}', { rootName: 'user_v2' })).toContain('interface user_v2 {');
+    expect(jsonToTypeScript('{"a":1}')).toContain('interface Root {');
+  });
+
+  it('keeps accents in the names of nested types', () => {
+    const out = jsonToTypeScript('{"données":{"a":1},"日本":{"b":1}}');
+    expect(out).toContain('interface RootDonnées {');
+    expect(out).toContain('interface Root日本 {');
+  });
+
+  it('handles very long lists and stops on duplicate keys', () => {
+    const long = JSON.stringify({ a: Array.from({ length: 300000 }, (_, i) => i) });
+    expect(jsonToTypeScript(long)).toContain('a: number[];');
+    expect(() => jsonToTypeScript('{"a":1,"a":"x"}')).toThrow(/Duplicate key/);
+    expect(jsonToTypeScript('{"a":12345678901234567890}')).toContain('a: number;');
+  });
+
+  it('marks null fields optional only when asked', () => {
+    expect(jsonToTypeScript('{"a":null}')).toContain('a: null;');
+    expect(jsonToTypeScript('{"a":null}', { optionalNullables: true })).toContain('a?: null;');
+  });
+});
+
+describe('runCodeFormatterTool', () => {
+  it('still runs the JSON samples of the site', () => {
+    const opts = {
+      indentChoice: '2', jsonPathExpr: '$', delimiter: '.', sortOrder: 'asc', deepSort: true, wrapQuotes: false, tsRootName: 'Root', tsUseType: false
+    } as unknown as engine.M42RunOptions;
+    for (const slug of ['json-escape', 'json-unescape', 'json-flatten', 'json-unflatten', 'json-minifier', 'json-sort-keys', 'json-path', 'json-to-typescript']) {
+      const spec = engine.M42_TOOL_SPECS[slug];
+      const res = engine.runCodeFormatterTool(slug, spec.sample, { ...opts, jsonPathExpr: spec.samplePath ?? '$' });
+      expect([slug, res.error]).toEqual([slug, null]);
+      expect(res.output.length).toBeGreaterThan(0);
+    }
   });
 });
