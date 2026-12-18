@@ -525,7 +525,7 @@ export function getIsoWeekInfo(ymd: string): IsoWeekInfo {
   weekEnd.setUTCDate(weekStart.getUTCDate() + 6);
 
   return {
-    date: ymd,
+    date: toYmdUtc(utc),
     isoWeek,
     isoYear,
     isoWeekday,

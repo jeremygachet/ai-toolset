@@ -1,0 +1,3 @@
+[
+  {"finding":"getIsoWeekInfo returns the raw input in `date`, with its byte order mark, line break or padding","status":"engine-fixed","test":"returns the date that was read, without the padding of the input","note":"`date` is now written from the parsed date. The other functions that trim their input return parsed or trimmed values, so they do not have this cause. pickRandomItems trims only to find blank items and returns the items as given."}
+]

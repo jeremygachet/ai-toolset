@@ -22,6 +22,13 @@ describe('calendar dates', () => {
     expect(engine.getIsoWeekInfo('2027-01-01')).toMatchObject({ isoYear: 2026, isoWeek: 53, weekdayName: 'Friday', dayOfYear: 1, quarter: 1 });
   });
 
+  it('returns the date that was read, without the padding of the input', () => {
+    // Python: date(2026, 1, 31).isocalendar() is (2026, 5, 6).
+    for (const padded of ['\ufeff2026-01-31\r\n', '\u00a02026-01-31\u00a0', ' 2026-01-31\t']) {
+      expect(engine.getIsoWeekInfo(padded)).toMatchObject({ date: '2026-01-31', isoYear: 2026, isoWeek: 5, isoWeekday: 6 });
+    }
+  });
+
   it('rejects fractions and non-finite amounts in addSubtractDate', () => {
     for (const bad of [1.5, NaN, Infinity]) {
       for (const unit of ['years', 'months', 'weeks', 'days']) {
