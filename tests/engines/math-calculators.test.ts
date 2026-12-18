@@ -303,3 +303,70 @@ describe('gcdNumber', () => {
     expect(gcdNumber(48, 180)).toBe(12);
   });
 });
+
+describe('calculateExponent', () => {
+  it('explains a negative base with a fractional exponent', () => {
+    expect(() => calculateExponent(-8, 0.5)).toThrow(/negative base/i);
+    expect(() => calculateExponent(10, 400)).toThrow(/too large/i);
+  });
+
+  it('returns every digit of a whole result', () => {
+    expect(calculateExponent(3, 40)).toMatchObject({ exact: '12157665459056928801', formatted: '12157665459056928801', value: 3 ** 40 });
+    expect(calculateExponent(-3, 41).exact).toBe('-36472996377170786403');
+    expect(calculateExponent(2, 10)).toMatchObject({ value: 1024, exact: '1024', warnings: [] });
+    expect(calculateExponent(3, 40).warnings).toHaveLength(1);
+  });
+
+  it('claims no exact result for a base that a number cannot hold exactly', () => {
+    expect(calculateExponent(2 ** 60, 2)).toMatchObject({ exact: null, value: 2 ** 120 });
+    expect(calculateExponent(2 ** 60, 2).warnings).toHaveLength(1);
+    expect(() => calculateExponent(-1, 2 ** 53 + 2)).toThrow(/exponent/i);
+  });
+
+  it('reports underflow instead of 0', () => {
+    expect(() => calculateExponent(10, -400)).toThrow(/too small/i);
+    expect(() => calculateExponent(0.5, 1e6)).toThrow(/too small/i);
+    expect(calculateExponent(0, 5).value).toBe(0);
+  });
+
+  it('computes decimal and negative powers without binary noise', () => {
+    expect(calculateExponent(1.1, 2).value).toBe(1.21);
+    expect(calculateExponent(2, -2).value).toBe(0.25);
+    expect(calculateExponent(2, 0.5).value).toBe(Math.SQRT2);
+    expect(calculateExponent(2, 0.5).exact).toBeNull();
+    expect(calculateExponent(10, -323).reciprocal).toBeNull();
+  });
+});
+
+describe('calculateFactorial', () => {
+  it('rounds the scientific form instead of cutting it', () => {
+    // 30! = 265252859812191058636308480000000, 22! = 1124000727777607680000
+    expect(calculateFactorial(30).scientific).toBe('2.652529 × 10^32');
+    expect(calculateFactorial(22).scientific).toBe('1.124001 × 10^21');
+    expect(calculateFactorial(5).scientific).toBe('1.2 × 10^2');
+    expect(calculateFactorial(10).scientific).toBe('3.6288 × 10^6');
+  });
+
+  it('gives the exact value, digits and trailing zeros', () => {
+    expect(calculateFactorial(20)).toMatchObject({ exact: '2432902008176640000', digitCount: 19, trailingZeros: 4 });
+  });
+});
+
+describe('calculateLogarithm', () => {
+  it('returns whole results for exact powers', () => {
+    for (let k = -300; k <= 300; k++) expect(calculateLogarithm(Number(`1e${k}`), 10).result, `1e${k}`).toBe(k);
+    for (let k = -1000; k <= 1000; k++) expect(calculateLogarithm(2 ** k, 2).result, `2^${k}`).toBe(k);
+    expect(calculateLogarithm(125, 5).result).toBe(3);
+    expect(calculateLogarithm(0.008, 5).result).toBe(-3);
+    expect(calculateLogarithm(243, 3).result).toBe(5);
+    expect(calculateLogarithm(1000, 0.1).result).toBe(-3);
+    expect(calculateLogarithm(1, 7).result).toBe(0);
+  });
+
+  it('computes other bases, including e', () => {
+    // Python: math.log(50, 7) = 2.0103821378018543
+    expect(calculateLogarithm(50, 7).result).toBeCloseTo(2.0103821378018543, 14);
+    expect(calculateLogarithm(10, Math.E).result).toBe(2.302585092994046);
+    expect(calculateLogarithm(1e300, 1.0000001).result).toBeGreaterThan(6.9e9);
+  });
+});

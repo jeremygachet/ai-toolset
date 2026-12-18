@@ -132,6 +132,9 @@ export interface ExponentResult {
   reciprocal: number | null;
   naturalExp: string;
   table: Array<{ exp: number; value: string }>;
+  /** Every digit of the result, or null when it is rounded or the text would be long. */
+  exact: string | null;
+  warnings: string[];
 }
 
 export interface FactorialResult {
@@ -1480,15 +1483,18 @@ export function calculateExponent(base: number, exponent: number): ExponentResul
   if (!Number.isFinite(base) || !Number.isFinite(exponent)) {
     throw new Error('Base and exponent must be finite numbers.');
   }
-  if (base === 0 && exponent < 0) {
-    throw new Error('0 raised to a negative power is undefined.');
+  if (base < 0 && Number.isInteger(exponent) && !Number.isSafeInteger(exponent)) {
+    throw new Error('A negative base needs an exponent up to 2^53, otherwise the sign is unknown.');
   }
-  const value = Math.pow(base, exponent);
-  if (!Number.isFinite(value)) {
-    throw new Error('Result overflows IEEE-754 floating-point range.');
-  }
-  if (Number.isNaN(value)) {
-    throw new Error('Fractional exponent of a negative base is complex.');
+  const power = raiseToPower(numberToFraction(base), numberToFraction(exponent));
+  const value = toNumber(power);
+  const baseIsExact = !Number.isInteger(base) || Number.isSafeInteger(base);
+  const exact = typeof power === 'number' || !baseIsExact ? null : shortExactText(power);
+  const exactDecimal = exact?.includes('/') ? null : exact;
+  const warnings: string[] = [];
+  if (Math.abs(value) > Number.MAX_SAFE_INTEGER) {
+    if (exactDecimal === null) warnings.push(INEXACT_VALUE_WARNING);
+    else if (!isExactInteger(value, power as FractionValue)) warnings.push(ROUNDED_VALUE_WARNING);
   }
 
   const table: Array<{ exp: number; value: string }> = [];
@@ -1501,11 +1507,13 @@ export function calculateExponent(base: number, exponent: number): ExponentResul
     base,
     exponent,
     value,
-    formatted: formatCleanNumber(value, 10),
+    formatted: exactDecimal ?? formatCleanNumber(value, 10),
     scientific: value === 0 ? '0' : value.toExponential(6),
-    reciprocal: value !== 0 ? 1 / value : null,
+    reciprocal: value !== 0 && Number.isFinite(1 / value) ? 1 / value : null,
     naturalExp: base > 0 ? formatCleanNumber(exponent * Math.log(base), 6) : 'N/A',
-    table
+    table,
+    exact,
+    warnings
   };
 }
 
@@ -1524,12 +1532,14 @@ export function calculateFactorial(n: number): FactorialResult {
     trailingZeros += Math.floor(n / div);
   }
 
-  // Scientific notation from string digits
+  // Scientific notation, rounded to 7 digits
   let scientific = exact;
   if (exact.length > 1) {
-    const lead = exact[0];
-    const frac = exact.slice(1, 7).replace(/0+$/, '');
-    const exp = exact.length - 1;
+    const dropped = 10n ** BigInt(Math.max(0, exact.length - 7));
+    const rounded = (((exactVal + dropped / 2n) / dropped) * dropped).toString();
+    const lead = rounded[0];
+    const frac = rounded.slice(1, 7).replace(/0+$/, '');
+    const exp = rounded.length - 1;
     scientific = `${lead}${frac ? `.${frac}` : ''} × 10^${exp}`;
   }
 
@@ -1725,7 +1735,14 @@ export function calculateLogarithm(value: number, base: number): LogarithmResult
   const lnValue = Math.log(value);
   const log10Value = Math.log10(value);
   const log2Value = Math.log2(value);
-  const result = lnValue / Math.log(base);
+  let result = base === 10 ? log10Value : base === 2 ? log2Value : lnValue / Math.log(base);
+  // ln(125) / ln(5) is 3.0000000000000004: take the whole number when it gives the value back
+  const nearest = Math.round(result);
+  if (nearest !== result && Math.abs(nearest - result) < 1e-9 * Math.max(1, Math.abs(result))) {
+    const power = exactPower(numberToFraction(base), BigInt(nearest));
+    const exactValue = numberToFraction(value);
+    if (power?.numerator === exactValue.numerator && power.denominator === exactValue.denominator) result = nearest;
+  }
   const antilog = Math.pow(base, result);
 
   return {
