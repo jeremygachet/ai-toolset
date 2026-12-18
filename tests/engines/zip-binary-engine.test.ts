@@ -51,3 +51,54 @@ describe('hashBlobSha256Chunked', () => {
     for (const size of [0, -1, Number.NaN]) await expect(zip.hashBlobSha256Chunked(blob, size)).rejects.toThrow(/chunk/i);
   });
 });
+
+describe('findDuplicateFiles', () => {
+  let dir: string;
+  const at = (...names: string[]) => join(dir, ...names);
+  beforeAll(() => {
+    dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'jellykit-zip-')));
+    mkdirSync(at('sub'));
+    mkdirSync(at('links'));
+    writeFileSync(at('a.txt'), 'same é');
+    writeFileSync(at('b.txt'), 'other');
+    writeFileSync(at('copy.txt'), 'same é');
+    writeFileSync(at('empty1'), '');
+    writeFileSync(at('empty2'), '');
+    writeFileSync(at('sub', 'deep.txt'), 'same é');
+    linkSync(at('b.txt'), at('links', 'hard.txt'));
+    symlinkSync(at('sub'), at('links', 'junction'), 'junction');
+  });
+  afterAll(() => rmSync(dir, { recursive: true }));
+
+  it('finds files with the same bytes', async () => {
+    const r = await zip.findDuplicateFiles([at('a.txt'), at('copy.txt'), at('b.txt')]);
+    expect(r).toMatchObject({ totalFiles: 3, duplicateFileCount: 1, reclaimableBytes: 7, unreadable: [] });
+    expect(r.duplicateGroups[0].files.map((f) => f.path)).toEqual([at('a.txt'), at('copy.txt')]);
+    expect(r.duplicateGroups[0].hash).toBe(createHash('sha256').update('same é').digest('hex'));
+  });
+  it('searches subfolders only when asked, and reports those it left out', async () => {
+    const flat = await zip.findDuplicateFiles([dir]);
+    expect(flat).toMatchObject({ totalFiles: 5, duplicateFileCount: 1, skippedFolders: [at('links'), at('sub')] });
+    expect(flat.emptyFiles).toHaveLength(2);
+    const deep = await zip.findDuplicateFiles([dir], { recursive: true });
+    expect(deep).toMatchObject({ duplicateFileCount: 2, skippedFolders: [], skippedLinks: [at('links', 'junction')] });
+  });
+  it('counts one file once, however its path is written', async () => {
+    const r = await zip.findDuplicateFiles([at('a.txt'), `${at('sub')}/../a.txt`, dir]);
+    expect(r.repeatedPaths).toHaveLength(2);
+    expect(r.duplicateGroups[0].files).toHaveLength(2);
+  });
+  it('does not call a hard link a duplicate, since deleting it frees nothing', async () => {
+    const r = await zip.findDuplicateFiles([at('b.txt'), at('links', 'hard.txt')]);
+    expect(r).toMatchObject({ totalFiles: 1, duplicateGroups: [], repeatedPaths: [at('links', 'hard.txt')] });
+  });
+  it('does not follow links, and reports what it cannot read', async () => {
+    const r = await zip.findDuplicateFiles([at('links', 'junction'), at('none.txt'), at('a.txt')]);
+    expect(r.skippedLinks).toEqual([at('links', 'junction')]);
+    expect(r.unreadable).toEqual([{ path: at('none.txt'), reason: expect.stringMatching(/ENOENT/) }]);
+    expect(r.totalFiles).toBe(1);
+  });
+  it('refuses an empty list', async () => {
+    await expect(zip.findDuplicateFiles([])).rejects.toThrow(/at least one/);
+  });
+});

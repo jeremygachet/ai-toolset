@@ -1,4 +1,7 @@
+import { lstat, readdir, realpath } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
+import { hashFile } from './encoding-crypto';
 
 export type ZipCompressionLevel = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
@@ -1080,6 +1083,60 @@ export function groupDuplicateFiles(files: DuplicateFileInput[]): DuplicateAnaly
     emptyFiles,
     repeatedPaths
   };
+}
+
+export interface FindDuplicatesResult extends DuplicateAnalysisResult {
+  unreadable: { path: string; reason: string }[];
+  /** Symbolic links and junctions, which are never followed. */
+  skippedLinks: string[];
+  /** Subfolders not searched, because `recursive` is off. */
+  skippedFolders: string[];
+}
+
+/** Compares files, and the files in folders, by SHA-256. One file under several paths or hard links counts once. */
+export async function findDuplicateFiles(
+  paths: string[],
+  options: { recursive?: boolean } = {}
+): Promise<FindDuplicatesResult> {
+  if (paths.length === 0) throw new Error('Give at least one file or folder.');
+  const files: DuplicateFileInput[] = [];
+  const seen = new Set<string>();
+  const repeatedPaths: string[] = [];
+  const unreadable: FindDuplicatesResult['unreadable'] = [];
+  const skippedLinks: string[] = [];
+  const skippedFolders: string[] = [];
+
+  const visit = async (path: string, given: boolean): Promise<void> => {
+    try {
+      const info = await lstat(path, { bigint: true });
+      if (info.isSymbolicLink()) {
+        skippedLinks.push(path);
+      } else if (info.isDirectory()) {
+        if (!given && !options.recursive) {
+          skippedFolders.push(path);
+          return;
+        }
+        for (const name of (await readdir(path)).sort()) await visit(join(path, name), false);
+      } else if (!info.isFile()) {
+        unreadable.push({ path, reason: 'Not a regular file' });
+      } else {
+        const real = await realpath(path);
+        const key = info.nlink > 1n && info.ino > 0n ? `${info.dev}:${info.ino}` : real;
+        if (seen.has(key)) {
+          repeatedPaths.push(path);
+          return;
+        }
+        seen.add(key);
+        const { hex, bytes } = await hashFile(real, 'sha256');
+        files.push({ id: real, name: basename(real), path: real, size: bytes, lastModified: Number(info.mtimeMs), hash: hex });
+      }
+    } catch (err) {
+      unreadable.push({ path, reason: err instanceof Error ? err.message : String(err) });
+    }
+  };
+  for (const path of paths) await visit(path, true);
+
+  return { ...groupDuplicateFiles(files), repeatedPaths, unreadable, skippedLinks, skippedFolders };
 }
 
 export async function compareBinaryFilesSlice(
