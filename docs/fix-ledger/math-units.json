@@ -1,0 +1,828 @@
+[
+  {
+    "slug": "scientific-calculator",
+    "clause": "Two adjacent numbers must be an error, '1 000 + 5' gives 5",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > rejects two adjacent numbers instead of multiplying them",
+    "note": "Also no-break spaces and 1.2.3. A thousands comma such as max(1,000, 5) is an error too when the next group starts with 0."
+  },
+  {
+    "slug": "scientific-calculator",
+    "clause": "Remove the snap of results below 1e-14 to 0 and snap only in sin/cos/tan, so sin(180) in degrees stays 0",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > keeps small results and snaps only trigonometric noise",
+    "note": "Degrees use exact values at the usual angles; a rounded radian angle such as pi snaps within its own rounding error."
+  },
+  {
+    "slug": "scientific-calculator",
+    "clause": "Cap ncr/npr loops",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > answers or refuses huge ncr and npr at once",
+    "note": "At most 1000 steps; beyond that no result fits a double, so it is an error."
+  },
+  {
+    "slug": "scientific-calculator",
+    "clause": "Reject 'ans', which silently equals 0",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > rejects ans unless a previous answer is given",
+    "note": "The optional ans option still works when the caller gives it."
+  },
+  {
+    "slug": "scientific-calculator",
+    "clause": "Error if a trig or inverse trig function is used without angle_mode, upstream assumes degrees",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > needs an angle mode for trigonometry, and only DEG or RAD",
+    "note": "Only the parser knows whether a trig function is used, so the engine throws. The result still reports angleMode DEG when no mode was given and none was needed."
+  },
+  {
+    "slug": "scientific-calculator",
+    "clause": "'%' is modulo, say so in the description",
+    "status": "tool-layer",
+    "test": "evaluateExpression > rejects a percentage in front of + or -, which would be read as modulo",
+    "note": "Description text is for the tool. The engine also rejects 10% + 5 and 50%-10, which upstream read as 10 mod 5 and 50 mod -10."
+  },
+  {
+    "slug": "scientific-calculator",
+    "clause": "Map angle_mode degrees to DEG and radians to RAD: upstream treats anything but 'DEG' as radians",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > needs an angle mode for trigonometry, and only DEG or RAD",
+    "note": "The engine rejects any other mode; the tool maps the two names."
+  },
+  {
+    "slug": "scientific-calculator",
+    "clause": "Integers and results above 2^53 are inexact, 123456789 * 987654321 ends in 260 instead of 269: compute integer + - * ^ with BigInt or return a warning",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > computes integers beyond 2^53 exactly",
+    "note": "Exact fractions for literals, + - * / %, whole powers, factorial, ncr, npr and rounding functions. New fields exact and warnings: the tool must return exact when value is rounded."
+  },
+  {
+    "slug": "scientific-calculator",
+    "clause": "Say that log means log10",
+    "status": "tool-layer",
+    "test": null,
+    "note": "Description text; the engine comment states it."
+  },
+  {
+    "slug": "scientific-calculator-pro",
+    "clause": "Two adjacent numbers must be an error, '1 000 + 5' gives 5",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > rejects two adjacent numbers instead of multiplying them",
+    "note": "Also no-break spaces and 1.2.3. A thousands comma such as max(1,000, 5) is an error too when the next group starts with 0."
+  },
+  {
+    "slug": "scientific-calculator-pro",
+    "clause": "Remove the snap of results below 1e-14 to 0 and snap only in sin/cos/tan, so sin(180) in degrees stays 0",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > keeps small results and snaps only trigonometric noise",
+    "note": "Degrees use exact values at the usual angles; a rounded radian angle such as pi snaps within its own rounding error."
+  },
+  {
+    "slug": "scientific-calculator-pro",
+    "clause": "Cap ncr/npr loops",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > answers or refuses huge ncr and npr at once",
+    "note": "At most 1000 steps; beyond that no result fits a double, so it is an error."
+  },
+  {
+    "slug": "scientific-calculator-pro",
+    "clause": "Reject 'ans', which silently equals 0",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > rejects ans unless a previous answer is given",
+    "note": "The optional ans option still works when the caller gives it."
+  },
+  {
+    "slug": "scientific-calculator-pro",
+    "clause": "Error if a trig or inverse trig function is used without angle_mode, upstream assumes degrees",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > needs an angle mode for trigonometry, and only DEG or RAD",
+    "note": "Only the parser knows whether a trig function is used, so the engine throws. The result still reports angleMode DEG when no mode was given and none was needed."
+  },
+  {
+    "slug": "scientific-calculator-pro",
+    "clause": "'%' is modulo, say so in the description",
+    "status": "tool-layer",
+    "test": "evaluateExpression > rejects a percentage in front of + or -, which would be read as modulo",
+    "note": "Description text is for the tool. The engine also rejects 10% + 5 and 50%-10, which upstream read as 10 mod 5 and 50 mod -10."
+  },
+  {
+    "slug": "scientific-calculator-pro",
+    "clause": "Map angle_mode degrees to DEG and radians to RAD: upstream treats anything but 'DEG' as radians",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > needs an angle mode for trigonometry, and only DEG or RAD",
+    "note": "The engine rejects any other mode; the tool maps the two names."
+  },
+  {
+    "slug": "scientific-calculator-pro",
+    "clause": "Integers and results above 2^53 are inexact, 123456789 * 987654321 ends in 260 instead of 269: compute integer + - * ^ with BigInt or return a warning",
+    "status": "engine-fixed",
+    "test": "evaluateExpression > computes integers beyond 2^53 exactly",
+    "note": "Exact fractions for literals, + - * / %, whole powers, factorial, ncr, npr and rounding functions. New fields exact and warnings: the tool must return exact when value is rounded."
+  },
+  {
+    "slug": "scientific-calculator-pro",
+    "clause": "Say that log means log10",
+    "status": "tool-layer",
+    "test": null,
+    "note": "Description text; the engine comment states it."
+  },
+  {
+    "slug": "aspect-ratio",
+    "clause": "Both targets given is an error, upstream ignores target_height",
+    "status": "engine-fixed",
+    "test": "calculateAspectRatio > rejects two targets and a target that is not above 0",
+    "note": ""
+  },
+  {
+    "slug": "aspect-ratio",
+    "clause": "Inputs with more than 3 decimals are rounded, make that an error",
+    "status": "engine-fixed",
+    "test": "calculateAspectRatio > rejects more than 3 decimals instead of rounding them",
+    "note": ""
+  },
+  {
+    "slug": "aspect-ratio",
+    "clause": "Label commonMatch as approximate",
+    "status": "tool-layer",
+    "test": "calculateAspectRatio > scales, and says whether the common ratio is exact",
+    "note": "New field commonMatchIsExact tells the tool when to write approximate."
+  },
+  {
+    "slug": "aspect-ratio",
+    "clause": "A target of 0 is ignored: targets must be above 0",
+    "status": "engine-fixed",
+    "test": "calculateAspectRatio > rejects two targets and a target that is not above 0",
+    "note": ""
+  },
+  {
+    "slug": "exponent-calculator",
+    "clause": "A negative base with a fractional exponent reports an overflow because NaN is caught first, swap the checks",
+    "status": "engine-fixed",
+    "test": "calculateExponent > explains a negative base with a fractional exponent",
+    "note": ""
+  },
+  {
+    "slug": "exponent-calculator",
+    "clause": "Return the full value, not 'formatted', which keeps 9 digits above 1e12",
+    "status": "engine-fixed",
+    "test": "calculateExponent > returns every digit of a whole result",
+    "note": "formatted now holds every digit when the result is exact; the tool returns exact, or value."
+  },
+  {
+    "slug": "exponent-calculator",
+    "clause": "Drop naturalExp, it is ln of the result",
+    "status": "tool-layer",
+    "test": null,
+    "note": "Field kept in the engine; the tool omits it."
+  },
+  {
+    "slug": "exponent-calculator",
+    "clause": "Use BigInt for an integer base with a non-negative integer exponent, and cap the digits: 3^40 is inexact as a float",
+    "status": "engine-fixed",
+    "test": "calculateExponent > returns every digit of a whole result",
+    "note": "Results above 1.8e308 (309 digits) are an error, because value must be a number."
+  },
+  {
+    "slug": "exponent-calculator",
+    "clause": "A non-zero base giving 0 is an underflow error",
+    "status": "engine-fixed",
+    "test": "calculateExponent > reports underflow instead of 0",
+    "note": ""
+  },
+  {
+    "slug": "exponent-calculator",
+    "clause": "Omit the table",
+    "status": "tool-layer",
+    "test": null,
+    "note": ""
+  },
+  {
+    "slug": "factorial-calculator",
+    "clause": "scientific is cut, not rounded, 30! shows 2.652528 instead of 2.652529: round it or omit it",
+    "status": "engine-fixed",
+    "test": "calculateFactorial > rounds the scientific form instead of cutting it",
+    "note": ""
+  },
+  {
+    "slug": "fraction-calculator",
+    "clause": "Operands are strings such as '1 1/2' or '0.75'",
+    "status": "already-correct",
+    "test": "calculateFractions > computes mixed numbers, decimals and signs",
+    "note": ""
+  },
+  {
+    "slug": "fraction-calculator",
+    "clause": "left, right and result hold BigInt, convert to strings before JSON",
+    "status": "tool-layer",
+    "test": null,
+    "note": ""
+  },
+  {
+    "slug": "fraction-calculator",
+    "clause": "Upstream order is (left, right, op) and an unknown op means division: validate operator",
+    "status": "engine-fixed",
+    "test": "calculateFractions > rejects an unknown operator instead of dividing",
+    "note": "The tool must pass the arguments in upstream order."
+  },
+  {
+    "slug": "fraction-calculator",
+    "clause": "A comma decimal is an error",
+    "status": "already-correct",
+    "test": "calculateFractions > rejects a comma decimal and a zero denominator",
+    "note": ""
+  },
+  {
+    "slug": "gcd-lcm",
+    "clause": "Take an array and join it; integers above 2^53 must be strings",
+    "status": "tool-layer",
+    "test": "calculateGcdLcm > computes exact values beyond 2^53",
+    "note": "The engine text input still splits 1,000 into 1 and 000: the tool must validate each item before joining."
+  },
+  {
+    "slug": "gcd-lcm",
+    "clause": "Convert BigInt fields to strings",
+    "status": "tool-layer",
+    "test": null,
+    "note": ""
+  },
+  {
+    "slug": "gcd-lcm",
+    "clause": "Drop factorizations: they share the factoring bug and are slow",
+    "status": "tool-layer",
+    "test": "prime numbers > splits products of two large primes",
+    "note": "The factoring itself is corrected; the tool still omits the field."
+  },
+  {
+    "slug": "gcd-lcm",
+    "clause": "At least two integers",
+    "status": "already-correct",
+    "test": "calculateGcdLcm > needs at least two integers",
+    "note": ""
+  },
+  {
+    "slug": "gcd-lcm",
+    "clause": "Cap the number of integers and digits",
+    "status": "engine-fixed",
+    "test": "calculateGcdLcm > limits how many integers and digits it accepts",
+    "note": "100 integers of 1000 digits; more is an error."
+  },
+  {
+    "slug": "logarithm-calculator",
+    "clause": "log base 10 of 1000 gives 2.9999999999999996; use the log10 and log2 values already computed for bases 10 and 2",
+    "status": "engine-fixed",
+    "test": "calculateLogarithm > returns whole results for exact powers",
+    "note": ""
+  },
+  {
+    "slug": "logarithm-calculator",
+    "clause": "Map base 'e' to Math.E; base is a number or 'e'",
+    "status": "tool-layer",
+    "test": "calculateLogarithm > computes other bases, including e",
+    "note": "Math.E gives the natural logarithm."
+  },
+  {
+    "slug": "logarithm-calculator",
+    "clause": "Other exact powers are off too: when base^round(result) equals value, return the integer",
+    "status": "engine-fixed",
+    "test": "calculateLogarithm > returns whole results for exact powers",
+    "note": "Compared exactly with fractions, so 0.1 and 1/5 powers work too."
+  },
+  {
+    "slug": "modulo-calculator",
+    "clause": "quotientFloor is wrong for a negative integer divisor, 7 / -3 gives -2 instead of -3",
+    "status": "engine-fixed",
+    "test": "calculateModulo > gives truncated, floored and Euclidean results for every sign",
+    "note": ""
+  },
+  {
+    "slug": "modulo-calculator",
+    "clause": "Decimals: 0.3 mod 0.1 gives remainder 0.1 and 'not divisible'; scale decimals to BigInt",
+    "status": "engine-fixed",
+    "test": "calculateModulo > computes decimals exactly",
+    "note": ""
+  },
+  {
+    "slug": "modulo-calculator",
+    "clause": "Pass numbers as strings",
+    "status": "tool-layer",
+    "test": null,
+    "note": "The engine already takes strings."
+  },
+  {
+    "slug": "modulo-calculator",
+    "clause": "Add the floored remainder used by Python and Excel MOD",
+    "status": "engine-fixed",
+    "test": "calculateModulo > gives truncated, floored and Euclidean results for every sign",
+    "note": "New field remainderFloor."
+  },
+  {
+    "slug": "modulo-calculator",
+    "clause": "Label all three",
+    "status": "tool-layer",
+    "test": null,
+    "note": ""
+  },
+  {
+    "slug": "modulo-calculator",
+    "clause": "Accept plain decimals only, Number() also takes '0x10'",
+    "status": "engine-fixed",
+    "test": "calculateModulo > accepts plain decimals only",
+    "note": ""
+  },
+  {
+    "slug": "percentage-calculator",
+    "clause": "Named fields replace mode, a, b: exactly two of percent, part, whole; any other number of fields is an error",
+    "status": "tool-layer",
+    "test": null,
+    "note": ""
+  },
+  {
+    "slug": "percentage-calculator",
+    "clause": "Map to percentOf(percent, whole), whatPercent(part, whole), percentBase(part, percent)",
+    "status": "tool-layer",
+    "test": "percentages > computes the three modes, without binary noise",
+    "note": ""
+  },
+  {
+    "slug": "percentage-calculator",
+    "clause": "An unknown upstream mode falls through to percentBase",
+    "status": "engine-fixed",
+    "test": "percentages > rejects an unknown mode instead of using percentBase",
+    "note": ""
+  },
+  {
+    "slug": "percentage-calculator",
+    "clause": "Non-finite result is an error",
+    "status": "engine-fixed",
+    "test": "percentages > rejects results outside the number range",
+    "note": "A non-zero result too small for a number is an error too."
+  },
+  {
+    "slug": "percentage-change",
+    "clause": "A negative 'from' is divided by its absolute value while multiplier is to / from: return a warning and omit multiplier when from is negative",
+    "status": "engine-fixed",
+    "test": "percentages > gives no multiplier and a warning for a negative start value",
+    "note": "multiplier is null and the new warnings field explains it."
+  },
+  {
+    "slug": "percentage-change",
+    "clause": "Non-finite result is an error",
+    "status": "engine-fixed",
+    "test": "percentages > rejects results outside the number range",
+    "note": ""
+  },
+  {
+    "slug": "prime-checker",
+    "clause": "An unfactored composite remainder is reported as a prime factor when its factors exceed about 1.5 million: use a full method such as Pollard rho",
+    "status": "engine-fixed",
+    "test": "prime numbers > splits products of two large primes",
+    "note": "24-digit products of two 12-digit primes took at most 0.6 s here. Larger numbers that cannot be factored are an error."
+  },
+  {
+    "slug": "prime-checker",
+    "clause": "This also corrects divisorCount",
+    "status": "engine-fixed",
+    "test": "prime numbers > splits products of two large primes",
+    "note": ""
+  },
+  {
+    "slug": "prime-checker",
+    "clause": "Avoid a primality test at each of 250,000 steps",
+    "status": "engine-fixed",
+    "test": "prime numbers > splits products of two large primes",
+    "note": "One test per cofactor."
+  },
+  {
+    "slug": "prime-checker",
+    "clause": "Twelve bases are not enough at 24 digits, 318665857834031151167461 is called prime: add base 41",
+    "status": "engine-fixed",
+    "test": "prime numbers > does not call a 24-digit pseudoprime prime",
+    "note": ""
+  },
+  {
+    "slug": "prime-checker",
+    "clause": "Convert BigInt to strings",
+    "status": "tool-layer",
+    "test": null,
+    "note": ""
+  },
+  {
+    "slug": "prime-checker",
+    "clause": "integer is a string",
+    "status": "tool-layer",
+    "test": null,
+    "note": "The engine already takes a string of up to 24 digits."
+  },
+  {
+    "slug": "proportion-calculator",
+    "clause": "Exactly the three terms other than solve_for; the fourth is an error",
+    "status": "tool-layer",
+    "test": "solveProportion > solves each term and ignores the value sent for the unknown",
+    "note": "The engine needs all four fields in its type and ignores the unknown one."
+  },
+  {
+    "slug": "proportion-calculator",
+    "clause": "Map lower-case solve_for to A-D, an unknown target means D",
+    "status": "engine-fixed",
+    "test": "solveProportion > rejects an unknown target instead of solving for D",
+    "note": "The tool maps lower case; the engine rejects anything but A, B, C or D."
+  },
+  {
+    "slug": "proportion-calculator",
+    "clause": "b and d, given or solved, must not be 0: upstream returns a = 0 for b = 0",
+    "status": "engine-fixed",
+    "test": "solveProportion > rejects a zero denominator, given or solved",
+    "note": ""
+  },
+  {
+    "slug": "quadratic-solver",
+    "clause": "A discriminant below 1e-12 is treated as 0, so x^2 - 1e-13 = 0 loses its two roots: compare relative to b^2 and 4ac",
+    "status": "engine-fixed",
+    "test": "solveQuadratic > keeps two roots when the discriminant is small",
+    "note": "The sign is decided exactly from the decimal coefficients instead of with a relative tolerance, so 1 and 1.0000000001 stay two roots and 0.1, 0.2, 0.1 gives one."
+  },
+  {
+    "slug": "quadratic-solver",
+    "clause": "Use the stable root formula, x^2 - 1e8 x + 1 loses its small root",
+    "status": "engine-fixed",
+    "test": "solveQuadratic > keeps the small root next to a large one",
+    "note": ""
+  },
+  {
+    "slug": "quadratic-solver",
+    "clause": "Overflow of b^2 is an error",
+    "status": "engine-fixed",
+    "test": "solveQuadratic > reports overflow and underflow",
+    "note": ""
+  },
+  {
+    "slug": "quadratic-solver",
+    "clause": "Return the numeric roots, the texts keep 6 to 8 decimals",
+    "status": "tool-layer",
+    "test": "solveQuadratic > solves the usual cases without a negative zero",
+    "note": "realRoots and complexParts hold the numbers."
+  },
+  {
+    "slug": "quadratic-solver",
+    "clause": "State the form ax^2 + bx + c = 0",
+    "status": "tool-layer",
+    "test": null,
+    "note": ""
+  },
+  {
+    "slug": "ratio-calculator",
+    "clause": "Parts with more than 4 decimals are rounded and can become 0, make that an error",
+    "status": "engine-fixed",
+    "test": "calculateRatio > rejects more than 4 decimals instead of rounding them, even to 0",
+    "note": ""
+  },
+  {
+    "slug": "ratio-calculator",
+    "clause": "Two parts only",
+    "status": "tool-layer",
+    "test": null,
+    "note": ""
+  },
+  {
+    "slug": "ratio-calculator",
+    "clause": "total_to_split must be above 0",
+    "status": "engine-fixed",
+    "test": "calculateRatio > rejects a total that is not a number above 0",
+    "note": ""
+  },
+  {
+    "slug": "ratio-calculator",
+    "clause": "Shares are not rounded, say so",
+    "status": "tool-layer",
+    "test": "calculateRatio > simplifies and splits without rounding the shares",
+    "note": ""
+  },
+  {
+    "slug": "roman-numerals",
+    "clause": "Digits call arabicToRoman, letters call romanToArabic",
+    "status": "tool-layer",
+    "test": "Roman numerals > converts both ways and is strict by default",
+    "note": ""
+  },
+  {
+    "slug": "roman-numerals",
+    "clause": "strict always true, so 'IIII' is an error that names the correct form",
+    "status": "already-correct",
+    "test": "Roman numerals > converts both ways and is strict by default",
+    "note": "strict is the engine default; the tool must not expose it."
+  },
+  {
+    "slug": "roman-numerals",
+    "clause": "A value that is neither all digits nor a Roman numeral is an error",
+    "status": "already-correct",
+    "test": "Roman numerals > rejects text that is neither digits nor a Roman numeral",
+    "note": ""
+  },
+  {
+    "slug": "weighted-average",
+    "clause": "Each item is {value, weight, label?}; unknown keys are errors",
+    "status": "tool-layer",
+    "test": null,
+    "note": "The engine type needs label: send an empty one when it is missing."
+  },
+  {
+    "slug": "weighted-average",
+    "clause": "weight is a relative weight and need not sum to 100",
+    "status": "already-correct",
+    "test": "averages > weights values, with weights that need not sum to 100",
+    "note": "Sums are now exact, and a sum outside the number range is an error."
+  },
+  {
+    "slug": "average-calculator",
+    "clause": "Used instead of calculateAverageStats, which gives sample deviation 0 for one value (math-calculators.ts)",
+    "status": "engine-fixed",
+    "test": "averages > has no sample deviation for a single value",
+    "note": "Only this clause concerns this group; the others belong to csv-json-engine. sampleStdDev and sampleVariance are null for one value."
+  },
+  {
+    "slug": "area-converter",
+    "clause": "Validate both units first: equal unknown units pass",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > rejects unknown units and categories, also when both units are the same",
+    "note": ""
+  },
+  {
+    "slug": "area-converter",
+    "clause": "Return the number, not formatPrecisionNumber, which keeps 7 digits from 1e15",
+    "status": "tool-layer",
+    "test": "convertUnitValue > keeps whole numbers of bytes above 10^15 exact",
+    "note": "convertUnitExact returns the number and all its digits. formatPrecisionNumber now shows whole numbers up to 2^53 in full."
+  },
+  {
+    "slug": "area-converter",
+    "clause": "Round to 15 significant digits to remove float noise",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > converts without binary noise",
+    "note": "Done with exact fractions and one final rounding instead: rounding to 15 digits would alter exact byte counts above 10^15. Overflow and underflow are errors."
+  },
+  {
+    "slug": "bytes-converter",
+    "clause": "Validate both units first: equal unknown units pass",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > rejects unknown units and categories, also when both units are the same",
+    "note": ""
+  },
+  {
+    "slug": "bytes-converter",
+    "clause": "Return the number, not formatPrecisionNumber, which keeps 7 digits from 1e15",
+    "status": "tool-layer",
+    "test": "convertUnitValue > keeps whole numbers of bytes above 10^15 exact",
+    "note": "convertUnitExact returns the number and all its digits. formatPrecisionNumber now shows whole numbers up to 2^53 in full."
+  },
+  {
+    "slug": "bytes-converter",
+    "clause": "Round to 15 significant digits to remove float noise",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > converts without binary noise",
+    "note": "Done with exact fractions and one final rounding instead: rounding to 15 digits would alter exact byte counts above 10^15. Overflow and underflow are errors."
+  },
+  {
+    "slug": "bytes-converter",
+    "clause": "State that KB, MB and GB are powers of 1000, KiB, MiB and GiB powers of 1024",
+    "status": "tool-layer",
+    "test": "convertUnitValue > converts without binary noise",
+    "note": ""
+  },
+  {
+    "slug": "length-converter",
+    "clause": "Validate both units first: equal unknown units pass",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > rejects unknown units and categories, also when both units are the same",
+    "note": ""
+  },
+  {
+    "slug": "length-converter",
+    "clause": "Return the number, not formatPrecisionNumber, which keeps 7 digits from 1e15",
+    "status": "tool-layer",
+    "test": "convertUnitValue > keeps whole numbers of bytes above 10^15 exact",
+    "note": "convertUnitExact returns the number and all its digits. formatPrecisionNumber now shows whole numbers up to 2^53 in full."
+  },
+  {
+    "slug": "length-converter",
+    "clause": "Round to 15 significant digits to remove float noise",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > converts without binary noise",
+    "note": "Done with exact fractions and one final rounding instead: rounding to 15 digits would alter exact byte counts above 10^15. Overflow and underflow are errors."
+  },
+  {
+    "slug": "speed-converter",
+    "clause": "Validate both units first: equal unknown units pass",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > rejects unknown units and categories, also when both units are the same",
+    "note": ""
+  },
+  {
+    "slug": "speed-converter",
+    "clause": "Return the number, not formatPrecisionNumber, which keeps 7 digits from 1e15",
+    "status": "tool-layer",
+    "test": "convertUnitValue > keeps whole numbers of bytes above 10^15 exact",
+    "note": "convertUnitExact returns the number and all its digits. formatPrecisionNumber now shows whole numbers up to 2^53 in full."
+  },
+  {
+    "slug": "speed-converter",
+    "clause": "Round to 15 significant digits to remove float noise",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > converts without binary noise",
+    "note": "Done with exact fractions and one final rounding instead: rounding to 15 digits would alter exact byte counts above 10^15. Overflow and underflow are errors."
+  },
+  {
+    "slug": "speed-converter",
+    "clause": "State that Mach uses a fixed 343 m/s",
+    "status": "tool-layer",
+    "test": null,
+    "note": ""
+  },
+  {
+    "slug": "temperature-converter",
+    "clause": "Validate both units first: equal unknown units pass",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > rejects unknown units and categories, also when both units are the same",
+    "note": ""
+  },
+  {
+    "slug": "temperature-converter",
+    "clause": "Return the number, not formatPrecisionNumber, which keeps 7 digits from 1e15",
+    "status": "tool-layer",
+    "test": "convertUnitValue > keeps whole numbers of bytes above 10^15 exact",
+    "note": "convertUnitExact returns the number and all its digits. formatPrecisionNumber now shows whole numbers up to 2^53 in full."
+  },
+  {
+    "slug": "temperature-converter",
+    "clause": "Round to 15 significant digits to remove float noise",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > converts without binary noise",
+    "note": "Done with exact fractions and one final rounding instead: rounding to 15 digits would alter exact byte counts above 10^15. Overflow and underflow are errors."
+  },
+  {
+    "slug": "temperature-converter",
+    "clause": "A temperature below absolute zero is accepted: call isBelowAbsoluteZero and return an error",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > rejects temperatures below absolute zero",
+    "note": "convertUnitValue checks it itself, exactly, without the 1e-9 tolerance."
+  },
+  {
+    "slug": "temperature-converter",
+    "clause": "Converts temperatures, not temperature differences: say so",
+    "status": "tool-layer",
+    "test": null,
+    "note": ""
+  },
+  {
+    "slug": "unit-converter",
+    "clause": "Validate both units first: equal unknown units pass",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > rejects unknown units and categories, also when both units are the same",
+    "note": ""
+  },
+  {
+    "slug": "unit-converter",
+    "clause": "Return the number, not formatPrecisionNumber, which keeps 7 digits from 1e15",
+    "status": "tool-layer",
+    "test": "convertUnitValue > keeps whole numbers of bytes above 10^15 exact",
+    "note": "convertUnitExact returns the number and all its digits. formatPrecisionNumber now shows whole numbers up to 2^53 in full."
+  },
+  {
+    "slug": "unit-converter",
+    "clause": "Round to 15 significant digits to remove float noise",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > converts without binary noise",
+    "note": "Done with exact fractions and one final rounding instead: rounding to 15 digits would alter exact byte counts above 10^15. Overflow and underflow are errors."
+  },
+  {
+    "slug": "unit-converter",
+    "clause": "All seven categories; the volume and temperature fixes apply",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > rejects temperatures below absolute zero",
+    "note": "The same function serves all seven categories; an unknown category is an error."
+  },
+  {
+    "slug": "volume-converter",
+    "clause": "Validate both units first: equal unknown units pass",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > rejects unknown units and categories, also when both units are the same",
+    "note": ""
+  },
+  {
+    "slug": "volume-converter",
+    "clause": "Return the number, not formatPrecisionNumber, which keeps 7 digits from 1e15",
+    "status": "tool-layer",
+    "test": "convertUnitValue > keeps whole numbers of bytes above 10^15 exact",
+    "note": "convertUnitExact returns the number and all its digits. formatPrecisionNumber now shows whole numbers up to 2^53 in full."
+  },
+  {
+    "slug": "volume-converter",
+    "clause": "Round to 15 significant digits to remove float noise",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > converts without binary noise",
+    "note": "Done with exact fractions and one final rounding instead: rounding to 15 digits would alter exact byte counts above 10^15. Overflow and underflow are errors."
+  },
+  {
+    "slug": "volume-converter",
+    "clause": "Rename US volume units gal, qt, pt, cup, fl_oz, tbsp, tsp to *_us and imp_gal to gal_imp",
+    "status": "tool-layer",
+    "test": "convertUnitValue > converts without binary noise",
+    "note": "Field naming: the tool maps the new names to the engine ids."
+  },
+  {
+    "slug": "weight-converter",
+    "clause": "Validate both units first: equal unknown units pass",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > rejects unknown units and categories, also when both units are the same",
+    "note": ""
+  },
+  {
+    "slug": "weight-converter",
+    "clause": "Return the number, not formatPrecisionNumber, which keeps 7 digits from 1e15",
+    "status": "tool-layer",
+    "test": "convertUnitValue > keeps whole numbers of bytes above 10^15 exact",
+    "note": "convertUnitExact returns the number and all its digits. formatPrecisionNumber now shows whole numbers up to 2^53 in full."
+  },
+  {
+    "slug": "weight-converter",
+    "clause": "Round to 15 significant digits to remove float noise",
+    "status": "engine-fixed",
+    "test": "convertUnitValue > converts without binary noise",
+    "note": "Done with exact fractions and one final rounding instead: rounding to 15 digits would alter exact byte counts above 10^15. Overflow and underflow are errors."
+  },
+  {
+    "slug": "weight-converter",
+    "clause": "ton_us and ton_uk stay distinct from t",
+    "status": "already-correct",
+    "test": "convertUnitValue > converts without binary noise",
+    "note": ""
+  },
+  {
+    "slug": "number-base-converter",
+    "clause": "number is a string",
+    "status": "tool-layer",
+    "test": null,
+    "note": "The engine already takes a string."
+  },
+  {
+    "slug": "number-base-converter",
+    "clause": "Fractions go through a float and stop at 16 digits without notice: use BigInt fractions, or return a 'truncated' warning",
+    "status": "engine-fixed",
+    "test": "convertNumberBase > says when a fraction is cut",
+    "note": "Both: exact fractions, given in full when they end within 1000 digits, otherwise cut with truncated true."
+  },
+  {
+    "slug": "number-base-converter",
+    "clause": "Do not expose digit grouping",
+    "status": "tool-layer",
+    "test": null,
+    "note": ""
+  },
+  {
+    "slug": "number-base-converter",
+    "clause": "Inner spaces are removed silently: error",
+    "status": "engine-fixed",
+    "test": "convertNumberBase > rejects inner spaces",
+    "note": "Underscores are still accepted as digit separators."
+  },
+  {
+    "slug": "number-base-converter",
+    "clause": "A minus sign is kept, no two's complement: say so",
+    "status": "tool-layer",
+    "test": "convertNumberBase > keeps whole numbers beyond 2^53 and the sign",
+    "note": ""
+  },
+  {
+    "slug": "dpi-calculator",
+    "clause": "Require whole pixels, the aspect ratio rounds them",
+    "status": "engine-fixed",
+    "test": "screen and print sizes > rejects pixel counts that are not whole",
+    "note": ""
+  },
+  {
+    "slug": "dpi-calculator",
+    "clause": "Omit printSizes: its extra row uses a rounded PPI",
+    "status": "tool-layer",
+    "test": "screen and print sizes > uses the exact PPI in its print sizes",
+    "note": "The extra row now uses the exact PPI; the tool still omits the list."
+  },
+  {
+    "slug": "resolution-calculator",
+    "clause": "Require target_dpi, upstream assumes 300",
+    "status": "tool-layer",
+    "test": null,
+    "note": "Existing parameter default kept."
+  },
+  {
+    "slug": "resolution-calculator",
+    "clause": "Require whole pixels",
+    "status": "engine-fixed",
+    "test": "screen and print sizes > rejects pixel counts that are not whole",
+    "note": ""
+  },
+  {
+    "slug": "resolution-calculator",
+    "clause": "Omit printSizes and scaledSizes",
+    "status": "tool-layer",
+    "test": null,
+    "note": ""
+  }
+]
