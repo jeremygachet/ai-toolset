@@ -310,6 +310,64 @@ describe('damaged pages', () => {
   });
 });
 
+describe('stream data with a length in another object', () => {
+  // ISO 32000-1, 7.3.8.2: /Length counts the data exactly; the line break before endstream is not part of it.
+  const indirect = (data: Uint8Array | string, dict = '', newline = '\n') => {
+    const text = typeof data === 'string' ? data : latin1(data);
+    return { object: `<< ${dict} /Length 8 0 R >>\nstream\n${text}${newline}endstream`, length: String(text.length) };
+  };
+  /** Packed content whose last byte is the given one. That byte depends on the sum of all bytes, so a comment can set it. */
+  const endingIn = (last: number) => {
+    for (let comment = '%'; ; comment += '!') {
+      const data = deflateSync(Buffer.from(`BT /F1 12 Tf 10 200 Td (Total) Tj ET ${comment}`));
+      if (data.at(-1) === last) return { data, text: 'Total' };
+    }
+  };
+  const texts = async (bytes: Uint8Array) => (await positions(bytes)).map((items) => items.map((i) => i.text).join('|'));
+  const everyOperation: Array<[string, (bytes: Uint8Array) => Promise<Uint8Array>]> = [
+    ['mergePdfs', (b) => engine.mergePdfs([{ bytes: b }])],
+    ['rotatePdfPages', (b) => engine.rotatePdfPages(b, 180)],
+    ['addPdfMargins', (b) => engine.addPdfMargins(b, { top: 0, right: 0, bottom: 0, left: 0 })]
+  ];
+
+  it.each([
+    ['0D', 0x0d, '\n'],
+    ['0D', 0x0d, ''],
+    ['0A', 0x0a, '']
+  ])('keeps packed data that ends in %s (byte %i, line break %j)', async (_name, last, newline) => {
+    const { data, text } = endingIn(last);
+    const { object, length } = indirect(data, '/Filter /FlateDecode', newline);
+    for (const [name, run] of everyOperation) expect(await texts(await run(secondPage(object, '', [length]))), name).toEqual(['Page 1', text]);
+  });
+  it.each(['\r', '\n', '\r\n'])('keeps plain data that ends in %j', async (end) => {
+    const { object, length } = indirect(`BT /F1 12 Tf 10 200 Td (Total) Tj ET${end}`, '', '');
+    const out = await PDFDocument.load(await engine.mergePdfs([{ bytes: secondPage(object, '', [length]) }]));
+    const content = out.getPage(1).node.Contents() as unknown as PDFRawStream;
+    expect(latin1(content.contents)).toBe(`BT /F1 12 Tf 10 200 Td (Total) Tj ET${end}`);
+  });
+  it('keeps the objects that follow plain data with the word stream in it', async () => {
+    const { object, length } = indirect('BT /F2 12 Tf 10 200 Td (stream) Tj ET');
+    const font = '<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>';
+    const out = await engine.mergePdfs([{ bytes: secondPage(object, '', [length, font, stream('x')], '', '/F2 9 0 R') }]);
+    expect(await texts(out)).toEqual(['Page 1', 'stream']);
+    expect(await everythingIn(out)).toContain('/Courier');
+  });
+  it('still refuses cut data whose length stands in another object', async () => {
+    const { data } = endingIn(0x0d);
+    const { object } = indirect(data.subarray(0, data.length - 9), '/Filter /FlateDecode');
+    await expect(engine.mergePdfs([{ bytes: secondPage(object, '', [String(data.length)]) }])).rejects.toThrow(/damaged.*page 2/is);
+  });
+  it('treats packed data of 0 bytes as empty content, unless the file says that there is more', async () => {
+    const empty = '<< /Filter /FlateDecode /Length 0 >>\nstream\n\nendstream';
+    for (const [name, run] of everyOperation) expect(await texts(await run(secondPage(empty))), name).toEqual(['Page 1', '']);
+    await expect(engine.mergePdfs([{ bytes: secondPage(empty.replace('/Length 0', '/Length 40')) }])).rejects.toThrow(/damaged.*page 2/is);
+  });
+  it('finds a font whose name has a byte from 80 to 9F', async () => {
+    const file = secondPage(stream('BT /F\x9c 12 Tf 10 200 Td (Total) Tj ET'), '', [], '', '/F\x9c 3 0 R');
+    expect(await texts(await engine.extractPdfPages(file, [1]))).toEqual(['Total']);
+  });
+});
+
 describe('page lists', () => {
   const rotations = async (bytes: Uint8Array) => (await PDFDocument.load(bytes)).getPages().map((p) => p.getRotation().angle);
 
@@ -441,6 +499,37 @@ describe('content of pages that are left out', () => {
     const stored = await everythingIn(await engine.deletePdfPages(file, [1]));
     for (const part of ['NESTED', 'PATTERN', 'PROPERTY', '0.11', '/CalRGB', '/ShadingType', '/C [', '/D [']) expect(stored).toContain(part);
   });
+  // After each picture, the content uses the font F2 and the image Logo. Both must stay.
+  const raw = '\xaa\x55\xaa\x55\xaa\x55\xaa\x55';
+  const zipped = latin1(deflateSync(Buffer.from(raw, 'latin1')));
+  it.each([
+    ['unfiltered data', '/CS /G', raw],
+    ['unfiltered data that contains EI', '/CS /G', '\x01\x02 EI ab'],
+    ['an image mask', '/IM true', raw],
+    ['a colour table', '/CS [/I /RGB 1 <000000ffffff>]', raw],
+    ['three colours', '/CS /RGB', raw.repeat(3)],
+    ['hexadecimal data', '/CS /G /F /AHx', 'aa55aa55aa55aa55>'],
+    ['ASCII85 data that contains EI', '/CS /G /F [/A85 /Fl]', 'Vc,\nEI\nhj~>'],
+    ['Flate data', '/CS /G /F /Fl', zipped],
+    ['data in a named colour space', '/CS /C', raw]
+  ])('keeps the resources used after an inline image with %s, with or without a break before EI', async (_name, dict, data) => {
+    for (const end of ['EI', '\nEI']) {
+      const picture = `BI /W 8 /H 8 /BPC 1 ${dict} ID ${data}${end} Q`;
+      // A second picture with a break before its EI must not be taken for the end of the first one.
+      const content = `q ${picture} BT /F2 14 Tf 20 200 Td (Total) Tj ET /Logo Do q BI /W 8 /H 8 /BPC 1 /CS /G ID ${raw}\nEI Q`;
+      const file = linked(
+        (n) => ({ content: n === 1 ? content : '', resources: '10 0 R' }),
+        ['<< /Font << /F1 3 0 R /F2 11 0 R >> /XObject << /Logo 12 0 R >> /ColorSpace << /C [/Indexed /DeviceGray 1 <00ff>] >> >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold >>', image('LOGO')]
+      );
+      const resources = (await PDFDocument.load(await engine.extractPdfPages(file, [0]))).getPage(0).node.Resources()!.toString();
+      expect(resources, JSON.stringify(end)).toMatch(/\/F2 \d/);
+      expect(resources, JSON.stringify(end)).toMatch(/\/Logo \d/);
+    }
+  });
+  it('keeps every resource when the end of an inline image cannot be found', async () => {
+    const file = linked((n) => ({ content: n === 1 ? 'BI /W 8 /H 8 /BPC 1 /CS /G ID abc /Logo Do' : '', resources: '10 0 R' }), ['<< /Font << /F1 3 0 R >> /XObject << /Logo 11 0 R >> >>', image('LOGO')]);
+    expect(await everythingIn(await engine.extractPdfPages(file, [0]))).toContain('LOGO');
+  });
   it('does not change the source while splitting: each file gets its own links and fields', async () => {
     const [, group] = files.find(([name]) => name === 'form fields in one group')!;
     const [one, both] = await engine.splitPdf(group, { mode: 'ranges', ranges: ['1', '1-2'] });
@@ -488,6 +577,141 @@ const size = async (bytes: Uint8Array) => {
 };
 const sides = (top: number, right: number, bottom: number, left: number) => ({ top, right, bottom, left });
 
+/** The text that pdf.js draws on each page: without the text on hidden layers, with the pictures of comments and fields. */
+async function shownText(bytes: Uint8Array): Promise<string[]> {
+  const doc = await pdfjs.getDocument({ data: bytes.slice(0), verbosity: 0 }).promise;
+  const layers = await doc.getOptionalContentConfig();
+  const pages: string[] = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const { fnArray, argsArray } = await (await doc.getPage(n)).getOperatorList();
+    const shown: boolean[] = [];
+    const words: string[] = [];
+    fnArray.forEach((fn, i) => {
+      if (fn === pdfjs.OPS.beginMarkedContent) shown.push(true);
+      if (fn === pdfjs.OPS.beginMarkedContentProps) shown.push(argsArray[i][0] !== 'OC' || layers.isVisible(argsArray[i][1]));
+      if (fn === pdfjs.OPS.endMarkedContent) shown.pop();
+      if (fn !== pdfjs.OPS.showText || shown.includes(false)) return;
+      words.push((argsArray[i][0] as Array<{ unicode?: string }>).map((glyph) => glyph?.unicode ?? '').join(''));
+    });
+    pages.push(words.join(' '));
+  }
+  return pages;
+}
+
+describe('hidden layers', () => {
+  // Page n shows "Page n", and "Draft n" on the layer "Brouillon n" (object 10 + n). Layer 3 is on page 2 too, through a list.
+  const layered = (state: string, more = '') =>
+    rawPdf([
+      `<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [11 0 R 12 0 R 13 0 R] /D << ${state} >> >> ${more} >>`,
+      '<< /Type /Pages /Count 2 /Kids [4 0 R 5 0 R] >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+      ...[1, 2].map((n) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${100 + n} 300] /Contents ${5 + n} 0 R /Resources << /Font << /F1 3 0 R >> /Properties << /MC0 ${10 + n} 0 R /MC1 10 0 R >> >> >>`),
+      ...[1, 2].map((n) => flate(`BT /F1 12 Tf 10 200 Td (Page ${n}) Tj ET /OC /MC0 BDC BT /F1 12 Tf 10 100 Td (Draft ${n}) Tj ET EMC ${n === 2 ? "/OC /MC1 BDC BT /F1 12 Tf 10 50 Td (Third) Tj ET EMC" : ""}`)),
+      'null',
+      'null',
+      '<< /Type /OCMD /OCGs [13 0 R] >>',
+      ...[1, 2, 3].map((n) => `<< /Type /OCG /Name (Brouillon ${n}) >>`)
+    ]);
+  const margins = { top: 0, right: 0, bottom: 0, left: 0 };
+
+  it.each([
+    ['/OFF [11 0 R 13 0 R]', ['Page 1', 'Page 2 Draft 2']],
+    ['/BaseState /OFF /ON [13 0 R]', ['Page 1', 'Page 2 Third']],
+    ['', ['Page 1 Draft 1', 'Page 2 Draft 2 Third']]
+  ])('stay hidden with the state "%s"', async (state, expected) => {
+    const file = layered(state);
+    expect(await shownText(file)).toEqual(expected);
+    expect(await shownText(await engine.mergePdfs([{ bytes: file }]))).toEqual(expected);
+    expect(await shownText(await engine.reversePdfPages(file))).toEqual([...expected].reverse());
+    expect(await shownText(await engine.extractPdfPages(file, [0]))).toEqual([expected[0]]);
+    expect(await shownText(await engine.deletePdfPages(file, [0]))).toEqual([expected[1]]);
+    expect(await shownText((await engine.splitPdf(file, { mode: 'single' }))[1].bytes)).toEqual([expected[1]]);
+    expect(await shownText(await engine.createNUpPdf(file, { nUp: 2 }))).toEqual([expected.join(' ')]);
+    expect(await shownText(await engine.addPdfMargins(file, { ...margins, pageIndices: [0] }))).toEqual(expected);
+    expect(await shownText(await engine.resizePdfPages(file, { preset: 'A4' }))).toEqual(expected);
+  });
+  it('keep their own state when files are merged', async () => {
+    const hidden = layered('/OFF [11 0 R 12 0 R]');
+    const shown = layered('/BaseState /OFF /ON [11 0 R]');
+    expect(await shownText(await engine.mergePdfs([{ bytes: hidden }, { bytes: shown }, { bytes: await numbered(1) }]))).toEqual(['Page 1', 'Page 2 Third', 'Page 1 Draft 1', 'Page 2', 'Page 1']);
+    expect(await shownText(await engine.interleavePdfs(shown, hidden))).toEqual(['Page 1 Draft 1', 'Page 1', 'Page 2', 'Page 2 Third']);
+  });
+  it('lists only the layers of the kept pages', async () => {
+    const stored = await everythingIn(await engine.extractPdfPages(layered('/OFF [11 0 R] /Order [11 0 R [12 0 R 13 0 R]] /RBGroups [[11 0 R 12 0 R 13 0 R]]'), [1]));
+    expect(stored).toContain('Brouillon 2');
+    expect(stored).toContain('Brouillon 3');
+    expect(stored).not.toContain('Brouillon 1');
+  });
+});
+
+/** A page of 300 x 400 with the given annotations as objects 6, 7 and so on, all of them fields. The font is object 3. */
+function formPdf(fields: string[], objects: string[], form = '', page = ''): Uint8Array {
+  const refs = fields.map((_, i) => `${6 + i} 0 R`).join(' ');
+  return rawPdf([
+    `<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [${refs}] ${form} >> >>`,
+    '<< /Type /Pages /Count 1 /Kids [4 0 R] >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 5 0 R /Resources << /Font << /F1 3 0 R >> >> /Annots [${refs}] ${page} >>`,
+    flate('BT /F1 12 Tf 20 350 Td (Nom) Tj ET'),
+    ...fields.map((field) => `<< /Type /Annot /Subtype /Widget /F 4 ${field} >>`),
+    ...objects
+  ]);
+}
+/** The stored picture of a field, which writes the text at the given place. */
+const picture = (text: string, box = '[0 0 180 20]', at = '2 5', dict = '/Resources << /Font << /Helv 3 0 R >> >>') =>
+  stream(`BT /Helv 10 Tf ${at} Td (${text}) Tj ET`, `/Type /XObject /Subtype /Form /BBox ${box} ${dict}`);
+const NAME_FIELD = '/FT /Tx /T (nom) /V (Dupont) /DA (/Helv 12 Tf 0 g) /Rect [20 300 200 320]';
+
+describe('copying form fields', () => {
+  const stale = '/NeedAppearances true /DA (/Helv 0 Tf 0 g) /DR << /Font << /Helv 3 0 R >> >>';
+  it.each([
+    ['an old value', '/AP << /N 7 0 R >>'],
+    ['nothing', '']
+  ])('shows the current value when the file says that its pictures are out of date, and the picture shows %s', async (_name, pictures) => {
+    const file = formPdf([`${NAME_FIELD} ${pictures}`], [picture('Ancien')], stale);
+    const operations: Array<(b: Uint8Array) => Promise<Uint8Array>> = [
+      (b) => engine.mergePdfs([{ bytes: b }]),
+      (b) => engine.extractPdfPages(b, [0]),
+      async (b) => (await engine.splitPdf(b, { mode: 'single' }))[0].bytes,
+      (b) => engine.interleavePdfs(b, b)
+    ];
+    for (const run of operations) for (const text of await shownText(await run(file))) expect(text).toBe('Nom Dupont');
+  });
+  it('shows the text of a choice, not its code', async () => {
+    // ISO 32000-1, table 231: an option is a pair of the stored value and the text that is shown.
+    const list = '/FT /Ch /Ff 131072 /T (ville) /V (75) /Opt [[(75) (Paris)] [(69) (Lyon)]] /DA (/Helv 12 Tf 0 g) /Rect [20 300 200 320] /AP << /N 7 0 R >>';
+    const file = formPdf([list], [picture('Lyon')], stale);
+    const merged = await engine.mergePdfs([{ bytes: file }]);
+    expect(await shownText(merged)).toEqual(['Nom Paris']);
+    expect((await PDFDocument.load(merged)).getPage(0).node.Annots()!.lookup(0, PDFDict).get(PDFName.of('V'))!.toString()).toBe('(75)');
+    expect(await shownText((await engine.flattenPdfForms(file)).bytes)).toEqual(['Nom Paris']);
+  });
+  it('keeps the stored picture when the file does not say that it is out of date', async () => {
+    const file = formPdf([`${NAME_FIELD} /AP << /N 7 0 R >>`], [picture('Dupont, Jean')]);
+    expect(await shownText(await engine.mergePdfs([{ bytes: file }]))).toEqual(['Nom Dupont, Jean']);
+  });
+  it('refuses a value that it cannot draw, and says which field and what to do', async () => {
+    const file = formPdf([`${NAME_FIELD.replace("(Dupont)", "<FEFF65E5672C>")} /AP << /N 7 0 R >>`], [picture('Ancien')], stale);
+    await expect(engine.mergePdfs([{ bytes: file }])).rejects.toThrow(/"nom".*save/is);
+  });
+  it('does not write a password in clear', async () => {
+    const file = formPdf([`${NAME_FIELD} /Ff 8192 /AP << /N 7 0 R >>`], [picture('***')], stale);
+    expect(await shownText(await engine.mergePdfs([{ bytes: file }]))).toEqual(['Nom ***']);
+  });
+  it.each([
+    ['no resource list', ''],
+    ['an empty resource list', '/Resources << >>']
+  ])('finds the font of a field picture with %s in the resources of the form', async (_name, dict) => {
+    // ISO 32000-1, table 218: DR holds the resources of field pictures. The form is lost when a page is copied.
+    const file = formPdf([`${NAME_FIELD} /AP << /N 7 0 R >>`], [picture('Dupont', '[0 0 180 20]', '2 5', dict), '<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>'], '/DR << /Font << /Helv 8 0 R >> >>');
+    for (const out of [await engine.mergePdfs([{ bytes: file }]), (await engine.flattenPdfForms(file)).bytes]) {
+      expect(await shownText(out)).toEqual(['Nom Dupont']);
+      expect(await everythingIn(out)).toContain('/Courier');
+    }
+    await expect(engine.mergePdfs([{ bytes: bytesOf(latin1(file).replace('/DR <<', '/XX <<')) }])).rejects.toThrow(/Font Helv is missing/);
+  });
+});
+
 describe('cropPdfPages', () => {
   it('takes 10 mm off each side of A4', async () => {
     const out = await engine.cropPdfPages(await onePage({ media: [0, 0, 595.28, 841.89] }), { ...sides(10, 10, 10, 10), unit: 'mm' });
@@ -502,6 +726,16 @@ describe('cropPdfPages', () => {
   });
   it('refuses a page that does not exist', async () => {
     await expect(engine.cropPdfPages(await numbered(1), { ...sides(1, 1, 1, 1), pageIndices: [1] })).rejects.toThrow(/has 1 page/);
+  });
+  it('accepts a page box given by its other two corners', async () => {
+    // ISO 32000-1, 7.9.5: a rectangle is given by any pair of diagonally opposite corners.
+    const file = secondPage(stream('0 g'), '', [], '/MediaBox [300 400 0 0]');
+    const reversed = bytesOf(latin1(file).replace('/MediaBox [0 0 102 300] ', ''));
+    const crop = async (margin: number) => (await PDFDocument.load(await engine.cropPdfPages(reversed, sides(margin, margin, margin, margin)))).getPage(1).getCropBox();
+    expect(await crop(10)).toEqual({ x: 10, y: 10, width: 280, height: 380 });
+    expect(await crop(0)).toEqual({ x: 0, y: 0, width: 300, height: 400 });
+    expect((await engine.inspectPdfMetadata(reversed)).pages[1]).toMatchObject({ width: 300, height: 400 });
+    expect((await PDFDocument.load(await engine.organizePdfPages(await engine.extractPdfPages(reversed, [1]), [{ sourceIndex: null }]))).getPage(0).getSize()).toEqual({ width: 300, height: 400 });
   });
   // Boxes worked out by hand for a 300 x 400 page: after a clockwise quarter turn, its left edge is on top.
   it.each([
@@ -673,12 +907,12 @@ describe('flattenPdfForms', () => {
     await expect(engine.flattenPdfForms(await textField('日本', true))).rejects.toThrow(/cannot be flattened/i);
   });
   it('refuses a form it cannot flatten, instead of reporting no form', async () => {
-    const unsigned = await form((f, page, doc) => {
-      const ref = doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Widget', FT: 'Sig', T: PDFString.of('S'), Rect: [10, 10, 100, 50], P: page.ref }));
+    const signed = await form((f, page, doc) => {
+      const ref = doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Widget', FT: 'Sig', V: {}, T: PDFString.of('S'), Rect: [10, 10, 100, 50], P: page.ref }));
       page.node.set(PDFName.of('Annots'), doc.context.obj([ref]));
       f.acroForm.addField(ref);
     });
-    await expect(engine.flattenPdfForms(unsigned)).rejects.toThrow(/cannot be flattened/i);
+    await expect(engine.flattenPdfForms(signed)).rejects.toThrow(/cannot be flattened.*"S"/i);
   });
   it('leaves out hidden and password values, says which, and stores them nowhere', async () => {
     const source = await form((f, page, doc) => {
@@ -734,6 +968,74 @@ describe('flattenPdfForms', () => {
     const out = await engine.flattenPdfForms(withForm);
     expect(out.fieldsLeftOut.map((f) => [f.name, f.reason])).toEqual([['group.pin', 'password'], ['bare', 'hidden']]);
     expect(await everythingIn(out.bytes)).not.toMatch(/4711|BAREVAL/);
+  });
+  const tickBox = (state: string) => formPdf([`/FT /Btn /T (accord) /Rect [20 260 35 275] /AP << /N << /Oui 7 0 R /Off 8 0 R >> >> ${state}`], [picture('TICK'), picture('EMPTY')]);
+  // ISO 32000-1, 12.5.5: /AS names the picture that is shown.
+  it.each([
+    ['/AS /Oui', 'TICK'],
+    ['/AS /Oui /V (Oui)', 'TICK'],
+    ['/AS /Oui /V /Oui', 'TICK'],
+    ['/AS /Off /V /Oui', 'EMPTY'],
+    ['/AS /Off', 'EMPTY'],
+    ['/V /Oui', 'TICK']
+  ])('draws a tick box with %s as readers show it', async (state, expected) => {
+    const out = await engine.flattenPdfForms(tickBox(state));
+    expect(await shownText(out.bytes)).toEqual([`Nom ${expected}`]);
+    expect(out).toMatchObject({ flattenedFieldCount: 1, fieldsLeftOut: [] });
+  });
+  it('draws the chosen radio button only', async () => {
+    const kid = (name: string, state: string, x: number, n: number) => `<< /Type /Annot /Subtype /Widget /F 4 /Parent 6 0 R /AS /${state} /Rect [${x} 100 ${x + 20} 120] /AP << /N << /${name} ${n} 0 R >> >> >>`;
+    const group = rawPdf([
+      '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] >> >>',
+      '<< /Type /Pages /Count 1 /Kids [4 0 R] >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Annots [7 0 R 8 0 R] >>',
+      'null',
+      '<< /FT /Btn /Ff 32768 /T (choix) /V /B /Kids [7 0 R 8 0 R] >>',
+      kid('A', 'Off', 20, 9),
+      kid('B', 'B', 60, 10),
+      picture('A'),
+      picture('B')
+    ]);
+    expect(await shownText((await engine.flattenPdfForms(group)).bytes)).toEqual(['B']);
+  });
+  it('refuses a tick box whose value and picture differ when the file says that its pictures are out of date', async () => {
+    const file = bytesOf(latin1(tickBox('/AS /Off /V /Oui')).replace('/AcroForm <<', '/AcroForm << /NeedAppearances true'));
+    await expect(engine.flattenPdfForms(file)).rejects.toThrow(/"accord"/);
+    await expect(engine.mergePdfs([{ bytes: file }])).rejects.toThrow(/"accord"/);
+  });
+
+  // Worked out by hand with ISO 32000-1, 12.5.5, algorithm 8.1: the picture box is moved and scaled onto [20 300 200 320].
+  it.each([
+    ['in page coordinates', '[20 300 200 320]', '22 305', '', { x: 22, y: 305, angle: 0 }],
+    ['half as large', '[0 0 90 10]', '2 2', '', { x: 24, y: 304, angle: 0 }],
+    ['at 0', '[0 0 180 20]', '2 5', '', { x: 22, y: 305, angle: 0 }],
+    ['given by its other corners', '[180 20 0 0]', '2 5', '', { x: 22, y: 305, angle: 0 }],
+    // The matrix turns the box [0 0 20 180] by 90 degrees to [-180 0 0 20]; (5, 2) becomes (-2, 5).
+    ['turned by its matrix', '[0 0 20 180]', '5 2', '/Matrix [0 1 -1 0 0 0]', { x: 198, y: 305, angle: 90 }]
+  ])('places a picture whose box is %s', async (_name, box, at, matrix, expected) => {
+    const file = formPdf([`${NAME_FIELD} /AP << /N 7 0 R >>`], [picture('Dupont', box, at, `${matrix} /Resources << /Font << /Helv 3 0 R >> >>`)]);
+    const [items] = await positions((await engine.flattenPdfForms(file)).bytes);
+    expect(items.find((i) => i.text === 'Dupont')).toEqual({ text: 'Dupont', ...expected });
+  });
+  it('keeps a field on a hidden layer hidden', async () => {
+    const file = formPdf([`${NAME_FIELD} /AP << /N 7 0 R >> /OC 8 0 R`], [picture('Dupont'), '<< /Type /OCG /Name (L) >>']);
+    const layered = bytesOf(latin1(file).replace('/AcroForm', '/OCProperties << /OCGs [8 0 R] /D << /OFF [8 0 R] >> >> /AcroForm'));
+    expect(await shownText((await engine.flattenPdfForms(layered)).bytes)).toEqual(['Nom']);
+  });
+  it('leaves out a signature field that is not signed, and says so', async () => {
+    const file = formPdf([`${NAME_FIELD} /AP << /N 8 0 R >>`, '/FT /Sig /T (Signature1) /Rect [20 200 200 240]'], [picture('Dupont')]);
+    const out = await engine.flattenPdfForms(file);
+    expect(await shownText(out.bytes)).toEqual(['Nom Dupont']);
+    expect(out.flattenedFieldCount).toBe(1);
+    expect(out.fieldsLeftOut).toEqual([{ name: 'Signature1', reason: 'unsigned', shownElsewhere: false }]);
+    expect(await everythingIn(out.bytes)).not.toContain('Signature1');
+  });
+  it('removes field values that other parts of the file still refer to', async () => {
+    const file = formPdf([`${NAME_FIELD} /AP << /N 8 0 R >>`, '/FT /Tx /T (cache) /V (HIDDENVAL) /Rect [20 200 200 240] /F 2'], [picture('Dupont')], '/CO [6 0 R 7 0 R]');
+    const tagged = bytesOf(latin1(file).replace('/AcroForm', '/StructTreeRoot << /K [<< /Type /OBJR /Obj 7 0 R >>] >> /AcroForm').replace('/F 4 /FT /Tx /T (cache)', '/FT /Tx /T (cache)'));
+    const stored = await everythingIn((await engine.flattenPdfForms(tagged)).bytes);
+    expect(stored).not.toMatch(/HIDDENVAL|\(nom\)/);
   });
   it('lists no field when every field is drawn', async () => {
     expect((await engine.flattenPdfForms(await textField('Ada', true))).fieldsLeftOut).toEqual([]);

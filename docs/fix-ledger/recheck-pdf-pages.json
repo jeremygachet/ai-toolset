@@ -1,0 +1,80 @@
+[
+  {
+    "finding": "Intact files were refused as cut off when /Length stands in another object and the data ends in 0D or 0A",
+    "status": "engine-fixed",
+    "test": "keeps packed data that ends in %s (byte %i, line break %j)",
+    "note": "pdf-lib looks for endstream in that case and drops a last byte that looks like a line break. Such lengths are now written into the streams before the file is read again, only where endstream really stands at that place. The same cause made pdf-lib read too far when plain data holds the word \"stream\", and lose the objects after it; that is corrected too."
+  },
+  {
+    "finding": "Extracting a page lost fonts and pictures used after an inline image whose data is directly followed by EI",
+    "status": "engine-fixed",
+    "test": "keeps the resources used after an inline image with %s, with or without a break before EI",
+    "note": "The end is worked out for hexadecimal, ASCII85 and unfiltered data. For other data, EI counts with white space before it or plain text after it. If no end is found, every resource name of the page is kept."
+  },
+  {
+    "finding": "Hidden layers became visible after merge, extract, delete, split, reverse and every redrawing operation",
+    "status": "engine-fixed",
+    "test": "stay hidden with the state \"%s\"",
+    "note": "The layers that the used pages refer to are copied with their state, locks, radio groups and automatic rules. The panel of layers becomes one flat list. A field on a hidden layer also stays hidden when flattened."
+  },
+  {
+    "finding": "Copying a form with NeedAppearances showed the old picture of a field, not its current value",
+    "status": "engine-fixed",
+    "test": "shows the current value when the file says that its pictures are out of date, and the picture shows %s",
+    "note": "Pictures of text fields and lists are drawn again before copying. A value that cannot be drawn, such as Japanese text, and a tick box whose /V and /AS differ in such a file are errors that name the field. Passwords are never drawn. A list that stores codes shows the text of the choice, also when flattened."
+  },
+  {
+    "finding": "Flattening chose the picture of a tick box from /V, not from /AS",
+    "status": "engine-fixed",
+    "test": "draws a tick box with %s as readers show it",
+    "note": "/V is used only when /AS is missing."
+  },
+  {
+    "finding": "Flattening ignored the box and matrix of a field picture",
+    "status": "engine-fixed",
+    "test": "places a picture whose box is %s",
+    "note": "ISO 32000-1, 12.5.5, algorithm 8.1. Fields are drawn by this engine now, no longer by form.flatten of pdf-lib."
+  },
+  {
+    "finding": "A blank page with packed content of 0 bytes was refused as cut off",
+    "status": "engine-fixed",
+    "test": "treats packed data of 0 bytes as empty content, unless the file says that there is more",
+    "note": "Copying and redrawing both work. An error remains when /Length is more than 0."
+  },
+  {
+    "finding": "An unsigned signature field stopped flattening with an unclear message",
+    "status": "engine-fixed",
+    "test": "leaves out a signature field that is not signed, and says so",
+    "note": "It is listed in fieldsLeftOut with the new reason \"unsigned\". Fields with an empty rectangle, or on no page, are listed as hidden, because no reader shows them. A visible signed field without a picture is still an error, which names the field."
+  },
+  {
+    "finding": "A field picture whose font is listed only in the form (/DR) was refused",
+    "status": "engine-fixed",
+    "test": "finds the font of a field picture with %s in the resources of the form",
+    "note": "The font is added to the resources of the picture, because copying and flattening drop the form."
+  },
+  {
+    "finding": "A font named with a byte from 80 to 9F was reported as missing",
+    "status": "engine-fixed",
+    "test": "finds a font whose name has a byte from 80 to 9F",
+    "note": "Bytes are read one to one."
+  },
+  {
+    "finding": "Plain content whose direct /Length is a few bytes too large is refused",
+    "status": "known-limit",
+    "test": null,
+    "note": "The file says that bytes are missing, and data without a checksum cannot show whether that is true. The error names the page, and nothing is lost without a message."
+  },
+  {
+    "finding": "Packed page content with a /Predictor is refused",
+    "status": "known-limit",
+    "test": null,
+    "note": "pdf-lib cannot unpack it, so redrawn pages would be wrong. The error names the cause. No real file tried has such page content."
+  },
+  {
+    "finding": "Crop refused a page box given by its other two corners",
+    "status": "engine-fixed",
+    "test": "accepts a page box given by its other two corners",
+    "note": "The corners are put in order. inspectPdfMetadata and the size of blank pages had the same cause: they gave negative sizes."
+  }
+]

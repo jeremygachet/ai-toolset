@@ -4,26 +4,38 @@ import { inflateSync } from 'node:zlib';
 import {
   PDFArray,
   PDFBool,
+  PDFCheckBox,
   PDFDict,
   PDFDocument,
+  PDFDropdown,
+  PDFHexString,
   PDFInvalidObject,
   PDFName,
   PDFNull,
   PDFNumber,
+  PDFObjectCopier,
+  PDFOptionList,
+  PDFPage,
   PDFPageLeaf,
   PDFPageTree,
+  PDFRadioGroup,
   PDFRawStream,
   PDFRef,
+  PDFSignature,
   PDFStream,
+  PDFString,
   PDFTextField,
   PageSizes,
   StandardFonts,
+  concatTransformationMatrix,
   decodePDFRawStream,
   degrees,
+  drawObject,
+  popGraphicsState,
+  pushGraphicsState,
   rgb,
   type PDFField,
-  type PDFFont,
-  type PDFPage
+  type PDFFont
 } from 'pdf-lib';
 import { zipSync } from 'fflate';
 import { resolveAssetUrl } from '../utils/assets';
@@ -123,9 +135,12 @@ export async function openPdfJsDocument(pdfBytes: Uint8Array) {
   return pdfjsLib.getDocument(initParams).promise;
 }
 
+/** One character per byte. TextDecoder is no help: its "latin1" turns the bytes 80 to 9F into other characters. */
+const toLatin1 = (bytes: Uint8Array) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('latin1');
+
 /** True when the raw file names an encryption dictionary, even if it cannot be parsed. */
 export function namesEncryption(pdfBytes: Uint8Array): boolean {
-  return /\/Encrypt\s*(?:\d+\s+\d+\s+R\b|<<)/.test(new TextDecoder('latin1').decode(pdfBytes));
+  return /\/Encrypt\s*(?:\d+\s+\d+\s+R\b|<<)/.test(toLatin1(pdfBytes));
 }
 
 /** Unpacks zlib data. Unlike pdf-lib and pdf.js, this checks that it is complete and that its checksum is right. */
@@ -166,6 +181,12 @@ function hasEndMark(filter: string, bytes: Uint8Array, decoded: unknown, isImage
   }
 }
 
+/** True when the file says that the stream has no data, and it has none. */
+function isEmptyStream(stream: PDFStream): boolean {
+  const length = stream.dict.lookup(PDFName.of('Length'));
+  return stream.getContentsSize() === 0 && length instanceof PDFNumber && length.asNumber() === 0;
+}
+
 /**
  * Unpacks a stream, or throws if its data is cut off or fails its checksum: pdf-lib
  * and pdf.js return what they can from such data without a word. The data of
@@ -185,6 +206,8 @@ export function readStream(stream: PDFStream): Uint8Array {
   const isImage = dict.lookup(PDFName.of('Subtype')) === PDFName.of('Image');
   let bytes = stream.contents;
   const length = dict.lookup(PDFName.of('Length'));
+  // Nothing is missing when the file itself says that there are 0 bytes, as some programs write blank pages.
+  if (isEmptyStream(stream)) return bytes;
   if (!hasChecksum && length instanceof PDFNumber && length.asNumber() > bytes.length) {
     throw new Error('its data is cut off');
   }
@@ -216,18 +239,59 @@ export function readCommandStream(stream: PDFStream): string {
       throw new Error('it is packed in a way that is not supported (Predictor)');
     }
   }
-  return new TextDecoder('latin1').decode(readStream(stream));
+  return toLatin1(readStream(stream));
+}
+
+const COMPONENTS: Record<string, number> = { G: 1, DeviceGray: 1, RGB: 3, DeviceRGB: 3, CMYK: 4, DeviceCMYK: 4, I: 1, Indexed: 1 };
+
+/**
+ * Finds the place after the EI that ends an inline image, or -1. White space before
+ * EI is only recommended (ISO 32000-1, 8.9.7), and the data can contain the letters
+ * EI. So the end of the data is worked out where that is possible.
+ */
+function endOfInlineImage(content: string, dict: string, start: number): number {
+  const find = (pattern: RegExp) => pattern.exec(dict)?.[1];
+  const filter = find(/\/F(?:ilter)?[\0\t\n\f\r ]*\[?[\0\t\n\f\r ]*\/(\w+)/);
+  let dataEnd = -1;
+  if (filter === 'AHx' || filter === 'ASCIIHexDecode') {
+    dataEnd = content.indexOf('>', start) + 1 || -1;
+  } else if (filter === 'A85' || filter === 'ASCII85Decode') {
+    dataEnd = content.indexOf('~>', start) + 2;
+    if (dataEnd === 1) dataEnd = -1;
+  } else if (!filter) {
+    const isMask = find(/\/(?:IM|ImageMask)[\0\t\n\f\r ]+(true)/);
+    const bits = isMask ? 1 : Number(find(/\/(?:BPC|BitsPerComponent)[\0\t\n\f\r ]+(\d+)/));
+    const components = isMask ? 1 : COMPONENTS[find(/\/(?:CS|ColorSpace)[\0\t\n\f\r ]*\[?[\0\t\n\f\r ]*\/(\w+)/) ?? ''];
+    const width = Number(find(/\/W(?:idth)?[\0\t\n\f\r ]+(\d+)/));
+    const height = Number(find(/\/H(?:eight)?[\0\t\n\f\r ]+(\d+)/));
+    const size = Math.ceil((width * components * bits) / 8) * height;
+    // One white-space character stands between ID and the data.
+    if (Number.isFinite(size)) dataEnd = start + 1 + size;
+  }
+  if (dataEnd >= 0) {
+    const atEnd = /[\0\t\n\f\r ]*EI(?![^\0\t\n\f\r ()<>[\]{}/%])/y;
+    atEnd.lastIndex = dataEnd;
+    if (atEnd.exec(content)) return atEnd.lastIndex;
+  }
+  // In packed data, EI counts when white space stands before it or plain text after it.
+  for (const { index } of content.slice(start).matchAll(/EI(?=[\0\t\n\f\r ]|$)/g)) {
+    const end = start + index + 2;
+    if (/[\0\t\n\f\r ]/.test(content[end - 3]) || /^[\0\t\n\f\r -~]*$/.test(content.slice(end, end + 15))) return end;
+  }
+  return -1;
 }
 
 /**
  * Calls `visit` for each drawing command with the names given to it, such as
  * ("cs", ["DeviceCMYK"]). Text, comments and image data are skipped. An inline
- * image is reported as "BI" with the names in its dictionary.
+ * image is reported as "BI" with the names in its dictionary. Returns false when
+ * the end of an inline image was not found, so that the commands after it are unknown.
  */
-export function readCommands(content: string, visit: (command: string, names: string[]) => void): void {
-  const token = /[\0\s]+|%[^\r\n]*|<<|>>|<[^>]*>|[[\]{}>)]|\/([^\0\s()<>[\]{}/%]*)|[^\0\s()<>[\]{}/%]+/y;
+export function readCommands(content: string, visit: (command: string, names: string[]) => void): boolean {
+  const token = /[\0\t\n\f\r ]+|%[^\r\n]*|<<|>>|<[^>]*>|[[\]{}>)]|\/([^\0\t\n\f\r ()<>[\]{}/%]*)|[^\0\t\n\f\r ()<>[\]{}/%]+/y;
   let names: string[] = [];
   let at = 0;
+  let imageStart = 0;
   while (at < content.length) {
     if (content[at] === '(') {
       let depth = 0;
@@ -252,14 +316,16 @@ export function readCommands(content: string, visit: (command: string, names: st
     } else if (word === 'ID') {
       visit('BI', names);
       names = [];
-      const end = /[\0\s]EI(?=[\0\s]|$)/g;
-      end.lastIndex = at;
-      at = end.exec(content) ? end.lastIndex : content.length;
+      const end = endOfInlineImage(content, content.slice(imageStart, at), at);
+      if (end < 0) return false;
+      at = end;
     } else if (/^[A-Za-z'"]/.test(word) && !/^(?:true|false|null)$/.test(word)) {
+      if (word === 'BI') imageStart = at;
       visit(word, names);
       names = [];
     }
   }
+  return true;
 }
 
 /** The resources that drawing commands name, by the command that uses them. */
@@ -320,11 +386,11 @@ function checkPage(doc: PDFDocument, pageIndex: number, read: Map<PDFStream, Err
     }
     const resources =
       ownResources === undefined ? undefined : requireObject(doc, ownResources, `the resource list of ${what}`);
-    for (const category of new Set(Object.values(RESOURCE_COMMANDS))) {
-      const list = resources instanceof PDFDict ? resources.lookup(PDFName.of(category)) : undefined;
-      if (list instanceof PDFDict) namesUsedFrom(list);
-    }
-    readCommands(content, (command, names) => {
+    const lists = [...new Set(Object.values(RESOURCE_COMMANDS))]
+      .map((category) => (resources instanceof PDFDict ? resources.lookup(PDFName.of(category)) : undefined))
+      .filter((list) => list instanceof PDFDict);
+    lists.forEach(namesUsedFrom);
+    const isComplete = readCommands(content, (command, names) => {
       const category = Object.hasOwn(RESOURCE_COMMANDS, command) ? RESOURCE_COMMANDS[command] : undefined;
       if (!category) return;
       const entry = resources instanceof PDFDict ? resources.get(PDFName.of(category)) : undefined;
@@ -341,6 +407,8 @@ function checkPage(doc: PDFDocument, pageIndex: number, read: Map<PDFStream, Err
         }
       }
     });
+    // What the unread commands use is unknown, so every name counts as used.
+    if (!isComplete) for (const list of lists) for (const name of list.keys()) namesUsedFrom(list).add(name);
   };
 
   const check = (value: unknown, what: string, resources: unknown): void => {
@@ -414,6 +482,54 @@ function checkPage(doc: PDFDocument, pageIndex: number, read: Map<PDFStream, Err
   }
 }
 
+/** The comments, links and fields of a page. Removed ones leave empty references behind, which are skipped. */
+function annotationsOf(page: PDFPageLeaf): PDFDict[] {
+  const list = page.lookup(PDFName.of('Annots'));
+  const all = list instanceof PDFArray ? list.asArray().map((_, i) => list.lookup(i)) : [];
+  return all.filter((item) => item instanceof PDFDict);
+}
+
+/**
+ * The picture of a field may use a font that only the form lists (ISO 32000-1,
+ * table 218, DR). This lists such fonts in the picture itself, because copying and
+ * flattening drop the form.
+ */
+function addFormFonts(doc: PDFDocument, pageIndex: number): void {
+  const form = doc.catalog.lookup(PDFName.of('AcroForm'));
+  const shared = form instanceof PDFDict ? form.lookup(PDFName.of('DR')) : undefined;
+  const formFonts = shared instanceof PDFDict ? shared.lookup(PDFName.of('Font')) : undefined;
+  if (!(formFonts instanceof PDFDict)) return;
+  const { Resources, Font } = { Resources: PDFName.of('Resources'), Font: PDFName.of('Font') };
+  for (const annotation of annotationsOf(doc.getPage(pageIndex).node)) {
+    const pictures = annotation.lookup(PDFName.of('Subtype')) === PDFName.of('Widget') && annotation.lookup(PDFName.of('AP'));
+    if (!(pictures instanceof PDFDict)) continue;
+    const states = pictures.keys().flatMap((key) => {
+      const entry = pictures.lookup(key);
+      return entry instanceof PDFDict ? entry.keys().map((state) => entry.lookup(state)) : [entry];
+    });
+    for (const picture of states) {
+      if (!(picture instanceof PDFStream)) continue;
+      const resources = picture.dict.lookup(Resources) ?? doc.context.obj({});
+      const fonts = resources instanceof PDFDict ? (resources.lookup(Font) ?? doc.context.obj({})) : undefined;
+      if (!(resources instanceof PDFDict) || !(fonts instanceof PDFDict)) continue;
+      let content: string;
+      try {
+        content = readCommandStream(picture);
+      } catch {
+        continue; // checkPage reports it.
+      }
+      readCommands(content, (command, names) => {
+        const name = PDFName.of(names.at(-1) ?? '');
+        const font = formFonts.get(name);
+        if (command !== 'Tf' || !font || fonts.has(name)) return;
+        fonts.set(name, font);
+        if (!resources.has(Font)) resources.set(Font, fonts);
+        if (!picture.dict.has(Resources)) picture.dict.set(Resources, resources);
+      });
+    }
+  }
+}
+
 const DEFAULT_COLOR_SPACES = ['DefaultGray', 'DefaultRGB', 'DefaultCMYK'];
 
 /** Calls `report` for each listed page that is damaged, or throws an error that names the first one. */
@@ -429,6 +545,7 @@ export function checkPages(
   for (const index of new Set(pageIndices)) {
     let message: string;
     try {
+      addFormFonts(doc, index);
       checkPage(doc, index, read, used);
       continue;
     } catch (error) {
@@ -443,7 +560,7 @@ export function checkPages(
  * reads such a group as far as it can, so sizes, names and whole pages can change.
  */
 function checkObjectGroups(pdfBytes: Uint8Array): void {
-  const text = new TextDecoder('latin1').decode(pdfBytes);
+  const text = toLatin1(pdfBytes);
   for (const { index } of text.matchAll(/\/Type\s*\/(?:ObjStm|XRef)\b/g)) {
     const start = text.indexOf('stream', index);
     const dict = text.slice(text.lastIndexOf('obj', index), start);
@@ -455,6 +572,50 @@ function checkObjectGroups(pdfBytes: Uint8Array): void {
       throw new Error(`a compressed group of objects at byte ${data} cannot be read, ${(error as Error).message}`);
     }
   }
+}
+
+/**
+ * pdf-lib only uses a /Length that stands in the stream itself. When it refers to
+ * another object, pdf-lib looks for the word endstream: it drops a last byte that
+ * looks like a line break, and it reads too far when the data holds the word
+ * "stream". This writes such lengths into the streams, and returns null when pdf-lib
+ * read all data right.
+ */
+function writeOutLengths(doc: PDFDocument, pdfBytes: Uint8Array): Uint8Array | null {
+  const isMisread = (object: unknown) => {
+    if (object instanceof PDFInvalidObject) return true;
+    const length = object instanceof PDFRawStream ? object.dict.get(PDFName.of('Length')) : undefined;
+    if (!(length instanceof PDFRef)) return false;
+    const value = doc.context.lookup(length);
+    return !(value instanceof PDFNumber) || value.asNumber() !== (object as PDFRawStream).contents.length;
+  };
+  if (!doc.context.enumerateIndirectObjects().some(([, object]) => isMisread(object))) return null;
+
+  const text = toLatin1(pdfBytes);
+  const numbers = new Map<string, number>();
+  for (const [, id, generation, value] of text.matchAll(/(?<!\d)(\d+)[\0\s]+(\d+)[\0\s]+obj[\0\s]+(\d+)[\0\s]+endobj/g)) {
+    numbers.set(`${Number(id)} ${Number(generation)}`, Number(value));
+  }
+  const parts: Uint8Array[] = [];
+  let done = 0;
+  for (const header of text.matchAll(/(?<!\d)(\d+)[\0\s]+(\d+)[\0\s]+obj\b/g)) {
+    if (header.index < done || !isMisread(doc.context.lookup(PDFRef.of(Number(header[1]), Number(header[2]))))) continue;
+    const opening = />>[\0\s]*stream(?: ?\r\n|\r|\n)?/g;
+    opening.lastIndex = header.index;
+    if (!opening.exec(text)) continue;
+    const start = opening.lastIndex;
+    const length = /\/Length[\0\s]+(\d+)[\0\s]+(\d+)[\0\s]+R/.exec(text.slice(header.index, start));
+    if (!length) continue;
+    const ref = PDFRef.of(Number(length[1]), Number(length[2]));
+    const value = doc.context.lookup(ref);
+    const size = value instanceof PDFNumber ? value.asNumber() : numbers.get(`${ref.objectNumber} ${ref.generationNumber}`);
+    // The length is right only if the data really ends there.
+    if (size === undefined || !/^[\0\s]*endstream/.test(text.slice(start + size, start + size + 20))) continue;
+    const at = header.index + length.index;
+    parts.push(pdfBytes.subarray(done, at), Buffer.from(`/Length ${size}`));
+    done = at + length[0].length;
+  }
+  return done === 0 ? null : Buffer.concat([...parts, pdfBytes.subarray(done)]);
 }
 
 /**
@@ -473,8 +634,12 @@ export async function loadReadablePdf(
   const problems: string[] = [];
   let doc: PDFDocument;
   try {
-    doc = await PDFDocument.load(pdfBytes, { updateMetadata: options.updateMetadata, ignoreEncryption: true });
+    const load = (bytes: Uint8Array) =>
+      PDFDocument.load(bytes, { updateMetadata: options.updateMetadata, ignoreEncryption: true });
+    doc = await load(pdfBytes);
     if (!doc.isEncrypted) {
+      // Again when objects appear that pdf-lib had taken for data. Each round writes out at least one more length.
+      for (let bytes = writeOutLengths(doc, pdfBytes); bytes; bytes = writeOutLengths(doc, bytes)) doc = await load(bytes);
       checkObjectGroups(pdfBytes);
       let pageNumber = 0;
       const isMissing = (ref: unknown) => {
@@ -609,11 +774,100 @@ function cutOffOtherPages(doc: PDFDocument, keptIndices: number[], used: UsedRes
 async function copyIntactPages(out: PDFDocument, src: PDFDocument, pageIndices: number[]): Promise<PDFPage[]> {
   const used: UsedResources = new Map();
   checkPages(src, pageIndices, undefined, used);
+  redrawStaleFields(src, pageIndices);
+  await src.flush();
   const putBack = cutOffOtherPages(src, pageIndices, used);
   try {
-    return await out.copyPages(src, pageIndices);
+    const nodes = pageIndices.map((index) => src.getPage(index).node);
+    const copier = PDFObjectCopier.for(src.context, out.context);
+    // As copyPages of pdf-lib, which does not say which copy belongs to which object.
+    const copies = nodes.map((node) => {
+      const copy = copier.copy(node);
+      return PDFPage.of(copy, out.context.register(copy), out);
+    });
+    copyLayers(out, src, nodes, copier);
+    return copies;
   } finally {
     putBack();
+  }
+}
+
+/**
+ * The catalogue says which layers are hidden, and copying pages leaves it behind.
+ * This adds the layers of the given pages, each with its state, to the new file.
+ */
+function copyLayers(out: PDFDocument, src: PDFDocument, pages: PDFPageLeaf[], copier: PDFObjectCopier): void {
+  const name = PDFName.of;
+  const properties = src.catalog.lookup(name('OCProperties'));
+  const config = properties instanceof PDFDict ? properties.lookup(name('D')) : undefined;
+  const listOf = (dict: unknown, key: string): unknown[] => {
+    const list = dict instanceof PDFDict ? dict.lookup(name(key)) : undefined;
+    return list instanceof PDFArray ? list.asArray() : [];
+  };
+  const layers = new Set(listOf(properties, 'OCGs'));
+  if (layers.size === 0) return;
+
+  const used = new Set<PDFRef>();
+  const seen = new Set<unknown>();
+  const queue: unknown[] = pages.flatMap((page) => [page, page.getInheritableAttribute(name('Resources'))]);
+  while (queue.length > 0) {
+    const value = queue.pop();
+    if (seen.has(value)) continue;
+    seen.add(value);
+    if (value instanceof PDFRef) {
+      if (layers.has(value)) used.add(value);
+      else queue.push(src.context.lookup(value));
+    } else if (value instanceof PDFArray) {
+      for (const item of value.asArray()) queue.push(item);
+    } else if (value instanceof PDFStream) {
+      queue.push(value.dict);
+    } else if (value instanceof PDFDict && !(value instanceof PDFPageTree) && value !== src.catalog) {
+      for (const [key, entry] of value.entries()) {
+        if (!(value instanceof PDFPageLeaf && key === name('Parent'))) queue.push(entry);
+      }
+    }
+  }
+  if (used.size === 0) return;
+
+  const lookupOrAdd = (dict: PDFDict, key: string, empty: PDFDict | PDFArray) => {
+    if (!dict.has(name(key))) dict.set(name(key), empty);
+    return dict.lookup(name(key));
+  };
+  const target = lookupOrAdd(out.catalog, 'OCProperties', out.context.obj({})) as PDFDict;
+  const targetConfig = lookupOrAdd(target, 'D', out.context.obj({})) as PDFDict;
+  const add = (dict: PDFDict, key: string, value: PDFRef | PDFDict | PDFArray) =>
+    (lookupOrAdd(dict, key, out.context.obj([])) as PDFArray).push(value);
+  const copiesOf = (refs: unknown[]) =>
+    out.context.obj(refs.filter((ref): ref is PDFRef => used.has(ref as PDFRef)).map((ref) => copier.copy(ref)));
+
+  const on = new Set(listOf(config, 'ON'));
+  const off = new Set(listOf(config, 'OFF'));
+  const isOffFirst = config instanceof PDFDict && config.lookup(name('BaseState')) === name('OFF');
+  // In the order of the file, so that the list of layers in a reader stays familiar.
+  for (const ref of layers as Set<PDFRef>) {
+    if (!used.has(ref)) continue;
+    const copy = copier.copy(ref);
+    add(target, 'OCGs', copy);
+    add(targetConfig, 'Order', copy);
+    if (off.has(ref) || (isOffFirst && !on.has(ref))) add(targetConfig, 'OFF', copy);
+  }
+  for (const ref of copiesOf(listOf(config, 'Locked')).asArray()) add(targetConfig, 'Locked', ref as PDFRef);
+  for (const group of listOf(config, 'RBGroups')) {
+    const list = src.context.lookup(group as PDFRef);
+    const members = copiesOf(list instanceof PDFArray ? list.asArray() : []);
+    if (members.size() > 1) add(targetConfig, 'RBGroups', members);
+  }
+  // Rules that show or hide layers on screen or on paper.
+  for (const item of listOf(config, 'AS')) {
+    const rule = src.context.lookup(item as PDFRef);
+    const members = copiesOf(listOf(rule, 'OCGs'));
+    if (!(rule instanceof PDFDict) || members.size() === 0) continue;
+    const copy = out.context.obj({ OCGs: members });
+    for (const key of ['Event', 'Category']) {
+      const value = rule.lookup(name(key));
+      if (value) copy.set(name(key), copier.copy(value));
+    }
+    add(targetConfig, 'AS', copy);
   }
 }
 
@@ -644,8 +898,15 @@ export function getVisiblePage(page: PDFPage): {
   userUnit: number;
 } {
   const userUnit = page.node.lookupMaybe(PDFName.of('UserUnit'), PDFNumber)?.asNumber() ?? 1;
-  const media = page.getMediaBox();
-  const crop = page.getCropBox();
+  // Two opposite corners give a box, in any order (ISO 32000-1, 7.9.5).
+  const inOrder = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }) => ({
+    x: Math.min(x, x + width),
+    y: Math.min(y, y + height),
+    width: Math.abs(width),
+    height: Math.abs(height)
+  });
+  const media = inOrder(page.getMediaBox());
+  const crop = inOrder(page.getCropBox());
   const x = Math.max(media.x, crop.x);
   const y = Math.max(media.y, crop.y);
   const width = Math.min(media.x + media.width, crop.x + crop.width) - x;
@@ -689,8 +950,19 @@ async function embedVisiblePages(
   }
   // pdf-lib cannot embed a page without content: such a page is simply not drawn.
   const drawable = pages.filter((page) => page.node.Contents());
+  for (const page of drawable) {
+    const contents = page.node.Contents();
+    for (const part of contents instanceof PDFArray ? contents.asArray().map((_, i) => contents.lookup(i)) : [contents]) {
+      // pdf-lib cannot unpack 0 bytes.
+      if (part instanceof PDFStream && isEmptyStream(part)) part.dict.delete(PDFName.of('Filter'));
+    }
+  }
+  // Copied here rather than by embedPages, so that the layers can be matched with their copies.
+  const copier = PDFObjectCopier.for(src.context, out.context);
+  const copies = drawable.map((page) => PDFPage.of(copier.copy(page.node), page.ref, out));
+  copyLayers(out, src, drawable.map((page) => page.node), copier);
   const embedded = await out.embedPages(
-    drawable,
+    copies,
     drawable.map((page) => {
       const { x, y, width, height } = getVisiblePage(page);
       return { left: x, bottom: y, right: x + width, top: y + height };
@@ -807,8 +1079,8 @@ export async function inspectPdfMetadata(pdfBytes: Uint8Array): Promise<PdfMetad
     return {
       pageNumber: index + 1,
       index,
-      width: Math.round(width * 100) / 100,
-      height: Math.round(height * 100) / 100,
+      width: Math.round(Math.abs(width) * 100) / 100,
+      height: Math.round(Math.abs(height) * 100) / 100,
       rotation: ((page.getRotation().angle % 360) + 360) % 360
     };
   });
@@ -1689,8 +1961,8 @@ async function dropUnusedObjects(doc: PDFDocument): Promise<void> {
 
 export interface FieldLeftOut {
   name: string;
-  /** hidden: readers do not show it on screen. password: readers show it masked. */
-  reason: 'hidden' | 'password';
+  /** hidden: readers do not show it on screen. password: readers show it masked. unsigned: an empty signature field. */
+  reason: 'hidden' | 'password' | 'unsigned';
   /** True when the same field is also drawn in another place, where it was visible. */
   shownElsewhere: boolean;
 }
@@ -1698,26 +1970,143 @@ export interface FieldLeftOut {
 /** Annotation flags Hidden (bit 2) and NoView (bit 6), ISO 32000-1, table 165. */
 const NOT_ON_SCREEN = 2 | 32;
 
-/** Takes the places of a field that readers do not show in clear off the pages, without drawing them. */
-function leaveOutUnshown(doc: PDFDocument, field: PDFField): FieldLeftOut | null {
-  const isPassword = field instanceof PDFTextField && field.isPassword();
-  const widgets = field.acroField.getWidgets();
-  const unshown = new Set(widgets.filter((widget) => isPassword || widget.getFlags() & NOT_ON_SCREEN).map((w) => w.dict));
-  if (unshown.size === 0) return null;
-  const left: FieldLeftOut = {
-    name: field.getName(),
-    reason: isPassword ? 'password' : 'hidden',
-    shownElsewhere: unshown.size < widgets.length
-  };
-  const takeOut = (list: PDFArray | undefined) => {
-    for (let i = (list?.size() ?? 0) - 1; i >= 0; i--) {
-      if (unshown.has(list!.lookup(i) as PDFDict)) list!.remove(i);
+/** The stored picture or pictures of a field in one place, or undefined. */
+const storedPicture = (widget: PDFDict): unknown => {
+  const pictures = widget.lookup(PDFName.of('AP'));
+  return pictures instanceof PDFDict ? pictures.lookup(PDFName.of('N')) : undefined;
+};
+
+/** The value of a tick box or radio button as a name. Some programs write it as text. */
+function tickValue(field: PDFField): PDFName | undefined {
+  const value = field.acroField.dict.context.lookup(field.acroField.getInheritableAttribute(PDFName.of('V')));
+  if (value instanceof PDFString || value instanceof PDFHexString) return PDFName.of(value.decodeText());
+  return value instanceof PDFName ? value : undefined;
+}
+
+const OFF = PDFName.of('Off');
+
+/** Draws the pictures of a field again. Of a choice, pdf-lib draws the stored code, but readers show the text that belongs to it. */
+function drawCurrentValue(doc: PDFDocument, field: PDFField): void {
+  const { dict } = field.acroField;
+  const key = PDFName.of('V');
+  const stored = dict.get(key);
+  if (field instanceof PDFDropdown || field instanceof PDFOptionList) {
+    const options = field.acroField.getOptions();
+    const texts = field.acroField.getValues().map((code) => {
+      const option = options.find(({ value }) => value.decodeText() === code.decodeText());
+      return PDFHexString.fromText((option?.display ?? code).decodeText());
+    });
+    if (texts.length > 0) dict.set(key, dict.context.obj(texts));
+  }
+  try {
+    field.defaultUpdateAppearances(doc.getForm().getDefaultFont());
+  } finally {
+    if (stored) dict.set(key, stored);
+    else dict.delete(key);
+  }
+}
+
+/**
+ * Draws new pictures for the fields that have none, and for all texts when the file
+ * says that its pictures are out of date (NeedAppearances). Throws when a value
+ * cannot be drawn. A password is never drawn.
+ */
+function redrawFields(doc: PDFDocument, fields: PDFField[]): void {
+  const form = doc.catalog.lookup(PDFName.of('AcroForm'), PDFDict);
+  const isStale = form.lookup(PDFName.of('NeedAppearances')) === PDFBool.True;
+  for (const field of fields) {
+    if (field instanceof PDFSignature || (field instanceof PDFTextField && field.isPassword())) continue;
+    const widgets = field.acroField.getWidgets();
+    const isTick = field instanceof PDFCheckBox || field instanceof PDFRadioGroup;
+    const holdsText = field instanceof PDFTextField || field instanceof PDFDropdown || field instanceof PDFOptionList;
+    if ((isStale && holdsText) || !widgets.every((widget) => storedPicture(widget.dict))) {
+      try {
+        drawCurrentValue(doc, field);
+      } catch (error) {
+        throw new Error(`the field "${field.getName()}" cannot be drawn, ${error instanceof Error ? error.message : String(error)}`);
+      }
+      for (const widget of isTick ? widgets : []) {
+        const state = widget.getAppearanceState() ?? (field instanceof PDFCheckBox ? tickValue(field) : undefined);
+        // The new picture can have another name than the state.
+        if (state && state !== OFF) widget.setAppearanceState(widget.getOnValue() ?? state);
+      }
+    } else if (isStale && isTick) {
+      const value = tickValue(field);
+      for (const widget of widgets) {
+        const state = widget.getAppearanceState();
+        const pictures = storedPicture(widget.dict);
+        if (!value || !state || !(pictures instanceof PDFDict)) continue;
+        const isOn = field instanceof PDFCheckBox ? value !== OFF : pictures.has(value);
+        if (isOn !== (state !== OFF)) {
+          throw new Error(`the tick box or button "${field.getName()}" has the value ${value.decodeText()}, but is shown as ${state.decodeText()}`);
+        }
+      }
     }
+  }
+}
+
+/** Before pages are copied: makes the pictures of their fields show the current values. */
+function redrawStaleFields(doc: PDFDocument, pageIndices: number[]): void {
+  const form = doc.catalog.lookup(PDFName.of('AcroForm'));
+  if (!(form instanceof PDFDict) || form.lookup(PDFName.of('NeedAppearances')) !== PDFBool.True) return;
+  const shown = new Set(pageIndices.flatMap((index) => annotationsOf(doc.getPage(index).node)));
+  try {
+    const fields = doc.getForm().getFields();
+    redrawFields(
+      doc,
+      fields.filter((field) =>
+        field.acroField.getWidgets().some((widget) => shown.has(widget.dict) && !(widget.getFlags() & NOT_ON_SCREEN))
+      )
+    );
+  } catch (error) {
+    throw new Error(
+      `The file says that the pictures of its form fields are out of date, and ${error instanceof Error ? error.message : String(error)}. Open the file in a PDF reader, save it there, and try again.`
+    );
+  }
+}
+
+/** The picture that readers show for a field in one place, or undefined when they show nothing. */
+function shownPicture(field: PDFField, widget: PDFDict): PDFRef | undefined {
+  const stored = storedPicture(widget);
+  if (!stored) throw new Error(`the field "${field.getName()}" has no picture`);
+  if (stored instanceof PDFStream) return widget.lookup(PDFName.of('AP'), PDFDict).get(PDFName.of('N')) as PDFRef;
+  // Of several pictures, /AS names the one that is shown (ISO 32000-1, 12.5.5). /V is only the value.
+  const state = widget.lookup(PDFName.of('AS')) ?? tickValue(field) ?? OFF;
+  const picture = stored instanceof PDFDict && state instanceof PDFName ? stored.get(state) : undefined;
+  return picture instanceof PDFRef && widget.context.lookup(picture) instanceof PDFStream ? picture : undefined;
+}
+
+/** Draws the picture of a field on the page where readers show it: ISO 32000-1, 12.5.5, algorithm 8.1. */
+function drawPicture(page: PDFPage, widget: PDFDict, picture: PDFRef): void {
+  const { context } = widget;
+  let stream = context.lookup(picture, PDFStream);
+  let ref = picture;
+  const numbers = (dict: PDFDict, key: string) => {
+    const list = dict.lookup(PDFName.of(key));
+    return list instanceof PDFArray ? list.asArray().map((_, i) => list.lookup(i, PDFNumber).asNumber()) : undefined;
   };
-  for (const page of doc.getPages()) takeOut(page.node.Annots());
-  if (left.shownElsewhere) takeOut(field.acroField.Kids());
-  else doc.getForm().acroForm.removeField(field.acroField);
-  return left;
+  const [x1, y1, x2, y2] = numbers(widget, 'Rect')!;
+  const [left, bottom, width, height] = [Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)];
+  const box = numbers(stream.dict, 'BBox') ?? [0, 0, width, height];
+  const [a, b, c, d, e, f] = numbers(stream.dict, 'Matrix') ?? [1, 0, 0, 1, 0, 0];
+  const corners = [0, 2].flatMap((i) => [1, 3].map((j) => [a * box[i] + c * box[j] + e, b * box[i] + d * box[j] + f]));
+  const [xs, ys] = [corners.map(([x]) => x), corners.map(([, y]) => y)];
+  const [boxLeft, boxBottom] = [Math.min(...xs), Math.min(...ys)];
+  const scaleX = width / (Math.max(...xs) - boxLeft || width);
+  const scaleY = height / (Math.max(...ys) - boxBottom || height);
+
+  const layer = widget.get(PDFName.of('OC'));
+  if (layer) {
+    stream = stream.clone(context);
+    stream.dict.set(PDFName.of('OC'), layer);
+    ref = context.register(stream);
+  }
+  page.pushOperators(
+    pushGraphicsState(),
+    concatTransformationMatrix(scaleX, 0, 0, scaleY, left - boxLeft * scaleX, bottom - boxBottom * scaleY),
+    drawObject(page.node.newXObject('FlatWidget', ref)),
+    popGraphicsState()
+  );
 }
 
 export async function flattenPdfForms(bytes: Uint8Array): Promise<{
@@ -1731,18 +2120,57 @@ export async function flattenPdfForms(bytes: Uint8Array): Promise<{
   const doc = await openForPages(bytes);
   checkPages(doc, doc.getPageIndices());
   let flattenedFieldCount = 0;
-  let fieldsLeftOut: FieldLeftOut[] = [];
+  const fieldsLeftOut: FieldLeftOut[] = [];
   try {
+    const pagesOf = new Map<PDFDict, PDFPage[]>();
+    for (const page of doc.getPages()) {
+      for (const annotation of annotationsOf(page.node)) {
+        pagesOf.set(annotation, [...(pagesOf.get(annotation) ?? []), page]);
+      }
+    }
     const form = doc.getForm();
-    fieldsLeftOut = form.getFields().flatMap((field) => leaveOutUnshown(doc, field) ?? []);
     const fields = form.getFields();
-    flattenedFieldCount = fields.length;
-    const needsRedraw = doc.catalog
-      .lookup(PDFName.of('AcroForm'), PDFDict)
-      .lookupMaybe(PDFName.of('NeedAppearances'), PDFBool);
-    // The stored pictures of the fields are out of date: draw the current values.
-    if (needsRedraw?.asBoolean()) fields.forEach((field) => form.markFieldAsDirty(field.ref));
-    form.flatten();
+    const places = new Set<PDFDict>();
+    for (const field of fields) {
+      const widgets = field.acroField.getWidgets();
+      widgets.forEach((widget) => places.add(widget.dict));
+      const isPassword = field instanceof PDFTextField && field.isPassword();
+      const isUnsigned =
+        field instanceof PDFSignature &&
+        !field.acroField.getInheritableAttribute(PDFName.of('V')) &&
+        !widgets.some((widget) => storedPicture(widget.dict));
+      const shown = widgets.filter((widget) => {
+        if (isPassword || isUnsigned || widget.getFlags() & NOT_ON_SCREEN || !pagesOf.has(widget.dict)) return false;
+        const { width, height } = widget.getRectangle();
+        return width !== 0 && height !== 0;
+      });
+      if (shown.length < widgets.length) {
+        const reason = isPassword ? 'password' : isUnsigned ? 'unsigned' : 'hidden';
+        fieldsLeftOut.push({ name: field.getName(), reason, shownElsewhere: shown.length > 0 });
+      }
+      if (shown.length === 0) continue;
+      flattenedFieldCount++;
+      redrawFields(doc, [field]);
+      for (const { dict } of shown) {
+        const picture = shownPicture(field, dict);
+        if (picture) pagesOf.get(dict)!.forEach((page) => drawPicture(page, dict, picture));
+      }
+    }
+
+    // Other parts of the file, such as its structure, may still refer to the fields. So the fields themselves are deleted.
+    const removed = fields.map((field) => field.ref);
+    for (const page of doc.getPages()) {
+      const annotations = page.node.Annots();
+      for (let i = (annotations?.size() ?? 0) - 1; i >= 0; i--) {
+        const annotation = annotations!.lookup(i);
+        if (annotation && !places.has(annotation as PDFDict)) continue;
+        const ref = annotations!.get(i);
+        if (ref instanceof PDFRef) removed.push(ref);
+        annotations!.remove(i);
+      }
+    }
+    fields.forEach((field) => form.acroForm.removeField(field.acroField));
+    removed.forEach((ref) => doc.context.delete(ref));
   } catch (error) {
     throw new Error(
       `This form cannot be flattened: ${error instanceof Error ? error.message : String(error)}. Nothing was changed.`
@@ -1750,13 +2178,6 @@ export async function flattenPdfForms(bytes: Uint8Array): Promise<{
   }
   if (flattenedFieldCount === 0 && fieldsLeftOut.length === 0) {
     throw new Error('This PDF has no form fields to flatten.');
-  }
-  // pdf-lib deletes the fields but leaves references to them on the pages.
-  for (const page of doc.getPages()) {
-    const annotations = page.node.Annots();
-    for (let i = (annotations?.size() ?? 0) - 1; i >= 0; i--) {
-      if (!annotations!.lookup(i)) annotations!.remove(i);
-    }
   }
   await dropUnusedObjects(doc);
   return {
