@@ -769,7 +769,10 @@ function mixesDigits(piece: TextPiece): boolean {
   return numbers.some((text) => /[\u0660-\u0669]/.test(text) && /[0-9\u06f0-\u06f9]/.test(text) && /[\u060c.,:/-]/.test(text));
 }
 
-/** True when `next` stands directly to the right of `previous`, on the same line. pdf.js fills a wide gap with one wide space. */
+/**
+ * True when `next` stands directly to the right of `previous`, on the same line. pdf.js fills a wide gap with one wide space.
+ * A vowel mark has no width: it stands over its letter, which can be drawn before or after it.
+ */
 function standsRightOf(previous: TextPiece, next: TextPiece): boolean {
   const [a, b, , , x, y] = previous.transform;
   const scale = Math.hypot(a, b);
@@ -777,10 +780,10 @@ function standsRightOf(previous: TextPiece, next: TextPiece): boolean {
   const dy = next.transform[5] - y;
   const along = (dx * a + dy * b) / scale;
   const gap = along - previous.width;
-  // The next piece must also end further right. Where both end at the same place, the start decides. Two marks on one letter have no order.
+  // The next piece must also end further right. Where both end at the same place, the start decides.
   const beyond = gap + next.width;
-  if ((previous.width || next.width) && (Math.abs(beyond) < 0.05 * scale ? along <= 0 : beyond < 0)) return false;
-  return Math.abs(dy * a - dx * b) < 0.5 * scale * scale && gap > -0.5 * scale && gap < 1.5 * scale && (next.str.trim() !== '' || next.width < 1.5 * scale);
+  if (next.width && (Math.abs(beyond) < 0.05 * scale ? previous.width && along <= 0 : beyond < 0)) return false;
+  return Math.abs(dy * a - dx * b) < 0.5 * scale * scale && (next.width ? gap : along) > -0.5 * scale && gap < 1.5 * scale && (next.str.trim() !== '' || next.width < 1.5 * scale);
 }
 
 /**
@@ -794,9 +797,11 @@ function orderRightToLeft(pieces: TextPiece[]): { pieces: TextPiece[]; doubtful:
   const result: TextPiece[] = [];
   let doubtful = pieces.some(mixesDigits);
   let last: TextPiece | null = null;
+  let lastMark = -1;
   for (let i = 0; i < pieces.length; i++) {
     const first = pieces[i];
-    if (!readsRightToLeft(first)) {
+    // A mark over the letter before it stays there: it starts no new run.
+    if (!readsRightToLeft(first) || (!first.width && i <= lastMark)) {
       result.push(first);
       if (first.hasEOL) last = null;
       continue;
@@ -804,10 +809,17 @@ function orderRightToLeft(pieces: TextPiece[]): { pieces: TextPiece[]; doubtful:
     if (last && first.transform[4] > last.transform[4] + last.width) doubtful = true;
     // The run ends with the last right-to-left piece that only numbers, signs and spaces separate from the first.
     let end = i;
+    // Only pieces with a width show the direction of drawing: a mark can stand further right than the space drawn after it.
+    let wide = first;
     for (let at = i; at + 1 < pieces.length && !pieces[at].hasEOL; at++) {
       const next = pieces[at + 1];
-      if (!next.str || !standsRightOf(pieces[at], next) || (next.dir !== 'rtl' && /\p{L}/u.test(next.str))) break;
-      if (readsRightToLeft(next) && (pieces[at].width || next.width)) end = at + 1;
+      if (!next.str || !standsRightOf(wide, next) || (next.dir !== 'rtl' && /\p{L}/u.test(next.str))) break;
+      if (!next.width) {
+        lastMark = at + 1;
+        continue;
+      }
+      wide = next;
+      if (readsRightToLeft(next)) end = at + 1;
     }
     const right = pieces[end];
     if (right.hasEOL) last = null;
@@ -858,7 +870,8 @@ function joinTextPieces(pieces: TextPiece[]): string {
       text += ' ';
     }
     text += piece.str;
-    if (piece.str) previous = piece;
+    // A mark without a width does not say where the text before it ends.
+    if (piece.str && (piece.width || !previous)) previous = piece;
     if (piece.hasEOL) {
       text += '\n';
       previous = null;

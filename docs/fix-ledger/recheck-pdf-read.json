@@ -112,5 +112,41 @@
     "status": "known-limit",
     "test": null,
     "note": "A range such as 2025-2026 in an Arabic line is drawn as 2026-2025 and is returned as drawn; in a Hebrew line 15% comes back as %15. The digits of each group are right. The file does not say whether such a group was meant from left to right, as telephone numbers often are. The page warning covers lines that were put in order."
+  },
+  {
+    "finding": "Arabic words changed places when a word other than the last ends in a vowel mark or a shadda",
+    "status": "engine-fixed",
+    "test": "keeps the words in order when a word ends in a vowel mark",
+    "note": "The space after a mark was compared with the mark, which has no width. Now only pieces with a width show the direction of drawing. 43 lines printed by Edge, lines with the right letters before and after: Arial 33 and 37, Times New Roman 31 and 37, Segoe UI 31 and 38, Tahoma 31 and 37, Calibri 12 and 13. No line that was right is wrong now."
+  },
+  {
+    "finding": "A vowel mark that stands at the edge of its letter, in text drawn in either direction",
+    "status": "engine-fixed",
+    "test": "keeps a vowel mark with its letter, in both directions of drawing",
+    "note": "Found while correcting the finding above. A mark that stands over the letter drawn before it stays with that letter and no longer starts a new run."
+  },
+  {
+    "finding": "Two columns were joined without a space when the text drawn first ends in an accent of its own",
+    "status": "engine-fixed",
+    "test": "keeps two columns apart when the first one drawn ends in an accent of its own",
+    "note": "Same cause in joinTextPieces: the jump back was measured from the mark, which has no width. 'abé' followed by 'xyz' in a column on the left came back as one word without a warning."
+  },
+  {
+    "finding": "Place of a vowel mark at the end of an Arabic word",
+    "status": "known-limit",
+    "test": null,
+    "note": "The mark can come back apart from its letter, with a space before it, and then counts as a word of its own. pdf.js adds that space. The words and letters are in order, and the page has a warning."
+  },
+  {
+    "finding": "Hebrew with vowel points printed by Edge can come back with its letters from left to right",
+    "status": "known-limit",
+    "test": null,
+    "note": "Not new. pdf.js calls the combined letters FB1D-FB4F left-to-right, so they end a run. The page has a warning. Ordinary Hebrew without points is not affected."
+  },
+  {
+    "finding": "A mark drawn before its letter, at the right edge of that letter, in text drawn in reading order",
+    "status": "known-limit",
+    "test": null,
+    "note": "The positions are the same as in text drawn from left to right, so two letters can change places. The page then has a warning. Seen only in generated files; browsers draw the other way."
   }
 ]

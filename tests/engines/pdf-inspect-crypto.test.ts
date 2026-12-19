@@ -507,12 +507,29 @@ describe('right-to-left text in single pieces', () => {
     // Shin with qamats, then lamed. A mark has no width and stands over its letter.
     const word = '\u05e9\u05b8\u05dc';
     const widths = { '\u05b8': 0 };
-    expect(await draw([['\u05e9', 400], ['\u05b8', 403], ['\u05dc', 394]], widths)).toMatchObject({ text: word, warnings: [] });
-    for (const mark of [55.96, 58]) {
+    for (const mark of [400, 403, 406]) {
+      expect(await draw([['\u05e9', 400], ['\u05b8', mark], ['\u05dc', 394]], widths)).toMatchObject({ text: word, warnings: [] });
+    }
+    for (const mark of [55.96, 58, 62]) {
       const result = await draw([['\u05dc', 50], ['\u05b8', mark], ['\u05e9', 56]], widths);
       expect(result.text).toBe(word);
       expect(result.warnings).toHaveLength(1);
     }
+  });
+  it('keeps two columns apart when the first one drawn ends in an accent of its own', async () => {
+    // The right column is drawn first. Its accent is a separate character without a width.
+    expect((await draw([['abe', 300], ['\u0301', 318], ['xyz', 50]], { '\u0301': 0 })).text).toBe('abe\u0301 xyz');
+  });
+  it('keeps the words in order when a word ends in a vowel mark', async () => {
+    // "tamma ad-daf" as Edge prints it in Times New Roman at 13 pt: the mark of the last letter, the space, the letter itself.
+    const widths = { '\u0639': 487, '\u0641': 290, '\u062f': 366, '\u0644': 224, '\u0627': 224, ' ': 361, '\u0645': 366, '\u062a': 264, '\u0651': 0 };
+    const result = await draw([
+      ['\u0639', 548.34], ['\u0641', 554.19], ['\u062f', 557.67], ['\u0644', 562.05], ['\u0627', 564.74],
+      ['\u0651', 571.19], [' ', 567.43], ['\u0645', 570.68], ['\u062a', 575.07]
+    ], widths);
+    // The place of the mark itself is not exact: it can come back next to the space.
+    expect(result.text.replace('\u0651', '')).toBe('\u062a\u0645 \u0627\u0644\u062f\u0641\u0639');
+    expect(result.warnings).toEqual([expect.stringMatching(/page 1 .*right-to-left/i)]);
   });
 });
 
