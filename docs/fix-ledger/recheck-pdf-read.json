@@ -1,0 +1,86 @@
+[
+  {
+    "finding": "Intact files were refused as damaged when /Length is a separate object and the data ends in byte 0D",
+    "status": "engine-fixed",
+    "test": "reads packed data whose last byte is a line-break character",
+    "note": "pdf-lib looks for the end of such data itself and drops a final line break. loadReadablePdf in this engine takes the data from the file again, using the stated length. Also covers plain data and the last line break of attachments. 2,000 generated files: 113 wrong before, 0 after."
+  },
+  {
+    "finding": "The same cause in pdf-assembly (readStream, reached by merge, split, rotate and the other page functions)",
+    "status": "known-limit",
+    "test": null,
+    "note": "Not changed here, because pdf-assembly.ts belongs to another track. restoreStreamData can move into loadReadablePdf there; the wrapper in this engine then becomes unnecessary."
+  },
+  {
+    "finding": "comparePdfText grew with the square of the number of changed lines",
+    "status": "engine-fixed",
+    "test": "compares two long files that have no line in common",
+    "note": "One comparison instead of two. Up to 1,000 changes diffLines works as before, with identical parts and patch. Beyond that the longest common part is found from equal lines. More than 20 million pairs of equal lines give a clear error."
+  },
+  {
+    "finding": "inspectPdfFonts called Type 3 fonts not embedded",
+    "status": "engine-fixed",
+    "test": "calls a font embedded whose letters are drawings in the file",
+    "note": ""
+  },
+  {
+    "finding": "Arabic text stored from left to right came back in reverse order without a warning",
+    "status": "engine-fixed",
+    "test": "puts single letters back in reading order, with a warning",
+    "note": "Also corrects the order of Hebrew words around a number. Each such page has a warning, because the place of brackets, signs and left-to-right words on the line is not certain. New field warnings in the results for pages, word count and comparison: the tool must pass it on."
+  },
+  {
+    "finding": "Arabic presentation forms are returned as the file stores them",
+    "status": "known-limit",
+    "test": "says when letters are stored in their drawn form",
+    "note": "Text is not normalised without being asked. A warning says that a search for the ordinary letters does not find them."
+  },
+  {
+    "finding": "Everything after an inline image was skipped when EI directly follows its data",
+    "status": "engine-fixed",
+    "test": "reads on after an inline image that EI follows directly",
+    "note": "The end comes from the size of the image, the end mark of its filter, or the commands behind it. An image without an end is an error. 2,500 generated images: 442 wrong before, 0 after."
+  },
+  {
+    "finding": "The same cause in pdf-assembly (readCommands, used by checkPages)",
+    "status": "known-limit",
+    "test": null,
+    "note": "Text and colours no longer depend on it. removePdfMetadata, addPdfAttachment, lossless compression and the page functions still do not notice a missing object after such an image. Not changed here, because pdf-assembly.ts belongs to another track."
+  },
+  {
+    "finding": "Files attached to pages as comments were not listed",
+    "status": "engine-fixed",
+    "test": "lists a file attached to a page as a comment, once and with its page",
+    "note": "New optional field pages. hasEmbeddedFiles of the structure report counts them too."
+  },
+  {
+    "finding": "White space inside hexadecimal strings was read as digits",
+    "status": "engine-fixed",
+    "test": "ignores white space inside a hexadecimal title",
+    "note": ""
+  },
+  {
+    "finding": "Page boxes with swapped corners, pages without a size, and rotations that are not a quarter turn",
+    "status": "engine-fixed",
+    "test": "reads a page box given by any two opposite corners",
+    "note": "A missing size is an error that names the page. An angle such as 45 is reported but does not swap width and height."
+  },
+  {
+    "finding": "Text was refused because of a damaged picture or a missing comment picture",
+    "status": "engine-fixed",
+    "test": "reads the text beside a damaged picture, but not without a form that may hold text",
+    "note": "Text extraction checks content, fonts and forms only. It gives no notice about the picture, because the text is complete. A missing object that may be a form is still an error."
+  },
+  {
+    "finding": "A content stream with the length 0 and a filter was refused",
+    "status": "engine-fixed",
+    "test": "reads a blank page whose packed content has the length 0",
+    "note": ""
+  },
+  {
+    "finding": "Colours in soft masks and in Type 3 letters were not listed",
+    "status": "engine-fixed",
+    "test": "reads the forms of soft masks and the drawings of letters",
+    "note": "All letters of a used Type 3 font count, also those that the page does not show."
+  }
+]

@@ -1,4 +1,4 @@
-import { diffLines, createTwoFilesPatch } from 'diff';
+import { diffLines, formatPatch, type StructuredPatchHunk } from 'diff';
 import {
   AlreadyEncryptedError,
   PasswordEncodingError,
@@ -11,7 +11,9 @@ import {
   PDFDocument,
   PDFHexString,
   PDFName,
+  PDFNull,
   PDFNumber,
+  PDFPage,
   PDFRawStream,
   PDFRef,
   PDFStream,
@@ -24,12 +26,11 @@ import {
   checkPages,
   getPdfjsAssetConfig,
   getVisiblePage,
-  loadReadablePdf,
+  loadReadablePdf as loadPdf,
   namesEncryption,
   parsePageRange,
   pdfjsLib,
   readCommandStream,
-  readCommands,
   readStream,
   requireObject
 } from './pdf-assembly';
@@ -130,6 +131,54 @@ export async function openPdfJsDocument(
   }
 }
 
+/** Takes the data of a stream from the file itself when pdf-lib kept another length than the stream states. */
+function restoreStreamData(doc: PDFDocument, pdfBytes: Uint8Array): void {
+  let file: Buffer | undefined;
+  const starts = new Map<number, number>();
+  for (const [ref, stream] of doc.context.enumerateIndirectObjects()) {
+    if (!(stream instanceof PDFRawStream)) continue;
+    const { dict, contents } = stream;
+    const stated = dict.lookup(PDFName.of('Length'));
+    const length = stated instanceof PDFNumber ? stated.asNumber() : contents.length;
+    if (length === contents.length) continue;
+    if (!file) {
+      file = Buffer.from(pdfBytes.buffer, pdfBytes.byteOffset, pdfBytes.length);
+      // The last object with a number is the one that counts.
+      for (const match of file.toString('latin1').matchAll(/(\d{1,10})[\0\s]+\d{1,5}[\0\s]+obj\b/g)) {
+        starts.set(Number(match[1]), match.index);
+      }
+    }
+    const kept = contents.subarray(0, length);
+    let at = file.indexOf('stream', starts.get(ref.objectNumber) ?? file.length);
+    // The word can also stand in the dictionary, so the data behind it must be the data that was kept.
+    for (; at >= 0 && file.toString('latin1', at - 3, at) !== 'end'; at = file.indexOf('stream', at + 6)) {
+      const start = at + 6 + /^(?: ?\r\n|\r|\n|)/.exec(file.toString('latin1', at + 6, at + 9))![0].length;
+      if (!file.subarray(start, start + kept.length).equals(kept)) continue;
+      if (/^[\0\s]*endstream/.test(file.toString('latin1', start + length, start + length + 20))) {
+        doc.context.assign(ref, PDFRawStream.of(dict, pdfBytes.slice(start, start + length)));
+      }
+      break;
+    }
+  }
+}
+
+/**
+ * Opens a PDF with pdf-lib, or throws an error that says what is wrong. When the
+ * length of a stream is a separate object, pdf-lib looks for the end of the data
+ * itself and drops a last byte that looks like a line break: it is put back here.
+ */
+async function loadReadablePdf(...[pdfBytes, options]: Parameters<typeof loadPdf>): Promise<PDFDocument> {
+  const doc = await loadPdf(pdfBytes, options);
+  restoreStreamData(doc, pdfBytes);
+  for (const [, stream] of doc.context.enumerateIndirectObjects()) {
+    // A stream that states the length 0 and has no data is empty, not cut off: there is nothing to unpack.
+    if (!(stream instanceof PDFRawStream) || stream.contents.length > 0) continue;
+    const stated = stream.dict.lookup(PDFName.of('Length'));
+    if (stated instanceof PDFNumber && stated.asNumber() === 0) stream.dict.delete(PDFName.of('Filter'));
+  }
+  return doc;
+}
+
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB'];
@@ -153,6 +202,10 @@ export function downloadBytes(
 }
 
 export function decodePdfText(obj: unknown): string {
+  if (obj instanceof PDFHexString && /[\0\s]/.test(obj.asString())) {
+    // White space between the digits does not count (ISO 32000-1, 7.3.4.3), but pdf-lib reads it as digits.
+    return decodePdfText(PDFHexString.of(obj.asString().replace(/[\0\s]+/g, '')));
+  }
   if (obj instanceof PDFString || obj instanceof PDFHexString) {
     const bytes = obj.asBytes();
     // PDF 2.0 allows UTF-8 behind this mark; pdf-lib would read it as Latin text.
@@ -685,6 +738,8 @@ export interface PageTextMetrics {
   readingTimeSec: number;
   /** False for an encrypted file: damage that changes or shortens its text cannot be detected. */
   integrityChecked: boolean;
+  /** Says when the order or the letters of right-to-left text may differ from what a reader sees. */
+  warnings: string[];
 }
 
 /** An unreadable page is an error, unless `onUnreadablePage` is given: then it is reported there and left out of the result. */
@@ -705,6 +760,8 @@ export interface PdfWordCountReport {
   /** Pages left out of every count because they are damaged. */
   unreadablePages: number[];
   integrityChecked: boolean;
+  /** The warnings of all pages: see PageTextMetrics. */
+  warnings: string[];
   fullText: string;
 }
 
@@ -740,6 +797,71 @@ function jumpsBack(previous: TextPiece, next: TextPiece): boolean {
   return !(previous.dir === 'rtl' && next.dir === 'rtl' && gap < 0.15 * scale);
 }
 
+const MIRRORED: Record<string, string> = {
+  '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<', '\u00ab': '\u00bb', '\u00bb': '\u00ab'
+};
+
+/** True when `next` stands directly to the right of `previous`, on the same line. pdf.js fills a wide gap with one wide space. */
+function standsRightOf(previous: TextPiece, next: TextPiece): boolean {
+  const [a, b, , , x, y] = previous.transform;
+  const scale = Math.hypot(a, b);
+  const dx = next.transform[4] - x;
+  const dy = next.transform[5] - y;
+  const gap = (dx * a + dy * b) / scale - previous.width;
+  return Math.abs(dy * a - dx * b) < 0.5 * scale * scale && gap > -0.5 * scale && gap < 1.5 * scale && (next.str.trim() !== '' || next.width < 1.5 * scale);
+}
+
+/**
+ * Some programs store right-to-left text from left to right, often letter by
+ * letter. This puts such pieces in reading order; numbers between them keep their
+ * own order. `doubtful` is true when that was done, and when left-to-right words
+ * stand between such pieces, because then the order of the parts is not known.
+ */
+function orderRightToLeft(pieces: TextPiece[]): { pieces: TextPiece[]; doubtful: boolean } {
+  const result: TextPiece[] = [];
+  let doubtful = false;
+  let last: TextPiece | null = null;
+  for (let i = 0; i < pieces.length; i++) {
+    const first = pieces[i];
+    if (first.dir !== 'rtl') {
+      result.push(first);
+      if (first.hasEOL) last = null;
+      continue;
+    }
+    if (last && first.transform[4] > last.transform[4]) doubtful = true;
+    // The run ends with the last right-to-left piece that only numbers, signs and spaces separate from the first.
+    let end = i;
+    for (let at = i; at + 1 < pieces.length && !pieces[at].hasEOL; at++) {
+      const next = pieces[at + 1];
+      if (!next.str || !standsRightOf(pieces[at], next) || (next.dir !== 'rtl' && /\p{L}/u.test(next.str))) break;
+      if (next.dir === 'rtl') end = at + 1;
+    }
+    const right = pieces[end];
+    last = right.hasEOL ? null : right;
+    if (end === i) {
+      result.push(first);
+      continue;
+    }
+    const parts: string[] = [];
+    let between = '';
+    for (const piece of pieces.slice(i, end + 1)) {
+      if (piece.dir !== 'rtl') {
+        between += piece.str;
+        continue;
+      }
+      for (const [part] of between.matchAll(/\p{N}(?:[\p{N}.,:/-]*\p{N})?|[^\p{N}]/gu)) parts.push(MIRRORED[part] ?? part);
+      between = '';
+      parts.push(piece.str);
+    }
+    const [a, b, , , x, y] = first.transform;
+    const width = ((right.transform[4] - x) * a + (right.transform[5] - y) * b) / Math.hypot(a, b) + right.width;
+    result.push({ ...first, str: parts.reverse().join(''), width, hasEOL: right.hasEOL });
+    doubtful = true;
+    i = end;
+  }
+  return { pieces: result, doubtful };
+}
+
 function joinTextPieces(pieces: TextPiece[]): string {
   let text = '';
   let previous: TextPiece | null = null;
@@ -762,6 +884,79 @@ function countCharacters(text: string): number {
   return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].length;
 }
 
+/** Entries of a font that its text does not need. */
+const NOT_NEEDED_FOR_TEXT = new Set(['Parent', 'Metadata', 'PieceInfo', 'Length', 'Resources']);
+
+/**
+ * Throws when something that holds the text of a page is missing or damaged: its
+ * content, its fonts, and the forms it draws. Pictures do not matter here.
+ * `intact` keeps what was already read, because pages share fonts.
+ */
+function checkPageText(doc: PDFDocument, pageNumber: number, intact: Set<unknown>): void {
+  const readable = <T>(what: string, read: () => T): T => {
+    try {
+      return read();
+    } catch (error) {
+      throw new Error(`${what} cannot be read, ${(error as Error).message}`);
+    }
+  };
+  const checkFont = (value: unknown, what: string): void => {
+    const object = requireObject(doc, value, what);
+    if (intact.has(object)) return;
+    if (object instanceof PDFStream) readable(what, () => readStream(object));
+    intact.add(object);
+    const dict = object instanceof PDFStream ? object.dict : object;
+    let parts: unknown[] = [];
+    if (object instanceof PDFArray) parts = object.asArray();
+    else if (dict instanceof PDFDict) {
+      parts = dict.entries().flatMap(([key, entry]) => (NOT_NEEDED_FOR_TEXT.has(key.decodeText()) ? [] : [entry]));
+    }
+    try {
+      for (const part of parts) if (part !== PDFNull) checkFont(part, what);
+    } catch (error) {
+      // The next page that uses this font must fail too.
+      intact.delete(object);
+      throw error;
+    }
+  };
+  const drawn = new Set<unknown>();
+  const checkContent = (content: string, resources: unknown, what: string): void => {
+    const lists = resources === undefined ? undefined : requireObject(doc, resources, `the resource list of ${what}`);
+    const find = (category: string, name: string) => {
+      const entry = lists instanceof PDFDict ? lists.get(PDFName.of(category)) : undefined;
+      const list = entry && requireObject(doc, entry, `the ${category} list of ${what}`);
+      return list instanceof PDFDict ? list.get(PDFName.of(name)) : undefined;
+    };
+    readCommands(content, (command, names) => {
+      const name = names.at(-1);
+      if (name === undefined) return;
+      if (command === 'Tf') {
+        checkFont(find('Font', name), `the Font ${name}`);
+      } else if (command === 'gs') {
+        const entry = find('ExtGState', name);
+        const state = entry && requireObject(doc, entry, `the ExtGState ${name}`);
+        const font = state instanceof PDFDict ? state.lookup(PDFName.of('Font')) : undefined;
+        if (font instanceof PDFArray) checkFont(font.get(0), `the font of the ExtGState ${name}`);
+      } else if (command === 'Do') {
+        const form = requireObject(doc, find('XObject', name), `the XObject ${name}`);
+        if (!(form instanceof PDFStream) || form.dict.lookup(PDFName.of('Subtype')) !== PDFName.of('Form')) return;
+        if (drawn.has(form)) return;
+        drawn.add(form);
+        const commands = readable(`the XObject ${name}`, () => readCommandStream(form));
+        checkContent(commands, form.dict.get(PDFName.of('Resources')) ?? resources, `the XObject ${name}`);
+      }
+    });
+  };
+  const { node } = doc.getPage(pageNumber - 1);
+  const entry = node.get(PDFName.of('Contents'));
+  const contents = entry && doc.context.lookup(entry) !== PDFNull ? requireObject(doc, entry, 'its content') : undefined;
+  for (const part of contents instanceof PDFArray ? contents.asArray() : []) {
+    if (doc.context.lookup(part) !== PDFNull) requireObject(doc, part, 'part of its content');
+  }
+  const content = readable('its content', () => readPageContent(doc, pageNumber));
+  checkContent(content, node.getInheritableAttribute(PDFName.of('Resources')), 'its content');
+}
+
 export async function extractPdfPagesText(
   pdfBytes: Uint8Array,
   password?: string,
@@ -782,14 +977,13 @@ export async function extractPdfPagesText(
       );
     }
     const { indices } = parsePageRange(options.pages ?? 'all', pdfDoc.numPages);
-    const damaged = new Map<number, string>();
-    if (checked) checkPages(checked, indices, (pageNumber, message) => damaged.set(pageNumber, message));
+    const intact = new Set<unknown>();
     const pages: PageTextMetrics[] = [];
     for (const index of indices) {
       const pageNum = index + 1;
       let pieces: TextPiece[];
       try {
-        if (damaged.has(pageNum)) throw new Error(damaged.get(pageNum));
+        if (checked) checkPageText(checked, pageNum, intact);
         const page = await pdfDoc.getPage(pageNum);
         const content = await page.getTextContent({ disableNormalization: true } as Parameters<typeof page.getTextContent>[0]);
         pieces = content.items.filter((item) => 'str' in item);
@@ -801,7 +995,8 @@ export async function extractPdfPagesText(
         );
         continue;
       }
-      const text = joinTextPieces(pieces)
+      const ordered = orderRightToLeft(pieces);
+      const text = joinTextPieces(ordered.pieces)
         .replace(/[ \t]+\n/g, '\n')
         .replace(/[ \t]{2,}/g, ' ')
         .trim();
@@ -809,6 +1004,17 @@ export async function extractPdfPagesText(
       const characters = countCharacters(text);
       const charactersNoSpaces = countCharacters(text.replace(/\s+/g, ''));
       const lines = text ? text.split(/\r?\n/).length : 0;
+      const warnings: string[] = [];
+      if (ordered.doubtful) {
+        warnings.push(
+          `Page ${pageNum} stores right-to-left text from left to right. Its order was worked out from the positions and can be wrong next to numbers, brackets and left-to-right words: compare it with the page.`
+        );
+      }
+      if (/[\ufb50-\ufd3d\ufd50-\ufdfb\ufe70-\ufefc]/.test(text)) {
+        warnings.push(
+          `Page ${pageNum} stores Arabic letters in the form in which they are drawn. They look the same, but a search for the ordinary letters does not find them.`
+        );
+      }
       pages.push({
         pageNumber: pageNum,
         pageCount: pdfDoc.numPages,
@@ -818,7 +1024,8 @@ export async function extractPdfPagesText(
         charactersNoSpaces,
         lines,
         readingTimeSec: Math.round((words / 200) * 60),
-        integrityChecked: checked !== null
+        integrityChecked: checked !== null,
+        warnings
       });
     }
     return pages;
@@ -863,6 +1070,7 @@ export async function inspectPdfWords(
     pagesWithoutText: listPagesWithoutText(pages),
     unreadablePages,
     integrityChecked: pages.every((page) => page.integrityChecked),
+    warnings: pages.flatMap((page) => page.warnings),
     fullText
   };
 }
@@ -884,7 +1092,116 @@ export interface PdfTextCompareResult {
   rightPagesWithoutText: number[];
   /** False when one of the files is encrypted: see PageTextMetrics. */
   integrityChecked: boolean;
+  /** The warnings of both files: see PageTextMetrics. */
+  warnings: string[];
   patch: string;
+}
+
+/**
+ * The changes between two texts, as diffLines gives them. Its time grows with the
+ * square of the number of changes. Beyond a limit, the longest common part is
+ * worked out from the places at which the same line stands in both texts.
+ */
+function compareLines(leftText: string, rightText: string): PdfTextDiffPart[] {
+  const similar = diffLines(leftText, rightText, { maxEditLength: 1000 });
+  if (similar) return similar.map(({ value, added, removed }) => ({ value, added, removed }));
+
+  const split = (text: string) => text.match(/[^\n]*\n/g) ?? [];
+  const left = split(leftText);
+  const right = split(rightText);
+  const places = new Map<string, number[]>();
+  right.forEach((line, j) => {
+    const list = places.get(line);
+    if (list) list.push(j);
+    else places.set(line, [j]);
+  });
+  const pairs = left.reduce((sum, line) => sum + (places.get(line)?.length ?? 0), 0);
+  if (pairs > 20_000_000) {
+    throw new Error(
+      'These files differ too much to compare line by line: they repeat the same lines very often, in another order. Compare smaller files, such as a few pages of each.'
+    );
+  }
+  // Hunt and Szymanski: ends[k] is the first line on the right at which k + 1 common lines can end.
+  const ends: number[] = [];
+  const newest: number[] = [];
+  const steps: Array<{ i: number; j: number; before: number }> = [];
+  left.forEach((line, i) => {
+    const list = places.get(line) ?? [];
+    // From the last place to the first, so that this line is used only once.
+    for (let at = list.length - 1; at >= 0; at--) {
+      const j = list[at];
+      let k = 0;
+      for (let high = ends.length; k < high; ) {
+        const middle = (k + high) >> 1;
+        if (ends[middle] < j) k = middle + 1;
+        else high = middle;
+      }
+      if (ends[k] === j) continue;
+      ends[k] = j;
+      newest[k] = steps.push({ i, j, before: k > 0 ? newest[k - 1] : -1 }) - 1;
+    }
+  });
+  const common = [{ i: left.length, j: right.length }];
+  for (let at = newest.at(-1) ?? -1; at >= 0; at = steps[at].before) common.push(steps[at]);
+
+  const parts: PdfTextDiffPart[] = [];
+  const put = (lines: string[], added: boolean, removed: boolean) => {
+    const previous = parts.at(-1);
+    if (lines.length === 0) return;
+    if (previous && previous.added === added && previous.removed === removed) previous.value += lines.join('');
+    else parts.push({ value: lines.join(''), added, removed });
+  };
+  let i = 0;
+  let j = 0;
+  for (const next of common.reverse()) {
+    put(left.slice(i, next.i), false, true);
+    put(right.slice(j, next.j), true, false);
+    put(left.slice(next.i, next.i + 1), false, false);
+    i = next.i + 1;
+    j = next.j + 1;
+  }
+  return parts;
+}
+
+const PATCH_CONTEXT = 4;
+
+/** Writes the changes as a patch with four lines around them, like createTwoFilesPatch, without comparing again. */
+function formatChanges(parts: PdfTextDiffPart[]): string {
+  const hunks: StructuredPatchHunk[] = [];
+  let hunk: StructuredPatchHunk | null = null;
+  let oldLine = 1;
+  let newLine = 1;
+  let previous: string[] = [];
+  for (const [index, part] of parts.entries()) {
+    const lines = part.value.replace(/\n$/, '').split('\n');
+    if (part.added || part.removed) {
+      if (!hunk) {
+        const context = previous.slice(-PATCH_CONTEXT);
+        hunk = {
+          oldStart: oldLine - context.length,
+          oldLines: context.length,
+          newStart: newLine - context.length,
+          newLines: context.length,
+          lines: context.map((line) => ` ${line}`)
+        };
+        hunks.push(hunk);
+      }
+      for (const line of lines) hunk.lines.push(`${part.added ? '+' : '-'}${line}`);
+      if (part.added) hunk.newLines += lines.length;
+      else hunk.oldLines += lines.length;
+    } else if (hunk) {
+      const joins = lines.length <= 2 * PATCH_CONTEXT && index < parts.length - 1;
+      const context = joins ? lines : lines.slice(0, PATCH_CONTEXT);
+      for (const line of context) hunk.lines.push(` ${line}`);
+      hunk.oldLines += context.length;
+      hunk.newLines += context.length;
+      if (!joins) hunk = null;
+    }
+    if (!part.added) oldLine += lines.length;
+    if (!part.removed) newLine += lines.length;
+    previous = lines;
+  }
+  return formatPatch({ oldFileName: 'left.pdf.txt', newFileName: 'right.pdf.txt', oldHeader: '', newHeader: '', hunks });
 }
 
 export async function comparePdfText(
@@ -904,24 +1221,18 @@ export async function comparePdfText(
   // Both texts end with a line break, so that an added line does not change the one before it.
   const leftText = `${left.map((p) => p.text).join('\n')}\n`;
   const rightText = `${right.map((p) => p.text).join('\n')}\n`;
-  const raw = diffLines(leftText, rightText);
+  const parts = compareLines(leftText, rightText);
 
   let addedLines = 0;
   let removedLines = 0;
   let unchangedLines = 0;
-  const parts: PdfTextDiffPart[] = raw.map((part) => {
-    const count =
-      part.count ??
-      part.value.replace(/\n$/, '').split('\n').filter((l) => l.length > 0).length;
+  for (const part of parts) {
+    // Every line ends with a line break.
+    const count = part.value.split('\n').length - 1;
     if (part.added) addedLines += count;
     else if (part.removed) removedLines += count;
     else unchangedLines += count;
-    return {
-      value: part.value,
-      added: Boolean(part.added),
-      removed: Boolean(part.removed)
-    };
-  });
+  }
 
   return {
     leftPages: left.length,
@@ -933,7 +1244,11 @@ export async function comparePdfText(
     leftPagesWithoutText: listPagesWithoutText(left),
     rightPagesWithoutText: listPagesWithoutText(right),
     integrityChecked: [...left, ...right].every((page) => page.integrityChecked),
-    patch: createTwoFilesPatch('left.pdf.txt', 'right.pdf.txt', leftText, rightText, '', '')
+    warnings: [
+      ...left.flatMap((page) => page.warnings.map((warning) => `First file: ${warning}`)),
+      ...right.flatMap((page) => page.warnings.map((warning) => `Second file: ${warning}`))
+    ],
+    patch: formatChanges(parts)
   };
 }
 
@@ -1097,12 +1412,35 @@ function matchPaperFormat(widthPt: number, heightPt: number): string {
   return 'Custom';
 }
 
+/** Throws when a page has no size, and puts its boxes in order: a box may be given by any two opposite corners. */
+function settlePageBoxes(page: PDFPage, pageNumber: number): void {
+  const box = page.node.getInheritableAttribute(PDFName.of('MediaBox'));
+  if (!(page.doc.context.lookup(box) instanceof PDFArray)) {
+    throw new Error(
+      `Page ${pageNumber} has no size: its MediaBox is missing from the file. Give a file in which every page has a size.`
+    );
+  }
+  const settle = (corners: { x: number; y: number; width: number; height: number }) =>
+    [
+      Math.min(corners.x, corners.x + corners.width),
+      Math.min(corners.y, corners.y + corners.height),
+      Math.abs(corners.width),
+      Math.abs(corners.height)
+    ] as const;
+  const media = page.getMediaBox();
+  const crop = page.getCropBox();
+  if (media.width < 0 || media.height < 0) page.setMediaBox(...settle(media));
+  if (crop.width < 0 || crop.height < 0) page.setCropBox(...settle(crop));
+}
+
 export async function inspectPdfDimensions(pdfBytes: Uint8Array): Promise<PdfPageDimensionItem[]> {
   const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
   return doc.getPages().map((page, idx) => {
+    settlePageBoxes(page, idx + 1);
     const visible = getVisiblePage(page);
     const measure = (width: number, height: number): PdfPageSize => {
-      const sideways = visible.rotation % 180 !== 0;
+      // Readers ignore an angle that is not a quarter turn.
+      const sideways = visible.rotation % 180 === 90;
       const w = (sideways ? height : width) * visible.userUnit;
       const h = (sideways ? width : height) * visible.userUnit;
       return {
@@ -1175,7 +1513,8 @@ function collectFontsFromResources(
             ? 'Custom'
             : 'Default';
 
-      let isEmbedded = false;
+      // The letters of a Type 3 font are drawings in the file itself (ISO 32000-1, 9.6.5).
+      let isEmbedded = subtype === 'Type3' && fontObj.has(PDFName.of('CharProcs'));
       present(fontObj, PDFName.of('FontDescriptor'), `the description of the font ${rawName}`);
       present(fontObj, PDFName.of('DescendantFonts'), `a part of the font ${rawName}`);
       const desc = fontObj.lookupMaybe(PDFName.of('FontDescriptor'), PDFDict);
@@ -1316,6 +1655,86 @@ function readPageContent(doc: PDFDocument, pageNumber: number): string {
   return streams.map((item) => (item instanceof PDFStream ? readCommandStream(item) : '')).join('\n');
 }
 
+const COLORS_PER_PIXEL: Record<string, number> = {
+  G: 1, DeviceGray: 1, RGB: 3, DeviceRGB: 3, CMYK: 4, DeviceCMYK: 4, I: 1, Indexed: 1
+};
+
+/**
+ * Finds the place after the EI that ends an inline image. `start` is the place
+ * after ID, `header` the text between BI and ID.
+ */
+function endOfInlineImage(content: string, start: number, header: string): number {
+  const entry = (names: string) =>
+    header.match(new RegExp(`/(?:${names})(?![A-Za-z])[\\0\\s]*\\[?[\\0\\s]*/?([^\\0\\s()<>[\\]{}/%]+)`))?.[1];
+  const filter = entry('F|Filter');
+  let end = NaN;
+  if (filter === undefined) {
+    const isMask = entry('IM|ImageMask') === 'true';
+    const bits = isMask ? 1 : Number(entry('BPC|BitsPerComponent')) * COLORS_PER_PIXEL[entry('CS|ColorSpace') ?? ''];
+    // One white-space character separates ID from the data.
+    end = start + 1 + Number(entry('H|Height')) * Math.ceil((Number(entry('W|Width')) * bits) / 8);
+  } else if (/^(?:AHx|ASCIIHexDecode)$/.test(filter)) {
+    end = content.indexOf('>', start) + 1;
+  } else if (/^(?:A85|ASCII85Decode)$/.test(filter)) {
+    end = content.indexOf('~>', start) + 2;
+  }
+  const mark = /[\0\s]*EI(?=[\0\s()<>[\]{}/%]|$)/y;
+  mark.lastIndex = end;
+  if (end > start && mark.test(content)) return mark.lastIndex;
+  // Otherwise the surroundings decide: white space before EI, or only readable text after it.
+  const likely = /[\0\s]EI(?=[\0\s]|$)|EI(?=$|[\0\s](?:[\0\s -~]{15}|[\0\s -~]{0,14}$))/g;
+  likely.lastIndex = start;
+  if (likely.test(content)) return likely.lastIndex;
+  throw new Error('the end of an inline image is missing');
+}
+
+/**
+ * Calls `visit` for each drawing command with the names given to it, such as
+ * ("cs", ["DeviceCMYK"]). Text, comments and image data are skipped. An inline
+ * image is reported as "BI" with the names in its dictionary. Unlike readCommands
+ * in pdf-assembly, this also reads on when EI directly follows the image data.
+ */
+function readCommands(content: string, visit: (command: string, names: string[]) => void): void {
+  const token = /[\0\s]+|%[^\r\n]*|<<|>>|<[^>]*>|[[\]{}>)]|\/([^\0\s()<>[\]{}/%]*)|[^\0\s()<>[\]{}/%]+/y;
+  let names: string[] = [];
+  let imageStart = -1;
+  let at = 0;
+  while (at < content.length) {
+    if (content[at] === '(') {
+      let depth = 0;
+      do {
+        if (content[at] === '\\') at++;
+        else if (content[at] === '(') depth++;
+        else if (content[at] === ')') depth--;
+        at++;
+      } while (depth > 0 && at < content.length);
+      continue;
+    }
+    token.lastIndex = at;
+    const match = token.exec(content);
+    if (!match) {
+      at++;
+      continue;
+    }
+    const word = match[0];
+    at = token.lastIndex;
+    if (match[1] !== undefined) {
+      names.push(match[1]);
+    } else if (word === 'BI') {
+      imageStart = at;
+      names = [];
+    } else if (word === 'ID' && imageStart >= 0) {
+      visit('BI', names);
+      names = [];
+      at = endOfInlineImage(content, at, content.slice(imageStart, match.index));
+      imageStart = -1;
+    } else if (/^[A-Za-z'"]/.test(word) && !/^(?:true|false|null)$/.test(word)) {
+      visit(word, names);
+      names = [];
+    }
+  }
+}
+
 const COMMAND_COLOR_SPACES: Record<string, string> = {
   rg: 'DeviceRGB',
   RG: 'DeviceRGB',
@@ -1339,17 +1758,19 @@ function collectUsedColorSpaces(
   record: (name: string, source: string) => void,
   visited: Set<unknown>
 ): void {
-  const find = (category: string, name: string) =>
-    resources?.lookupMaybe(PDFName.of(category), PDFDict)?.lookup(PDFName.of(name));
+  const find = (category: string, name: string) => {
+    const value = resources?.lookupMaybe(PDFName.of(category), PDFDict)?.get(PDFName.of(name));
+    return value && requireObject(doc, value, `the ${category} ${name}`);
+  };
   const named = (name: string) => {
     if (/^(?:Device(?:Gray|RGB|CMYK)|Pattern)$/.test(name)) return name;
     const value = find('ColorSpace', name) ?? (name in INLINE_COLOR_SPACES ? undefined : PDFName.of(name));
     return value ? extractColorSpaceName(doc, value) : INLINE_COLOR_SPACES[name];
   };
-  const enter = (stream: PDFStream) => {
+  const enter = (stream: PDFStream, inherited = resources) => {
     if (visited.has(stream)) return;
     visited.add(stream);
-    const own = stream.dict.lookupMaybe(PDFName.of('Resources'), PDFDict) ?? resources;
+    const own = stream.dict.lookupMaybe(PDFName.of('Resources'), PDFDict) ?? inherited;
     collectUsedColorSpaces(doc, readCommandStream(stream), own, record, visited);
   };
   const recordShading = (shading: unknown) => {
@@ -1375,6 +1796,21 @@ function collectUsedColorSpaces(
       const pattern = find('Pattern', name);
       if (pattern instanceof PDFStream) enter(pattern);
       else if (pattern instanceof PDFDict) recordShading(pattern.lookup(PDFName.of('Shading')));
+    } else if (command === 'gs') {
+      const state = find('ExtGState', name);
+      const mask = state instanceof PDFDict ? state.lookup(PDFName.of('SMask')) : undefined;
+      const form = mask instanceof PDFDict ? mask.lookup(PDFName.of('G')) : undefined;
+      if (form instanceof PDFStream) enter(form);
+    } else if (command === 'Tf') {
+      // The letters of a Type 3 font are drawings. After d1, a letter takes the colour of the text instead.
+      const font = find('Font', name);
+      const letters = font instanceof PDFDict ? font.lookup(PDFName.of('CharProcs')) : undefined;
+      if (!(font instanceof PDFDict) || !(letters instanceof PDFDict)) return;
+      const own = font.lookupMaybe(PDFName.of('Resources'), PDFDict) ?? resources;
+      for (const key of letters.keys()) {
+        const letter = letters.lookup(key);
+        if (letter instanceof PDFStream && !visited.has(letter) && !/\bd1\b/.test(readCommandStream(letter))) enter(letter, own);
+      }
     } else if (command === 'Do') {
       const xobj = find('XObject', name);
       if (!(xobj instanceof PDFStream)) return;
@@ -1438,7 +1874,9 @@ export interface PdfSizeAnalysis {
 }
 
 export async function analyzePdfSize(pdfBytes: Uint8Array): Promise<PdfSizeAnalysis> {
-  const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
+  // Every object is measured as it stands in the file.
+  const doc = await loadPdf(pdfBytes, { updateMetadata: false });
+  restoreStreamData(doc, pdfBytes);
   const buckets = new Map<string, { bytes: number; count: number }>();
   const addBucket = (cat: string, bytes: number) => {
     const cur = buckets.get(cat) ?? { bytes: 0, count: 0 };
@@ -1595,9 +2033,11 @@ export async function inspectPdfStructure(pdfBytes: Uint8Array): Promise<PdfStru
   const isTagged = catalog.has(PDFName.of('StructTreeRoot'));
   const hasXmpMetadata = catalog.has(PDFName.of('Metadata'));
   const namesDict = catalog.lookupMaybe(PDFName.of('Names'), PDFDict);
-  const hasEmbeddedFiles = Boolean(namesDict?.has(PDFName.of('EmbeddedFiles')));
+  const hasNamedFiles = Boolean(namesDict?.has(PDFName.of('EmbeddedFiles')));
+  const hasEmbeddedFiles = hasNamedFiles || listCommentFiles(doc).length > 0;
 
   const pagesChildren: PdfStructureNode[] = doc.getPages().map((p, idx) => {
+    settlePageBoxes(p, idx + 1);
     const { width, height } = p.getSize();
     const annots = p.node.lookupMaybe(PDFName.of('Annots'), PDFArray);
     return {
@@ -1634,7 +2074,7 @@ export async function inspectPdfStructure(pdfBytes: Uint8Array): Promise<PdfStru
       },
       {
         label: '/Names /EmbeddedFiles',
-        detail: hasEmbeddedFiles ? 'Present' : 'None'
+        detail: hasNamedFiles ? 'Present' : 'None'
       }
     ]
   };
@@ -1769,12 +2209,55 @@ export interface PdfAttachmentItem {
   mimeType: string;
   sizeBytes: number;
   bytes: Uint8Array;
+  /** The pages that carry the file as a comment. Without it, the file belongs to the whole document. */
+  pages?: number[];
+}
+
+function readAttachment(doc: PDFDocument, fileSpec: PDFDict, fallbackName: string): PdfAttachmentItem {
+  const efDict = fileSpec.lookupMaybe(PDFName.of('EF'), PDFDict);
+  const ufName = fileSpec.lookup(PDFName.of('UF')) ?? fileSpec.lookup(PDFName.of('F'));
+  const name = decodePdfText(ufName) || fallbackName;
+  const entry = efDict?.get(PDFName.of('F')) ?? efDict?.get(PDFName.of('UF'));
+  let bytes: Uint8Array = new Uint8Array(0);
+  let mimeType = 'application/octet-stream';
+  if (entry) {
+    try {
+      const streamObj = requireObject(doc, entry, 'its content');
+      if (!(streamObj instanceof PDFStream)) throw new Error('it has no content');
+      bytes = readStream(streamObj);
+      const sub = streamObj.dict.get(PDFName.of('Subtype'));
+      if (sub instanceof PDFName) {
+        mimeType = sub.decodeText().replace(/^\//, '').replace(/#2F/gi, '/');
+      }
+    } catch (error) {
+      throw new Error(`The attachment "${name}" is damaged: ${(error as Error).message}. Give an intact PDF file.`);
+    }
+  }
+  const description = decodePdfText(fileSpec.lookup(PDFName.of('Desc')));
+  return { name, description, mimeType, sizeBytes: bytes.byteLength, bytes };
+}
+
+/** The files attached to pages as comments (ISO 32000-1, 12.5.6.15). */
+function listCommentFiles(doc: PDFDocument): Array<{ fileSpec: PDFDict; pageNumber: number }> {
+  return doc.getPages().flatMap((page, idx) => {
+    const comments = page.node.lookupMaybe(PDFName.of('Annots'), PDFArray);
+    return (comments?.asArray() ?? []).flatMap((_, i) => {
+      // Removed comments leave empty references behind.
+      const comment = comments!.lookup(i);
+      if (!(comment instanceof PDFDict) || comment.lookup(PDFName.of('Subtype')) !== PDFName.of('FileAttachment')) return [];
+      const entry = comment.get(PDFName.of('FS'));
+      const fileSpec = entry && requireObject(doc, entry, `the file attached to page ${idx + 1}`);
+      // Without EF, the comment only names a file elsewhere.
+      return fileSpec instanceof PDFDict && fileSpec.has(PDFName.of('EF')) ? [{ fileSpec, pageNumber: idx + 1 }] : [];
+    });
+  });
 }
 
 function collectNameTreeAttachments(
   doc: PDFDocument,
   node: PDFDict,
   out: PdfAttachmentItem[],
+  byFile: Map<PDFDict, PdfAttachmentItem>,
   visited = new Set<PDFDict>()
 ): void {
   if (visited.has(node)) return;
@@ -1782,36 +2265,12 @@ function collectNameTreeAttachments(
   const namesArr = node.lookupMaybe(PDFName.of('Names'), PDFArray);
   if (namesArr) {
     for (let i = 0; i + 1 < namesArr.size(); i += 2) {
-      const nameObj = doc.context.lookup(namesArr.get(i));
-      const fileSpec = requireObject(doc, namesArr.get(i + 1), `the attachment "${decodePdfText(nameObj)}"`);
+      const name = decodePdfText(doc.context.lookup(namesArr.get(i)));
+      const fileSpec = requireObject(doc, namesArr.get(i + 1), `the attachment "${name}"`);
       if (!(fileSpec instanceof PDFDict)) continue;
-      const efDict = fileSpec.lookupMaybe(PDFName.of('EF'), PDFDict);
-      const ufName = fileSpec.lookup(PDFName.of('UF')) ?? fileSpec.lookup(PDFName.of('F'));
-      const fileName = decodePdfText(ufName) || decodePdfText(nameObj) || `attachment-${out.length + 1}`;
-      const entry = efDict?.get(PDFName.of('F')) ?? efDict?.get(PDFName.of('UF'));
-      let bytes: Uint8Array = new Uint8Array(0);
-      let mimeType = 'application/octet-stream';
-      if (entry) {
-        try {
-          const streamObj = requireObject(doc, entry, 'its content');
-          if (!(streamObj instanceof PDFStream)) throw new Error('it has no content');
-          bytes = readStream(streamObj);
-          const sub = streamObj.dict.get(PDFName.of('Subtype'));
-          if (sub instanceof PDFName) {
-            mimeType = sub.decodeText().replace(/^\//, '').replace(/#2F/gi, '/');
-          }
-        } catch (error) {
-          throw new Error(`The attachment "${fileName}" is damaged: ${(error as Error).message}. Give an intact PDF file.`);
-        }
-      }
-      const desc = decodePdfText(fileSpec.lookup(PDFName.of('Desc')));
-      out.push({
-        name: fileName,
-        description: desc,
-        mimeType,
-        sizeBytes: bytes.byteLength,
-        bytes
-      });
+      const item = readAttachment(doc, fileSpec, name || `attachment-${out.length + 1}`);
+      out.push(item);
+      byFile.set(fileSpec, item);
     }
   }
 
@@ -1820,7 +2279,7 @@ function collectNameTreeAttachments(
     for (let i = 0; i < kidsArr.size(); i++) {
       const kid = doc.context.lookup(kidsArr.get(i));
       if (kid instanceof PDFDict) {
-        collectNameTreeAttachments(doc, kid, out, visited);
+        collectNameTreeAttachments(doc, kid, out, byFile, visited);
       }
     }
   }
@@ -1830,9 +2289,18 @@ export async function inspectPdfAttachments(pdfBytes: Uint8Array): Promise<PdfAt
   const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
   const names = doc.catalog.lookupMaybe(PDFName.of('Names'), PDFDict);
   const ef = names?.lookupMaybe(PDFName.of('EmbeddedFiles'), PDFDict);
-  if (!ef) return [];
   const items: PdfAttachmentItem[] = [];
-  collectNameTreeAttachments(doc, ef, items);
+  const byFile = new Map<PDFDict, PdfAttachmentItem>();
+  if (ef) collectNameTreeAttachments(doc, ef, items, byFile);
+  for (const { fileSpec, pageNumber } of listCommentFiles(doc)) {
+    let item = byFile.get(fileSpec);
+    if (!item) {
+      item = readAttachment(doc, fileSpec, `attachment-${items.length + 1}`);
+      items.push(item);
+      byFile.set(fileSpec, item);
+    }
+    if (!item.pages?.includes(pageNumber)) item.pages = [...(item.pages ?? []), pageNumber];
+  }
   return items;
 }
 

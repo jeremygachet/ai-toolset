@@ -1,4 +1,5 @@
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
+import { applyPatch } from 'diff';
 import { PDFDocument, PDFName, StandardFonts, degrees } from 'pdf-lib';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -129,6 +130,19 @@ describe('inspectPdfDimensions', () => {
   it('applies the user unit of very large pages', async () => {
     const item = await sheet((p, doc) => { p.setMediaBox(0, 0, 720, 720); p.node.set(PDFName.of('UserUnit'), doc.context.obj(10)); });
     expect(item).toMatchObject({ widthPt: 7200, widthIn: 100 });
+  });
+  const boxed = (box: string) => rawPdf(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 1 /Kids [3 0 R] >>', `<< /Type /Page /Parent 2 0 R ${box} >>`]);
+  it('reads a page box given by any two opposite corners', async () => {
+    const [page] = await engine.inspectPdfDimensions(boxed('/MediaBox [595 842 0 0] /CropBox [500 700 10 10]'));
+    expect(page).toMatchObject({ widthPt: 595, heightPt: 842, paperFormat: 'A4', orientation: 'Portrait', visible: { widthPt: 490, heightPt: 690 } });
+    expect((await engine.inspectPdfStructure(boxed('/MediaBox [595 842 0 0]'))).tree.children?.[0].children?.[0].detail).toMatch(/^595\u00d7842 pt/);
+  });
+  it('names the page that has no size', async () => {
+    await expect(engine.inspectPdfDimensions(boxed(''))).rejects.toThrow(/page 1 .*size/i);
+    await expect(engine.inspectPdfStructure(boxed(''))).rejects.toThrow(/page 1 .*size/i);
+  });
+  it('does not turn a page by an angle that is not a quarter turn', async () => {
+    expect((await engine.inspectPdfDimensions(boxed('/MediaBox [0 0 595 842] /Rotate 45')))[0]).toMatchObject({ widthPt: 595, heightPt: 842, rotation: 45 });
   });
 });
 
@@ -316,6 +330,111 @@ describe('text of damaged pages', () => {
   });
 });
 
+describe('data that line-break rules or pictures make look damaged', () => {
+  /** One page (object 4) whose content (object 5) gives its length in object 6, as many writers do. */
+  const indirect = (data: string, dict = '', lineBreak = '\n', length = data.length) => rawPdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count 1 /Kids [4 0 R] >>',
+    HELVETICA,
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 5 0 R /Resources << /Font << /F1 3 0 R >> >> >>',
+    `<< ${dict} /Length 6 0 R >>\nstream\n${data}${lineBreak}endstream`,
+    String(length)
+  ]);
+  const draw = (words: string) => `BT /F1 12 Tf 50 700 Td (${words}) Tj ET`;
+  const readAll = async (file: Uint8Array) => (await engine.extractPdfPagesText(file))[0].text;
+
+  it('reads packed data whose last byte is a line-break character', async () => {
+    for (const last of [0x0d, 0x0a]) {
+      // The last byte comes from the sum of the characters, so these words reach every value.
+      const words = Array.from({ length: 2000 }, (_, n) => `Facture ${(n * 7919).toString(36)}`)
+        .find((text) => deflateSync(Buffer.from(draw(text))).at(-1) === last)!;
+      const data = deflateSync(Buffer.from(draw(words))).toString('latin1');
+      for (const lineBreak of ['\n', '\r\n', '\r', '']) {
+        const file = indirect(data, '/Filter /FlateDecode', lineBreak);
+        expect(await readAll(file)).toBe(words);
+        expect(await engine.inspectPdfColorSpaces(file)).toEqual([]);
+        expect((await engine.removePdfMetadata(file)).bytes.length).toBeGreaterThan(0);
+      }
+      // The same file with two bytes really gone.
+      await expect(readAll(indirect(data.slice(0, -2), '/Filter /FlateDecode', '\n', data.length))).rejects.toThrow(/page 1 .*damaged/i);
+    }
+  });
+  it('reads plain data that ends with a line break, or has none before endstream', async () => {
+    for (const data of [draw('Total') + '\r', draw('Total') + '\n', draw('Total') + '\r\n']) {
+      for (const lineBreak of ['\n', '']) expect(await readAll(indirect(data, '', lineBreak))).toBe('Total');
+    }
+  });
+  it('returns every byte of an attachment that ends with a line break', async () => {
+    for (const data of ['a;b\r\n', 'a;b\n', 'a;b\r']) {
+      const file = rawPdf([
+        '<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(a.csv) 4 0 R] >> >> >>',
+        '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] >>',
+        '<< /Type /Filespec /F (a.csv) /EF << /F 5 0 R >> >>',
+        `<< /Type /EmbeddedFile /Length 6 0 R >>\nstream\n${data}\nendstream`,
+        String(data.length)
+      ]);
+      expect(Buffer.from((await engine.inspectPdfAttachments(file))[0].bytes).toString('latin1')).toBe(data);
+    }
+  });
+  it('reads a blank page whose packed content has the length 0', async () => {
+    const blank = bytesOf(Buffer.from(contentPdf([''])).toString('latin1').replace('<<  /Length', '<< /Filter /FlateDecode /Length'));
+    expect(await engine.inspectPdfWords(blank)).toMatchObject({ totalWords: 0, pagesWithoutText: [1] });
+    expect(await engine.inspectPdfColorSpaces(blank)).toEqual([]);
+  });
+  it('reads the text beside a damaged picture, but not without a form that may hold text', async () => {
+    const picture = stream('\xff\xd8\xff\xda\x00\x02abc', '/Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceGray /Filter /DCTDecode');
+    const scan = contentPdf([draw('Texte du scan') + ' /Im0 Do'], [picture], '/XObject << /Im0 4 0 R >>');
+    expect(await readAll(scan)).toBe('Texte du scan');
+    const noted = Buffer.from(contentPdf([draw('Texte')], ['<< /Type /Annot /Subtype /Text /Rect [0 0 9 9] /AP << /N 99 0 R >> >>'])).toString('latin1');
+    expect(await readAll(bytesOf(noted.replace('/Parent 2 0 R', '/Parent 2 0 R /Annots [4 0 R]')))).toBe('Texte');
+    const gone = contentPdf([draw('Texte') + ' /Fm0 Do'], [], '/XObject << /Fm0 99 0 R >>');
+    await expect(readAll(gone)).rejects.toThrow(/page 1 .*damaged.*missing/i);
+    const form = stream('BT /F9 12 Tf (5000) Tj ET', '/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Resources << /Font << /F9 99 0 R >> >>');
+    await expect(readAll(contentPdf([draw('Total') + ' /Fm0 Do'], [form], '/XObject << /Fm0 4 0 R >>'))).rejects.toThrow(/page 1 .*damaged.*missing/i);
+  });
+  it('notices a missing font after an inline image that EI follows directly', async () => {
+    const image = 'q BI /W 1 /H 1 /BPC 8 /CS /RGB ID \x10\x20\x30EI Q ';
+    expect(await readAll(contentPdf([image + draw('Apres image')]))).toBe('Apres image');
+    await expect(readAll(contentPdf([image + 'BT /F9 12 Tf 50 700 Td (Total) Tj ET']))).rejects.toThrow(/page 1 .*damaged.*missing/i);
+  });
+});
+
+describe('right-to-left text stored from left to right', () => {
+  // Letters of the Arabic word for "hello" in reading order: meem, reh, hah, beh, alef; the file draws the last one first.
+  const cmap = '/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /T def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange 6 beginbfchar <41> <0645> <42> <0631> <43> <062D> <44> <0628> <45> <0627> <46> <FEE3> endbfchar endcmap end end';
+  const font = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding /ToUnicode 5 0 R >>';
+  /** Each piece is drawn on its own, from left to right. Pieces in lower case use plain Helvetica. */
+  const page = async (pieces: Array<[text: string, x: number]>) => {
+    const content = pieces.map(([text, x], i) => `BT /${/^[A-F]+$/.test(text) ? 'F2' : 'F1'} ${12 + (i % 2) / 100} Tf ${x} 700 Td (${text}) Tj ET`).join(' ');
+    const file = Buffer.from(contentPdf([content], [font, stream(cmap)])).toString('latin1').replace('/F1 3 0 R >>', '/F1 3 0 R /F2 4 0 R >>');
+    return (await engine.extractPdfPagesText(bytesOf(file)))[0];
+  };
+  // Helvetica widths at 12 pt: A 8, B 8, C 8.66, D 8.66, E 8.
+  const word = (x: number): Array<[string, number]> => [['E', x], ['D', x + 8], ['C', x + 16.67], ['B', x + 25.33], ['A', x + 33.34]];
+  const HELLO = '\u0645\u0631\u062d\u0628\u0627';
+
+  it('puts single letters back in reading order, with a warning', async () => {
+    const result = await page(word(50));
+    expect(result.text).toBe(HELLO);
+    expect(result.warnings).toEqual([expect.stringMatching(/page 1 .*right-to-left/i)]);
+  });
+  it('keeps numbers and the left-to-right words around it', async () => {
+    expect((await page([['abc ', 25], ...word(50), [' xyz', 92]])).text).toBe(`abc ${HELLO} xyz`);
+    // On paper: second word, 12, 34, first word. Read from the right, the number is still 1234.
+    expect((await page([...word(50), [' 12', 92], ['34 ', 108.7], ...word(125)])).text).toBe(`${HELLO} 1234 ${HELLO}`);
+  });
+  it('does not turn two columns round, and gives no warning for ordinary text', async () => {
+    expect((await page([['AB', 50], ['CD', 300]])).text).toBe('\u0631\u0645 \u0628\u062d');
+    expect((await page([['one ', 50], ['two', 72]])).warnings).toEqual([]);
+  });
+  it('says when letters are stored in their drawn form', async () => {
+    const result = await page([['F', 50]]);
+    expect(result.text).toBe('\ufee3');
+    expect(result.warnings).toEqual([expect.stringMatching(/page 1 .*arabic.*form/i)]);
+  });
+});
+
 describe('comparePdfText', () => {
   const lines = (...words: string[]) => contentPdf([`BT /F1 12 Tf 50 700 Td ${words.map((w) => `(${w}) Tj 0 -20 Td`).join(' ')} ET`]);
   const scan = contentPdf(['0 0 10 10 re f']);
@@ -337,6 +456,38 @@ describe('comparePdfText', () => {
     const mixed = contentPdf(['BT /F1 12 Tf 50 700 Td (a) Tj ET', '0 0 10 10 re f']);
     expect(await engine.comparePdfText(mixed, lines('a'))).toMatchObject({ leftPagesWithoutText: [2], rightPagesWithoutText: [] });
   });
+  const pagesOf = (words: string[]) => contentPdf(Array.from({ length: Math.ceil(words.length / 60) }, (_, p) =>
+    `BT /F1 10 Tf 50 780 Td ${words.slice(p * 60, p * 60 + 60).map((w) => `(${w}) Tj 0 -12 Td`).join(' ')} ET`));
+  /** Lines that only have their number in common. */
+  const numberedLines = (mark: string, count: number) => Array.from({ length: count }, (_, i) => `${mark} ${i} ligne`);
+  const textOf = (words: string[]) => `${words.join('\n')}\n`;
+
+  it('compares two long files that have no line in common', async () => {
+    const [left, right] = [numberedLines('A', 6000), numberedLines('B', 6000)];
+    const result = await engine.comparePdfText(pagesOf(left), pagesOf(right));
+    expect(result).toMatchObject({ addedLines: 6000, removedLines: 6000, unchangedLines: 0 });
+    expect(result.parts.map((part) => [part.removed, part.added, part.value])).toEqual([[true, false, textOf(left)], [false, true, textOf(right)]]);
+    expect(applyPatch(textOf(left), result.patch)).toBe(textOf(right));
+  }, 30_000);
+  it('finds the longest unchanged part when a long block moved', async () => {
+    // 1,200 lines move behind the other 1,800, so at best those 1,800 stay. The repeated line fits anywhere.
+    const lines = numberedLines('A', 3000).map((line, i) => (i % 50 === 0 ? 'page' : line));
+    const moved = [...lines.slice(1200), ...lines.slice(0, 1200)];
+    const result = await engine.comparePdfText(pagesOf(lines), pagesOf(moved));
+    expect(result).toMatchObject({ addedLines: 1200, removedLines: 1200, unchangedLines: 1800 });
+    expect(applyPatch(textOf(lines), result.patch)).toBe(textOf(moved));
+  }, 30_000);
+  it('refuses long files that only repeat a few lines in another order, instead of running on', async () => {
+    const repeated = (order: string) => pagesOf([...order.repeat(8000 / order.length)]);
+    await expect(engine.comparePdfText(repeated('ab'), repeated('aabb'))).rejects.toThrow(/differ too much.*smaller/i);
+  }, 30_000);
+  it('gives the changes with their place and the lines around them', async () => {
+    const lines = numberedLines('A', 30);
+    const changed = lines.with(9, 'neuf').with(29, 'fin');
+    const { patch } = await engine.comparePdfText(pagesOf(lines), pagesOf(changed));
+    expect(patch.match(/^@@.*@@$/gm)).toEqual(['@@ -6,9 +6,9 @@', '@@ -26,5 +26,5 @@']);
+    expect(applyPatch(textOf(lines), patch)).toBe(textOf(changed));
+  });
 });
 
 describe('inspectPdfFonts', () => {
@@ -349,6 +500,11 @@ describe('inspectPdfFonts', () => {
     const form = stream('BT /F9 12 Tf (x) Tj ET', '/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Resources << /Font << /F9 5 0 R >> >>');
     const file = contentPdf(['/Fm0 Do', '/Fm0 Do'], [form, '<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>'], '/XObject << /Fm0 4 0 R >>');
     expect((await engine.inspectPdfFonts(file)).find((f) => f.name === 'Courier')?.pages).toEqual([1, 2]);
+  });
+  it('calls a font embedded whose letters are drawings in the file', async () => {
+    const type3 = '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1 1] /FontMatrix [1 0 0 1 0 0] /FirstChar 65 /LastChar 65 /Widths [1] /Encoding << /Differences [65 /A] >> /CharProcs << /A 5 0 R >> /Resources << >> >>';
+    const file = Buffer.from(contentPdf([''], [type3, stream('1 0 d0 0 0 1 1 re f')])).toString('latin1').replace('/F1 3 0 R >>', '/F2 4 0 R >>');
+    expect(await engine.inspectPdfFonts(bytesOf(file))).toMatchObject([{ name: 'F2', subtype: 'Type3', isEmbedded: true }]);
   });
   it('keeps an embedded and a not embedded font of the same name apart', async () => {
     const file = contentPdf([''], [
@@ -370,6 +526,35 @@ describe('inspectPdfColorSpaces', () => {
   });
   it('does not read the data of an inline image as commands, but reads its colour space', async () => {
     expect(await names(contentPdf(['BI /W 2 /H 1 /BPC 8 /CS /RGB ID \x01 k K \nEI Q']))).toEqual(['DeviceRGB']);
+  });
+  it('reads on after an inline image that EI follows directly', async () => {
+    const after = 'EI Q 0 1 0 0 k 0 0 9 9 re f';
+    for (const image of [
+      'BI /W 1 /H 1 /BPC 8 /CS /G /F /AHx ID 7F>',
+      'BI /W 1 /H 1 /BPC 8 /CS /G /F [/A85] ID 5l~>',
+      // 24 bits and three letters that look like the end: the size decides.
+      'BI /W 4 /H 1 /BPC 8 /CS /G ID \x10 EI ',
+      'BI /W 6 /H 1 /BPC 8 /CS /G ID EI 0 g',
+      'BI /Width 9 /Height 2 /ImageMask true ID \x01\x02\x03\x04',
+      // Packed data: its size is not known, the commands after it show the end.
+      'BI /W 1 /H 1 /BPC 8 /CS /G /F /Fl ID x\x9c\xab\x07\x00\x00\x80\x00\x80'
+    ]) expect(await names(contentPdf([`q ${image}${after}`]))).toEqual(image.includes('Mask') ? ['DeviceCMYK'] : ['DeviceCMYK', 'DeviceGray']);
+  });
+  it('refuses an inline image without an end', async () => {
+    await expect(names(contentPdf(['BI /W 9 /H 1 /BPC 8 /CS /G ID \x01\x02 0 0 0 1 k']))).rejects.toThrow(/page 1 .*damaged.*inline image/i);
+  });
+  it('refuses a page that draws something missing after an inline image', async () => {
+    await expect(names(contentPdf(['BI /W 1 /H 1 /BPC 8 /CS /G ID \x10EI /Im0 Do'], [], '/XObject << /Im0 99 0 R >>'))).rejects.toThrow(/page 1 .*damaged.*missing/i);
+  });
+  it('reads the forms of soft masks and the drawings of letters', async () => {
+    const mask = '<< /Type /ExtGState /SMask << /S /Luminosity /G 5 0 R >> >>';
+    expect(await names(contentPdf(['/G0 gs 0 g f'], [mask, form('1 0 0 rg f')], '/ExtGState << /G0 4 0 R >>'))).toEqual(['DeviceGray', 'DeviceRGB']);
+    // After d1, a letter takes the colour of the text and its own colour commands do not count.
+    for (const [start, expected] of [['1 0 d0', ['DeviceRGB']], ['1 0 0 0 1 1 d1', []]] as const) {
+      const type3 = '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1 1] /FontMatrix [1 0 0 1 0 0] /FirstChar 65 /LastChar 65 /Widths [1] /Encoding << /Differences [65 /A] >> /CharProcs << /A 5 0 R >> /Resources << >> >>';
+      const file = Buffer.from(contentPdf(['BT /F2 12 Tf (A) Tj ET'], [type3, stream(`${start} 1 0 0 rg 0 0 1 1 re f`)])).toString('latin1').replace('/F1 3 0 R >>', '/F2 4 0 R >>');
+      expect(await names(bytesOf(file))).toEqual(expected);
+    }
   });
   it('reads colour spaces chosen with cs and CS', async () => {
     expect(await names(contentPdf(['/DeviceCMYK cs 0 0 0 1 sc']))).toEqual(['DeviceCMYK']);
@@ -483,6 +668,29 @@ describe('metadata, attachments and the full report', () => {
   it('reads a UTF-8 title', async () => {
     // EF BB BF is the UTF-8 mark of PDF 2.0; C3 A9 is e acute.
     expect((await engine.inspectPdfMetadata(described('/Title (\xef\xbb\xbf\xc3\xa9t\xc3\xa9)'))).title).toBe('\u00e9t\u00e9');
+  });
+  it('ignores white space inside a hexadecimal title', async () => {
+    for (const [title, expected] of [['<FEFF 00E9 0074 00E9>', '\u00e9t\u00e9'], ['<FEFF00E9\n007400E9>', '\u00e9t\u00e9'], ['<41 42 43>', 'ABC']]) {
+      expect((await engine.inspectPdfMetadata(described(`/Title ${title}`))).title).toBe(expected);
+    }
+  });
+  it('lists a file attached to a page as a comment, once and with its page', async () => {
+    const extra = [
+      '<< /Type /Annot /Subtype /FileAttachment /Rect [0 0 9 9] /FS 5 0 R >>',
+      '<< /Type /Filespec /F (devis.xlsx) /EF << /F 6 0 R >> >>',
+      stream('data', '/Type /EmbeddedFile'),
+      '<< /Names [(devis.xlsx) 5 0 R] >>'
+    ];
+    const attached = (catalog = '') => bytesOf(Buffer.from(contentPdf(['', ''], extra, '', catalog)).toString('latin1').replace('/Contents 11 0 R', '/Annots [99 0 R 4 0 R] /Contents 11 0 R'));
+    for (const file of [attached(), attached('/Names << /EmbeddedFiles 7 0 R >>')]) {
+      const items = await engine.inspectPdfAttachments(file);
+      expect(items).toMatchObject([{ name: 'devis.xlsx', sizeBytes: 4, pages: [2] }]);
+      expect(Buffer.from(items[0].bytes).toString()).toBe('data');
+      expect((await engine.inspectPdfOverview(file)).attachments).toHaveLength(1);
+      expect((await engine.inspectPdfStructure(file)).hasEmbeddedFiles).toBe(true);
+    }
+    const gone = bytesOf(Buffer.from(attached()).toString('latin1').replace('/F 6 0 R', '/F 99 0 R'));
+    await expect(engine.inspectPdfAttachments(gone)).rejects.toThrow(/devis\.xlsx.*damaged/i);
   });
   it('ends when the attachment list refers to itself', async () => {
     const file = contentPdf([''], ['<< /Kids [4 0 R] >>'], '', '/Names << /EmbeddedFiles 4 0 R >>');
