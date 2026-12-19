@@ -45,6 +45,15 @@ describe('evaluateExpression', () => {
     }
   });
 
+  it('does not take the exponent of a number for the start of grouped thousands', () => {
+    for (const [expression, expected] of [['max(1e-3,500, 2)', 500], ['min(2.5e-3,100, 7)', 0.0025], ['max(1e+3,500, 2)', 1000]] as const) {
+      expect(evaluateExpression(expression), expression).toMatchObject({ value: expected, warnings: [] });
+    }
+    expect(evaluateExpression('max(1e-3,500)').warnings).toEqual([]);
+    // Here e is the constant, so 3,500 could be 3500
+    expect(() => evaluateExpression('max(e-3,500, 2)')).toThrow(/thousands/i);
+  });
+
   it('warns when a comma in min() or max() could group thousands', () => {
     expect(evaluateExpression('max(1,500)').warnings.join()).toMatch(/"1,500".*two arguments/);
     for (const fine of ['max(1, 500)', 'max(1500, 2300)', 'max(0,500)', 'max(1,50)', 'max(1000,500)', 'max(pow(2,100), 3)', 'ncr(10,2)']) {
@@ -251,6 +260,40 @@ describe('evaluateExpression', () => {
     // sqrt(3)^2 is exactly 3, but 2.9999999999999996 in floating point
     for (const expression of ['floor(sqrt(3)^2)', 'ceil(sqrt(2)^2)', 'round(sqrt(3)^2 / 2)', 'sqrt(3)^2 % 3']) {
       expect(evaluateExpression(expression).warnings.join(), expression).toMatch(/one step/);
+    }
+  });
+
+  it('warns when the rounding has already moved a number onto the step', () => {
+    // Python: len(str(n)) 15, math.isqrt 999999999 and 10^9, int.bit_length 50; tanh(20) < 1; 10^9 - 5e-10 modulo 10 is almost 10
+    for (const expression of [
+      'floor(log(999999999999999)) + 1', 'floor(sqrt(10^18 - 1))', 'ceil(sqrt(10^18 + 1))', 'floor(log2(2^50 - 1)) + 1',
+      'floor(cbrt(10^18 - 1))', 'floor((10^18 - 1)^0.5)', 'floor(tanh(20))', 'round(sqrt(10^18 - 1) / 10^9 / 2)', 'sqrt(10^18 - 1) % 10'
+    ]) {
+      expect(evaluateExpression(expression).warnings.join(), expression).toMatch(/one step/);
+    }
+  });
+
+  it('warns when a rounded number is used where only a whole number is valid', () => {
+    // log(999999999999999) is 14.9999999999999996: no factorial, combination, or real power of a negative number
+    for (const expression of [
+      'log(999999999999999)!', 'ncr(log(999999999999999), 2)', 'npr(20, log(999999999999999))',
+      '(-2)^log(999999999999999)', 'pow(-2, log(999999999999999))', 'root(-8, log(999999999999999))'
+    ]) {
+      expect(evaluateExpression(expression).warnings.join(), expression).toMatch(/used as a whole number/);
+    }
+  });
+
+  it('keeps whole logarithms, roots and powers exact, without a warning', () => {
+    const cases: Array<[string, number]> = [
+      ['floor(log(1000)) + 1', 4], ['floor(log10(10^15)) + 1', 16], ['ceil(log(0.001))', -3], ['floor(log2(2^50)) + 1', 51], ['ceil(log2(1/8))', -3],
+      ['floor(ln(1))', 0], ['floor(sqrt(10^18))', 1e9], ['floor(cbrt(10^18))', 1e6], ['floor(100^0.5)', 10], ['floor(1000^(1/3))', 10],
+      ['ceil(8^(-1/3) * 4)', 2], ['ceil(10 * cbrt(0.001))', 1], ['floor(root(-27, 3))', -3], ['32^0.4', 4], ['log(1000)!', 6], ['ncr(log2(32), 2)', 10],
+      ['(-2)^log(1000)', -8], ['log(1000) % 3', 0], ['floor(floor(pi))', 3], ['floor(pi) % 3', 0], ['floor(pi)!', 6], ['ceil(round(100 * sqrt(2)))', 141]
+    ];
+    for (const [expression, expected] of cases) {
+      const { value, warnings } = evaluateExpression(expression);
+      expect(value, expression).toBe(expected);
+      expect(warnings, expression).toEqual([]);
     }
   });
 
@@ -624,6 +667,15 @@ describe('calculateGcdLcm', () => {
     for (const bad of ['1 000, 500', '1,000 500', '1 000', '1 500, 300', '-1 500;300', '1,500, 300', '1\u00a0500 300', '1\u202f500', '1 500 000', '1,500,000']) {
       expect(() => calculateGcdLcm(bad), bad).toThrow(/one number or two/);
       expect(() => calculateAverageStats(bad), bad).toThrow(/one number or two/);
+    }
+    // A line break or a tab is another separator, so the space or comma could group thousands
+    for (const bad of ['1,500\n2,300', '1 500\r\n2 300', '1,500\t2,300', '1 500\t2 300', '1,500\r2,300', '2\n1,500', '100,200\n300,400']) {
+      expect(() => calculateGcdLcm(bad), bad).toThrow(/one number or two/);
+      expect(() => calculateAverageStats(bad), bad).toThrow(/one number or two/);
+    }
+    for (const list of ['1500\n2300', '1500\r\n2300\r\n', '1500\t2300', '1500,\n2300', '1500, 2300\n']) {
+      expect(calculateGcdLcm(list), list).toMatchObject({ values: [1500n, 2300n], gcd: 100n, lcm: 34500n });
+      expect(calculateAverageStats(list).mean, list).toBe(1900);
     }
     for (const list of ['1 500 300', '1,500,300', '1, 500, 300', '1; 500; 300', '1\t500\n300', '1\n500, 300']) {
       expect(calculateGcdLcm(list).values, list).toEqual([1n, 500n, 300n]);

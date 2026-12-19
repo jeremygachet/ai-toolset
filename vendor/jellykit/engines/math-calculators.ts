@@ -364,6 +364,8 @@ const MAGNIFIED_ROUNDING_WARNING =
   'A step magnified the rounding of an earlier result, such as a difference of two nearly equal numbers: only the first digits may be reliable.';
 const ROUNDED_STEP_WARNING =
   'A rounded number next to a whole step was given to floor, ceil, round or %: the result may be one step too high or too low.';
+const ROUNDED_WHOLE_WARNING =
+  'A rounded result was used as a whole number: if its true value is not exactly whole, the calculation is not valid.';
 const INEXACT_VALUE_WARNING = 'The result is above 2^53 and not exact: only about 15 significant digits are reliable.';
 
 function bitLength(n: bigint): number {
@@ -511,6 +513,27 @@ function exactPower(base: FractionValue, exponent: bigint): FractionValue | null
   return exponent < 0n ? divideFractions(wholeFraction(1n), power) : power;
 }
 
+/** The root of x >= 0 for a whole degree above 0 when it is a rational number, otherwise null. */
+function exactRoot(x: FractionValue, degree: bigint): FractionValue | null {
+  if (x.numerator < 0n) return null;
+  if (degree === 2n) return exactSqrt(x);
+  const wholeRoot = (n: bigint): bigint | null => {
+    const nearest = Math.round(degree === 3n ? Math.cbrt(Number(n)) : Math.pow(Number(n), 1 / Number(degree)));
+    if (!Number.isSafeInteger(nearest)) return null;
+    return exactPower(wholeFraction(BigInt(nearest)), degree)?.numerator === n ? BigInt(nearest) : null;
+  };
+  const numerator = wholeRoot(x.numerator);
+  const denominator = wholeRoot(x.denominator);
+  return numerator === null || denominator === null ? null : { numerator, denominator };
+}
+
+/** The logarithm of x > 0 when it is a whole number, otherwise null. */
+function exactLogarithm(x: FractionValue, base: 2n | 10n): FractionValue | null {
+  const nearest = wholeFraction(BigInt(Math.round(logarithm(x, base === 2n ? Math.log2 : Math.log10))));
+  const power = exactPower(wholeFraction(base), nearest.numerator);
+  return power?.numerator === x.numerator && power.denominator === x.denominator ? nearest : null;
+}
+
 /** A number here is the rounded result of a floating-point step; a fraction is exact. */
 type ExactOrRounded = number | FractionValue;
 
@@ -536,8 +559,9 @@ function logarithm(v: ExactOrRounded, log: (x: number) => number = Math.log): nu
 }
 
 function raiseToPower(base: ExactOrRounded, exponent: ExactOrRounded): ExactOrRounded {
-  if (typeof base !== 'number' && typeof exponent !== 'number' && exponent.denominator === 1n) {
-    const exact = exactPower(base, exponent.numerator);
+  if (typeof base !== 'number' && typeof exponent !== 'number') {
+    const root = exponent.denominator === 1n ? base : exactRoot(base, exponent.denominator);
+    const exact = root && exactPower(root, exponent.numerator);
     if (exact) return exact;
   }
   const x = toNumber(base);
@@ -674,7 +698,8 @@ export function tokenizeExpression(input: string): ExprToken[] {
       if (!Number.isFinite(value) || (value === 0 && /[1-9]/.test(raw.split(/e/i)[0]))) {
         throw new Error(`Invalid number "${raw}": it is outside the range of a number.`);
       }
-      const thousandsGroup = /^\d{3}(\.\d+)?$/.test(raw) && /(?<![\w.])[1-9]\d{0,2},$/.test(cleaned.slice(0, start));
+      const beforeComma = previous?.type === 'comma' && /\d,$/.test(cleaned.slice(0, start)) ? tokens[tokens.length - 2] : undefined;
+      const thousandsGroup = /^\d{3}(\.\d+)?$/.test(raw) && beforeComma?.type === 'num' && /^[1-9]\d{0,2}$/.test(beforeComma.raw);
       tokens.push(thousandsGroup ? { type: 'num', value, raw, thousandsGroup } : { type: 'num', value, raw });
       continue;
     }
@@ -769,9 +794,9 @@ export function evaluateExpression(
     if (factor > 1e5) warnOnce(MAGNIFIED_ROUNDING_WARNING);
   };
 
-  /** distance: from the rounded number x to the point where the result jumps */
+  /** distance: from the rounded number x to the point where the result jumps. 0 when the rounding itself may have reached it */
   const noteStep = (x: number, distance: number) => {
-    if (distance !== 0 && Math.abs(distance) < Math.abs(x) * 1e-14) warnOnce(ROUNDED_STEP_WARNING);
+    if (Math.abs(distance) < Math.abs(x) * 1e-14) warnOnce(ROUNDED_STEP_WARNING);
   };
 
   /** Warns when a function result y depends strongly on its rounded argument x. Factor: |x f'(x) / f(x)| */
@@ -818,13 +843,14 @@ export function evaluateExpression(
       const x = Math.abs(toNumber(a));
       const divisor = Math.abs(toNumber(b));
       noteMagnification(x / (Math.abs(result) || divisor));
-      noteStep(x, divisor - Math.abs(result));
+      noteStep(x, result === 0 ? 0 : divisor - Math.abs(result));
     }
     return result;
   }
 
   function power(base: ExactOrRounded, exponent: ExactOrRounded): ExactOrRounded {
     const result = raiseToPower(base, exponent);
+    if (typeof exponent === 'number' && toNumber(base) < 0) warnOnce(ROUNDED_WHOLE_WARNING);
     if (typeof base === 'number') noteMagnification(Math.abs(toNumber(exponent)));
     return result;
   }
@@ -938,7 +964,10 @@ export function evaluateExpression(
 
   function toWhole(v: ExactOrRounded, name: string): bigint {
     if (typeof v !== 'number' && v.denominator === 1n) return v.numerator;
-    if (typeof v === 'number' && Number.isSafeInteger(v)) return BigInt(v);
+    if (typeof v === 'number' && Number.isSafeInteger(v)) {
+      warnOnce(ROUNDED_WHOLE_WARNING);
+      return BigInt(v);
+    }
     throw new Error(`${name} requires whole numbers.`);
   }
 
@@ -948,19 +977,18 @@ export function evaluateExpression(
     if (degree === 0) throw new Error('root() degree cannot be 0.');
     if (value < 0 && Math.abs(degree % 2) !== 1) throw new Error('Even root of a negative number is not real.');
     if (value === 0 && degree < 0) throw new Error('Division by zero.');
+    if (value < 0 && typeof degreeArg === 'number') warnOnce(ROUNDED_WHOLE_WARNING);
+    if (typeof x !== 'number' && typeof degreeArg !== 'number' && degreeArg.denominator === 1n && degree > 0) {
+      const exact = exactRoot(value < 0 ? negateFraction(x) : x, degreeArg.numerator);
+      if (exact) return value < 0 ? negateFraction(exact) : exact;
+    }
     let size = degree === 3 ? Math.cbrt(Math.abs(value)) : Math.pow(Math.abs(value), 1 / degree);
     // A degree below 1 is a large power, which would magnify the rounding of x
     if (Math.abs(degree) < 1) {
       const exponent = typeof degreeArg === 'number' ? 1 / degree : divideFractions(wholeFraction(1n), degreeArg);
       size = toNumber(power(typeof x === 'number' ? Math.abs(x) : value < 0 ? negateFraction(x) : x, exponent));
     }
-    const result = checkRange(value < 0 ? -size : size, value === 0);
-    const nearest = Math.round(result);
-    if (typeof x !== 'number' && x.denominator === 1n && degree > 0 && Number.isInteger(degree) && Number.isSafeInteger(nearest)) {
-      const whole = wholeFraction(BigInt(nearest));
-      if (exactPower(whole, BigInt(degree))?.numerator === x.numerator) return whole;
-    }
-    return result;
+    return checkRange(value < 0 ? -size : size, value === 0);
   }
 
   function smallestOrLargest(sign: 1 | -1, args: ExactOrRounded[]): ExactOrRounded {
@@ -1002,6 +1030,14 @@ export function evaluateExpression(
       case 'sqrt': {
         requireArgs(1);
         const exact = typeof first === 'number' ? null : exactSqrt(first);
+        if (exact) return exact;
+        break;
+      }
+      case 'log':
+      case 'log10':
+      case 'log2': {
+        requireArgs(1);
+        const exact = typeof first === 'number' || first.numerator <= 0n ? null : exactLogarithm(first, name === 'log2' ? 2n : 10n);
         if (exact) return exact;
         break;
       }
@@ -1055,7 +1091,13 @@ export function evaluateExpression(
     }
     const sensitive = exactArgs.length === 1 && typeof first !== 'number' ? sensitiveFunction(name, first) : null;
     const result = checkRange(sensitive ?? callRealFunction(name, exactArgs.map(toNumber), requireArgs), true);
-    if (typeof first === 'number') checkRoundedArgument(name, first, result);
+    if (typeof first === 'number') {
+      checkRoundedArgument(name, first, result);
+      // Away from a step the result is the true whole number
+      if (['floor', 'ceil', 'round'].includes(name) && warnings.length === 0 && Number.isSafeInteger(result)) {
+        return wholeFraction(BigInt(result));
+      }
+    }
     return result;
   }
 
@@ -1887,9 +1929,13 @@ export function calculateFractions(
 /** Splits at spaces, commas and semicolons. Throws when a separator could also group thousands. */
 function splitNumberList(raw: string): string[] {
   const text = raw.trim();
+  // Any other white space counts too: one number per line, as pasted from a spreadsheet
+  const hasMoreThanSpaces = /[,;]|[^\S ]/.test(text);
+  const hasMoreThanCommas = /[;\s]/.test(text);
   for (const [start, separator, digits] of text.matchAll(/(?<![\w.]|[eE][+-])[1-9]\d{0,2}([, \u00a0\u2009\u202f])(?=(\d{3})(?!\d))/g)) {
-    const otherSeparator = separator === ' ' ? /[,;]/ : separator === ',' ? /[; \u00a0\u2009\u202f]/ : /^/;
-    if (digits.startsWith('0') || otherSeparator.test(text)) {
+    // A no-break or thin space always counts as grouping
+    const isMixed = separator === ' ' ? hasMoreThanSpaces : separator === ',' ? hasMoreThanCommas : true;
+    if (digits.startsWith('0') || isMixed) {
       throw new Error(`"${start}${digits}" could be one number or two: write numbers without thousands separators, and separate them all in the same way.`);
     }
   }
