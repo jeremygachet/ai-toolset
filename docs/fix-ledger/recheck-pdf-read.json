@@ -117,7 +117,7 @@
     "finding": "Arabic words changed places when a word other than the last ends in a vowel mark or a shadda",
     "status": "engine-fixed",
     "test": "keeps the words in order when a word ends in a vowel mark",
-    "note": "The space after a mark was compared with the mark, which has no width. Now only pieces with a width show the direction of drawing. 43 lines printed by Edge, lines with the right letters before and after: Arial 33 and 37, Times New Roman 31 and 37, Segoe UI 31 and 38, Tahoma 31 and 37, Calibri 12 and 13. No line that was right is wrong now."
+    "note": "The first correction (e81a09e) covered only marks that pdf.js gives as one piece with their space. See the finding on a shadda with a vowel for the common cause and the correction of all of them."
   },
   {
     "finding": "A vowel mark that stands at the edge of its letter, in text drawn in either direction",
@@ -133,20 +133,68 @@
   },
   {
     "finding": "Place of a vowel mark at the end of an Arabic word",
-    "status": "known-limit",
-    "test": null,
-    "note": "The mark can come back apart from its letter, with a space before it, and then counts as a word of its own. pdf.js adds that space. The words and letters are in order, and the page has a warning."
+    "status": "engine-fixed",
+    "test": "keeps the words in order when a word ends in a vowel mark",
+    "note": "Was a known limit. The mark is now joined to its letter before the order and the spaces are worked out, so it no longer counts as a word of its own."
   },
   {
     "finding": "Hebrew with vowel points printed by Edge can come back with its letters from left to right",
-    "status": "known-limit",
-    "test": null,
-    "note": "Not new. pdf.js calls the combined letters FB1D-FB4F left-to-right, so they end a run. The page has a warning. Ordinary Hebrew without points is not affected."
+    "status": "engine-fixed",
+    "test": "reads Hebrew letters that include their point from the right",
+    "note": "Was a known limit. Pieces that hold only the combined letters FB1D-FB4F are now read from the right like other Hebrew letters."
   },
   {
     "finding": "A mark drawn before its letter, at the right edge of that letter, in text drawn in reading order",
     "status": "known-limit",
     "test": null,
-    "note": "The positions are the same as in text drawn from left to right, so two letters can change places. The page then has a warning. Seen only in generated files; browsers draw the other way."
+    "note": "The letters now stay in order: 584 of 584 generated lines, 531 before. The mark itself can come back on the letter beside it. Seen only in generated files; browsers draw the other way."
+  },
+  {
+    "finding": "Arabic words changed places when a word other than the last ends in a shadda with a vowel",
+    "status": "engine-fixed",
+    "test": "keeps the words in order when a word ends in %s",
+    "note": "Cause of all changes back and forth: a mark drawn as its own piece was ordered as if it were a letter, and pdf.js measured spaces to it. Marks are now joined to the letter they stand over before any ordering, and the space between two letters comes from the gap between them. Compared on 14,840 lines printed by Edge (742 lines in Arabic, Persian, Urdu, Hebrew and others, every vowel mark alone and with a shadda or dagesh, at the start, middle and end of words, five fonts, 8, 11, 13 and 24 pt). Lines worse than at 12ad157: 4,054 at 336441e, 995 at e81a09e, 0 now."
+  },
+  {
+    "finding": "A mark to which the file gives no character (U+0000) changed the order of the words",
+    "status": "engine-fixed",
+    "test": "keeps the words in order when a word ends in %s",
+    "note": "Same cause. Edge gives no character for some marks, such as a shadda with fathatan in Arial. A glyph without a character and without a width is placed like a mark."
+  },
+  {
+    "finding": "A space inside a word before or after a vowel mark",
+    "status": "engine-fixed",
+    "test": "does not cut a word at a shadda with a vowel inside it",
+    "note": "Same cause. Also: adds no space inside a word when the letter after a mark starts a hair further right."
+  },
+  {
+    "finding": "The first mark of a line came back on the line before it",
+    "status": "engine-fixed",
+    "test": "keeps the first mark of a line on that line",
+    "note": "Same cause: pdf.js gives the end of the line to the mark that is drawn first on the next line."
+  },
+  {
+    "finding": "Letters whose widths the file gives as zero came back from left to right",
+    "status": "engine-fixed",
+    "test": "puts letters in order whose widths the file gives as zero",
+    "note": "Regression of e81a09e, which took every piece without a width for a mark."
+  },
+  {
+    "finding": "U+0000 in the text where the file gives no character for a glyph",
+    "status": "known-limit",
+    "test": null,
+    "note": "Not new, also in Hindi and Thai pages printed by Edge. The missing character cannot be worked out. The result has no warning about it: 40 such Hindi and Thai lines in the printed pages have no warning at all."
+  },
+  {
+    "finding": "One glyph that holds a letter and its vowel mark, such as lamed with holam",
+    "status": "known-limit",
+    "test": null,
+    "note": "pdf.js takes it for a mark without a width, puts a space beside it and gives the mark before the letter, all inside one piece. The same as at 12ad157."
+  },
+  {
+    "finding": "A mark drawn after its letter, in text drawn from left to right",
+    "status": "known-limit",
+    "test": null,
+    "note": "The mark can come back on the letter beside it when it stands near both. The letters are in order and the page has a warning. Seen only in generated files; browsers draw the mark first."
   }
 ]

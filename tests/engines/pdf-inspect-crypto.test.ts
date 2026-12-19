@@ -438,14 +438,14 @@ describe('right-to-left text stored from left to right', () => {
 
 describe('right-to-left text in single pieces', () => {
   const hex = (text: string) => [...text].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('');
-  /** Each piece is drawn on its own at x, in points at 12 pt. `widths` are per 1000; other characters are 500 wide. */
-  const draw = async (pieces: Array<[text: string, x: number]>, widths: Record<string, number> = {}) => {
+  /** Each piece is drawn on its own at x, in points; `size` is the size of the font. `widths` are per 1000; other characters are 500 wide. */
+  const draw = async (pieces: Array<[text: string, x: number, y?: number]>, widths: Record<string, number> = {}, size = 12) => {
     const used = [...new Set(pieces.flatMap(([text]) => [...text]))];
     const code = (c: string) => (0x41 + used.indexOf(c)).toString(16);
     const cmap = `/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /T def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange ${used.length} beginbfchar ${used.map((c) => `<${code(c)}> <${hex(c)}>`).join(' ')} endbfchar endcmap end end`;
     const font = `<< /Type /Font /Subtype /TrueType /BaseFont /Arial /Encoding /WinAnsiEncoding /FirstChar 65 /LastChar ${64 + used.length} /Widths [${used.map((c) => widths[c] ?? 500).join(' ')}] /ToUnicode 5 0 R >>`;
     // The size changes a little from piece to piece, so that pdf.js keeps the pieces apart.
-    const content = pieces.map(([text, x], i) => `BT /F2 ${12 + (i % 2) / 100} Tf ${x.toFixed(3)} 700 Td <${[...text].map(code).join('')}> Tj ET`).join(' ');
+    const content = pieces.map(([text, x, y = 700], i) => `BT /F2 ${size + (i % 2) / 100} Tf ${x.toFixed(3)} ${y} Td <${[...text].map(code).join('')}> Tj ET`).join(' ');
     const file = Buffer.from(contentPdf([content], [font, stream(cmap)])).toString('latin1').replace('/F1 3 0 R >>', '/F2 4 0 R >>');
     return (await engine.extractPdfPagesText(bytesOf(file)))[0];
   };
@@ -527,9 +527,78 @@ describe('right-to-left text in single pieces', () => {
       ['\u0639', 548.34], ['\u0641', 554.19], ['\u062f', 557.67], ['\u0644', 562.05], ['\u0627', 564.74],
       ['\u0651', 571.19], [' ', 567.43], ['\u0645', 570.68], ['\u062a', 575.07]
     ], widths);
-    // The place of the mark itself is not exact: it can come back next to the space.
-    expect(result.text.replace('\u0651', '')).toBe('\u062a\u0645 \u0627\u0644\u062f\u0641\u0639');
+    expect(result.text).toBe('\u062a\u0645\u0651 \u0627\u0644\u062f\u0641\u0639');
     expect(result.warnings).toEqual([expect.stringMatching(/page 1 .*right-to-left/i)]);
+  });
+  // A shadda with a vowel is one character, FC5E to FC63. Unicode calls it a letter, so pdf.js puts a space on both sides of it.
+  it.each([
+    ['shadda and fatha, at 13 pt', '\ufc60', 1],
+    ['shadda and damma, at 8 pt', '\ufc61', 8 / 13],
+    ['shadda and kasra, at 24 pt', '\ufc62', 24 / 13],
+    ['a fatha in the form that stands alone', '\ufe76', 1],
+    ['a mark that the file gives no name', '\u0000', 1]
+  ])('keeps the words in order when a word ends in %s', async (_name, mark, size) => {
+    // "tamma ad-daf" as Edge prints it in Arial at 13 pt.
+    const widths = { '\u0639': 450, '\u0641': 267, '\u062f': 337, '\u0644': 207, '\u0627': 207, '\u0645': 338, '\u062a': 244, [mark]: 0 };
+    const line = (shift: number) => ([
+      ['\u0639', 547.97], ['\u0641', 553.82], ['\u062f', 557.3], ['\u0644', 561.69], ['\u0627', 564.38],
+      [mark, 571.19 + shift], ['\u0645', 570.68], ['\u062a', 575.07]
+    ] as Array<[string, number]>).map(([text, x]): [string, number] => [text, (x - 500) * size]);
+    for (const shift of [-1, 0, 2]) {
+      const result = await draw(line(shift), widths, 13 * size);
+      expect(result.text).toBe(`\u062a\u0645${mark} \u0627\u0644\u062f\u0641\u0639`);
+      expect(result.words).toBe(2);
+    }
+  });
+  it('does not cut a word at a shadda with a vowel inside it', async () => {
+    // "muhammad", drawn from left to right: dal, the mark of the second meem, then that meem, hah, meem.
+    const result = await draw([['\u062f', 50], ['\ufc60', 59], ['\u0645', 56], ['\u062d', 62], ['\u0645', 68]], { '\ufc60': 0 });
+    expect(result).toMatchObject({ text: '\u0645\u062d\u0645\ufc60\u062f', words: 1 });
+  });
+  it('adds no space inside a word when the letter after a mark starts a hair further right', async () => {
+    // "muhammad" at 24 pt as Edge prints it in Segoe UI: the mark of the first letter comes before that letter.
+    const widths = { '\u062f': 501, '\u0645': 584.5, '\u062d': 584.5, '\u064b': 0 };
+    const result = await draw([['\u062f', 100], ['\u0645', 112.024], ['\u062d', 126.052], ['\u064b', 140.91], ['\u0645', 140.1]], widths, 24);
+    expect(result).toMatchObject({ text: '\u0645\u064b\u062d\u0645\u062f', words: 1 });
+  });
+  it('keeps a mark that stands in the gap between two words with the word it belongs to', async () => {
+    // "kol" with holam, then "li", at 13 pt as Edge prints it in Tahoma: the holam stands left of its lamed, next to the lamed of the other word.
+    const widths = { '\u05dc': 467, '\u05d9': 237, '\u05db': 507, '\u05b9': 0 };
+    const result = await draw([['\u05d9', 508.76], ['\u05dc', 511.84], ['\u05b9', 518.29], ['\u05dc', 521.97], ['\u05db', 528.04]], widths, 13);
+    expect(result.text).toBe('\u05db\u05dc\u05b9 \u05dc\u05d9');
+  });
+  it('keeps the first mark of a line on that line', async () => {
+    // Two lines, "ams" and "taraf" with kasratan. The mark of the last letter is the first thing drawn on the second line.
+    const result = await draw(
+      [['\u0633', 50], ['\u0645', 56], ['\u0623', 62], ['\u064d', 52, 680], ['\u0641', 50, 680], ['\u0631', 56, 680], ['\u0637', 62, 680]],
+      { '\u064d': 0 }
+    );
+    expect(result.text).toBe('\u0623\u0645\u0633\n\u0637\u0631\u0641\u064d');
+  });
+  it('keeps the last mark of a line on that line when the text is drawn in reading order', async () => {
+    const result = await draw(
+      [['\u0637', 62], ['\u0631', 56], ['\u0641', 50], ['\u064d', 52], ['\u0623', 62, 680], ['\u0645', 56, 680], ['\u0633', 50, 680]],
+      { '\u064d': 0 }
+    );
+    expect(result).toMatchObject({ text: '\u0637\u0631\u0641\u064d\n\u0623\u0645\u0633', warnings: [] });
+  });
+  it('keeps two marks on one letter in the order in which they are written', async () => {
+    // Beth with dagesh and qamats, then nun: from the left as browsers draw it, and in reading order.
+    const widths = { '\u05bc': 0, '\u05b8': 0 };
+    const word = '\u05d1\u05bc\u05b8\u05e0';
+    expect((await draw([['\u05e0', 50], ['\u05b8', 58], ['\u05bc', 59], ['\u05d1', 56]], widths)).text).toBe(word);
+    expect((await draw([['\u05d1', 400], ['\u05bc', 403], ['\u05b8', 402], ['\u05e0', 394]], widths)).text).toBe(word);
+  });
+  it('reads Hebrew letters that include their point from the right', async () => {
+    // "shabbat": shin with its dot (FB2A), beth with dagesh (FB31), tav. pdf.js calls FB1D to FB4F left-to-right.
+    const word = '\ufb2a\ufb31\u05ea';
+    expect((await fromLeft(['\u05ea', '\ufb31', '\ufb2a'])).text).toBe(word);
+    expect((await fromLeft(['\u05ea', '\ufb31\ufb2a'])).text).toBe(word);
+    expect(await fromRight(word, {})).toMatchObject({ text: word, warnings: [] });
+  });
+  it('puts letters in order whose widths the file gives as zero', async () => {
+    const widths = { '\u0645': 0, '\u0642': 0, '\u0631': 0 };
+    expect((await draw([['\u0645', 50], ['\u0642', 53], ['\u0631', 56]], widths)).text.replace(/ /g, '')).toBe('\u0631\u0642\u0645');
   });
 });
 

@@ -769,21 +769,117 @@ function mixesDigits(piece: TextPiece): boolean {
   return numbers.some((text) => /[\u0660-\u0669]/.test(text) && /[0-9\u06f0-\u06f9]/.test(text) && /[\u060c.,:/-]/.test(text));
 }
 
-/**
- * True when `next` stands directly to the right of `previous`, on the same line. pdf.js fills a wide gap with one wide space.
- * A vowel mark has no width: it stands over its letter, which can be drawn before or after it.
- */
-function standsRightOf(previous: TextPiece, next: TextPiece): boolean {
-  const [a, b, , , x, y] = previous.transform;
+// The vowel marks of right-to-left scripts. Unicode calls FC5E-FC63, FCF2-FCF4 and FE70-FE7F letters, but they are marks in a form of their own.
+const MARK = '(?:(?=\\p{M})[\\u0590-\\u08ff\\ufb1e]|[\\ufc5e-\\ufc63\\ufcf2-\\ufcf4\\ufe70-\\ufe72\\ufe74\\ufe76-\\ufe7f])';
+const ONLY_MARKS = new RegExp(`^\\s*(?:${MARK}\\s*)+$`, 'u');
+const FIRST_LETTER = new RegExp(`^\\s*.${MARK}*`, 'su');
+const RIGHT_TO_LEFT_LETTER = /(?=\p{L})[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/u;
+
+/** pdf.js calls the Hebrew letters that include their points (FB1D-FB4F) left-to-right, and gives them in the order from left to right. */
+function readHebrewForms(piece: TextPiece): TextPiece {
+  if (piece.dir === 'rtl' || !/[\ufb1d\ufb1f-\ufb4f]/.test(piece.str) || /[^\s\p{M}\ufb1d-\ufb4f]/u.test(piece.str)) return piece;
+  return { ...piece, dir: 'rtl', str: [...piece.str].reverse().join('') };
+}
+
+/** Where `next` starts, measured from the start of `piece`: along its line and across it. */
+function placeFrom(piece: TextPiece, next: TextPiece): { along: number; across: number; scale: number } {
+  const [a, b, , , x, y] = piece.transform;
   const scale = Math.hypot(a, b);
   const dx = next.transform[4] - x;
   const dy = next.transform[5] - y;
-  const along = (dx * a + dy * b) / scale;
+  return { along: (dx * a + dy * b) / scale, across: (dy * a - dx * b) / scale, scale };
+}
+
+/** The transform of a piece, moved to where the piece ends. */
+function endOf({ transform, width }: TextPiece): number[] {
+  const [a, b, c, d, x, y] = transform;
+  const scale = Math.hypot(a, b);
+  return [a, b, c, d, x + (a * width) / scale, y + (b * width) / scale];
+}
+
+/** True for vowel marks alone, and for a glyph without a width that the file gives no character (pdf.js: U+0000). */
+function isMark(piece: TextPiece): boolean {
+  return ONLY_MARKS.test(piece.str) || (!piece.width && piece.str.includes('\0') && !/[^\s\0]/.test(piece.str));
+}
+
+/** How far a mark stands beside and above or below a piece, in font sizes. Infinity when it cannot belong to that piece. */
+function distanceOfMark(mark: TextPiece, piece: TextPiece | undefined): { beside: number; above: number } {
+  if (piece && RIGHT_TO_LEFT_LETTER.test(piece.str)) {
+    const { along, across, scale } = placeFrom(piece, mark);
+    const beside = Math.max(0, -along, along - piece.width) / scale;
+    const above = Math.abs(across) / scale;
+    if (beside <= 0.5 && above < 1) return { beside, above };
+  }
+  return { beside: Infinity, above: Infinity };
+}
+
+/**
+ * Joins each piece that holds only vowel marks with the letter it stands over. Such a
+ * piece has a place of its own, and pdf.js measures spaces and line ends from it as if it
+ * were a letter: it must not count when the order of the letters and the gaps are read.
+ */
+function attachMarks(pieces: TextPiece[]): TextPiece[] {
+  if (!pieces.some(isMark)) return pieces;
+  const result: TextPiece[] = [];
+  let i = 0;
+  while (i < pieces.length) {
+    // The marks and spaces between two other pieces. A line can also end in an empty piece.
+    const group: TextPiece[] = [];
+    while (i < pieces.length && !group.at(-1)?.hasEOL && (!pieces[i].str.trim() || isMark(pieces[i]))) group.push(pieces[i++]);
+    const endsLine = group.at(-1)?.hasEOL ?? false;
+    const before = result.at(-1)?.hasEOL ? undefined : result.at(-1);
+    const next = pieces[i++] as TextPiece | undefined;
+    const along = before && next ? placeFrom(before, next).along : 0;
+    // Drawn from left to right, a mark comes before its letter; drawn in reading order, it comes after.
+    const fromLeft = along >= 0;
+    const onBefore: string[] = [];
+    const onNext: string[] = [];
+    const rest: TextPiece[] = [];
+    let spaceInFile = false;
+    for (const piece of group) {
+      const toBefore = distanceOfMark(piece, before);
+      const toNext = distanceOfMark(piece, next);
+      if (!isMark(piece) || (toBefore.beside === Infinity && toNext.beside === Infinity)) {
+        rest.push(piece);
+        continue;
+      }
+      // The direction of drawing decides, because a mark near the edge of its letter can stand over both letters.
+      const [usual, other] = fromLeft ? [toNext, toBefore] : [toBefore, toNext];
+      const overOther = usual.beside === Infinity || (usual.beside > 0.25 && other.beside === 0);
+      // The first mark of a line can carry the end of the line before it.
+      const overNext = endsLine ? toNext.above < toBefore.above : fromLeft !== overOther;
+      const marks = [...piece.str].filter((c) => c.trim());
+      if (piece.dir === 'rtl') marks.reverse();
+      (overNext ? onNext : onBefore).push(...marks);
+      if (/\s/.test(piece.str)) spaceInFile = true;
+    }
+    if (onBefore.length) {
+      const marks = onBefore.join('');
+      const str = fromLeft && !endsLine ? before!.str.replace(FIRST_LETTER, (letter) => letter + marks) : before!.str.replace(/\s*$/, (end) => marks + end);
+      result[result.length - 1] = { ...before!, str };
+    }
+    if (onBefore.length + onNext.length === 0 || rest.some(isMark)) {
+      result.push(...rest);
+    } else if (before && next && !endsLine) {
+      // pdf.js measured the spaces in this group to a mark. Only the gap between the letters counts.
+      const { scale } = placeFrom(before, next);
+      const gap = fromLeft ? along - before.width : -along - next.width;
+      if (spaceInFile || gap > 0.1 * scale) result.push({ ...group[0], str: ' ', dir: 'ltr', width: Math.max(0, gap), transform: endOf(fromLeft ? before : next) });
+    }
+    if (endsLine && result.length) result[result.length - 1] = { ...result[result.length - 1], hasEOL: true };
+    if (next) result.push(onNext.length ? { ...next, str: next.str.replace(/\s*$/, (end) => onNext.reverse().join('') + end) } : next);
+  }
+  return result;
+}
+
+/** True when `next` stands directly to the right of `previous`, on the same line. pdf.js fills a wide gap with one wide space. */
+function standsRightOf(previous: TextPiece, next: TextPiece): boolean {
+  const { along, across, scale } = placeFrom(previous, next);
   const gap = along - previous.width;
   // The next piece must also end further right. Where both end at the same place, the start decides.
   const beyond = gap + next.width;
-  if (next.width && (Math.abs(beyond) < 0.05 * scale ? previous.width && along <= 0 : beyond < 0)) return false;
-  return Math.abs(dy * a - dx * b) < 0.5 * scale * scale && (next.width ? gap : along) > -0.5 * scale && gap < 1.5 * scale && (next.str.trim() !== '' || next.width < 1.5 * scale);
+  if (Math.abs(beyond) < 0.05 * scale ? along <= 0 : beyond < 0) return false;
+  return Math.abs(across) < 0.5 * scale && gap > -0.5 * scale && gap < 1.5 * scale && (next.str.trim() !== '' || next.width < 1.5 * scale);
 }
 
 /**
@@ -793,15 +889,14 @@ function standsRightOf(previous: TextPiece, next: TextPiece): boolean {
  * between such pieces, because then the order of the parts is not known, and when
  * a number mixes two kinds of digits.
  */
-function orderRightToLeft(pieces: TextPiece[]): { pieces: TextPiece[]; doubtful: boolean } {
+function orderRightToLeft(stored: TextPiece[]): { pieces: TextPiece[]; doubtful: boolean } {
+  const pieces = attachMarks(stored.map(readHebrewForms));
   const result: TextPiece[] = [];
   let doubtful = pieces.some(mixesDigits);
   let last: TextPiece | null = null;
-  let lastMark = -1;
   for (let i = 0; i < pieces.length; i++) {
     const first = pieces[i];
-    // A mark over the letter before it stays there: it starts no new run.
-    if (!readsRightToLeft(first) || (!first.width && i <= lastMark)) {
+    if (!readsRightToLeft(first)) {
       result.push(first);
       if (first.hasEOL) last = null;
       continue;
@@ -809,16 +904,9 @@ function orderRightToLeft(pieces: TextPiece[]): { pieces: TextPiece[]; doubtful:
     if (last && first.transform[4] > last.transform[4] + last.width) doubtful = true;
     // The run ends with the last right-to-left piece that only numbers, signs and spaces separate from the first.
     let end = i;
-    // Only pieces with a width show the direction of drawing: a mark can stand further right than the space drawn after it.
-    let wide = first;
     for (let at = i; at + 1 < pieces.length && !pieces[at].hasEOL; at++) {
       const next = pieces[at + 1];
-      if (!next.str || !standsRightOf(wide, next) || (next.dir !== 'rtl' && /\p{L}/u.test(next.str))) break;
-      if (!next.width) {
-        lastMark = at + 1;
-        continue;
-      }
-      wide = next;
+      if (!next.str || !standsRightOf(pieces[at], next) || (next.dir !== 'rtl' && /\p{L}/u.test(next.str))) break;
       if (readsRightToLeft(next)) end = at + 1;
     }
     const right = pieces[end];
