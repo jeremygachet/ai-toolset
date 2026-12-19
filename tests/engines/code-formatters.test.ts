@@ -274,6 +274,58 @@ describe('evaluateJsonPath', () => {
     expect(query({ '👩\u200d👧': 3 }, '$.👩\u200d👧')).toEqual([3]);
   });
 
+  it('fails when a sign that only looks like JSONPath became part of a name', () => {
+    const doc = { items: [{ 価格: 25, prix: 25 }, { 価格: 42, prix: 42 }] };
+    expect(query(doc, '$.items[?@.価格 > 30]')).toEqual([{ 価格: 42, prix: 42 }]);
+    const refused = (path: string, char: string) => {
+      const code = `U+${char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`;
+      expect(() => query(doc, path), `${code} ${path}`).toThrow(new RegExp(`character ${path.indexOf(char) + 1}: the name after the dot contains.*${code.replace('+', '\\+')}`));
+    };
+    refused('$.items[?@.価格＞30]', '＞');
+    refused('$.items[?!@.prix＞30]', '＞');
+    // Every ASCII sign that JSONPath uses, or that a program uses for arithmetic, in its full-width form (ASCII + 0xFEE0).
+    for (const sign of '!"#$%&\'()*+,-./:;<=>?@[\\]^`{|}~') {
+      const wide = String.fromCharCode(sign.charCodeAt(0) + 0xfee0);
+      refused(`$.items[?@.価格${wide}30]`, wide);
+      refused(`$.${wide}items`, wide);
+    }
+    // Small forms, other comparison and logic signs, dashes, dots, commas, colons, bars, asterisks, quotes and brackets.
+    for (const sign of '﹤﹥﹦﹗﹠﹩﹡﹣‹›«»〈〉⟨⟩《》˂˃≦≧≪≫⩽⩾≮≯≡≈∼〜˜꞊═∧∨¬‖∣¦│‐‑‒–—−±×÷∗⁎٭。｡…‥․۔、،､：꞉∶׃؟？“”„‘’′″´「」【】｢｣।') {
+      refused(`$.items[?@.prix${sign}30]`, sign);
+    }
+    for (const path of ['$.items［0］', '$.items。prix', '$.items.＊', '$.items–prix', '$.“items”', '$.items‥prix']) expect(() => query(doc, path), path).toThrow(/U\+[0-9A-F]{4}\)/);
+    expect(query({ 'a＞b': 1, '“a”': 2 }, "$['a＞b','“a”']")).toEqual([1, 2]);
+  });
+
+  it('fails on invisible characters and half characters in a name, unless the script or the emoji needs them', () => {
+    const doc = { prix: 1, قیمت: 2, '1': 3 };
+    const invisible = [
+      0x061c, 0x180e, 0x180b, 0xfe00, 0xfe0e, 0xfe0f, 0x200c, 0x200d, 0x034f, 0x115f, 0x1160, 0x3164, 0xffa0, 0x17b4, 0x2800, 0x2061, 0x2066, 0xfff9, 0xfffc,
+      0xffff, 0xe0020, 0xe0100, 0x1d173, 0xd83d, 0xde00
+    ];
+    for (const point of invisible) {
+      const code = `U+${point.toString(16).toUpperCase().padStart(4, '0')}`;
+      for (const path of ['$[?@.prix# > 30]', '$.pr#ix', '$.#prix', '$.prix1#', '$.prixe\u0301#', '$.価格.x#']) {
+        expect(() => query(doc, path.replace('#', String.fromCodePoint(point))), `${code} ${path}`).toThrow(code);
+      }
+    }
+    for (const end of ['\u200c', '\u200d', '\u061c']) expect(() => query(doc, `$[?@.قیمت${end} > 1]`)).toThrow(/invisible character U\+/);
+    expect(() => query(doc, '$.😀\ud83d')).toThrow(/character 5:.*U\+D83D/);
+  });
+
+  it('keeps names in any script, with the marks, joiners and emoji that belong to them', () => {
+    const names = [
+      'prénom', 'prix_été', 'e\u0301te\u0301', 'Größe', 'ﬁn', 'цена', 'об’єкт', 'l’adresse', 'o‘zbek', 'τιμή', 'գին', 'ფასი', 'מחיר', 'אי־אפשר', 'צה״ל', 'מְחִיר', 'السعر', 'سِعْر', 'قیمت‌ها', 'PDF‌ها', '۵‌ساله', 'ܫܠܡܐ',
+      'मूल्य', 'क्‍ष', 'श्रीमान्‌', 'দাম', 'ਮੁੱਲ', 'કિંમત', 'விலை', 'ధర', 'ಬೆಲೆ', 'വില', 'അവന്‍', 'ශ්‍රී', 'ราคา', 'ลาคา', 'བོད་ཡིག', 'ဈေး', 'တ\ufe00', 'ዋጋ', 'តម្លៃ', 'ᠮᠣᠩᠭᠣᠯ', 'ᠨᠠᠢᠮ\u180eᠠ', 'ᠭ\u180bᠠ',
+      '価格', 'スーパー', 'ジョン・スミス', 'ｶﾞｽ', '葛\u{e0100}城', '佐々木', '가격', '價格', '１２月', 'ｐｒｉｘ', 'col·legi', 'ᎠᎴ', 'ⵣⵓⵍ', 'ǃXóõ', '𐐷x', '𝒜', '𠮷',
+      '❤️', '😀', '👩‍👧', '👩🏽‍🚒', '🏳️‍🌈', '🇫🇷', '1️⃣', '🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}', '☎︎', 'n°', '20€', 'm²', 'µm', '§2', 'a•b', '∆t', '™', 'first-name'
+    ].map((name) => (/^[0-9]/.test(name) ? `_${name}` : name));
+    for (const name of names) {
+      expect(query({ a: { [name]: 7 } }, `$.a.${name}`), name).toEqual([7]);
+      expect(query([{ [name]: 7 }, { [name]: 1 }], `$[?@.${name}>5]..${name}`), name).toEqual([7]);
+    }
+  });
+
   it('runs a pattern in one sandbox, however many places the filter looks at', () => {
     const rows = Array.from({ length: 3000 }, (_, i) => ({ t: `A${i}`, p: i, tags: ['x', 'y'] }));
     const count = (path: string) => {

@@ -285,10 +285,55 @@ type Logical =
   | { op: 'compare'; operator: string; left: Operand; right: Operand };
 
 /**
- * RFC 9535 allows these in a name after a dot, but there they are almost always pasted by accident: white space and
- * invisible characters, and comparison signs. The joiners U+200C and U+200D are part of words and emoji.
+ * Characters that make a name after a dot an error. RFC 9535 forbids half characters (surrogates) there. It allows the
+ * others, but then a pasted or mistyped character silently becomes part of a name that no object has:
+ * - white space, and characters that show nothing
+ * - punctuation and mathematical signs that all scripts share, such as ＞ ≥ 。 “ –, except those that belong to words
+ *   (ID_Continue, as in col·legi), emoji, "-", and signs that do not look like an operator, a separator or a quote
+ * - signs outside these classes that look like JSONPath: quotes, dots and bars, < > = : ~ ^ * and the full-width $
  */
-const STRAY_IN_NAME = /[\s\u0080-\u009F\u00AD\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F≠≤≥]/;
+const STRAY_IN_NAME = new RegExp(
+  String.raw`(?<invisible>[\s\p{Cc}\p{Cs}\p{Default_Ignorable_Code_Point}\p{Noncharacter_Code_Point}\uFFF9-\uFFFC\u2800])|[[[\p{P}\p{Sm}]&&\p{Script=Common}]--[\p{ID_Continue}\p{Extended_Pictographic}\-§¶†‡•‣‰‱※¡¿∂∆∇∏∑√∞]]` +
+    String.raw`|[´˂-˅˗˜˭˸꞉꞊＾｀￣￤￨¦\u2500-\u257F＄﹩\u0589\u05C0\u05C3\u066A-\u066D\u06D4\uFB29]`,
+  'v'
+);
+
+/** Letters and marks of the scripts in which the joiners U+200C and U+200D change how a word is written. */
+const JOINED = String.raw`[[\p{L}\p{M}]--[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Armenian}\p{Script=Georgian}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\p{Script=Common}\p{Script=Inherited}]]`;
+/** The places where such a character is a real part of a word or an emoji. */
+const PART_OF_NAME = new RegExp(
+  [
+    String.raw`(?<=${JOINED}\p{M}*)[\u200C\u200D](?=[\p{L}\p{M}\p{N}])|(?<=[\p{L}\p{M}\p{N}])[\u200C\u200D](?=${JOINED})`,
+    // After the sign that removes a vowel (virama), a joiner can also end a word.
+    String.raw`(?<=[\u094D\u09CD\u0A4D\u0ACD\u0B4D\u0BCD\u0C4D\u0CCD\u0D4D\u0DCA])[\u200C\u200D]`,
+    // Mongolian vowel separator, then the characters that choose the form of a letter.
+    String.raw`(?<=[\p{Script=Mongolian}&&\p{L}][\u180B-\u180D\u180F]?)\u180E(?=[\p{Script=Mongolian}&&\p{L}])`,
+    String.raw`(?<=[\p{Script=Mongolian}&&\p{L}])[\u180B-\u180D\u180F]`,
+    String.raw`(?<=[\p{Script=Han}\p{Script=Myanmar}\p{Script=Phags_Pa}])[\uFE00-\uFE02\u{E0100}-\u{E01EF}]`,
+    // Emoji: text or picture form, keycaps, groups, and flags of regions.
+    String.raw`(?<=\p{Extended_Pictographic})[\uFE0E\uFE0F]|(?<=[0-9])\uFE0F(?=\u20E3)`,
+    String.raw`(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D(?=\p{Extended_Pictographic})`,
+    String.raw`(?<=\u{1F3F4}[\u{E0020}-\u{E007E}]{0,6})[\u{E0020}-\u{E007F}]`,
+    // Apostrophe inside a word, as in об’єкт.
+    String.raw`(?<=\p{L}\p{M}*)[‘’](?=\p{L})`
+  ].join('|'),
+  'gv'
+);
+
+/** The first character that does not belong in a name after a dot, with its position. */
+function findStray(name: string): { index: number; label: string } | undefined {
+  const stray = STRAY_IN_NAME.exec(name.replace(PART_OF_NAME, (part) => '_'.repeat(part.length)));
+  if (!stray) return undefined;
+  const code = `U+${stray[0].codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`;
+  const label = /\p{Cs}/u.test(stray[0])
+    ? `half of a character (${code})`
+    : stray[0] === '\u00A0'
+      ? `a no-break space (${code})`
+      : stray.groups?.invisible
+        ? `the invisible character ${code}`
+        : `${stray[0]} (${code})`;
+  return { index: stray.index, label };
+}
 
 function parseJsonPath(expression: string): PathSegment[] {
   let src = expression.trim();
@@ -392,13 +437,11 @@ function parseJsonPath(expression: string): PathSegment[] {
         }
         const name =
           takeRe(/[A-Za-z_\u0080-\u{10FFFF}][-\w\u0080-\u{10FFFF}]*/uy) ?? fail('a name or *; other names need brackets and quotes');
-        const stray = STRAY_IN_NAME.exec(name);
+        const stray = findStray(name);
         if (stray) {
-          const code = `U+${stray[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`;
-          const label = stray[0] === '\u00A0' ? `a no-break space (${code})` : /[≠≤≥]/.test(stray[0]) ? `${stray[0]} (${code})` : `the invisible character ${code}`;
           throw new Error(
-            `JSONPath ${JSON.stringify(src)}, character ${i - name.length + stray.index + 1}: the name after the dot contains ${label}. ` +
-              'Use a normal space and operators such as != or >=, or put the name in brackets and quotes if the character belongs to it.'
+            `JSONPath ${JSON.stringify(src)}, character ${i - name.length + stray.index + 1}: the name after the dot contains ${stray.label}. ` +
+              'Use plain signs such as . > != or a normal space, or put the name in brackets and quotes if the character belongs to it.'
           );
         }
         if (src[i] === '(') fail('no function, because functions such as length() are not supported');
