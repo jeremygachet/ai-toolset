@@ -1266,6 +1266,7 @@ export function evaluateExpression(
         consume();
         const args: ExactOrRounded[] = [];
         let grouped = '';
+        let possibleDecimal = '';
         let hasSpacedComma = false;
         if (peek()?.type !== 'rparen') {
           args.push(parseExpression());
@@ -1273,7 +1274,10 @@ export function evaluateExpression(
             const before = tokens[pos - 1];
             consume();
             const after = peek();
-            if (before.type === 'num' && after?.type === 'num' && after.thousandsGroup) grouped = `${before.raw},${after.raw}`;
+            if (before.type === 'num' && after?.type === 'num') {
+              if (after.thousandsGroup) grouped = `${before.raw},${after.raw}`;
+              else if (!comma.spaced && couldBeOneNumber(before.raw, after.raw)) possibleDecimal = `${before.raw},${after.raw}`;
+            }
             if (comma.spaced) hasSpacedComma = true;
             args.push(parseExpression());
           }
@@ -1284,6 +1288,9 @@ export function evaluateExpression(
             throw new Error(`"${grouped}" looks like a thousands separator: write the number without commas, or put a space after every comma.`);
           }
           warnings.push(`"${grouped}" was read as two arguments: a comma never groups thousands.`);
+        }
+        if (possibleDecimal && hasSpacedComma && (t.name === 'min' || t.name === 'max')) {
+          throw new Error(`"${possibleDecimal}" could be one number or two: write decimals with a decimal point, and put a space after every comma that separates arguments.`);
         }
         if (peek()?.type !== 'rparen') {
           throw new Error(`Missing closing ")" after ${t.name}(...).`);
@@ -1926,8 +1933,16 @@ export function calculateFractions(
   return { op, left, right, result, improper, mixed, decimal, percent, steps, warnings };
 }
 
-/** Splits at spaces, commas and semicolons. Throws when a separator could also group thousands. */
-function splitNumberList(raw: string): string[] {
+/** Whether "left,right" can be one number with a decimal comma, such as 12,5 or 1.234,56, or with a thousands comma, such as 1,234.5 */
+function couldBeOneNumber(left: string, right: string): boolean {
+  return /^[+-]?(\d+(\.\d{3})*,\d+|\d{1,3},\d{3}\.\d*)([eE][+-]?\d+)?$/.test(`${left},${right}`);
+}
+
+/**
+ * Splits at spaces, commas and semicolons. Throws when a comma or a space could also be part of a number.
+ * allowsDecimals: one number such as "12,5" would be a valid list too, so a list with commas only can be ambiguous.
+ */
+function splitNumberList(raw: string, allowsDecimals: boolean): string[] {
   const text = raw.trim();
   // Any other white space counts too: one number per line, as pasted from a spreadsheet
   const hasMoreThanSpaces = /[,;]|[^\S ]/.test(text);
@@ -1939,11 +1954,25 @@ function splitNumberList(raw: string): string[] {
       throw new Error(`"${start}${digits}" could be one number or two: write numbers without thousands separators, and separate them all in the same way.`);
     }
   }
+  const pieces = text.split(/[\s;]+/).filter((piece) => /[^,]/.test(piece));
+  for (const piece of pieces) {
+    const parts = piece.split(',');
+    const hasOneComma = parts.filter(Boolean).length === 2;
+    for (let i = 1; i < parts.length; i++) {
+      const [left, right] = [parts[i - 1], parts[i]];
+      if (!/\d$/.test(left) || !/^\d/.test(right)) continue;
+      // In 12,05 the 0 shows a decimal comma, unless all numbers are padded: 01,02,03
+      const isDecimal = hasOneComma ? couldBeOneNumber(left, right) : /^0\d/.test(right) && !/^[+-]?0\d/.test(left);
+      if (pieces.length > 1 || (allowsDecimals && isDecimal)) {
+        throw new Error(`"${left},${right}" could be one number or two: write decimals with a decimal point, and put a space after every comma that separates numbers.`);
+      }
+    }
+  }
   return text.split(/[\s,;]+/).filter(Boolean);
 }
 
 export function parseBigIntList(raw: string): bigint[] {
-  const tokens = splitNumberList(raw);
+  const tokens = splitNumberList(raw, false);
   if (tokens.length === 0) throw new Error('Enter at least two integers.');
   const values: bigint[] = [];
   for (const t of tokens) {
@@ -2402,7 +2431,7 @@ export function solveQuadratic(a: number, b: number, c: number): QuadraticResult
 // ============================================================================
 
 export function parseNumberList(raw: string): number[] {
-  const tokens = splitNumberList(raw);
+  const tokens = splitNumberList(raw, true);
   if (tokens.length === 0) throw new Error('Enter at least one number.');
   const nums: number[] = [];
   for (const t of tokens) {
@@ -2622,7 +2651,11 @@ function toOrdinalWords(cardinal: string): string {
 }
 
 export function convertNumberToWords(rawInput: string): NumberToWordsResult {
-  const trimmed = rawInput.trim().replace(/,/g, '');
+  const input = rawInput.trim();
+  if (input.includes(',') && !/^[+-]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(input)) {
+    throw new Error(`"${input}": a comma can only group thousands, such as 1,234,567. Write decimals with a decimal point.`);
+  }
+  const trimmed = input.replace(/,/g, '');
   if (!trimmed) throw new Error('Enter a number to convert to words.');
   const match = trimmed.match(/^([+-]?)(\d+)(?:\.(\d+))?$/);
   if (!match) {
