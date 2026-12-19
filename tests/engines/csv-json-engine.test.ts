@@ -1,5 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as engine from '../../vendor/jellykit/engines/csv-json-engine';
+
+/** The time limit of every stoppable run, in order. */
+const timeLimits = vi.hoisted(() => [] as unknown[]);
+vi.mock('node:vm', async (load) => {
+  const vm = await load<typeof import('node:vm')>();
+  class Script extends vm.Script {
+    runInContext(...args: Parameters<InstanceType<typeof vm.Script>['runInContext']>) {
+      timeLimits.push(args[1] && typeof args[1] === 'object' ? args[1].timeout : undefined);
+      return super.runInContext(...args);
+    }
+  }
+  return { ...vm, Script };
+});
 
 const { formatJson, validateJson } = engine;
 
@@ -349,6 +362,30 @@ describe('validateJsonSchema', () => {
     expect(() => check([3, 4], { contains: { const: 3 }, unevaluatedItems: false })).toThrow(/contains.*unevaluatedItems/);
   });
 
+  it('looks for contains and unevaluatedItems as keywords, not as names', () => {
+    const names = { contains: {}, unevaluatedItems: {} };
+    expect(check(5, { properties: names }).valid).toBe(true);
+    expect(check({ contains: 1 }, { properties: { contains: { type: 'string' }, unevaluatedItems: {} } }).valid).toBe(false);
+    expect(check(5, { $defs: names, patternProperties: names, dependentSchemas: names }).valid).toBe(true);
+    expect(check({ a: 1 }, { dependentRequired: { contains: ['a'], unevaluatedItems: ['a'] } }).valid).toBe(true);
+    // Values that only describe or compare data hold no keywords either.
+    expect(check(names, { const: names }).valid).toBe(true);
+    expect(check(5, { enum: [names, 5], default: names, examples: [names] }).valid).toBe(true);
+    // Real keywords below such names are still found.
+    const both = { contains: { const: 3 }, unevaluatedItems: false };
+    for (const schema of [{ properties: { contains: both } }, { $defs: { properties: both } }, { allOf: [{ contains: {} }], unevaluatedItems: false }]) {
+      expect(() => check(5, schema)).toThrow(/contains.*unevaluatedItems/);
+    }
+  });
+
+  it('gives a large document more time than a small one', () => {
+    timeLimits.length = 0;
+    check('x', { type: 'string' });
+    check('x'.repeat(5_000_000), { type: 'string' });
+    expect(timeLimits[0]).toBeLessThan(1100);
+    expect(timeLimits[1]).toBeGreaterThanOrEqual(5000);
+  });
+
   it('counts string length in characters', () => {
     expect(check('👍', { maxLength: 1 }).valid).toBe(true);
   });
@@ -396,6 +433,19 @@ describe('inferJsonSchema', () => {
         expect(engine.validateJsonSchema(text, engine.inferJsonSchema(text, draft).schemaText).errors).toEqual([]);
       }
     }
+  });
+
+  it('sets no time limit for its own schema, which holds no pattern of the caller', () => {
+    timeLimits.length = 0;
+    infer([{ id: 1, mail: 'a@b.fr' }]);
+    expect(timeLimits).toEqual([]);
+  });
+
+  it('takes "contains" and "unevaluatedItems" as property names', () => {
+    expect(infer({ contains: 1, unevaluatedItems: 2 })).toMatchObject({
+      properties: { contains: { type: 'integer' }, unevaluatedItems: { type: 'integer' } },
+      required: ['contains', 'unevaluatedItems']
+    });
   });
 
   it('refuses a number it cannot hold and duplicate keys', () => {
@@ -489,6 +539,28 @@ describe('reading CSV', () => {
     expect(parseCsvData('a,b\n1,2\n\n3,4\n\n').delimiter).toBe(',');
     expect(parseCsvData('a;b\n;\n1;2').delimiter).toBe(';');
     expect(() => engine.csvToJson('a,b\n1,"2\n3,4')).toThrow(/quote.*record 2/i);
+  });
+
+  it('reads the line "sep=;" as the delimiter, as Excel does', () => {
+    const text = 'sep=;\r\nnom;prix\r\nCafé;1,50\r\n\r\nThé;2\r\n';
+    for (const input of [text, `\uFEFF${text}`, text.replaceAll('\r\n', '\n'), text.replaceAll('\r\n', '\r')]) {
+      for (const delimiter of [';', 'semicolon', 'auto', undefined]) {
+        const res = engine.parseCsvData(input, { delimiter, skipEmptyLines: true });
+        expect([res.headers, res.rows, res.delimiter]).toEqual([['nom', 'prix'], [['Café', '1,50'], ['Thé', '2']], ';']);
+        expect(res.rowNumbers).toEqual([3, 5]); // counted in the file, with the line "sep=;"
+        expect(res.warnings.join()).toMatch(/"sep=;".*Records: 4/);
+      }
+    }
+    expect(engine.csvToJson(text, { delimiter: ';', indent: 0 }).output).toBe('[{"nom":"Café","prix":"1,50"},{"nom":"Thé","prix":"2"}]');
+    expect(engine.convertCsvDelimiter(text, { fromDelimiter: ';', toDelimiter: ',' }).output).toBe('nom,prix\nCafé,"1,50"\nThé,2');
+    expect(engine.parseCsvData('sep=\t\na\tb\n1\t2').rows).toEqual([['1', '2']]);
+    expect(engine.parseCsvData('sep=;\r\n')).toMatchObject({ headers: [], rows: [] });
+  });
+
+  it('fails when the delimiter contradicts the line "sep=;", and keeps other text that starts with sep=', () => {
+    expect(() => engine.parseCsvData('sep=;\na;b\n1;2', { delimiter: ',' })).toThrow(/"sep=;".*comma/i);
+    expect(engine.parseCsvData('sep=x\n1', { delimiter: ',' }).headers).toEqual(['sep=x']);
+    expect(engine.parseCsvData('sep=;b\n1;2', { delimiter: ';' }).headers).toEqual(['sep=', 'b']);
   });
 
   it('understands delimiter names and refuses characters CSV needs for itself', () => {
@@ -596,6 +668,18 @@ describe('cleanCsv', () => {
   it('writes title case with accents, combining marks and contractions', () => {
     const out = clean("a,b\nélodie ÖZIL,don't l'école\ne\u0301lodie,o'neil 3d", { textCase: 'title' }).output;
     expect(out).toBe("a,b\nÉlodie Özil,Don't L'École\nE\u0301lodie,O'Neil 3d");
+  });
+
+  it('keeps French words with an apostrophe inside in one piece', () => {
+    const out = clean("a,b\naujourd'hui,AUJOURD’HUI\nconseil de prud'hommes,d'aujourd'hui\naujourd'huit,l’école", { textCase: 'title' }).output;
+    expect(out).toBe("a,b\nAujourd'hui,Aujourd’hui\nConseil De Prud'hommes,D'Aujourd'hui\nAujourd'Huit,L’École");
+    const more = clean("a,b\nquelqu'une,QUELQU’UNES\nla presqu'île,PRESQU'I\u0302LE\nentr'ouvert,qu'une école", { textCase: 'title' }).output;
+    expect(more).toBe("a,b\nQuelqu'une,Quelqu’unes\nLa Presqu'île,Presqu'i\u0302le\nEntr'ouvert,Qu'Une École");
+  });
+
+  it('keeps the notice about the line "sep=;" when nothing follows it', () => {
+    expect(engine.cleanCsv('sep=;\r\n', { delimiter: ';' }).warnings.join()).toMatch(/"sep=;"/);
+    expect(engine.convertCsvDelimiter('sep=;\r\n', { fromDelimiter: ';', toDelimiter: ',' }).warnings.join()).toMatch(/"sep=;"/);
   });
 
   it('keeps joiners in emoji and Persian unless asked', () => {
@@ -919,6 +1003,31 @@ describe('splitCsvColumn', () => {
     expect(() => regex('(?:a+)+$', `name\n${'a'.repeat(40)}!`)).toThrow(/too long/);
   });
 
+  it('splits a large file, with no time limit for a plain separator and several for a pattern', () => {
+    const rows = 100_000;
+    const text = `id;nom\n${Array.from({ length: rows }, (_, i) => `${i};Zoé Lefèvre ${i}`).join('\n')}`;
+    for (const useRegex of [false, true]) {
+      timeLimits.length = 0;
+      const res = run(text, { delimiter: ';', column: 'nom', newColumns: ['p', 'n'], dropOriginal: true, useRegex });
+      expect(res.rowCount).toBe(rows);
+      expect(res.output.startsWith('id;p;n\n0;Zoé;Lefèvre 0\n1;Zoé;Lefèvre 1\n')).toBe(true);
+      expect(res.output.endsWith('\n99999;Zoé;Lefèvre 99999')).toBe(true);
+      if (useRegex) expect(timeLimits.length).toBeGreaterThan(1);
+      else expect(timeLimits).toEqual([]);
+    }
+  });
+
+  it('puts a time limit on patterns only, and names the file size as a possible cause', () => {
+    timeLimits.length = 0;
+    run('name\na b');
+    expect(timeLimits).toEqual([]);
+    run('name\na b', { useRegex: true });
+    expect(timeLimits).toEqual([1000]);
+    const runaway = `name\n${'a'.repeat(40)}!${'\nb'.repeat(200_000)}`;
+    expect(() => run(runaway, { splitBy: '(?:a+)+$', useRegex: true })).toThrow(/too long.*smaller file/);
+    expect(timeLimits).toEqual([1000, 1000]); // stopped in the first batch of rows
+  });
+
   it('never cuts a character in half', () => {
     const split = (text: string, splitBy: string, opts = {}) => {
       const { output } = run(text, { splitBy, dropOriginal: true, ...opts });
@@ -1010,6 +1119,16 @@ describe('validateCsv', () => {
     expect(() => engine.validateCsv('a,b;c\n1,2;3')).toThrow(/delimiter/);
   });
 
+  it('does not check the line "sep=;" as a record', () => {
+    const res = engine.validateCsv('sep=;\r\na;b\r\n1;2\r\n3\r\n', { delimiter: ';' });
+    expect(res.summary).toMatchObject({ rowCount: 2, colCount: 2, delimiter: ';' });
+    expect(res.errors.map((e) => e.row)).toEqual([4]);
+    expect(res.errors[0].message).toMatch(/Record 4 has 1/);
+    expect(res.warnings.map((w) => w.message).join()).toMatch(/"sep=;"/);
+    expect(engine.validateCsv('sep=;\r\n').errors[0].message).toMatch(/empty/);
+    expect(engine.validateCsv('sep=;\na;"b', { delimiter: ';' }).errors[0].row).toBe(2);
+  });
+
   it('reports broken quotes and accepts mixed line ends', () => {
     expect(run('a,b\n1,"2').errors[0]).toMatchObject({ row: 2 });
     expect(run('a,b\r\n1,2\n3,4\r\n').valid).toBe(true);
@@ -1056,6 +1175,22 @@ describe('statistics', () => {
     expect(computePercentile([0.1, 0.2], 50, 'midpoint')).toBe(0.15);
     expect(computeDescriptiveStats([0.1, 0.3])).toMatchObject({ sumText: '0.4', range: 0.2, midrange: 0.2, median: 0.2, q1: 0.15, q3: 0.25, iqr: 0.1, lowerFence: 0, upperFence: 0.4 });
     expect(engine.analyzeCsv('a,b\n0.1,x\n0.2,y', { delimiter: ',' }).columns[0].numericMedian).toBe(0.15);
+  });
+
+  it('decides from exact values what is an outlier or within a number of deviations', () => {
+    // Python fractions: q1 = ...0.125, q3 = ...0.175, iqr = 0.05, fences at ...0.05 and ...0.25.
+    expect(computeDescriptiveStats([1000000000000000.2, 1000000000000000.1])).toMatchObject({ iqr: 0.05, outliers: [] });
+    // By hand: q1 = 2, q3 = 4, fences at -1 and 7. A value on the fence is inside.
+    expect(computeDescriptiveStats([1, 2, 3, 4, 7])).toMatchObject({ lowerFence: -1, upperFence: 7, outliers: [] });
+    expect(computeDescriptiveStats([1, 2, 3, 4, 7.000001])!.outliers).toEqual([7.000001]);
+    // Two values are always exactly one population deviation from their mean.
+    for (const pair of [[0, 0.07], [0.1, 0.4], [1000000000000000.2, 1000000000000000.1]]) {
+      expect(computeStdDevDetails(pair, { mode: 'population' })).toMatchObject({ within1SigmaPct: 100, within2SigmaPct: 100 });
+    }
+    // Mean 0, sample variance 1: the outer two are exactly on the first band.
+    expect(computeStdDevDetails([-0.1, 0, 0.1])).toMatchObject({ within1SigmaPct: 100 });
+    expect(computeStdDevDetails([1, 2, 3, 4, 100])).toMatchObject({ within1SigmaPct: 80, within2SigmaPct: 100 });
+    expect(computeStdDevDetails([5, 5])).toMatchObject({ within1SigmaPct: 100 });
   });
 
   it('fails when a value or a total is not finite', () => {

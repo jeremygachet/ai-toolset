@@ -77,6 +77,8 @@ function columnIndices(headers: string[], names: string[]): number[] {
 }
 
 const PATTERN_TIME_LIMIT_MS = 1000;
+/** Characters, plus 10 for each text, that share one time limit. An ordinary pattern needs a small part of it. */
+const PATTERN_BATCH_SIZE = 500_000;
 
 /** Compiles a caller's pattern to work on whole characters (u flag), or says what is wrong with it. */
 export function compilePattern(pattern: string, flags = ''): RegExp {
@@ -91,30 +93,42 @@ export function compilePattern(pattern: string, flags = ''): RegExp {
 }
 
 /** Runs a function that can be stopped, because some patterns practically never finish. The timeout of a script also stops what it calls. */
-function withTimeLimit<T>(run: () => T, tooLong: string): T {
+function withTimeLimit<T>(run: () => T, tooLong: string, timeout = PATTERN_TIME_LIMIT_MS): T {
   try {
-    return new Script('run()').runInContext(createContext({ run }), { timeout: PATTERN_TIME_LIMIT_MS }) as T;
+    return new Script('run()').runInContext(createContext({ run }), { timeout }) as T;
   } catch (err) {
     if ((err as { code?: string }).code !== 'ERR_SCRIPT_EXECUTION_TIMEOUT') throw err;
     throw new Error(tooLong);
   }
 }
 
-const slowPattern = (regex: RegExp) => `The pattern /${regex.source}/ took too long and was stopped. Simplify it, for example avoid (a+)+.`;
-
-/** regex.test for every text, with one time limit for all of them. */
-export function testPattern(regex: RegExp, texts: string[]): boolean[] {
-  const test = (text: string) => {
-    regex.lastIndex = 0;
-    return regex.test(text);
-  };
-  return withTimeLimit(() => texts.map(test), slowPattern(regex));
+/** Applies a pattern to every text, with a time limit for each batch, so that a large file is not taken for a runaway pattern. */
+function mapWithPattern<T>(regex: RegExp, texts: string[], apply: (text: string) => T): T[] {
+  const tooLong = `The pattern /${regex.source}/ took too long and was stopped. Simplify it, for example avoid (a+)+. If it is already simple, use a smaller file.`;
+  const results: T[] = [];
+  for (let next = 0; next < texts.length; ) {
+    withTimeLimit(() => {
+      for (let size = 0; next < texts.length && size < PATTERN_BATCH_SIZE; next++) {
+        size += texts[next].length + 10;
+        results.push(apply(texts[next]));
+      }
+    }, tooLong);
+  }
+  return results;
 }
 
-/** Cuts every text at the first maxParts - 1 matches; the last part keeps the rest exactly as written. */
-function splitByPattern(regex: RegExp, texts: string[], maxParts: number): string[][] {
+/** regex.test for every text, with a time limit. */
+export function testPattern(regex: RegExp, texts: string[]): boolean[] {
+  return mapWithPattern(regex, texts, (text) => {
+    regex.lastIndex = 0;
+    return regex.test(text);
+  });
+}
+
+/** Cuts a text at the first maxParts - 1 matches; the last part keeps the rest exactly as written. */
+function patternSplitter(regex: RegExp, maxParts: number): (text: string) => string[] {
   const re = new RegExp(regex.source, `${regex.flags}g`);
-  const split = (text: string) => {
+  return (text) => {
     const parts: string[] = [];
     let start = 0;
     for (const match of text.matchAll(re)) {
@@ -125,7 +139,6 @@ function splitByPattern(regex: RegExp, texts: string[], maxParts: number): strin
     }
     return [...parts, text.slice(start)];
   };
-  return withTimeLimit(() => texts.map(split), slowPattern(regex));
 }
 
 /** The name itself, or the name with the first free number. */
@@ -252,6 +265,24 @@ interface CsvRecords {
   errors: CsvParseIssue[];
 }
 
+/** Excel takes the delimiter from a first line such as "sep=;" and does not show that line. */
+function readSepLine(text: string, delimiter?: string) {
+  const match = /^sep=([^\p{L}\p{N}"\r\n])(?:\r\n?|\n|$)/u.exec(text);
+  if (!match) return { body: text, delimiter, linesBefore: 0, warnings: [] as string[] };
+  const line = JSON.stringify(`sep=${match[1]}`);
+  if (delimiter && delimiter !== 'auto' && requireDelimiter(delimiter) !== match[1]) {
+    throw new Error(
+      `The first line of the file is ${line}, but the delimiter given is ${encodeDelimiterLabel(requireDelimiter(delimiter))}. Give the one that the records use, or remove that line.`
+    );
+  }
+  return {
+    body: text.slice(match[0].length),
+    delimiter: match[1],
+    linesBefore: 1,
+    warnings: [`The first line, ${line}, only names the delimiter for Excel and was not read as data.`]
+  };
+}
+
 const isBlankRecord = (record: string[]) => record.every((cell) => cell.trim() === '');
 const isEmptyLine = (record: string[]) => record.length === 1 && isBlankRecord(record);
 
@@ -296,8 +327,9 @@ function detectCsvRecords(text: string): CsvRecords {
   return candidates[0];
 }
 
-function readWithDelimiter(text: string, delimiter?: string): CsvRecords {
-  return !delimiter || delimiter === 'auto' ? detectCsvRecords(text) : readCsvRecords(text, requireDelimiter(delimiter));
+function readWithDelimiter(text: string, delimiter: string | undefined, linesBefore: number): CsvRecords {
+  const read = !delimiter || delimiter === 'auto' ? detectCsvRecords(text) : readCsvRecords(text, requireDelimiter(delimiter));
+  return { ...read, errors: read.errors.map((err) => ({ ...err, row: err.row === undefined ? undefined : err.row + linesBefore })) };
 }
 
 function listNumbers(numbers: number[]): string {
@@ -306,7 +338,7 @@ function listNumbers(numbers: number[]): string {
 
 export function parseCsvData(input: string, opts: CsvParseOptions = {}): CsvParsedTable {
   const hasBom = input.startsWith('\uFEFF');
-  const cleanText = hasBom ? input.slice(1) : input;
+  const { body: cleanText, delimiter: askedDelimiter, linesBefore, warnings } = readSepLine(hasBom ? input.slice(1) : input, opts.delimiter);
   const hasHeader = opts.hasHeader ?? true;
   const trimHeaders = opts.trimHeaders ?? true;
   const skipEmptyLines = opts.skipEmptyLines ?? false;
@@ -316,7 +348,7 @@ export function parseCsvData(input: string, opts: CsvParseOptions = {}): CsvPars
       headers: [],
       rows: [],
       records: [],
-      delimiter: opts.delimiter && opts.delimiter !== 'auto' ? requireDelimiter(opts.delimiter) : ',',
+      delimiter: askedDelimiter && askedDelimiter !== 'auto' ? requireDelimiter(askedDelimiter) : ',',
       hasHeader,
       rowCount: 0,
       colCount: 0,
@@ -326,12 +358,12 @@ export function parseCsvData(input: string, opts: CsvParseOptions = {}): CsvPars
       hasBom,
       rowNumbers: [],
       blankRowsSkipped: 0,
-      warnings: []
+      warnings
     };
   }
 
-  const { records: allRecords, delimiter, errors } = readWithDelimiter(cleanText, opts.delimiter);
-  const numbered = allRecords.map((cells, idx) => ({ cells, number: idx + 1, blank: isBlankRecord(cells) }));
+  const { records: allRecords, delimiter, errors } = readWithDelimiter(cleanText, askedDelimiter, linesBefore);
+  const numbered = allRecords.map((cells, idx) => ({ cells, number: linesBefore + idx + 1, blank: isBlankRecord(cells) }));
   const emptyRowIndices = numbered.filter((r) => r.blank).map((r) => r.number);
   // Blank lines above the header are never the header.
   const firstFilled = numbered.findIndex((r) => !r.blank);
@@ -362,7 +394,6 @@ export function parseCsvData(input: string, opts: CsvParseOptions = {}): CsvPars
   // fromEntries also keeps a column called __proto__.
   const records = rows.map((row) => Object.fromEntries(headers.map((h, i) => [h, row[i]])) as Record<string, string>);
 
-  const warnings: string[] = [];
   const renamed = rawHeader
     .map((raw, i) => (raw === headers[i] ? '' : `column ${i + 1} ${JSON.stringify(raw)} became ${JSON.stringify(headers[i])}`))
     .filter(Boolean);
@@ -667,8 +698,10 @@ export interface CsvCleanOptions {
   lineEnding?: '\n' | '\r\n';
 }
 
-// A short ending after an apostrophe belongs to the word (don't), a longer one is a word of its own (l'école).
-const TITLE_WORD_RE = /[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*(?:['’][\p{L}\p{M}]{1,2}(?![\p{L}\p{M}\p{N}_]))?/gu;
+// A short ending after an apostrophe belongs to the word (don't), a longer one is a word of its own (l'école),
+// except in the French words that hold an apostrophe themselves: aujourd'hui, prud'homme, quelqu'une, presqu'île, entr'ouvert.
+const TITLE_WORD_RE =
+  /(?:aujourd['’]hui|prud['’]hom\p{L}*|quelqu['’]unes?|presqu['’](?:î|i\u0302)les?|entr['’]\p{L}[\p{L}\p{M}]*)(?![\p{L}\p{M}\p{N}_])|[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*(?:['’][\p{L}\p{M}]{1,2}(?![\p{L}\p{M}\p{N}_]))?/giu;
 
 export function cleanCsv(input: string, opts: CsvCleanOptions = {}) {
   const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: opts.hasHeader ?? true, skipEmptyLines: false });
@@ -681,7 +714,7 @@ export function cleanCsv(input: string, opts: CsvCleanOptions = {}) {
       cellsCollapsed: 0,
       emptyRowsRemoved: 0,
       nullsNormalized: 0,
-      warnings: [] as string[]
+      warnings: parsed.warnings
     };
   }
 
@@ -771,7 +804,7 @@ export function convertCsvDelimiter(
     skipEmptyLines: true
   });
   if (parsed.colCount === 0) {
-    return { output: '', fromDelimiter: parsed.delimiter, toDelimiter, rowCount: 0, colCount: 0, blankRowsDropped: 0, warnings: [] as string[] };
+    return { output: '', fromDelimiter: parsed.delimiter, toDelimiter, rowCount: 0, colCount: 0, blankRowsDropped: 0, warnings: parsed.warnings };
   }
   const output = unparseCsvData(parsed.headers, parsed.rows, {
     delimiter: toDelimiter,
@@ -1338,7 +1371,10 @@ export function splitCsvColumn(
   const parsed = readCsvTable(input, { delimiter: opts.delimiter, hasHeader: true, skipEmptyLines: true });
   const [colIdx] = columnIndices(parsed.headers, [opts.column]);
   const trimParts = opts.trimParts ?? true;
-  const splitRows = splitByPattern(pattern, parsed.rows.map((row) => row[colIdx]), maxParts).map((parts) =>
+  const cells = parsed.rows.map((row) => row[colIdx]);
+  const split = patternSplitter(pattern, maxParts);
+  // A plain separator cannot run away, so it needs no time limit.
+  const splitRows = (opts.useRegex ? mapWithPattern(pattern, cells, split) : cells.map(split)).map((parts) =>
     trimParts ? parts.map((part) => part.trim()) : parts
   );
 
@@ -1499,7 +1535,11 @@ export function validateCsv(
   const errors: CsvValidationIssue[] = [];
   const warnings: CsvValidationIssue[] = [];
 
-  if (!input.trim()) {
+  const hasBom = input.startsWith('\uFEFF');
+  const { body: cleanText, delimiter: askedDelimiter, linesBefore, warnings: sepWarnings } = readSepLine(hasBom ? input.slice(1) : input, opts.delimiter);
+  for (const message of sepWarnings) warnings.push({ severity: 'warning', row: 1, message });
+
+  if (!cleanText.trim()) {
     errors.push({ severity: 'error', message: 'CSV input is empty.' });
     return {
       valid: false,
@@ -1509,10 +1549,8 @@ export function validateCsv(
     };
   }
 
-  const hasBom = input.startsWith('\uFEFF');
-  const cleanText = hasBom ? input.slice(1) : input;
   const hasHeader = opts.hasHeader ?? true;
-  const { records: rows, delimiter, errors: parseErrors } = readWithDelimiter(cleanText, opts.delimiter);
+  const { records: rows, delimiter, errors: parseErrors } = readWithDelimiter(cleanText, askedDelimiter, linesBefore);
   const expectedCols = rows[0]?.length ?? 0;
 
   for (const { row, code, message } of parseErrors) errors.push({ severity: 'error', row, message: `${code}: ${message}` });
@@ -1525,17 +1563,18 @@ export function validateCsv(
   }
 
   if (hasHeader && rows.length > 0) {
+    const headerRow = linesBefore + 1;
     const hdr = rows[0];
     const seen = new Map<string, number>();
     hdr.forEach((colName, idx) => {
       const trimmed = colName.trim();
       if (!trimmed) {
-        errors.push({ severity: 'error', row: 1, message: `Header column #${idx + 1} is empty.` });
+        errors.push({ severity: 'error', row: headerRow, message: `Header column #${idx + 1} is empty.` });
       }
       if (opts.requireUniqueHeaders ?? true) {
         const prev = seen.get(trimmed);
         if (prev !== undefined && trimmed) {
-          errors.push({ severity: 'error', row: 1, column: trimmed, message: `Duplicate header "${trimmed}" (first seen at column #${prev + 1}).` });
+          errors.push({ severity: 'error', row: headerRow, column: trimmed, message: `Duplicate header "${trimmed}" (first seen at column #${prev + 1}).` });
         } else {
           seen.set(trimmed, idx);
         }
@@ -1556,12 +1595,13 @@ export function validateCsv(
 
   for (let r = startRow; r < rows.length; r++) {
     const row = rows[r];
+    const number = linesBefore + r + 1;
     if (row.length !== expectedCols) {
       jaggedRowCount++;
       errors.push({
         severity: 'error',
-        row: r + 1,
-        message: `Record ${r + 1} has ${row.length} field(s) where ${expectedCols} are expected${isBlankRecord(row) ? ' (blank line)' : ''}.`
+        row: number,
+        message: `Record ${number} has ${row.length} field(s) where ${expectedCols} are expected${isBlankRecord(row) ? ' (blank line)' : ''}.`
       });
     }
     row.forEach((cell, cIdx) => {
@@ -1570,9 +1610,9 @@ export function validateCsv(
         if (opts.allowEmptyCells === false) {
           errors.push({
             severity: 'error',
-            row: r + 1,
+            row: number,
             column: rows[0]?.[cIdx] || `col_${cIdx + 1}`,
-            message: `Empty cell in record ${r + 1}, column "${rows[0]?.[cIdx] || `col_${cIdx + 1}`}".`
+            message: `Empty cell in record ${number}, column "${rows[0]?.[cIdx] || `col_${cIdx + 1}`}".`
           });
         }
       }
@@ -2573,6 +2613,24 @@ function hasProtoKey(node: JsonNode): boolean {
   return node.kind === 'object' && node.entries.some((entry) => entry.key === '__proto__' || hasProtoKey(entry.value));
 }
 
+/** Keywords whose value maps names of the caller to schemas. */
+const SCHEMA_MAPS = new Set(['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas', 'dependencies']);
+/** Keywords whose value holds names or data, never a schema. */
+const SCHEMA_DATA = new Set(['dependentRequired', 'const', 'enum', 'default', 'examples']);
+
+/** True when the word is used as a keyword somewhere in the schema, not only as the name of a property or definition. */
+function usesKeyword(schema: unknown, word: string): boolean {
+  if (typeof schema !== 'object' || schema === null) return false;
+  return Object.entries(schema).some(([key, value]) => {
+    if (key === word) return true;
+    if (SCHEMA_DATA.has(key)) return false;
+    if (SCHEMA_MAPS.has(key) && typeof value === 'object' && value !== null) {
+      return Object.values(value).some((part) => usesKeyword(part, word));
+    }
+    return usesKeyword(value, word);
+  });
+}
+
 /**
  * Validates with Ajv in strict mode. Anything in the schema that could not be applied (an unknown keyword
  * or format, a bad pattern, a remote $ref) throws, so "valid" always means that the whole schema was checked.
@@ -2581,6 +2639,16 @@ export function validateJsonSchema(
   dataRaw: string,
   schemaRaw: string,
   opts: { draft?: JsonSchemaDraft } = {}
+): JsonSchemaValidationResult {
+  // The size of the document is not the fault of the schema, so a large one gets more time.
+  return checkJsonSchema(dataRaw, schemaRaw, opts, PATTERN_TIME_LIMIT_MS * Math.ceil(dataRaw.length / 1_000_000));
+}
+
+function checkJsonSchema(
+  dataRaw: string,
+  schemaRaw: string,
+  opts: { draft?: JsonSchemaDraft },
+  timeLimit: number | null
 ): JsonSchemaValidationResult {
   const dataParsed = validateJson(dataRaw);
   const schemaParsed = validateJson(schemaRaw);
@@ -2601,8 +2669,7 @@ export function validateJsonSchema(
   }
 
   const draft = resolveSchemaDraft(schema, opts.draft);
-  const schemaText = JSON.stringify(schema);
-  if (schemaText.includes('"contains":') && schemaText.includes('"unevaluatedItems":')) {
+  if (usesKeyword(schema, 'contains') && usesKeyword(schema, 'unevaluatedItems')) {
     throw new Error('The schema uses "contains" together with "unevaluatedItems", which the validator does not support. Check the two in separate schemas.');
   }
   const warnings: string[] = [];
@@ -2614,10 +2681,15 @@ export function validateJsonSchema(
   } catch (err) {
     throw new Error(`The schema cannot be applied as ${draft}: ${(err as Error).message}`);
   }
-  const valid = withTimeLimit(
-    () => validate(data) as boolean,
-    'The validation took longer than 1 second and was stopped. Simplify the patterns in the schema, for example avoid (a+)+, or check a smaller document.'
-  );
+  const run = () => validate(data) as boolean;
+  const valid =
+    timeLimit === null
+      ? run()
+      : withTimeLimit(
+          run,
+          `The validation took longer than ${timeLimit / 1000} second(s) and was stopped. Simplify the patterns in the schema, for example avoid (a+)+, or check a smaller document.`,
+          timeLimit
+        );
   const errors = (validate.errors ?? []).map(({ instancePath, schemaPath, keyword, message, params }) => ({
     instancePath,
     schemaPath,
@@ -2693,7 +2765,8 @@ export function inferJsonSchema(dataRaw: string, draft: JsonSchemaDraft = '2020-
     ...inferSchemaNode([parseJsonExact(dataRaw)])
   };
   const schemaText = JSON.stringify(schema, null, 2);
-  const proof = validateJsonSchema(dataRaw, schemaText);
+  // No time limit: the schema holds no pattern of the caller, only formats that these texts have already passed.
+  const proof = checkJsonSchema(dataRaw, schemaText, {}, null);
   if (!proof.valid) {
     throw new Error(`The inferred schema does not accept its own sample: ${proof.errors[0]?.instancePath} ${proof.errors[0]?.message}`);
   }
@@ -2782,6 +2855,12 @@ function exactMoments(values: number[]) {
     sumOfSquares,
     populationVariance: spreadOver(n * n),
     sampleVariance: n > 1n ? spreadOver(n * (n - 1n)) : null,
+    /** How many values are at most k standard deviations from the mean. Compares the exact squares, because a rounded deviation can miss the edge. */
+    countWithin: (k: bigint, mode: 'sample' | 'population') => {
+      const limit = k * k * spread * n;
+      const divisor = mode === 'sample' ? n - 1n : n;
+      return digits.filter((d) => (n * d - total) ** 2n * divisor <= limit).length;
+    },
     deviations: () => digits.map((d) => toNumber({ digits: n * d - total, scale }, n))
   };
 }
@@ -2936,10 +3015,25 @@ export function computeDescriptiveStats(
   const q1 = computePercentile(sorted, 25, 'linear');
   const q2 = median;
   const q3 = computePercentile(sorted, 75, 'linear');
-  const iqr = toNumber(combine([1, q3], [-1, q1]));
-  const lowerFence = toNumber(combine([2, q1], [-3, iqr]), 2);
-  const upperFence = toNumber(combine([2, q3], [3, iqr]), 2);
-  const outliers = sorted.filter((v) => v < lowerFence || v > upperFence);
+  // Four times the exact quartiles: the range, the fences and the outliers must not depend on the rounding of q1 and q3.
+  const fourTimesQuartile = (quarter: number): Decimal => {
+    const position = quarter * (n - 1);
+    const below = Math.floor(position / 4);
+    const part = position % 4;
+    return combine([4 - part, sorted[below]], [part, sorted[Math.min(below + 1, n - 1)]]);
+  };
+  const [low, high] = [fourTimesQuartile(1), fourTimesQuartile(3)];
+  const weigh = (lowWeight: bigint, highWeight: bigint) =>
+    sumDecimals([{ ...low, digits: lowWeight * low.digits }, { ...high, digits: highWeight * high.digits }]);
+  const iqr = toNumber(weigh(-1n, 1n), 4);
+  // q1 - 1.5 x (q3 - q1) and q3 + 1.5 x (q3 - q1), times 8.
+  const [lowerLimit, upperLimit] = [weigh(5n, -3n), weigh(-3n, 5n)];
+  const lowerFence = toNumber(lowerLimit, 8);
+  const upperFence = toNumber(upperLimit, 8);
+  const outliers = sorted.filter((v) => {
+    const value = combine([8, v]);
+    return compareDecimals(value, lowerLimit) < 0 || compareDecimals(value, upperLimit) > 0;
+  });
 
   const percentileMarks = [1, 5, 10, 25, 50, 75, 90, 95, 99];
   const percentiles: Record<number, number> = {};
@@ -3039,23 +3133,16 @@ export function computeStdDevDetails(
   requireFinite(values);
   const n = values.length;
   if (mode === 'sample' && n < 2) throw new Error('A sample standard deviation needs at least two values.');
-  const { mean, sumOfSquares, populationVariance, sampleVariance, deviations } = exactMoments(values);
+  const { mean, sumOfSquares, populationVariance, sampleVariance, deviations, countWithin } = exactMoments(values);
   const variance = mode === 'sample' ? (sampleVariance as number) : populationVariance;
   const stdDev = Math.sqrt(variance);
   const sem = stdDev / Math.sqrt(n);
 
-  let within1 = 0;
-  let within2 = 0;
-  let within3 = 0;
   const exactDeviations = deviations();
   const rows: StdDevRowDetail[] = values.map((v, i) => {
     const deviation = exactDeviations[i];
     const squaredDeviation = deviation * deviation;
     const zScore = stdDev > 0 ? deviation / stdDev : 0;
-    const absZ = Math.abs(zScore);
-    if (absZ <= 1) within1++;
-    if (absZ <= 2) within2++;
-    if (absZ <= 3) within3++;
     return { index: i + 1, value: v, deviation, squaredDeviation, zScore };
   });
 
@@ -3067,9 +3154,9 @@ export function computeStdDevDetails(
     variance,
     stdDev,
     sem,
-    within1SigmaPct: (within1 / n) * 100,
-    within2SigmaPct: (within2 / n) * 100,
-    within3SigmaPct: (within3 / n) * 100,
+    within1SigmaPct: (countWithin(1n, mode) / n) * 100,
+    within2SigmaPct: (countWithin(2n, mode) / n) * 100,
+    within3SigmaPct: (countWithin(3n, mode) / n) * 100,
     rows
   };
 }

@@ -1,0 +1,56 @@
+[
+  {
+    "finding": "splitCsvColumn: a plain separator on 400,000 rows was stopped by the one-second limit, with advice about a pattern",
+    "status": "engine-fixed",
+    "test": "splits a large file, with no time limit for a plain separator and several for a pattern",
+    "note": "The limit counts elapsed time, so the size that failed depended on the load of the machine; the test checks the limits that are set, not the time. A plain separator has no limit. A pattern gets one second for each batch of about 500,000 characters, also in the regex filter and in JSONPath, and the message names the file size as a possible cause."
+  },
+  {
+    "finding": "inferJsonSchema: the same limit stopped 160,000 ordinary records and blamed patterns in the schema",
+    "status": "engine-fixed",
+    "test": "sets no time limit for its own schema, which holds no pattern of the caller",
+    "note": "The inferred schema holds only formats that the same texts have already passed."
+  },
+  {
+    "finding": "validateJsonSchema: the same limit did not depend on the size of the document",
+    "status": "engine-fixed",
+    "test": "gives a large document more time than a small one",
+    "note": "Same cause, found while fixing the two records above. One second for each started million characters of data."
+  },
+  {
+    "finding": "parseCsvData: the Excel line sep=; was read as the header",
+    "status": "engine-fixed",
+    "test": "reads the line \"sep=;\" as the delimiter, as Excel does",
+    "note": "The line is left out with a warning, and gives the delimiter for auto. A different stated delimiter is an error. Record numbers still count the line. Only an exact first line of sep= and one character that is not a letter, digit or quote is recognised. The output does not repeat the line."
+  },
+  {
+    "finding": "validateCsv: the line sep=; was checked as the header",
+    "status": "engine-fixed",
+    "test": "does not check the line \"sep=;\" as a record",
+    "note": "Same cause; validateCsv reads the records itself."
+  },
+  {
+    "finding": "cleanCsv: title case gave Aujourd'Hui",
+    "status": "engine-fixed",
+    "test": "keeps French words with an apostrophe inside in one piece",
+    "note": "Same cause: prud'homme and its family, quelqu'une, presqu'île, entr'ouvert. Known limit: this is a list of words, so others written with an apostrophe, such as the old spelling grand'mère, still get a second capital."
+  },
+  {
+    "finding": "validateJsonSchema and inferJsonSchema: properties named contains and unevaluatedItems were taken for keywords",
+    "status": "engine-fixed",
+    "test": "looks for contains and unevaluatedItems as keywords, not as names",
+    "note": "Also for names inside const, enum, default, examples and dependentRequired. The two keywords in unrelated parts of one schema still give the error."
+  },
+  {
+    "finding": "computeDescriptiveStats: outliers were judged by fences computed from rounded quartiles",
+    "status": "engine-fixed",
+    "test": "decides from exact values what is an outlier or within a number of deviations",
+    "note": "The range, the fences and the outliers now come from the exact quartiles."
+  },
+  {
+    "finding": "computeStdDevDetails: a value exactly on a band could be counted outside, so 9.8 and 1.9 gave 0% within one population deviation instead of 100%",
+    "status": "engine-fixed",
+    "test": "decides from exact values what is an outlier or within a number of deviations",
+    "note": "Same cause, found while fixing the record above. The exact squares are compared. The zScore in a row is still rounded and can show 1.0000000000000002."
+  }
+]
