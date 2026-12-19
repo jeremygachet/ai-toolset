@@ -250,5 +250,89 @@
     "status": "known-limit",
     "test": null,
     "note": "By definition these are not the start of an item. merci@anna has the form of an address on a local host."
+  },
+  {
+    "finding": "extractUrls: the last _ or * of a link was removed because of target=\"_blank\", \"_id\" or \"*://*/*\" earlier in the text",
+    "status": "engine-fixed",
+    "test": "keeps the last character of a link that stands between delimiters of its own",
+    "note": "A link directly between quotes, brackets or tags ends where they say. Elsewhere a mark is removed without a notice only when the same mark is open at the same level of brackets and quotes. CREATE TABLE _tmp; before https://x.com/t/abc_ gives the whole link with a notice."
+  },
+  {
+    "finding": "extractUrls: 请看**https://x.com/a** and Lien**https://x.com/a** kept the closing **",
+    "status": "engine-fixed",
+    "test": "removes the Markdown marks that stand directly before and after a link",
+    "note": "A mark directly before a link is open whatever stands before it."
+  },
+  {
+    "finding": "extractUrls: a * or ~ at the end of a link, or a closing mark inside it, gave no notice",
+    "status": "engine-fixed",
+    "test": "says so when a mark at the end of a link may be Markdown",
+    "note": "Same cause. https://x.com/a* keeps the mark, now with a notice, because it may be a footnote mark or a pattern."
+  },
+  {
+    "finding": "extractUrls: &#x27;, &#039;, &#8221; and &rdquo; stayed at the end of a link",
+    "status": "engine-fixed",
+    "test": "reads HTML entities in every spelling",
+    "note": "Every entity written as a number is decoded, and the names of quotes and accented letters. &amp; and &#38; stay as written. Compared with html.unescape of Python on 30,000 texts."
+  },
+  {
+    "finding": "All extractors: an HTML entity that is not decoded cut an item without a notice (#caf&eacute;, zo&eacute;-m@x.fr)",
+    "status": "engine-fixed",
+    "test": "says so when an HTML entity that is not decoded touches an item",
+    "note": "Same cause. Accented letters are decoded; other names give a notice."
+  },
+  {
+    "finding": "extractEmails: jean.dupont@gmail..com was left out without a notice",
+    "status": "engine-fixed",
+    "test": "names an address with a doubled dot in its domain",
+    "note": "Only three dots, or two that no letter or digit follows, end the domain."
+  },
+  {
+    "finding": "extractEmails: jean-, jean. or jean_ before U+200B and pierre@x.fr gave pierre@x.fr without a notice",
+    "status": "engine-fixed",
+    "test": "says so when a word ends with a mark and an invisible character before an address",
+    "note": ""
+  },
+  {
+    "finding": "extractNumbers: C:\\Users\\u1234567 gave 567, because \\u1234 was decoded",
+    "status": "engine-fixed",
+    "test": "does not take a user name that starts with u for a JSON escape",
+    "note": "In a JSON string the number of backslashes decides. Elsewhere the first \\uXXXX directly behind a name or path is kept as written when digits follow or when programs hardly ever write that character as an escape."
+  },
+  {
+    "finding": "extractEmails: D:\\Mailboxes\\u1234567@corp.com.pst gave 567@corp.com.pst",
+    "status": "engine-fixed",
+    "test": "does not take a user name that starts with u for a JSON escape",
+    "note": "Same cause. \"CORP\\ufacade@x.com\" in quotes is also valid JSON: de@x.com is returned with a notice."
+  },
+  {
+    "finding": "All extractors: \\\\\\u00e9 in JSON lost its backslash, so that \"#CORP\\\\\\u00e8\" gave #CORPè",
+    "status": "engine-fixed",
+    "test": "reads a backslash or a line break in front of an item in JSON as JSON.parse does",
+    "note": "Found by the comparison with JSON.parse on 60,000 generated texts. It is a backslash and an é."
+  },
+  {
+    "finding": "The link rule was tested only with a few texts before the link",
+    "status": "engine-fixed",
+    "test": "holds for generated surroundings: the link that was put in is returned, or a notice is given",
+    "note": "10 links in 37 surroundings behind 26 texts."
+  },
+  {
+    "finding": "extractNumbers: \"CORP\\u2019001\" in quotes with one backslash gives 001",
+    "status": "known-limit",
+    "test": null,
+    "note": "It is valid JSON for CORP’001, and JSON text such as \"Covid\\u201319\" has the same form. extractNumbers has no notices. Without quotes, in a path, or with the two backslashes of JSON the number is 2019001."
+  },
+  {
+    "finding": "extractNumbers and extractPhoneNumbers: a number directly behind \\n or \\t in JSON loses its minus sign or is not found",
+    "status": "known-limit",
+    "test": null,
+    "note": "Unchanged since the import. \\n, \\r and \\t are not decoded, because C:\\new has the same form. Both tools are for later."
+  },
+  {
+    "finding": "extractUrls: _www.x.com directly behind \\n in JSON was not found",
+    "status": "engine-fixed",
+    "test": "reads a backslash or a line break in front of an item in JSON as JSON.parse does",
+    "note": "Found by the same comparison."
   }
 ]

@@ -908,9 +908,165 @@ describe('fourth review: the item and ordinary endings make up the whole run, or
 
   it('checks long runs in linear time', () => {
     const start = performance.now();
-    for (const part of ['https://x.com/a)b', "https://x.com/('a", "https://x.com/?q='a", `https://x.com/a${ZWSP}b#c`, '@a@', 'a@x.fr\u2013', '@a-', '#a-', '(', "'a", '\\/a/', '@\u4F8B', '\u200B', '_', '&lt;', "jo'\""]) {
+    for (const part of ['https://x.com/a)b', "https://x.com/('a", "https://x.com/?q='a", `https://x.com/a${ZWSP}b#c`, '@a@', 'a@x.fr\u2013', '@a-', '#a-', '(', "'a", '\\/a/', '@\u4F8B', '\u200B', '_', '&lt;', "jo'\"", '**a\n', '*a ', '(_a', '\\u0026', 'C:\\u1234', '\\"', '&#1', 'https://x.com/a**_']) {
       for (const kind of ['extractUrls', 'extractEmails', 'extractMentions', 'extractHashtags'] as Kind[]) run(kind, part.repeat(5_000));
     }
     expect(performance.now() - start).toBeLessThan(10_000);
+  });
+});
+
+describe('fifth review: what stands around an item decides where it ends', () => {
+  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractNumbers' | 'extractUrls';
+  const run = (kind: Kind, text: string) => {
+    const { items, notices } = engine[kind](text, { deduplicate: false });
+    return { items, notices: (notices ?? []).join('\n') };
+  };
+  const ZWSP = '\u200B';
+
+  it('keeps the last character of a link that stands between delimiters of its own', () => {
+    const texts: [string, string[]][] = [
+      ['<a href="https://a.fr/1" target="_blank">x</a> <a href="https://x.com/t/abc_" target="_blank">y</a>', ['https://a.fr/1', 'https://x.com/t/abc_']],
+      ['{"_id":"65a1","url":"https://x.com/t/abc_"}', ['https://x.com/t/abc_']],
+      ['{\\"_id\\":1,\\"url\\":\\"https://x.com/t/abc_\\"}', ['https://x.com/t/abc_']],
+      ['"host_permissions": [\n  "*://*/*",\n  "https://y.com/*"\n]', ['https://y.com/*']],
+      ['["/api/*", "https://x.com/*"]', ['https://x.com/*']],
+      ['<a target="_blank">https://x.com/t/abc_</a>', ['https://x.com/t/abc_']],
+      ['f(_x) https://x.com/t/abc_', ['https://x.com/t/abc_']]
+    ];
+    for (const [text, items] of texts) expect(run('extractUrls', text), text).toEqual({ items, notices: '' });
+  });
+
+  it('says so when a mark at the end of a link may be Markdown', () => {
+    for (const [text, item] of [
+      ['CREATE TABLE _tmp;\nhttps://x.com/t/abc_', 'https://x.com/t/abc_'],
+      ['var _x = 1; https://x.com/t/abc_', 'https://x.com/t/abc_'],
+      ['_voir\nhttps://x.com/a_', 'https://x.com/a_'],
+      ['**a=b https://x.com/a**', 'https://x.com/a'],
+      ['https://x.com/a* (*) note', 'https://x.com/a*'],
+      ['/*https://x.com/a*/', 'https://x.com/a*/'],
+      ['詳細は**https://x.com/a**をご覧ください', 'https://x.com/a**をご覧ください']
+    ]) {
+      expect(run('extractUrls', text).items, text).toEqual([item]);
+      expect(run('extractUrls', text).notices, text).toContain(item);
+    }
+  });
+
+  it('removes the Markdown marks that stand directly before and after a link', () => {
+    const texts: [string, string[]][] = [
+      ['请看**https://x.com/a**', ['https://x.com/a']],
+      ['详情见**https://x.com/a**。', ['https://x.com/a']],
+      ['看**https://x.com/a** 和 **https://y.com/b**', ['https://x.com/a', 'https://y.com/b']],
+      ['Lien**https://x.com/a**', ['https://x.com/a']],
+      ['点击*https://x.com/a*', ['https://x.com/a']],
+      ['**_voir https://x.com/a_**', ['https://x.com/a']],
+      ['**voir https://x.com/abc_**', ['https://x.com/abc_']],
+      ['**Comparez https://a.fr et https://x.com/a**', ['https://a.fr', 'https://x.com/a']],
+      ['**voir\nhttps://x.com/a**', ['https://x.com/a']],
+      ['_voir https://x.com/a/_ puis https://x.com/t/abc_', ['https://x.com/a/', 'https://x.com/t/abc_']]
+    ];
+    for (const [text, items] of texts) expect(run('extractUrls', text), text).toEqual({ items, notices: '' });
+  });
+
+  it('reads HTML entities in every spelling', () => {
+    // Python's html.unescape turns each of them into a quotation mark, < or >.
+    for (const text of [
+      '&#x27;https://x.com/a&#x27;', '&#039;https://x.com/a&#039;', '{&#034;u&#034;:&#034;https://x.com/a&#034;}',
+      '&#8220;https://x.com/a&#8221; puis', '&ldquo;https://x.com/a&rdquo;', '&lsquo;https://x.com/a&rsquo;',
+      '&lt;a href=&#x27;https://x.com/a&#x27;&gt;x&lt;/a&gt;', '&#X22;https://x.com/a&#x22;', '&#60;https://x.com/a&#62;',
+      '&#x3C;https://x.com/a&#x3E;', '&laquo;&nbsp;https://x.com/a&#160;&raquo;', 'https://x.com/a&hellip;'
+    ]) expect(run('extractUrls', text), text).toEqual({ items: ['https://x.com/a'], notices: '' });
+    for (const link of ['https://x.com/?a=1&#38;b=2', 'https://x.com/?a=1&#x26;b=2']) expect(run('extractUrls', link), link).toEqual({ items: [link], notices: '' });
+    for (const text of ['&#39;#caf&#233;&#39;', '#caf&eacute;']) expect(run('extractHashtags', text), text).toEqual({ items: ['#café'], notices: '' });
+    expect(run('extractHashtags', '#&Eacute;t&eacute; #gar&ccedil;on #s&oelig;ur').items).toEqual(['#Été', '#garçon', '#sœur']);
+    expect(run('extractEmails', 'zo&eacute;-m@x.fr')).toEqual({ items: [], notices: expect.stringMatching(/left out.*zoé-m@x\.fr/i) });
+    expect(run('extractEmails', 'jo&#64;x.fr')).toEqual({ items: ['jo@x.fr'], notices: '' });
+  });
+
+  it('says so when an HTML entity that is not decoded touches an item', () => {
+    for (const [kind, text] of [
+      ['extractUrls', 'https://x.com/a&rsaquo;'], ['extractUrls', 'https://x.com/a&aelig;b'], ['extractUrls', '&amp;lt;https://x.com/a&amp;gt;'],
+      ['extractHashtags', '#l&aelig;ti'], ['extractHashtags', '#R&amp;D'], ['extractMentions', '@l&aelig;ti'], ['extractEmails', 'l&aelig;-m@x.fr']
+    ] as [Kind, string][]) expect(run(kind, text).notices, text).toMatch(/may be (?:incomplete|wrong)/);
+    expect(run('extractHashtags', '#a&amp; #b')).toEqual({ items: ['#a', '#b'], notices: '' });
+  });
+
+  it('names an address with a doubled dot in its domain', () => {
+    for (const [text, items, address] of [
+      ['anna@x.fr\njean.dupont@gmail..com\npaul@y.fr', ['anna@x.fr', 'paul@y.fr'], 'jean.dupont@gmail..com'],
+      ['Contact : jean.dupont@gmail..com, merci', [], 'jean.dupont@gmail..com'],
+      ['jo@mail..x.fr', [], 'jo@mail..x.fr']
+    ] as [string, string[], string][]) {
+      expect(run('extractEmails', text), text).toEqual({ items, notices: `Left out, because they are not valid e-mail addresses as written: ${address}` });
+    }
+    expect(run('extractEmails', 'jo@x.fr... jo@x.fr..')).toEqual({ items: ['jo@x.fr', 'jo@x.fr'], notices: '' });
+  });
+
+  it('says so when a word ends with a mark and an invisible character before an address', () => {
+    for (const [text, item] of [
+      [`Contact : jean-${ZWSP}pierre.martin@example.com`, 'pierre.martin@example.com'],
+      [`jean.${ZWSP}pierre@x.fr`, 'pierre@x.fr'],
+      [`jean_${ZWSP}pierre@x.fr`, 'pierre@x.fr'],
+      [`jean\u2011${ZWSP}pierre@x.fr`, 'pierre@x.fr']
+    ]) {
+      expect(run('extractEmails', text).items, text).toEqual([item]);
+      expect(run('extractEmails', text).notices, text).toMatch(new RegExp(`may be incomplete.*${item}`));
+    }
+    for (const text of ['Contact :\u2013jo@x.fr', `- ${ZWSP}jo@x.fr`, `-${ZWSP}jo@x.fr`]) expect(run('extractEmails', text), text).toEqual({ items: ['jo@x.fr'], notices: '' });
+  });
+
+  it('does not take a user name that starts with u for a JSON escape', () => {
+    const home = '{"home":"C:\\\\Users\\\\u1234567\\\\Documents"}';
+    // JSON.parse is the independent reader.
+    expect(JSON.parse(home).home).toBe('C:\\Users\\u1234567\\Documents');
+    for (const [text, items] of [
+      ['C:\\Users\\u1234567\\Documents', ['1234567']], ['CORP\\u123456', ['123456']], [home, ['1234567']], ['\\\\srv\\home\\u2024001\\a 5', ['2024001', '5']], ['dir=C:\\Users\\u1212', ['1212']],
+      ['{"p":"\\u548cC:\\\\Users\\\\u1234567"}', ['1234567']],
+      ['{"t":"1990\\u20131995"}', ['1990', '1995']], ['{"t":"Covid\\u201319"}', ['19']], ['{"p":"C:\\\\Users\\\\caf\\u00e9 5"}', ['5']]
+    ] as [string, string[]][]) expect(run('extractNumbers', text).items, text).toEqual(items);
+
+    for (const [text, item] of [
+      ['D:\\Mailboxes\\u1234567@corp.com.pst', 'u1234567@corp.com.pst'],
+      ['C:\\mail\\ufacade@x.com', 'ufacade@x.com'],
+      ['{"f":"D:\\\\Mailboxes\\\\u1234567@corp.com"}', 'u1234567@corp.com'],
+      ['CORP\\u2024001@x.com', 'u2024001@x.com'],
+      ['CORP\\ufacade@x.com', 'ufacade@x.com'],
+      ['{"a":"CORP\\\\u2019001@x.com"}', 'u2019001@x.com'],
+      ['C:\\u1a2b3c@x.com', 'u1a2b3c@x.com']
+    ]) expect(run('extractEmails', text), text).toEqual({ items: [item], notices: '' });
+    // Valid JSON that may also be a quoted Windows name.
+    for (const text of ['"CORP\\ufacade@x.com"', '"C:\\u1a2b3c@x.com"', '"C:\\u2019001@x.com"']) expect(run('extractEmails', text).notices, text).toMatch(/start.*backslash.*@x\.com/);
+    expect(run('extractEmails', 'CORP\\jo@x.fr\\u00e9').notices).toMatch(/may be incomplete.*jo@x\.fr/);
+    expect(run('extractEmails', '{"t":"\\u611f\\u8c22jo@x.fr\\u548canna@y.fr"}')).toEqual({ items: ['jo@x.fr', 'anna@y.fr'], notices: '' });
+  });
+
+  it('reads a backslash or a line break in front of an item in JSON as JSON.parse does', () => {
+    for (const [kind, json] of [['extractHashtags', '"#CORP\\\\\\u00e8"'], ['extractUrls', '"Voir\\n_www.x.com/a_"']] as [Kind, string][]) {
+      const expected = run(kind, JSON.parse(json));
+      expect(expected.items, json).toHaveLength(1);
+      expect(run(kind, json), json).toEqual(expected);
+    }
+  });
+
+  it('holds for generated surroundings: the link that was put in is returned, or a notice is given', () => {
+    const links = ['https://x.com/a', 'https://x.com/t/abc_', 'https://x.com/*', 'https://x.com/~', 'https://x.com/foo*', 'https://x.com/a_b', 'https://x.com/?t=YWI=', "https://x.com/L'Or", 'https://x.com/w_(b)', 'www.x.com/a'];
+    const before = [
+      '', 'target="_blank" ', '{"_id":"1"}\n', '"*://*/*",\n', '/api/* ', '/* c */ ', 'var _x = 1;\n', '$_GET ', '__init__.py\n', '* puce ', '~/bin\n', '2*3 ', '*.js\n', 'a * b ',
+      '**Note** ', '_foo_ ', 'DROP _tmp; ', 'f(_x) ', "'_id': ", '`_x` ', 'C:\\_x ', '\\_x ', "Les années '80 : ", '5" ', '(a (b ', '&quot;_id&quot; '
+    ];
+    const around = [
+      ['', ''], ['voir ', ' puis'], ['voir ', '.'], ['(', ')'], ['(voir ', ').'], ['"', '"'], ['"voir ', '", "b"'], ["'", "'"], ["('", "')"], ['`', '`'], ['<', '>'], ['[t](', ')'], ['[', '](b)'],
+      ['**', '**'], ['请看**', '**'], ['Lien**', '**。'], ['**voir ', '**'], ['_', '_'], ['_voir ', '_'], ['~~', '~~'], ['*', '*'], ['*voir ', '*.'], ['**_', '_**'], ['请看**重点 ', '**'], ['**voir\n', '**'],
+      ['<b>', '</b>'], ['<a href="', '">x</a>'], ['&#x27;', '&#x27;'], ['&#8220;', '&#8221;'], ['&lsaquo;', '&rsaquo;'], ['&laquo; ', ' &raquo;'], ['{"u":"', '"}'], ['{\\"u\\":\\"', '\\"}'], ['\\u0022', '\\u0022'], [`${ZWSP}`, `${ZWSP}`],
+      ['/*', '*/'], ['**', '**をご覧'], ['| ', ' |'], ['|', '|b|'], ['', '&hellip;'], ['', '&mdash;b']
+    ];
+    for (const first of before) {
+      for (const [open, close] of around) {
+        for (const link of links) {
+          const text = first + open + link + close;
+          const { items, notices } = run('extractUrls', text);
+          expect((items.length === 1 && items[0] === link) || notices !== '', `${text} -> ${items}`).toBe(true);
+        }
+      }
+    }
   });
 });
