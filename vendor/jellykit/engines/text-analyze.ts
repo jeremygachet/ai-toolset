@@ -962,122 +962,77 @@ function decodeEntity(found: string, name: string): string {
   return code === 38 || !(code <= 0x10ffff) || /[^\P{C}\p{Cf}\s]/u.test(String.fromCodePoint(code)) ? found : String.fromCodePoint(code);
 }
 
-/** Backslashes in front of a letter that is no JSON escape, such as \U or \D. They belong to a Windows path. */
-const PATH_RE = /(?<!\\)(\\+)(?:[ac-eg-mo-qsvwyzA-Z]|x(?![0-9a-fA-F]{2})|u(?![0-9a-fA-F]{4}|\{))/g;
-/** What stands directly before a \u code, if it has the form of a name or path. */
-const NAME_BEFORE_RE = /(?<=([\p{L}\p{M}\p{N}_.%~$:\\-]{0,300}))/uy;
-/** Characters that programs do not write as an escape, or hardly ever. CORP\u123456 is an account name. */
-const NOT_ESCAPED_RE = /[0-9A-Za-z\0-\x08\x0e-\x1f\u1000-\u1dff\u2023-\u2025\p{Cn}\p{Co}]/u;
-const OTHER_LETTER_RE = new RegExp(OTHER_LETTER, 'u');
+/**
+ * Four digits behind \u that are kept as written behind a name, as in CORP\u1234567 or C:\ufacade, and not decoded:
+ * a fifth digit follows, or they are neither a Latin letter nor punctuation, and no second code follows.
+ */
+const NAME_CODE_RE = /^(?!00)(?:\d{5}|(?!0|20).{4}(?!\\+u))/;
 
-interface PreparedText {
-  text: string;
-  /**
-   * Whether the item at this index starts at or directly behind a \u code that has two readings: \u2019001 is ’001 or
-   * the name u2019001. "digits" when a number would differ, "letters" when only a name would.
-   */
-  doubtAt: (start: number) => 'digits' | 'letters' | undefined;
-  /** Codes of four digits that were decoded but may be a name such as u1234. */
-  codes: string[];
+/** The text of a JSON file, with each string decoded and between blank lines, or undefined if it is not valid JSON. */
+function readJson(source: string): string | undefined {
+  try {
+    JSON.parse(source);
+  } catch {
+    return undefined;
+  }
+  return source.replace(/"[^"\\]*(?:\\.[^"\\]*)*"|,/g, (token) => {
+    // [1,234] has two numbers.
+    if (token === ',') return ', ';
+    const value: string = JSON.parse(token);
+    // A JSON file may itself be a string in JSON.
+    const text = (/^\s*[[{]/.test(value) ? readJson(value) : undefined) ?? value;
+    // Quotes say where a link ends, but must not mix with those in the text.
+    return /[\s"\\]/.test(text) ? `\n\n${text}\n\n` : `\n\n"${text}"\n\n`;
+  });
 }
 
-/** A run of zero-width spaces and direction marks becomes one U+200B. */
-function joinInvisible(text: string): string {
-  return text.replace(/\ufeff/g, '\u2060').replace(/[\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2061-\u206f]+/g, '\u200b');
+/** HTML entities are decoded. A run of zero-width spaces and direction marks becomes one U+200B, but none stays inside the start of an item. */
+function decodeMarks(text: string): string {
+  return text
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, decodeEntity)
+    .replace(/\ufeff/g, '\u2060')
+    .replace(/[\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2061-\u206f]+/g, '\u200b')
+    .replace(/https?\p{Cf}*:\p{Cf}*\/\p{Cf}*\/\p{Cf}*|www\p{Cf}*\.\p{Cf}*|[@#]\p{Cf}+/giu, (m) => m.replace(/\p{Cf}/gu, ''));
 }
 
 /**
- * The one step that every extractor reads its text through.
- * - JSON escapes \u0026 and \/ are decoded, also when a JSON file is itself a string in JSON, but not in a path or
- *   account name such as CORP\u123456. \n, \r and \t stay, because C:\new has the same form.
- * - HTML entities of brackets, quotes, spaces and accented letters are decoded, and every entity written as a number.
- * - A run of zero-width spaces and direction marks becomes one U+200B. None stays inside the start of an item.
+ * The one step that every extractor reads its text through. Valid JSON is read as JSON. In any other text a code such
+ * as \u2019 may be a character or part of a name such as CORP\u2019001. There it is read one way, and `notices` names
+ * it if `itemRe`, the mark of an item, stands in the same word.
+ * \n, \r and \t stay outside JSON, because C:\new has the same form.
  */
-function prepareText(source: string): PreparedText {
-  const doubts = new Map<string, 'digits' | 'letters'>();
+function prepareText(source: string, itemRe: RegExp): { text: string; notices: string[] } {
+  const json = readJson(withoutBom(source));
   const codes: string[] = [];
-  // The quotation marks that are open on this line, each as the number of backslashes before it: \" inside "…" is 1.
-  let quotes: number[] = [];
-  // Whether a path started earlier on this line or in this quoted string, and whether all of it can be JSON.
-  let hasPath = false;
-  let isJson = true;
-  const decoded = source.replace(/[^\s"<>]+|["\n]/g, (run, start: number) => {
-    if (run === '\n' || run === '"') {
-      hasPath = false;
-      isJson = true;
-    }
-    if (run === '\n') quotes = [];
-    if (run === '"') {
-      let slashes = 0;
-      while (source[start - 1 - slashes] === '\\') slashes++;
-      const closes = quotes.findLastIndex((n) => slashes % (2 * n + 2) === n);
-      if (closes < 0) quotes.push(slashes);
-      else quotes.length = closes;
-    }
+  const codeRe = /(?<!\\)\\+u[0-9a-fA-F]{4}[\p{L}\p{N}@._+-]{0,40}/gu;
+  // "CORP\u2019001" is valid JSON, but also a name in quotes.
+  if (json !== undefined && /^\s*"/.test(source) && itemRe.test(decodeMarks(json))) {
+    for (const [code] of source.matchAll(codeRe)) if (!code.startsWith('\\\\')) codes.push(`${code} (read as a character)`);
+  }
+  const decoded = (json ?? source).replace(/[^\s"<>]+/g, (run) => {
     if (!run.includes('\\')) return run;
     // JSON escapes every slash or none. Behind https:\/\/, as in s/https:\/\/a.fr/b/, a bare slash separates.
     const separates = /:\\+\/\\+\//.test(run);
-    // In a JSON string an escape has an odd number of backslashes and a path an even one, or multiples when nested.
-    const path = Array.from(run.matchAll(PATH_RE));
-    isJson &&= path.every((m) => quotes.some((n) => m[1].length % (2 * n + 2) === 0));
-    const linkAt = run.search(/https?:|www\./i);
-    let decodedEnd = -1;
+    const readings: string[] = [];
+    let hasDecoded = false;
     const result = run.replace(/(?<!\\)(?:(\\+)u([0-9a-fA-F]{4})|\\+\/|(?<!:\/?)\/)/g, (found, slashes: string, hex: string | undefined, at: number) => {
       if (!hex) return separates && found === '/' ? '\\/' : '/';
-      const ch = String.fromCharCode(parseInt(hex, 16));
-      const next = run[at + found.length] ?? '';
-      const hasDigits = /^\d{5}$/.test(hex + next);
-      const isRare = NOT_ESCAPED_RE.test(ch);
-      const isOtherLetter = OTHER_LETTER_RE.test(ch);
-      const isEscape = isJson && quotes.some((n) => slashes.length % (2 * n + 2) === n + 1);
-      const isEscapedSlash = quotes.length > 0 && slashes.length % (2 * quotes[quotes.length - 1] + 2) === 0;
-      const isInPath = path[0]?.index < at;
-      const isBehindPath = isInPath || (hasPath && at > 0);
-      NAME_BEFORE_RE.lastIndex = at;
-      const before = NAME_BEFORE_RE.exec(run)![1];
-      // Text that has escapes, and links, have no names with a backslash.
-      const isName = /[\p{L}\\]|^\.{1,2}$/u.test(before) && decodedEnd < 0 && !(linkAt >= 0 && linkAt < at);
-      // 1990\u20131995
-      const isRange = hasDigits && /[\u2010-\u2015]/.test(ch) && /^\d[\d.]*$/.test(before);
-
-      let isLiteral: boolean;
-      // \u0026 and other ASCII marks are hardly ever the start of a name.
-      if (/[!-/:-@[-`{-~]/.test(ch)) isLiteral = hasDigits && isInPath && !isEscape;
-      else if (isEscape) isLiteral = isName && hasDigits && isRare;
-      else if (isInPath) isLiteral = true;
-      else if ((hasDigits || isRare) && !isRange && (isBehindPath || isEscapedSlash)) isLiteral = true;
-      else isLiteral = isName && (hasDigits || (before.length === at && (isRare || isOtherLetter)));
-
-      // Silence needs a reason for the reading: a path, the two backslashes of JSON, a code next to another one, a
-      // range, or the end of an address, as in jo@x.fr\u548canna@y.fr.
-      const isSure = isLiteral
-        ? isBehindPath || isEscapedSlash || !hasDigits || (isRare && !isEscape)
-        : decodedEnd === at || (isRange && !isBehindPath) || !(hasDigits || isRare || (isOtherLetter && run[at - before.length - 1] !== '@'));
-      if (!isSure) {
-        const key = isLiteral ? `\\u${hex}` : joinInvisible(ch) + next;
-        if (doubts.get(key) !== 'digits') doubts.set(key, hasDigits ? 'digits' : 'letters');
-      }
-      if (isLiteral) return found;
-      // Another code directly behind it shows that the text has escapes.
-      if ((before || isBehindPath) && decodedEnd < 0 && /^\d{4}$/.test(hex) && !/^(?:\d|\\+u)/.test(run.slice(at + found.length, at + found.length + 9)) && ch > '\x7f' && (isRare || isOtherLetter)) codes.push(hex);
-      decodedEnd = at + found.length;
-      // In JSON \\\u00e9 is a backslash and a letter.
-      return (slashes.length % 2 === 1 ? '\\'.repeat((slashes.length - 1) / 2) : '') + ch;
+      if (json !== undefined) return found;
+      const isName =
+        !hasDecoded && /[\p{L}\p{N}_.:)\]]/u.test(run[at - 1] ?? '') && NAME_CODE_RE.test(run.slice(at + slashes.length + 1, at + found.length + 10));
+      readings.push(isName ? 'written' : 'a character');
+      if (isName) return found;
+      hasDecoded = true;
+      // \\\u00e9 is a backslash and a letter.
+      return (slashes.length % 2 === 1 ? '\\'.repeat((slashes.length - 1) / 2) : '') + String.fromCharCode(parseInt(hex, 16));
     });
-    hasPath ||= path.length > 0;
+    if (readings.length > 0 && itemRe.test(decodeMarks(result))) {
+      Array.from(run.matchAll(codeRe)).forEach(([code], i) => codes.push(`${code} (read as ${readings[i]})`));
+    }
     return result;
   });
-  const text = joinInvisible(decoded.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, decodeEntity))
-    .replace(/https?\p{Cf}*:\p{Cf}*\/\p{Cf}*\/\p{Cf}*|www\p{Cf}*\.\p{Cf}*|[@#]\p{Cf}+/giu, (m) => m.replace(/\p{Cf}/gu, ''));
-  const doubtAt = (start: number) => {
-    // Behind a decoded character, or in a name such as u2019001 or its number.
-    for (const [from, length] of [[start - 1, 2], [start - 1, 6], [start - 2, 6]]) {
-      const doubt = from >= 0 ? doubts.get(text.slice(from, from + length)) : undefined;
-      if (doubt) return doubt;
-    }
-    return undefined;
-  };
-  return { text, doubtAt, codes };
+  const notices = listNotice('A code such as \\u00e9 may be a character, or part of a name such as CORP\\u1234. Check', codes);
+  return { text: decodeMarks(decoded), notices };
 }
 
 /**
@@ -1131,15 +1086,13 @@ function findLinks(text: string, includeWww = true): FoundLink[] {
   const links: FoundLink[] = [];
   /** Brackets and quotes that are open in the text before the link, counted from the last blank line. */
   let open: Record<string, number> = {};
-  const depth = () => Object.values(open).reduce((sum, n) => sum + n, 0);
-  /** Markdown marks such as ** that are open there, each with the brackets and quotes around it. */
-  let marks: { run: string; depth: number }[] = [];
-  /** * _ or ~ when it may be open, also where other text makes Markdown unlikely. */
-  const maybeOpen = new Set<string>();
+  /** Markdown marks such as ** that are open there, and every * _ or ~ that could have opened there. */
+  const openMarks = new Set<string>();
+  const seenMarks = new Set<string>();
   let readTo = 0;
   for (let m = startRe.exec(text); m; m = startRe.exec(text)) {
     const start = m.index;
-    for (const token of text.slice(readTo, start).matchAll(/\n[^\S\n]*\n|[\n;=\\|"`]|'+|\*+|_+|~+|[‘’()[\]{}<>«»‹›“”（）【】「」『』《》]/g)) {
+    for (const token of text.slice(readTo, start).matchAll(/\n[^\S\n]*\n|[\n"`]|'+|\*+|_+|~+|[‘’()[\]{}<>«»‹›“”（）【】「」『』《》]/g)) {
       const at = readTo + token.index;
       const run = token[0];
       const ch = markAt(text, at);
@@ -1147,28 +1100,24 @@ function findLinks(text: string, includeWww = true): FoundLink[] {
       const next = text[at + run.length] ?? ' ';
       if (run.length > 1 && ch === '\n') {
         open = {};
-        marks = [];
-        maybeOpen.clear();
-      } else if (ch === '\n') marks = marks.filter((mark) => mark.run.length > 1).slice(-4);
-      else if (/[;=\\|]/.test(ch)) marks = [];
-      else if (/[*_~]/.test(ch)) {
-        const touchesLink = at + run.length === start;
-        const inWord = WORD_CHAR_RE.test(last);
-        if (!touchesLink && marks.at(-1)?.run === run && !/\s/.test(last)) {
-          marks.pop();
-          maybeOpen.delete(ch);
-        } else if (touchesLink || (/[\p{L}\p{N}([{«“‘"'*_~]/u.test(next) && !/[/$\\]/.test(last) && !(inWord && run.length === 1))) {
-          maybeOpen.add(ch);
-          if (touchesLink || (!inWord && run !== '~')) marks.push({ run, depth: depth() });
-        } else if (!inWord || !WORD_CHAR_RE.test(next)) maybeOpen.delete(ch);
+        openMarks.clear();
+        seenMarks.clear();
+      } else if (ch === '\n') {
+        for (const mark of openMarks) if (mark.length === 1) openMarks.delete(mark);
+      } else if (/[*_~]/.test(ch)) {
+        // The _ in a_b is no mark.
+        if (ch === '_' && WORD_CHAR_RE.test(last) && WORD_CHAR_RE.test(next)) continue;
+        if (openMarks.has(run) && !/\s/.test(last)) openMarks.delete(run);
+        else if (!/\s/.test(next)) {
+          openMarks.add(run);
+          seenMarks.add(ch);
+        }
       } else {
         if (/["`]/.test(ch)) open[ch] = open[ch] ? 0 : 1;
         else if (/['’]/.test(ch) && /[\p{L}\p{N}]/u.test(last) && /[\p{L}\p{N}]/u.test(next)) continue;
         else if (ch === "'") open[ch] = !/[\p{L}\p{N}]/u.test(last) && !/[\s)\]}>.,;:!?»”]/.test(next) ? 1 : 0;
         else if (CLOSING_TO_OPENING[ch]) open[CLOSING_TO_OPENING[ch]] = Math.max(0, (open[CLOSING_TO_OPENING[ch]] ?? 0) - 1);
         else open[ch] = (open[ch] ?? 0) + 1;
-        // Closing a bracket or quote ends the marks inside it.
-        while (marks.length > 0 && marks[marks.length - 1].depth > depth()) maybeOpen.delete(marks.pop()!.run[0]);
       }
     }
 
@@ -1213,29 +1162,17 @@ function findLinks(text: string, includeWww = true): FoundLink[] {
     const isDelimited = /["'`)\]}>»›”’|]/.test(before + after) && (CLOSING_TO_OPENING[after] ?? (after === '<' ? '>' : after)) === before;
     let tail = end;
     while (tail > start && /[.,;:!?…，。；、！？：“«‘\u00ad\u200c\u200d\u2060*_~]/.test(text[tail - 1])) tail--;
-    const touching = /[*_~]*$/.exec(text.slice(Math.max(0, start - 20), start))![0].length;
-    let closed = 0;
-    let closedLength = 0;
     let linkEnd = tail;
     for (const { 0: run, index } of text.slice(tail, end).matchAll(/\*+|_+|~+/g)) {
-      const mark = marks[marks.length - 1 - closed];
-      if (!isDelimited && mark?.run === run && mark.depth === depth()) {
-        closed++;
-        closedLength += run.length;
-        // "_jo https://example.com/abc_" may have a name and an ID. Only a mark that touches the link is surely Markdown.
-        uncertain ||= afterHost && closedLength > touching && (run[0] === '_' || run.length === 1);
-        continue;
-      }
-      // IDs may end with _ and patterns with /*. Other marks at the end are more likely Markdown or a footnote.
-      const isPlain = run === '_' || text[tail + index - 1] === '/';
-      const mayClose = maybeOpen.has(run[0]);
-      if (isDelimited || (closed === 0 && (isPlain || !mayClose))) linkEnd = tail + index + run.length;
-      uncertain ||= !isDelimited && (closed > 0 || !isPlain || mayClose);
+      // The text cannot tell a Markdown mark from the end of an ID. A lone * may also be a footnote.
+      uncertain ||= !isDelimited && (seenMarks.has(run[0]) || (run !== '_' && text[tail + index - 1] !== '/'));
+      if (!isDelimited && openMarks.has(run)) break;
+      linkEnd = tail + index + run.length;
     }
     end = linkEnd;
     readTo = end;
     // The closing mark may stand inside, as in **https://example.com**text.
-    if (!isDelimited && /[*_~]/.test(before) && marks.at(-1)!.run !== '_') uncertain ||= text.slice(start, end).includes(marks.at(-1)!.run);
+    if (!isDelimited && /[*~]/.test(before)) uncertain ||= text.slice(start, end).includes(before);
 
     const left = { ...open };
     for (let i = end; !uncertain && !matchesAt(LINK_END_RE, text, i); i++) {
@@ -1365,7 +1302,7 @@ function cleanLocalPart(raw: string, after: string, followsAddress: boolean): Lo
 
 /** An address is returned whole or left out. `notices` names uncertain addresses and those left out. */
 export function extractEmails(source: string, options: ExtractOptions = {}): ExtractResult {
-  const { text, doubtAt } = prepareText(source);
+  const { text, notices: codeNotices } = prepareText(source, /@/);
   const matches: string[] = [];
   const leftOut: string[] = [];
   const joined: string[] = [];
@@ -1401,9 +1338,7 @@ export function extractEmails(source: string, options: ExtractOptions = {}): Ext
     if (EMAIL_LOCAL_RE.test(local) && EMAIL_DOMAIN_RE.test(domain) && !DOMAIN_GOES_ON_RE.test(after)) {
       matches.push(email);
       const lead = text.slice(Math.max(previous.end, m.index - 64, 0), m.index);
-      const localStart = m.index + at - local.length;
-      if (Array.from(local).some((_, i) => (i === 0 ? doubtAt(localStart) : doubtAt(localStart + i) === 'digits'))) doubtful.escape.push(email);
-      else if (doubt) doubtful[doubt].push(email);
+      if (doubt) doubtful[doubt].push(email);
       const startsCleanly = !raw.startsWith(local) || EMAIL_START_RE.test(lead);
       if (!startsCleanly || !matchesAt(EMAIL_END_RE, after, 0)) joined.push(email);
     } else {
@@ -1428,7 +1363,7 @@ export function extractEmails(source: string, options: ExtractOptions = {}): Ext
       matches.filter((email) => /^[_~]/.test(email))
     ),
     ...listNotice(
-      'The start of these addresses follows a backslash and may belong to a code such as \\n, \\r, \\t or \\u00e9. Check',
+      'The start of these addresses follows a backslash and may belong to a code such as \\n, \\r or \\t. Check',
       doubtful.escape
     ),
     ...listNotice('These addresses contain or follow a percent code such as %20, and may be wrong. Check', doubtful.percent),
@@ -1436,7 +1371,8 @@ export function extractEmails(source: string, options: ExtractOptions = {}): Ext
       'These addresses touch a long dash, a zero-width space or another character that may belong to them, and may be incomplete. Check',
       joined
     ),
-    ...listNotice('Left out, because they are not valid e-mail addresses as written', leftOut)
+    ...listNotice('Left out, because they are not valid e-mail addresses as written', leftOut),
+    ...codeNotices
   ];
   return { ...finalizeExtracted(matches, options), notices };
 }
@@ -1457,14 +1393,15 @@ export function extractHashtags(source: string, options: ExtractOptions = {}): E
     'gu'
   );
   // NFC, so that a tag typed with separate accents equals the same tag typed with composed letters.
-  const text = prepareText(source).text.normalize('NFC');
+  const prepared = prepareText(source, /#/);
+  const text = prepared.text.normalize('NFC');
   const matches: string[] = [];
   const uncertain: string[] = [];
   for (const { match, maybeInLink } of matchesOutsideLinks(text, regex)) {
     matches.push(match[0]);
     if (maybeInLink || !matchesAt(HASHTAG_END_RE, text, match.index + match[0].length)) uncertain.push(match[0]);
   }
-  return { ...finalizeExtracted(matches, options), notices: listNotice(TAG_NOTICE, uncertain) };
+  return { ...finalizeExtracted(matches, options), notices: [...listNotice(TAG_NOTICE, uncertain), ...prepared.notices] };
 }
 
 export function extractMentions(source: string, options: ExtractOptions = {}): ExtractResult {
@@ -1479,7 +1416,7 @@ export function extractMentions(source: string, options: ExtractOptions = {}): E
     String.raw`(?<=${ANY_WORD_CHAR}\u200b?)@(?:[a-zA-Z0-9_${HYPHENS}\-]+\.)+(?:[a-zA-Z]{2,}|(?:${OTHER_LETTER})+\.[\p{L}\p{N}]+)`,
     'uy'
   );
-  const { text } = prepareText(source);
+  const { text, notices: codeNotices } = prepareText(source, /@/);
   const matches: string[] = [];
   const uncertain: string[] = [];
   const addressEnds: string[] = [];
@@ -1500,13 +1437,11 @@ export function extractMentions(source: string, options: ExtractOptions = {}): E
   const notices = [
     ...listNotice(TAG_NOTICE, uncertain),
     ...listNotice('Left out, because the text before them makes them look like the end of an e-mail address', addressEnds),
-    ...listNotice('Left out, because a name may only have the letters a to z, digits, _ and dots', otherNames)
+    ...listNotice('Left out, because a name may only have the letters a to z, digits, _ and dots', otherNames),
+    ...codeNotices
   ];
   return { ...finalizeExtracted(matches, options), notices };
 }
-
-const CODE_NOTICE =
-  'These stand behind \\u, so that their first four digits, or the four digits before them, may be a character code such as \\u2013 or part of a name. Check';
 
 export function extractNumbers(
   source: string,
@@ -1515,13 +1450,13 @@ export function extractNumbers(
   const includeDecimals = options.includeDecimals ?? true;
   const includeNegatives = options.includeNegatives ?? true;
 
+  // 1.2.3 has no number, 1..3 has two.
   const pattern = includeDecimals
-    ? /(?<![\d.])(?:(?<![\p{L}\p{N}.])[-+])?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?!\.?\d)/gu
-    : /(?<![\d.])(?:(?<![\p{L}\p{N}.])[-+])?(?:\d{1,3}(?:,\d{3})+|\d+)(?!\.?\d)/gu;
+    ? /(?<!\d|(?<!\.)\.)(?:(?<![\p{L}\p{N}]|(?<!\.)\.)[-+])?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?!\.?\d)/gu
+    : /(?<!\d|(?<!\.)\.)(?:(?<![\p{L}\p{N}]|(?<!\.)\.)[-+])?(?:\d{1,3}(?:,\d{3})+|\d+)(?!\.?\d)/gu;
 
-  const { text, doubtAt, codes } = prepareText(source);
+  const { text, notices } = prepareText(source, /(?:)/);
   const rawMatches: string[] = [];
-  const doubtful: string[] = [];
   for (const m of text.matchAll(pattern)) {
     let valStr = m[0];
     if (!includeNegatives && valStr.startsWith('-')) {
@@ -1531,10 +1466,8 @@ export function extractNumbers(
       valStr = valStr.slice(1);
     }
     rawMatches.push(valStr);
-    if (doubtAt(m.index) === 'digits') doubtful.push(valStr);
   }
 
-  const notices = [...listNotice(CODE_NOTICE, doubtful), ...listNotice('Left out, because \\u and four digits were read as a character code, but they may be a name. Check', codes)];
   const base = { ...finalizeExtracted(rawMatches, { ...options, caseSensitive: true }), notices };
   const numericValues = base.items
     .map((s) => Number(s.replace(/,/g, '')))
@@ -1567,12 +1500,8 @@ export function extractPhoneNumbers(source: string, options: ExtractOptions = {}
   const regex =
     /(?<![\dA-Za-z])(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)|\d{2,4})[\s.-]?\d{3,4}[\s.-]?\d{3,4}(?:[\s.-]?\d{1,4})?(?![\dA-Za-z])/g;
 
-  const { text, doubtAt } = prepareText(source);
+  const { text, notices } = prepareText(source, /(?:)/);
   const matches: string[] = [];
-  // A number behind a code that was read as a name is not found.
-  const doubtful = Array.from(text.matchAll(/(?<=\\)u\d{4}([\d\s.()-]{7,20})/g))
-    .filter((m) => doubtAt(m.index) && m[1].replace(/\D/g, '').length >= 7)
-    .map((m) => m[1].trim());
   for (const m of text.matchAll(regex)) {
     const candidate = m[0].trim();
     const digitsOnly = candidate.replace(/\D/g, '');
@@ -1580,16 +1509,15 @@ export function extractPhoneNumbers(source: string, options: ExtractOptions = {}
     // Skip dotted IPv4-like sequences (e.g. 192.168.100.1)
     if ((candidate.match(/\./g) ?? []).length >= 3) continue;
     matches.push(candidate);
-    if (doubtAt(m.index)) doubtful.push(candidate);
   }
-  return { ...finalizeExtracted(matches, { ...options, caseSensitive: true }), notices: listNotice(CODE_NOTICE, doubtful) };
+  return { ...finalizeExtracted(matches, { ...options, caseSensitive: true }), notices };
 }
 
 export function extractUrls(source: string, options: UrlExtractOptions = {}): ExtractResult {
   const matches: string[] = [];
   const cut: string[] = [];
   const leftOut: string[] = [];
-  const { text } = prepareText(source);
+  const { text, notices: codeNotices } = prepareText(source, /:\/\/|www\./i);
   for (const { start, end, uncertain } of findLinks(text, options.includeWww ?? true)) {
     const link = text.slice(start, end);
     if (!/^(?:https?:\/\/|www\.)[^/?#]/i.test(link)) {
@@ -1613,7 +1541,8 @@ export function extractUrls(source: string, options: UrlExtractOptions = {}): Ex
       'These links may be incomplete, or end with a Markdown mark: they were ended at a space, bracket, quote or other character, and it is uncertain what belongs to them. Check',
       cut
     ),
-    ...listNotice('Left out, because no host name follows the start of the link', leftOut)
+    ...listNotice('Left out, because no host name follows the start of the link', leftOut),
+    ...codeNotices
   ];
   // Paths are case-sensitive: /Ab and /ab are two links.
   return { ...finalizeExtracted(matches, { ...options, caseSensitive: true }), notices };

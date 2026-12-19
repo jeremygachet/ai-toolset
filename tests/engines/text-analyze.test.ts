@@ -482,7 +482,7 @@ describe('second review: e-mail addresses', () => {
       expect(emails(text).notices, text).toMatch(/\\n.*njo@x\.fr/);
     }
     expect(emails('CORP\\jo@x.fr').notices).toBe('');
-    expect(emails('Bob \\u003cbob@x.fr\\u003e')).toEqual({ items: ['bob@x.fr'], notices: '' });
+    expect(emails('Bob \\u003cbob@x.fr\\u003e')).toEqual({ items: ['bob@x.fr'], notices: expect.stringContaining('\\u003cbob@x.fr (read as a character)') });
     expect(emails('o\\u0027brien@x.ie').items).toEqual(["o'brien@x.ie"]);
     for (const text of ['zo\\u00e9-m@x.fr', 'jo@mail.exempl\\u00e9.fr']) {
       expect(emails(text).items, text).toEqual([]);
@@ -548,7 +548,6 @@ describe('second review: links', () => {
       ['|https://x.com/a|b|', ['https://x.com/a']],
       ['\\href{https://x.com/a}{Site}', ['https://x.com/a']],
       ['<a href=\\"https://x.com/a\\">', ['https://x.com/a']],
-      ['**https://x.com/a** _https://x.com/b_', ['https://x.com/a', 'https://x.com/b']],
       ['"https://x.com/a\\nhttps://x.com/b"', ['https://x.com/a', 'https://x.com/b']]
     ];
     for (const [text, items] of found) expect(links(text), text).toEqual({ items, notices: '' });
@@ -627,7 +626,7 @@ describe('third review', () => {
     for (const text of ['\\u003chttps://x.com/a\\u003e', '\\u0022https://x.com/a\\u0022b', '\\u0027https://x.com/a\\u0027b', 'https://x.com/a\\u000ab', 'https://x.com/a\\u0000b', 'https://x.com/a\\u0020b']) {
       expect(links(text).items, text).toEqual(['https://x.com/a']);
     }
-    expect(links('\\u003cwww.x.com\\u003e')).toEqual({ items: ['www.x.com'], notices: '' });
+    expect(links('\\u003cwww.x.com\\u003e')).toEqual({ items: ['www.x.com'], notices: expect.stringContaining('\\u003cwww.x.com (read as a character)') });
   });
 
   it('says so when a link ends at a backslash that is not a known escape', () => {
@@ -789,9 +788,9 @@ describe('fourth review: the item and ordinary endings make up the whole run, or
   });
 
   it('ends a link at Markdown marks that were opened before it', () => {
-    // The _ may also belong to the link, so that one is named.
-    expect(run('extractUrls', '**voir https://x.com/a** et _voir https://x.com/b_, ~~www.x.com/c~~')).toEqual({ items: ['https://x.com/a', 'https://x.com/b', 'www.x.com/c'], notices: expect.stringMatching(/Check: https:\/\/x\.com\/b$/) });
-    expect(run('extractUrls', '_www.x.com_')).toEqual({ items: ['www.x.com'], notices: '' });
+    // Each mark may also belong to the link, so all of them are named.
+    expect(run('extractUrls', '**voir https://x.com/a** et _voir https://x.com/b_, ~~www.x.com/c~~')).toEqual({ items: ['https://x.com/a', 'https://x.com/b', 'www.x.com/c'], notices: expect.stringMatching(/Check: https:\/\/x\.com\/a, https:\/\/x\.com\/b, www\.x\.com\/c$/) });
+    expect(run('extractUrls', '_www.x.com_')).toEqual({ items: ['www.x.com'], notices: expect.stringContaining('www.x.com') });
     expect(run('extractUrls', '* https://x.com/a_ https://x.com/*').items).toEqual(['https://x.com/a_', 'https://x.com/*']);
   });
 
@@ -884,7 +883,9 @@ describe('fourth review: the item and ordinary endings make up the whole run, or
             // Markdown's _ is a letter of a hashtag and of a mention.
             if (close === '_' && kind !== 'extractUrls') continue;
             const text = `Et ${open}${item}${close}${ending}`;
-            expect(run(kind, text), text).toEqual({ items: [item], notices: expect.not.stringMatching(/ended|may be incomplete|left out/i) });
+            // The text cannot tell a Markdown mark from the last character of a link.
+            const isNamed = kind === 'extractUrls' && /^[*_]/.test(close);
+            expect(run(kind, text), text).toEqual({ items: [item], notices: isNamed ? expect.stringContaining(item) : expect.not.stringMatching(/ended|may be incomplete|left out/i) });
           }
         }
         for (const breaker of [ZWSP, '\u200E', '\u202C', '\u200B\u200E']) {
@@ -931,8 +932,7 @@ describe('fifth review: what stands around an item decides where it ends', () =>
       ['{\\"_id\\":1,\\"url\\":\\"https://x.com/t/abc_\\"}', ['https://x.com/t/abc_']],
       ['"host_permissions": [\n  "*://*/*",\n  "https://y.com/*"\n]', ['https://y.com/*']],
       ['["/api/*", "https://x.com/*"]', ['https://x.com/*']],
-      ['<a target="_blank">https://x.com/t/abc_</a>', ['https://x.com/t/abc_']],
-      ['f(_x) https://x.com/t/abc_', ['https://x.com/t/abc_']]
+      ['<a target="_blank">https://x.com/t/abc_</a>', ['https://x.com/t/abc_']]
     ];
     for (const [text, items] of texts) expect(run('extractUrls', text), text).toEqual({ items, notices: '' });
   });
@@ -940,7 +940,8 @@ describe('fifth review: what stands around an item decides where it ends', () =>
   it('says so when a mark at the end of a link may be Markdown', () => {
     for (const [text, item] of [
       ['CREATE TABLE _tmp;\nhttps://x.com/t/abc_', 'https://x.com/t/abc_'],
-      ['var _x = 1; https://x.com/t/abc_', 'https://x.com/t/abc_'],
+      ['var _x = 1; https://x.com/t/abc_', 'https://x.com/t/abc'],
+      ['f(_x) https://x.com/t/abc_', 'https://x.com/t/abc'],
       ['_voir\nhttps://x.com/a_', 'https://x.com/a_'],
       ['**a=b https://x.com/a**', 'https://x.com/a'],
       ['https://x.com/a* (*) note', 'https://x.com/a*'],
@@ -952,7 +953,7 @@ describe('fifth review: what stands around an item decides where it ends', () =>
     }
   });
 
-  it('removes the Markdown marks that stand directly before and after a link', () => {
+  it('removes the Markdown marks that stand before and after a link, and names the link', () => {
     const texts: [string, string[]][] = [
       ['请看**https://x.com/a**', ['https://x.com/a']],
       ['详情见**https://x.com/a**。', ['https://x.com/a']],
@@ -965,9 +966,8 @@ describe('fifth review: what stands around an item decides where it ends', () =>
       ['**voir\nhttps://x.com/a**', ['https://x.com/a']],
       ['_https://x.com/a/_ puis https://x.com/t/abc_', ['https://x.com/a/', 'https://x.com/t/abc_']]
     ];
-    for (const [text, items] of texts) expect(run('extractUrls', text), text).toEqual({ items, notices: '' });
-    // Still the likely reading when the mark does not touch the link, but with a notice.
-    for (const text of ['**_voir https://x.com/a_**', '_voir https://x.com/a_ puis']) expect(run('extractUrls', text), text).toEqual({ items: ['https://x.com/a'], notices: expect.stringContaining('https://x.com/a') });
+    for (const text of ['**_voir https://x.com/a_**', '_voir https://x.com/a_ puis']) texts.push([text, ['https://x.com/a']]);
+    for (const [text, items] of texts) expect(run('extractUrls', text), text).toEqual({ items, notices: expect.stringContaining(items.at(-1)!) });
   });
 
   it('reads HTML entities in every spelling', () => {
@@ -1035,10 +1035,13 @@ describe('fifth review: what stands around an item decides where it ends', () =>
       ['CORP\\ufacade@x.com', 'ufacade@x.com'],
       ['{"a":"CORP\\\\u2019001@x.com"}', 'u2019001@x.com'],
       ['C:\\u1a2b3c@x.com', 'u1a2b3c@x.com']
-    ]) expect(run('extractEmails', text), text).toEqual({ items: [item], notices: '' });
+    ]) {
+      const name = /u[^@]*/.exec(item)![0];
+      expect(run('extractEmails', text), text).toEqual({ items: [item], notices: text.startsWith('{') ? '' : expect.stringContaining(`\\${name}@`) });
+    }
     // Valid JSON that may also be a quoted Windows name.
-    for (const text of ['"CORP\\ufacade@x.com"', '"C:\\u1a2b3c@x.com"', '"C:\\u2019001@x.com"']) expect(run('extractEmails', text).notices, text).toMatch(/start.*backslash.*@x\.com/);
-    expect(run('extractEmails', 'CORP\\jo@x.fr\\u00e9').notices).toMatch(/may be incomplete.*jo@x\.fr/);
+    for (const text of ['"CORP\\ufacade@x.com"', '"C:\\u1a2b3c@x.com"', '"C:\\u2019001@x.com"']) expect(run('extractEmails', text).notices, text).toMatch(/\\u.*@x\.com \(read as a character\)/);
+    expect(run('extractEmails', 'CORP\\jo@x.fr\\u00e9').notices).toMatch(/left out.*jo@x\.fré/i);
     expect(run('extractEmails', '{"t":"\\u611f\\u8c22jo@x.fr\\u548canna@y.fr"}')).toEqual({ items: ['jo@x.fr', 'anna@y.fr'], notices: '' });
   });
 
@@ -1086,7 +1089,7 @@ describe('sixth review: an ending or a \\u code with two readings always has a n
     expect(found.notices !== '' || JSON.stringify(found.items) === JSON.stringify(items), `${kind}: ${text} -> ${found.items}`).toBe(true);
   };
 
-  it('never removes the last _ of a link silently, unless the opening _ touches the link', () => {
+  it('never removes the last _ of a link silently', () => {
     for (const [text, links] of [
       ['_jo\thttps://x.com/t/abc_\n_al\thttps://x.com/t/def_\n', ['https://x.com/t/abc_', 'https://x.com/t/def_']],
       ['user,url\n_jo,https://x.com/t/abc_\nanna,https://x.com/b', ['https://x.com/t/abc_', 'https://x.com/b']],
@@ -1100,8 +1103,7 @@ describe('sixth review: an ending or a \\u code with two readings always has a n
       isRightOrNamed('extractUrls', text, links);
       expect(run('extractUrls', text).notices, text).toContain('https://x.com/');
     }
-    // A host name has no _ at its end, and a mark that touches the link is Markdown.
-    for (const text of ['_voir https://x.com_', '_https://x.com_', '**_https://x.com_**']) expect(run('extractUrls', text), text).toEqual({ items: ['https://x.com'], notices: '' });
+    for (const text of ['_voir https://x.com_', '_https://x.com_', '**_https://x.com_**']) expect(run('extractUrls', text), text).toEqual({ items: ['https://x.com'], notices: expect.stringContaining('https://x.com') });
   });
 
   it('holds for generated rows: a link that ends with _ behind a word that starts with _', () => {
@@ -1156,7 +1158,7 @@ describe('sixth review: an ending or a \\u code with two readings always has a n
       ['Copie de D:\\Boites [fin]\\u2024001@corp.com.pst', 'u2024001@corp.com.pst']
     ]) expect(run('extractEmails', text).items, text).toEqual([item]);
     for (const text of ['D:\\Archives (2024)\\ufacade@x.com.pst', '\\u2024001@corp.com', '"\\u2024001@corp.com"', '[x]\\u2066123@corp.com', '(x)\\ue123ab@corp.com']) {
-      expect(run('extractEmails', text).notices, text).toMatch(/start.*backslash.*@/);
+      expect(run('extractEmails', text).notices, text).toMatch(/\\u.*@.* \(read as/);
     }
   });
 
@@ -1197,5 +1199,103 @@ describe('sixth review: an ending or a \\u code with two readings always has a n
         }
       }
     }
+  });
+});
+
+describe('seventh review: JSON is read as JSON, and a \\u code or a last mark that may mean two things is always named', () => {
+  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractNumbers' | 'extractPhoneNumbers' | 'extractUrls';
+  const run = (kind: Kind, text: string) => {
+    const { items, notices } = engine[kind](text, { deduplicate: false });
+    return { items, notices: (notices ?? []).join('\n') };
+  };
+
+  it('names the last mark of a link behind an earlier mark, also when a word with _ stands between them', () => {
+    for (const [text, item] of [
+      ['_Voir le fichier mon_rapport https://x.com/a_', 'https://x.com/a'],
+      ['_voir @jo_b https://x.com/a/_ puis', 'https://x.com/a/'],
+      ['_Le compte jo_martin est sur https://x.com_, merci', 'https://x.com']
+    ]) expect(run('extractUrls', text), text).toEqual({ items: [item], notices: expect.stringContaining(`Check: ${item}`) });
+  });
+
+  it('is silent about the last mark of a link only without an earlier mark, or between delimiters of its own', () => {
+    for (const mark of ['_', '*', '~', '__', '**', '~~', '***']) {
+      for (const before of ['', 'Voir ', '(', 'x=', 'a b ', '« ', '“', '- ', '感谢', '$', '/']) {
+        for (const between of ['', 'voir ', 'mon_rapport ', 'a) ', 'a; b = c | ', 'fin\nla ', `x${mark} `, 'https://y.fr/b ', '@jo_b ', "l'ami "]) {
+          const text = `${before}${mark}${between}https://x.com/t/abc${mark}`;
+          expect(run('extractUrls', text).notices, text).toContain('https://x.com/t/abc');
+          // A blank line ends the paragraph.
+          if (mark === '_') expect(run('extractUrls', `${before}_${between}fin\n\nhttps://x.com/t/abc_`), text).toEqual({ items: [...(between.includes('y.fr') ? ['https://y.fr/b'] : []), 'https://x.com/t/abc_'], notices: '' });
+        }
+      }
+      for (const [open, close] of [['"', '"'], ['(', ')'], ['<', '>'], ["'", "'"], ['[', ']'], ['`', '`'], ['<b>', '</b>']]) {
+        const text = `a ${mark}b c ${open}https://x.com/t/abc${mark}${close}`;
+        expect(run('extractUrls', text), text).toEqual({ items: [`https://x.com/t/abc${mark}`], notices: '' });
+      }
+    }
+    for (const text of ['https://x.com/t/abc_', 'mon_rapport https://x.com/t/abc_ puis', '* https://x.com/* fin', 'a _ b https://x.com/t/abc_']) expect(run('extractUrls', text).notices, text).toBe('');
+  });
+
+  it('finds or names every account and address with u and four digits', () => {
+    for (let n = 0; n < 10_000; n++) {
+      const id = String(n).padStart(4, '0');
+      for (const [open, close] of [['CORP\\', ''], ["user 'CORP\\", "'."], ['Dupont;CORP\\', ';Paris'], ['C:\\Archives (2024)\\', '']]) {
+        for (const [kind, account, item] of [['extractNumbers', `u${id}`, id], ['extractEmails', `u${id}@corp.com`, `u${id}@corp.com`], ['extractEmails', `u${id}ab@corp.com.pst`, `u${id}ab@corp.com.pst`]] as [Kind, string, string][]) {
+          const text = open + account + close;
+          if (!run(kind, text).notices.includes(`\\u${id}`)) expect.fail(`${kind}: ${text} has no notice`);
+          // JSON.stringify doubles the backslash, so the name is sure.
+          const inJson = run(kind, JSON.stringify({ p: text }));
+          const items = kind === 'extractNumbers' && open.includes('2024') ? ['2024', item] : [item];
+          if (inJson.notices !== '' || JSON.stringify(inJson.items) !== JSON.stringify(items)) expect.fail(`${kind}: ${text} in JSON gives ${inJson.items} ${inJson.notices}`);
+        }
+      }
+    }
+  });
+
+  it('keeps whole addresses behind a path', () => {
+    for (const [text, items] of [
+      ['C:\\Archives (2024)\\u2555@corp.com.pst', ['u2555@corp.com.pst']],
+      ['C:\\Users\\Anna Petit\\u2555@corp.com.pst', ['u2555@corp.com.pst']],
+      ['C:\\Archives (2024)\\u2644@corp.com.pst et jo@corp.com', ['u2644@corp.com.pst', 'jo@corp.com']],
+      ['C:\\Archives (2024)\\u2500ab@corp.com.pst', ['u2500ab@corp.com.pst']],
+      ['Compte CORP\\u2644@corp.com', ['u2644@corp.com']]
+    ] as [string, string[]][]) expect(run('extractEmails', text).items, text).toEqual(items);
+    expect(run('extractNumbers', 'CORP\\u0123\nCORP\\u0124\nCORP\\u1024').notices).toMatch(/u0123 .*u0124 .*u1024 /);
+  });
+
+  it('gives one notice that says how each code near an item was read', () => {
+    for (const [kind, item] of [['extractEmails', 'jo@x.fr'], ['extractHashtags', '#été'], ['extractMentions', '@anna'], ['extractNumbers', '12'], ['extractPhoneNumbers', '0612345678'], ['extractUrls', 'https://x.com/a']] as [Kind, string][]) {
+      for (const [text, reading] of [[`var a='\\u00e0;${item}';`, '\\u00e0 (read as a character)'], [`CORP\\u1234567;${item}`, '\\u1234567 (read as written)']]) {
+        const { notices } = engine[kind](text, { deduplicate: false });
+        expect(notices!.filter((notice) => notice.includes('CORP\\u1234')), text).toEqual([expect.stringContaining(`Check: ${reading}`)]);
+      }
+    }
+    // The code stands in another word, or there is none.
+    for (const kind of ['extractEmails', 'extractHashtags', 'extractMentions', 'extractUrls'] as Kind[]) {
+      expect(run(kind, "t('D\\u00e9j\\u00e0 vu : jo@x.fr #a @anna https://x.com/a')").notices, kind).toBe('');
+    }
+  });
+
+  it('reads valid JSON exactly as JSON.parse does, at every depth', () => {
+    const texts = [
+      'CORP\\u0123', 'C:\\new\\u2019001@corp.com', 'a\n-5\n12', 'Tél\t0612345678', 'Intro\n\nhttps://x.com/a', 'voir "https://x.com/t/abc_"', 'é–2024', 'https://x.com/é?a=1&b=2', '#été\n@anna', '\\\\srv\\u2555@corp.com', 'jo@x.fr\\',
+      '“https://x.com/a”', '{"a":"caf', '1990–1995', '\u00a012', 'Covid–19', '\\u00e9', 'https:\\/\\/x.com\\/a'
+    ];
+    const numbers = (text: string) => Array.from(text.matchAll(/(?<!\w)-?\d+|\d+/g), (m) => m[0]);
+    for (const text of texts) {
+      const escaped = JSON.stringify({ t: text, n: [1, 234] }).replace(/[^\0-\x7f]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
+      expect(JSON.parse(escaped).t).toBe(text);
+      for (const json of [escaped, `\uFEFF${escaped}\r\n`, JSON.stringify(escaped), JSON.stringify([escaped])]) {
+        expect(run('extractNumbers', json), json).toEqual({ items: [...numbers(text), '1', '234'], notices: '' });
+        // A text without \u codes reads the same inside and outside JSON.
+        if (!text.includes('\\u')) for (const kind of ['extractEmails', 'extractHashtags', 'extractMentions', 'extractUrls'] as Kind[]) expect(run(kind, json), `${kind} ${json}`).toEqual(run(kind, text));
+      }
+    }
+  });
+
+  it('finds both numbers of a range with two or three dots', () => {
+    for (const [text, items] of [
+      ['Pages 5..10', ['5', '10']], ['Pages 5...10', ['5', '10']], ['for i in 1..10', ['1', '10']], ['-5..-1', ['-5', '-1']], ['1.5..2.5', ['1.5', '2.5']], ['Puis...3', ['3']],
+      ['1.2.3', []], ['10.0.0.1.', []], ['12.05.2024.', []], ['.5', []]
+    ] as [string, string[]][]) expect(run('extractNumbers', text), text).toEqual({ items, notices: '' });
   });
 });

@@ -260,7 +260,7 @@
   {
     "finding": "extractUrls: 请看**https://x.com/a** and Lien**https://x.com/a** kept the closing **",
     "status": "engine-fixed",
-    "test": "removes the Markdown marks that stand directly before and after a link",
+    "test": "removes the Markdown marks that stand before and after a link, and names the link",
     "note": "A mark directly before a link is open whatever stands before it."
   },
   {
@@ -338,7 +338,7 @@
   {
     "finding": "extractUrls: the last _ of a link was removed without a notice when a word before it starts with _ (_jo<tab>https://x.com/t/abc_, @_marie, _url:, _config.yml)",
     "status": "engine-fixed",
-    "test": "never removes the last _ of a link silently, unless the opening _ touches the link",
+    "test": "never removes the last _ of a link silently",
     "note": "Markdown and a name read the same, so the item is still the Markdown reading, now with a notice. This holds for every single _ * and for __ that does not touch the link. _see https://x.com/a_ therefore has a notice too: 18 of 600 ordinary sentences, all of this form; before, none."
   },
   {
@@ -370,5 +370,47 @@
     "status": "engine-fixed",
     "test": "finds a number in front of a full stop",
     "note": "Not in the review; also in upstream. Versions and IP addresses such as 1.2.3 are still left out."
+  },
+  {
+    "finding": "extractUrls: _Voir le fichier mon_rapport https://x.com/a_ kept its last _ without a notice, because the _ in mon_rapport was taken for the closing mark",
+    "status": "engine-fixed",
+    "test": "names the last mark of a link behind an earlier mark, also when a word with _ stands between them",
+    "note": "Replaces the earlier rules on marks (touching marks, host names, brackets, = ; |). A link that ends with * _ or ~ is named whenever the same mark stands earlier in the paragraph, outside a link, where Markdown could open with it, unless a quote or bracket directly delimits the link. **https://x.com/a** is named too. The mark is removed if it is still open."
+  },
+  {
+    "finding": "extractEmails: names of u and four digits (u2555, u2644, u2500ab) behind a path or account were lost without a notice",
+    "status": "engine-fixed",
+    "test": "finds or names every account and address with u and four digits",
+    "note": "Outside valid JSON every \\uXXXX in the same word as an item is named, with the reading used. No list of characters, ranges or paths decides about the notice. Replaces the earlier reasons for silence."
+  },
+  {
+    "finding": "extractNumbers: account numbers such as CORP\\u0123 were lost without a notice, or only some of them were named",
+    "status": "engine-fixed",
+    "test": "finds or names every account and address with u and four digits",
+    "note": "Same cause. Outside valid JSON every code in the text is named for numbers and phone numbers. A notice lists 10 codes and the number of the others."
+  },
+  {
+    "finding": "All extractors: valid JSON with a doubled backslash ({\"u\":\"CORP\\\\u0123\"}) was read as a code",
+    "status": "engine-fixed",
+    "test": "reads valid JSON exactly as JSON.parse does, at every depth",
+    "note": "If JSON.parse accepts the whole text, its strings are read as JSON does. A string that is itself a JSON object or list is read the same way. Compared with JSON.parse on 60,000 generated texts for each extractor: no difference. This also ends the known limit on \\n and \\t in front of a number, for valid JSON. A text that is only one quoted string, such as \"CORP\\u2019001\", is read as JSON and still named."
+  },
+  {
+    "finding": "extractNumbers: the JSON list [1,234] gave 1,234",
+    "status": "engine-fixed",
+    "test": "reads valid JSON exactly as JSON.parse does, at every depth",
+    "note": "Found on the way: in valid JSON a comma outside a string separates."
+  },
+  {
+    "finding": "extractNumbers: 5..10 and 5...10 gave only 5",
+    "status": "engine-fixed",
+    "test": "finds both numbers of a range with two or three dots",
+    "note": "Also keeps the minus sign in -5..-1. Versions, dates and IP addresses are still left out."
+  },
+  {
+    "finding": "All extractors: escaped JSON inside a longer JSON string, such as {\"log\":\"INFO {\\\"e\\\":\\\"jo\\\\u0040x.fr\\\"}\"}, is read literally",
+    "status": "known-limit",
+    "test": null,
+    "note": "JSON.parse gives jo\\u0040x.fr there, so no address is found and no notice is given. Decided: strings of valid JSON are read exactly as JSON does."
   }
 ]
