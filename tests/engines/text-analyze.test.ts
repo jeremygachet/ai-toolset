@@ -789,7 +789,8 @@ describe('fourth review: the item and ordinary endings make up the whole run, or
   });
 
   it('ends a link at Markdown marks that were opened before it', () => {
-    expect(run('extractUrls', '**voir https://x.com/a** et _voir https://x.com/b_, ~~www.x.com/c~~')).toEqual({ items: ['https://x.com/a', 'https://x.com/b', 'www.x.com/c'], notices: '' });
+    // The _ may also belong to the link, so that one is named.
+    expect(run('extractUrls', '**voir https://x.com/a** et _voir https://x.com/b_, ~~www.x.com/c~~')).toEqual({ items: ['https://x.com/a', 'https://x.com/b', 'www.x.com/c'], notices: expect.stringMatching(/Check: https:\/\/x\.com\/b$/) });
     expect(run('extractUrls', '_www.x.com_')).toEqual({ items: ['www.x.com'], notices: '' });
     expect(run('extractUrls', '* https://x.com/a_ https://x.com/*').items).toEqual(['https://x.com/a_', 'https://x.com/*']);
   });
@@ -870,7 +871,7 @@ describe('fourth review: the item and ordinary endings make up the whole run, or
       ['extractHashtags', ['#Paris2026', '#été']]
     ];
     // Text before the item that opens a mark, and the mark that closes it.
-    const pairs = [['', ''], ['(', ')'], ['(voir ', ')'], ['«', '»'], ['“voir ', '”'], ['"', '"'], ['"voir ', '"'], ["'voir ", "'"], ["''voir ", "''"], ['**', '**'], ['**voir ', '**'], ['_voir ', '_'], ['`', '`'], ['[', ']'], ['<b>', '</b>'], ['\u202A', '\u202C']];
+    const pairs = [['', ''], ['(', ')'], ['(voir ', ')'], ['«', '»'], ['“voir ', '”'], ['"', '"'], ['"voir ', '"'], ["'voir ", "'"], ["''voir ", "''"], ['**', '**'], ['**voir ', '**'], ['_', '_'], ['`', '`'], ['[', ']'], ['<b>', '</b>'], ['\u202A', '\u202C']];
     const endings = ['', '.', ',', ' !', '...', '…', ' ; puis', '\n', ZWSP, '. Puis'];
     // `ends` has the characters that always end an item of that kind.
     // Letters, digits and marks that may belong to the item but are not a listed ending.
@@ -958,13 +959,15 @@ describe('fifth review: what stands around an item decides where it ends', () =>
       ['看**https://x.com/a** 和 **https://y.com/b**', ['https://x.com/a', 'https://y.com/b']],
       ['Lien**https://x.com/a**', ['https://x.com/a']],
       ['点击*https://x.com/a*', ['https://x.com/a']],
-      ['**_voir https://x.com/a_**', ['https://x.com/a']],
+      ['**_https://x.com/a_**', ['https://x.com/a']],
       ['**voir https://x.com/abc_**', ['https://x.com/abc_']],
       ['**Comparez https://a.fr et https://x.com/a**', ['https://a.fr', 'https://x.com/a']],
       ['**voir\nhttps://x.com/a**', ['https://x.com/a']],
-      ['_voir https://x.com/a/_ puis https://x.com/t/abc_', ['https://x.com/a/', 'https://x.com/t/abc_']]
+      ['_https://x.com/a/_ puis https://x.com/t/abc_', ['https://x.com/a/', 'https://x.com/t/abc_']]
     ];
     for (const [text, items] of texts) expect(run('extractUrls', text), text).toEqual({ items, notices: '' });
+    // Still the likely reading when the mark does not touch the link, but with a notice.
+    for (const text of ['**_voir https://x.com/a_**', '_voir https://x.com/a_ puis']) expect(run('extractUrls', text), text).toEqual({ items: ['https://x.com/a'], notices: expect.stringContaining('https://x.com/a') });
   });
 
   it('reads HTML entities in every spelling', () => {
@@ -1065,6 +1068,124 @@ describe('fifth review: what stands around an item decides where it ends', () =>
           const text = first + open + link + close;
           const { items, notices } = run('extractUrls', text);
           expect((items.length === 1 && items[0] === link) || notices !== '', `${text} -> ${items}`).toBe(true);
+        }
+      }
+    }
+  });
+});
+
+describe('sixth review: an ending or a \\u code with two readings always has a notice', () => {
+  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractNumbers' | 'extractPhoneNumbers' | 'extractUrls';
+  const run = (kind: Kind, text: string) => {
+    const { items, notices } = engine[kind](text, { deduplicate: false });
+    return { items, notices: (notices ?? []).join('\n') };
+  };
+  /** The items that were put into the text are returned, or a notice is given. */
+  const isRightOrNamed = (kind: Kind, text: string, items: string[]) => {
+    const found = run(kind, text);
+    expect(found.notices !== '' || JSON.stringify(found.items) === JSON.stringify(items), `${kind}: ${text} -> ${found.items}`).toBe(true);
+  };
+
+  it('never removes the last _ of a link silently, unless the opening _ touches the link', () => {
+    for (const [text, links] of [
+      ['_jo\thttps://x.com/t/abc_\n_al\thttps://x.com/t/def_\n', ['https://x.com/t/abc_', 'https://x.com/t/def_']],
+      ['user,url\n_jo,https://x.com/t/abc_\nanna,https://x.com/b', ['https://x.com/t/abc_', 'https://x.com/b']],
+      ['Suivez @_marie sur https://x.com/t/abc_', ['https://x.com/t/abc_']],
+      ['_url: https://x.com/t/abc_', ['https://x.com/t/abc_']],
+      ['_config.yml https://x.com/t/abc_', ['https://x.com/t/abc_']],
+      ['__init https://x.com/t/abc__', ['https://x.com/t/abc__']],
+      ['*requis https://x.com/*', ['https://x.com/*']],
+      ['*requis https://x.com/a*', ['https://x.com/a*']]
+    ] as [string, string[]][]) {
+      isRightOrNamed('extractUrls', text, links);
+      expect(run('extractUrls', text).notices, text).toContain('https://x.com/');
+    }
+    // A host name has no _ at its end, and a mark that touches the link is Markdown.
+    for (const text of ['_voir https://x.com_', '_https://x.com_', '**_https://x.com_**']) expect(run('extractUrls', text), text).toEqual({ items: ['https://x.com'], notices: '' });
+  });
+
+  it('holds for generated rows: a link that ends with _ behind a word that starts with _', () => {
+    for (const word of ['_jo', '@_marie', '_url:', '_config.yml', '#_tag', '$_id', "l'_x", '(_x', '-_x', '__x', '«_x»', '_x_y', '*x', '**x']) {
+      for (const separator of [' ', '\t', ',', ';', ':', ', ', ' | ', ' = ', '\n', ' voir ', '/', ' (', ' "']) {
+        for (const link of ['https://x.com/t/abc_', 'https://x.com/t/abc__', 'https://x.com/*', 'https://x.com/a*', 'www.x.com/a_b_']) isRightOrNamed('extractUrls', `${word}${separator}${link}\nfin`, [link]);
+      }
+    }
+  });
+
+  it('keeps the whole number of an account name, whatever stands around the name', () => {
+    for (const [text, item] of [
+      ['Dupont;CORP\\u1234567;Paris', '1234567'],
+      ['Dupont,CORP\\u2024001,Paris', '2024001'],
+      ["Login failed for user 'CORP\\u1234567'.", '1234567'],
+      ['user=CORP\\u1234567 status=ok', '1234567'],
+      ['runas /user:CORP\\u7654321 cmd', '7654321'],
+      ['Session (CORP\\u2024001) closed', '2024001'],
+      ['[CORP\\u1234567] login', '1234567']
+    ]) {
+      const { items, sum } = engine.extractNumbers(text);
+      expect({ items, sum }, text).toEqual({ items: [item], sum: Number(item) });
+    }
+  });
+
+  it('names a number behind a code that has two readings', () => {
+    for (const text of ['"CORP\\u2019001"', "'Covid\\u201319'", 'x=(a)\\u2019001', '\\u2024001', 'https://x.com/a;\\u1234567']) expect(run('extractNumbers', text).notices, text).toMatch(/\\u.*Check: /);
+    // Only a JSON string reads like this, a range has a number on both sides, and JSON doubles the backslash of a name.
+    for (const [text, items] of [
+      ['{"t":"1990\\u20131995"}', ['1990', '1995']], ['{"t":"\\u5468\\u57282024"}', ['2024']], ['{"t":"iPhone\\u5408\\u7ea6 5"}', ['5']], ['{"t":"caf\\u00e9 5 \\u20ac"}', ['5']],
+      ['{"p":"C:\\\\Users\\\\u2019001"}', ['2019001']], ['{"p":"(a)\\\\u2019001"}', ['2019001']]
+    ] as [string, string[]][]) expect(run('extractNumbers', text), text).toEqual({ items, notices: '' });
+    expect(run('extractPhoneNumbers', '"Tel\\u20130612345678"')).toEqual({ items: ['0612345678'], notices: expect.stringContaining('0612345678') });
+    expect(run('extractPhoneNumbers', "('Tel\\u20130612345678')").notices).toContain('0612345678');
+  });
+
+  it('does not shorten an address behind a folder name with a space and a bracket', () => {
+    const json = '{"p":"C:\\\\Archives (2024)\\\\u1234567@corp.com.pst"}';
+    expect(JSON.parse(json).p).toBe('C:\\Archives (2024)\\u1234567@corp.com.pst');
+    for (const [text, item] of [
+      ['C:\\Archives (2024)\\u1234567@corp.com.pst', 'u1234567@corp.com.pst'],
+      ['"C:\\Archives (2024)\\u1234567@corp.com.pst"', 'u1234567@corp.com.pst'],
+      [json, 'u1234567@corp.com.pst'],
+      ['Copie de D:\\Boites [fin]\\u2024001@corp.com.pst', 'u2024001@corp.com.pst']
+    ]) expect(run('extractEmails', text).items, text).toEqual([item]);
+    for (const text of ['D:\\Archives (2024)\\ufacade@x.com.pst', '\\u2024001@corp.com', '"\\u2024001@corp.com"', '[x]\\u2066123@corp.com', '(x)\\ue123ab@corp.com']) {
+      expect(run('extractEmails', text).notices, text).toMatch(/start.*backslash.*@/);
+    }
+  });
+
+  it('holds for generated names: the item behind \\u is whole, or a notice is given', () => {
+    const names = ['u1234567', 'u2024001', 'u7654321', 'u1234', 'u5468', 'u2019001', 'u0012345', 'u2066123', 'u0026123', 'ufacade', 'u1a2b3c', 'ue123ab', 'u00e9ab'];
+    const folders = ['CORP\\', 'C:\\Users\\', 'D:\\Archives (2024)\\', 'D:\\Boites [fin]\\', "D:\\Mails d'Anna\\", 'D:\\Zoé (a)\\', '\\\\srv\\a b\\', '\\\\10.0.0.1\\', '(x)\\', '\\', 'D:\\2024\\', 'x.com\\', 'https://x.com/a;CORP\\', '.\\', '..\\'];
+    const around = [
+      ['', ''], ['a;', ';b'], ['a,', ',b'], ["'", "'"], ['(', ')'], ['[', ']'], ['x=', ''], ['/user:', ' b'], ['|', '|'], ['`', '`'], ['«', '»'], ['« ', ' »'], ['* ', ''], ['"', '"'], ['é ', ' .'], ['<', '>'], ['\t', '\t'], ['a/', '']
+    ];
+    for (const name of names) {
+      for (const folder of folders) {
+        for (const [open, close] of around) {
+          // Four digits behind nothing but a bracket or quote are a code.
+          if (name.length === 5 && /^(?:\(x\))?\\$/.test(folder)) continue;
+          const address = `${open}${folder}${name}@corp.com${close}`;
+          const account = `${open}${folder}${name}${close}`;
+          const numbers = Array.from(account.matchAll(/\d+/g), (m) => m[0]);
+          for (const [kind, text, items] of [['extractEmails', address, [`${name}@corp.com`]], ...(/^u\d+$/.test(name) && !folder.includes('10.0') ? [['extractNumbers', account, numbers]] : [])] as [Kind, string, string[]][]) {
+            isRightOrNamed(kind, text, items);
+            // JSON.stringify is the independent writer.
+            isRightOrNamed(kind, JSON.stringify({ p: text }), items);
+          }
+        }
+      }
+    }
+  });
+
+  it('holds for generated JSON text: an item behind a code is what JSON.parse gives, or a notice is given', () => {
+    const escape = (value: string) => JSON.stringify(value).replace(/[^\0-\x7f]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
+    for (const word of ['', 'Covid', 'a (b)', '1990', '感', '感谢', 'é', 'x;Tel', '#a', "l'"]) {
+      for (const mark of ['–', '’', '\u00a0', '…', '在', '谢', '“', '•', 'é']) {
+        for (const quote of ['"', "'"]) {
+          for (const [kind, item] of [['extractNumbers', '2024'], ['extractEmails', 'jo@x.fr'], ['extractEmails', '12@x.fr']] as [Kind, string][]) {
+            const json = escape(`${word}${mark}${item}`);
+            const expected = run(kind, JSON.parse(json));
+            if (expected.notices === '') isRightOrNamed(kind, quote + json.slice(1, -1) + quote, expected.items);
+          }
         }
       }
     }
