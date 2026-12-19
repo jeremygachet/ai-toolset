@@ -14,7 +14,6 @@ import {
   PDFNull,
   PDFNumber,
   PDFPage,
-  PDFRawStream,
   PDFRef,
   PDFStream,
   PDFString,
@@ -26,7 +25,7 @@ import {
   checkPages,
   getPdfjsAssetConfig,
   getVisiblePage,
-  loadReadablePdf as loadPdf,
+  loadReadablePdf,
   namesEncryption,
   parsePageRange,
   pdfjsLib,
@@ -129,54 +128,6 @@ export async function openPdfJsDocument(
     }
     throw err;
   }
-}
-
-/** Takes the data of a stream from the file itself when pdf-lib kept another length than the stream states. */
-function restoreStreamData(doc: PDFDocument, pdfBytes: Uint8Array): void {
-  let file: Buffer | undefined;
-  const starts = new Map<number, number>();
-  for (const [ref, stream] of doc.context.enumerateIndirectObjects()) {
-    if (!(stream instanceof PDFRawStream)) continue;
-    const { dict, contents } = stream;
-    const stated = dict.lookup(PDFName.of('Length'));
-    const length = stated instanceof PDFNumber ? stated.asNumber() : contents.length;
-    if (length === contents.length) continue;
-    if (!file) {
-      file = Buffer.from(pdfBytes.buffer, pdfBytes.byteOffset, pdfBytes.length);
-      // The last object with a number is the one that counts.
-      for (const match of file.toString('latin1').matchAll(/(\d{1,10})[\0\s]+\d{1,5}[\0\s]+obj\b/g)) {
-        starts.set(Number(match[1]), match.index);
-      }
-    }
-    const kept = contents.subarray(0, length);
-    let at = file.indexOf('stream', starts.get(ref.objectNumber) ?? file.length);
-    // The word can also stand in the dictionary, so the data behind it must be the data that was kept.
-    for (; at >= 0 && file.toString('latin1', at - 3, at) !== 'end'; at = file.indexOf('stream', at + 6)) {
-      const start = at + 6 + /^(?: ?\r\n|\r|\n|)/.exec(file.toString('latin1', at + 6, at + 9))![0].length;
-      if (!file.subarray(start, start + kept.length).equals(kept)) continue;
-      if (/^[\0\s]*endstream/.test(file.toString('latin1', start + length, start + length + 20))) {
-        doc.context.assign(ref, PDFRawStream.of(dict, pdfBytes.slice(start, start + length)));
-      }
-      break;
-    }
-  }
-}
-
-/**
- * Opens a PDF with pdf-lib, or throws an error that says what is wrong. When the
- * length of a stream is a separate object, pdf-lib looks for the end of the data
- * itself and drops a last byte that looks like a line break: it is put back here.
- */
-async function loadReadablePdf(...[pdfBytes, options]: Parameters<typeof loadPdf>): Promise<PDFDocument> {
-  const doc = await loadPdf(pdfBytes, options);
-  restoreStreamData(doc, pdfBytes);
-  for (const [, stream] of doc.context.enumerateIndirectObjects()) {
-    // A stream that states the length 0 and has no data is empty, not cut off: there is nothing to unpack.
-    if (!(stream instanceof PDFRawStream) || stream.contents.length > 0) continue;
-    const stated = stream.dict.lookup(PDFName.of('Length'));
-    if (stated instanceof PDFNumber && stated.asNumber() === 0) stream.dict.delete(PDFName.of('Filter'));
-  }
-  return doc;
 }
 
 export function formatBytes(bytes: number): string {
@@ -801,63 +752,100 @@ const MIRRORED: Record<string, string> = {
   '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<', '\u00ab': '\u00bb', '\u00bb': '\u00ab'
 };
 
+// A number with the signs that join its digits. 066B and 066C are the Arabic signs for decimals and thousands, 060C is the comma.
+const DIGIT = '[\\p{N}\\u066b\\u066c]';
+const NUMBER = `${DIGIT}(?:[\\p{N}\\u066b\\u066c\\u060c.,:/-]*${DIGIT})?`;
+const NUMBERS_AND_SIGNS = new RegExp(`${NUMBER}|[^\\p{N}\\u066b\\u066c]`, 'gu');
+const NUMBERS_AT_ENDS = new RegExp(`^(${NUMBER})?(.*?)(${NUMBER})?$`, 'su');
+
+/** pdf.js calls the digits 0660-0669 right-to-left, but not 06F0-06F9. Browsers mix both in one number. */
+function readsRightToLeft(piece: TextPiece): boolean {
+  return piece.dir === 'rtl' || (/[\u06f0-\u06f9]/.test(piece.str) && !/\p{L}/u.test(piece.str));
+}
+
+/** pdf.js changes the order of the parts of such a number: 1405/09/27 becomes 09/27/1405. The original order cannot be known. */
+function mixesDigits(piece: TextPiece): boolean {
+  const numbers = piece.dir === 'rtl' ? (piece.str.match(NUMBERS_AND_SIGNS) ?? []) : [];
+  return numbers.some((text) => /[\u0660-\u0669]/.test(text) && /[0-9\u06f0-\u06f9]/.test(text) && /[\u060c.,:/-]/.test(text));
+}
+
 /** True when `next` stands directly to the right of `previous`, on the same line. pdf.js fills a wide gap with one wide space. */
 function standsRightOf(previous: TextPiece, next: TextPiece): boolean {
   const [a, b, , , x, y] = previous.transform;
   const scale = Math.hypot(a, b);
   const dx = next.transform[4] - x;
   const dy = next.transform[5] - y;
-  const gap = (dx * a + dy * b) / scale - previous.width;
+  const along = (dx * a + dy * b) / scale;
+  const gap = along - previous.width;
+  // The next piece must also end further right. Where both end at the same place, the start decides. Two marks on one letter have no order.
+  const beyond = gap + next.width;
+  if ((previous.width || next.width) && (Math.abs(beyond) < 0.05 * scale ? along <= 0 : beyond < 0)) return false;
   return Math.abs(dy * a - dx * b) < 0.5 * scale * scale && gap > -0.5 * scale && gap < 1.5 * scale && (next.str.trim() !== '' || next.width < 1.5 * scale);
 }
 
 /**
  * Some programs store right-to-left text from left to right, often letter by
  * letter. This puts such pieces in reading order; numbers between them keep their
- * own order. `doubtful` is true when that was done, and when left-to-right words
- * stand between such pieces, because then the order of the parts is not known.
+ * own order. `doubtful` is true when that was done, when left-to-right words stand
+ * between such pieces, because then the order of the parts is not known, and when
+ * a number mixes two kinds of digits.
  */
 function orderRightToLeft(pieces: TextPiece[]): { pieces: TextPiece[]; doubtful: boolean } {
   const result: TextPiece[] = [];
-  let doubtful = false;
+  let doubtful = pieces.some(mixesDigits);
   let last: TextPiece | null = null;
   for (let i = 0; i < pieces.length; i++) {
     const first = pieces[i];
-    if (first.dir !== 'rtl') {
+    if (!readsRightToLeft(first)) {
       result.push(first);
       if (first.hasEOL) last = null;
       continue;
     }
-    if (last && first.transform[4] > last.transform[4]) doubtful = true;
+    if (last && first.transform[4] > last.transform[4] + last.width) doubtful = true;
     // The run ends with the last right-to-left piece that only numbers, signs and spaces separate from the first.
     let end = i;
     for (let at = i; at + 1 < pieces.length && !pieces[at].hasEOL; at++) {
       const next = pieces[at + 1];
       if (!next.str || !standsRightOf(pieces[at], next) || (next.dir !== 'rtl' && /\p{L}/u.test(next.str))) break;
-      if (next.dir === 'rtl') end = at + 1;
+      if (readsRightToLeft(next) && (pieces[at].width || next.width)) end = at + 1;
     }
     const right = pieces[end];
-    last = right.hasEOL ? null : right;
+    if (right.hasEOL) last = null;
+    else if (right.width) last = right;
     if (end === i) {
       result.push(first);
       continue;
     }
+    const run = pieces.slice(i, end + 1);
+    i = end;
+    if (!run.some((piece) => piece.dir === 'rtl')) {
+      result.push(...run);
+      continue;
+    }
     const parts: string[] = [];
     let between = '';
-    for (const piece of pieces.slice(i, end + 1)) {
-      if (piece.dir !== 'rtl') {
-        between += piece.str;
-        continue;
-      }
-      for (const [part] of between.matchAll(/\p{N}(?:[\p{N}.,:/-]*\p{N})?|[^\p{N}]/gu)) parts.push(MIRRORED[part] ?? part);
+    const addBetween = () => {
+      for (const [part] of between.matchAll(NUMBERS_AND_SIGNS)) parts.push(MIRRORED[part] ?? part);
       between = '';
-      parts.push(piece.str);
+    };
+    for (const piece of run) {
+      // A number at either end of a piece can go on in the next piece. pdf.js gives right-to-left pieces in reading order.
+      const [, start = '', letters, rest = ''] = piece.dir === 'rtl' ? NUMBERS_AT_ENDS.exec(piece.str)! : ['', piece.str, ''];
+      between += rest;
+      if (/\p{L}/u.test(letters)) {
+        addBetween();
+        parts.push(letters);
+      } else {
+        between += (letters.match(NUMBERS_AND_SIGNS) ?? []).reverse().join('');
+      }
+      between += start;
     }
+    addBetween();
     const [a, b, , , x, y] = first.transform;
     const width = ((right.transform[4] - x) * a + (right.transform[5] - y) * b) / Math.hypot(a, b) + right.width;
     result.push({ ...first, str: parts.reverse().join(''), width, hasEOL: right.hasEOL });
-    doubtful = true;
-    i = end;
+    // One number alone has only one order.
+    if (parts.length > 1) doubtful = true;
   }
   return { pieces: result, doubtful };
 }
@@ -1750,6 +1738,9 @@ const INLINE_COLOR_SPACES: Record<string, string> = {
   I: 'Indexed'
 };
 
+/** Letters of Type 3 fonts that take the colour of the text: pages share fonts, so each letter is read once. */
+const colorlessLetters = new WeakSet<PDFStream>();
+
 /** Follows the drawing commands of a page into the forms, images, patterns and shadings they use. */
 function collectUsedColorSpaces(
   doc: PDFDocument,
@@ -1804,12 +1795,16 @@ function collectUsedColorSpaces(
     } else if (command === 'Tf') {
       // The letters of a Type 3 font are drawings. After d1, a letter takes the colour of the text instead.
       const font = find('Font', name);
+      if (visited.has(font)) return;
+      visited.add(font);
       const letters = font instanceof PDFDict ? font.lookup(PDFName.of('CharProcs')) : undefined;
       if (!(font instanceof PDFDict) || !(letters instanceof PDFDict)) return;
       const own = font.lookupMaybe(PDFName.of('Resources'), PDFDict) ?? resources;
       for (const key of letters.keys()) {
         const letter = letters.lookup(key);
-        if (letter instanceof PDFStream && !visited.has(letter) && !/\bd1\b/.test(readCommandStream(letter))) enter(letter, own);
+        if (!(letter instanceof PDFStream) || visited.has(letter) || colorlessLetters.has(letter)) continue;
+        if (/\bd1\b/.test(readCommandStream(letter))) colorlessLetters.add(letter);
+        else enter(letter, own);
       }
     } else if (command === 'Do') {
       const xobj = find('XObject', name);
@@ -1875,8 +1870,7 @@ export interface PdfSizeAnalysis {
 
 export async function analyzePdfSize(pdfBytes: Uint8Array): Promise<PdfSizeAnalysis> {
   // Every object is measured as it stands in the file.
-  const doc = await loadPdf(pdfBytes, { updateMetadata: false });
-  restoreStreamData(doc, pdfBytes);
+  const doc = await loadReadablePdf(pdfBytes, { updateMetadata: false });
   const buckets = new Map<string, { bytes: number; count: number }>();
   const addBucket = (cat: string, bytes: number) => {
     const cur = buckets.get(cat) ?? { bytes: 0, count: 0 };

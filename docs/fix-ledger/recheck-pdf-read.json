@@ -3,13 +3,13 @@
     "finding": "Intact files were refused as damaged when /Length is a separate object and the data ends in byte 0D",
     "status": "engine-fixed",
     "test": "reads packed data whose last byte is a line-break character",
-    "note": "pdf-lib looks for the end of such data itself and drops a final line break. loadReadablePdf in this engine takes the data from the file again, using the stated length. Also covers plain data and the last line break of attachments. 2,000 generated files: 113 wrong before, 0 after."
+    "note": "Found first here and corrected here. Since 6e95aab, loadReadablePdf of pdf-assembly writes the stated lengths into the streams itself, so the wrapper in this engine was removed. The tests stay."
   },
   {
     "finding": "The same cause in pdf-assembly (readStream, reached by merge, split, rotate and the other page functions)",
-    "status": "known-limit",
-    "test": null,
-    "note": "Not changed here, because pdf-assembly.ts belongs to another track. restoreStreamData can move into loadReadablePdf there; the wrapper in this engine then becomes unnecessary."
+    "status": "engine-fixed",
+    "test": "reads packed data whose last byte is a line-break character",
+    "note": "Corrected by the pdf-pages track in 6e95aab. Checked with the Odoo demo invoice: rotate, extract and reverse return a page with all 95 words, where 12ad157 refused the file."
   },
   {
     "finding": "comparePdfText grew with the square of the number of changed lines",
@@ -82,5 +82,35 @@
     "status": "engine-fixed",
     "test": "reads the forms of soft masks and the drawings of letters",
     "note": "All letters of a used Type 3 font count, also those that the page does not show."
+  },
+  {
+    "finding": "Persian and Urdu digits came back in the wrong order in right-to-left lines",
+    "status": "engine-fixed",
+    "test": "keeps the digits of %s in order",
+    "note": "Browsers mix the digits 0660-0669 and 06F0-06F9 in one number, and pdf.js calls only the first right-to-left. Neighbouring digits and the signs between them are now one number, also where the number goes on in a piece with letters. Pages printed by Edge: all numbers right in Arial, Times New Roman, Segoe UI, Tahoma and Calibri."
+  },
+  {
+    "finding": "A number that mixes both kinds of digits around a sign such as / inside one piece of text",
+    "status": "known-limit",
+    "test": "warns when one piece holds a date with both kinds of digits, because pdf.js changes the order of its parts",
+    "note": "pdf.js itself changes the order of the parts (1405/09/27 becomes 09/27/1405), and the original order cannot be worked out with certainty. The page now has a warning."
+  },
+  {
+    "finding": "Narrow letters drawn in reading order were turned round (alef and lam, yod and vav)",
+    "status": "engine-fixed",
+    "test": "leaves narrow letters of %s that are drawn in reading order as they are",
+    "note": "The next piece must also end further right. The same cause turned vowel marks round: see the test \"keeps a vowel mark with its letter, in both directions of drawing\"."
+  },
+  {
+    "finding": "inspectPdfColorSpaces unpacked every letter of a Type 3 font at each change of the font",
+    "status": "engine-fixed",
+    "test": "unpacks the letters of a font once for a page, however often the page changes the font",
+    "note": "Measured with 200 font changes per page: 75, 150 and 300 pages take 0.9, 1.6 and 3.6 s, against 13.1 s for 75 pages before. The number of font changes no longer matters."
+  },
+  {
+    "finding": "Order of number groups joined by a hyphen, and of percent and currency signs, in right-to-left lines",
+    "status": "known-limit",
+    "test": null,
+    "note": "A range such as 2025-2026 in an Arabic line is drawn as 2026-2025 and is returned as drawn; in a Hebrew line 15% comes back as %15. The digits of each group are right. The file does not say whether such a group was meant from left to right, as telephone numbers often are. The page warning covers lines that were put in order."
   }
 ]

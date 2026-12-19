@@ -2,9 +2,10 @@ import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
 import { applyPatch } from 'diff';
 import { PDFDocument, PDFName, StandardFonts, degrees } from 'pdf-lib';
 import { execFile } from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
 import { promisify } from 'node:util';
-import { deflateSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import zlib, { deflateSync } from 'node:zlib';
+import { describe, expect, it, vi } from 'vitest';
 import * as engine from '../../vendor/jellykit/engines/pdf-inspect-crypto';
 
 const bytesOf = (text: string) => new Uint8Array(Buffer.from(text, 'latin1'));
@@ -435,6 +436,86 @@ describe('right-to-left text stored from left to right', () => {
   });
 });
 
+describe('right-to-left text in single pieces', () => {
+  const hex = (text: string) => [...text].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('');
+  /** Each piece is drawn on its own at x, in points at 12 pt. `widths` are per 1000; other characters are 500 wide. */
+  const draw = async (pieces: Array<[text: string, x: number]>, widths: Record<string, number> = {}) => {
+    const used = [...new Set(pieces.flatMap(([text]) => [...text]))];
+    const code = (c: string) => (0x41 + used.indexOf(c)).toString(16);
+    const cmap = `/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /T def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange ${used.length} beginbfchar ${used.map((c) => `<${code(c)}> <${hex(c)}>`).join(' ')} endbfchar endcmap end end`;
+    const font = `<< /Type /Font /Subtype /TrueType /BaseFont /Arial /Encoding /WinAnsiEncoding /FirstChar 65 /LastChar ${64 + used.length} /Widths [${used.map((c) => widths[c] ?? 500).join(' ')}] /ToUnicode 5 0 R >>`;
+    // The size changes a little from piece to piece, so that pdf.js keeps the pieces apart.
+    const content = pieces.map(([text, x], i) => `BT /F2 ${12 + (i % 2) / 100} Tf ${x.toFixed(3)} 700 Td <${[...text].map(code).join('')}> Tj ET`).join(' ');
+    const file = Buffer.from(contentPdf([content], [font, stream(cmap)])).toString('latin1').replace('/F1 3 0 R >>', '/F2 4 0 R >>');
+    return (await engine.extractPdfPagesText(bytesOf(file)))[0];
+  };
+  /** Draws the pieces from left to right, as browsers do. */
+  const fromLeft = (pieces: string[]) => {
+    let x = 50;
+    return draw(pieces.map((text) => [text, (x += 6 * text.length) - 6 * text.length]));
+  };
+  /** Draws each letter to the left of the one before it, in reading order. */
+  const fromRight = (word: string, widths: Record<string, number>) => {
+    let x = 400;
+    return draw([...word].map((c) => [c, (x -= (widths[c] ?? 500) * 0.012)]), widths);
+  };
+
+  // Browsers mix the digits 0660-0669 and 06F0-06F9 in one number, because some look the same. Only the first count as right-to-left.
+  it.each([
+    ['a number', ['\u0661', '\u0662', '\u0663', '\u06f4']],
+    ['a price', ['\u0661', '\u0662', '\u066c\u06f5', '\u0660', '\u0660']],
+    ['a price in one piece', ['\u06f1\u06f2\u066c\u06f5\u06f0\u06f0']],
+    ['a price with decimals', ['\u0661', '\u066c', '\u0662', '\u06f5', '\u0660', '\u066b', '\u06f5', '\u0660']],
+    ['a date', ['\u0661', '\u06f4', '\u0660', '\u06f5/', '\u0660', '\u0669', '/', '\u0662', '\u0667']],
+    ['a date whose signs come with the digits', ['\u0661\u0664\u0660\u0665/', '\u0660\u0669', '/\u0662\u0667']],
+    ['a telephone number', ['\u0660', '\u0662', '\u0661', '\u0668', '\u0668', '\u0667', '\u0667', '\u06f6\u06f6\u06f5\u06f5']],
+    ['a post code', ['\u0661', '\u0669', '\u0668', '\u0667', '\u06f6\u06f5\u06f4', '\u0663', '\u0662', '\u0661']],
+    ['a number that starts with a digit of the other kind', ['\u06f4\u06f5\u06f6', '\u0661', '\u0662']]
+  ])('keeps the digits of %s in order', async (_name, pieces) => {
+    const number = pieces.join('');
+    // "raqm" and "hna", each letter on its own, the last letter on the left.
+    const [first, second] = ['\u0631\u0642\u0645', '\u0647\u0646\u0627'];
+    const drawn = (word: string) => [...word].reverse();
+    expect((await fromLeft([...pieces, ' ', ...drawn(first)])).text).toBe(`${first} ${number}`);
+    expect((await fromLeft([...drawn(second), ' ', ...pieces])).text).toBe(`${number} ${second}`);
+    expect((await fromLeft([...drawn(second), ' ', ...pieces, ' ', ...drawn(first)])).text).toBe(`${first} ${number} ${second}`);
+    expect(await fromLeft(pieces)).toMatchObject({ text: number, warnings: [] });
+  });
+  it('warns when one piece holds a date with both kinds of digits, because pdf.js changes the order of its parts', async () => {
+    const drawn = (date: string) => fromLeft([`${date} \u0645\u0642\u0631`]);
+    expect((await drawn('\u0661\u06f4\u0660\u06f5/\u0660\u0669/\u0662\u0667')).warnings).toEqual([expect.stringMatching(/page 1 .*right-to-left.*numbers/i)]);
+    expect(await drawn('\u0661\u0664\u0660\u0665/\u0660\u0669/\u0662\u0667')).toMatchObject({ text: '\u0631\u0642\u0645 \u0661\u0664\u0660\u0665/\u0660\u0669/\u0662\u0667', warnings: [] });
+  });
+  it('keeps a number together that continues in a piece with letters', async () => {
+    // On paper: 4, 1, 2, space, meem. pdf.js gives the second piece in reading order.
+    expect((await fromLeft(['\u06f4', '\u0661\u0662 \u0645\u0642', '\u0631'])).text).toBe('\u0631\u0642\u0645 \u06f4\u0661\u0662');
+  });
+
+  // Widths of the letters in the fonts of Windows: alef, initial lam, ain, qaf, dal; yod, vav, final mem.
+  it.each([
+    ['Arial', [207, 207, 526, 263, 337], [247, 247, 599]],
+    ['Times New Roman', [207, 207, 526, 263, 337], [267, 279, 507]],
+    ['Calibri', [190, 225, 484, 415, 493], [231, 231, 585]],
+    ['Segoe UI', [250, 334, 585, 501, 501], [268, 268, 694]]
+  ])('leaves narrow letters of %s that are drawn in reading order as they are', async (_font, arabic, hebrew) => {
+    for (const [word, widths] of [['\u0627\u0644\u0639\u0642\u062f', arabic], ['\u05d9\u05d5\u05dd', hebrew]] as const) {
+      const byLetter = Object.fromEntries([...word].map((c, i) => [c, widths[i]]));
+      expect(await fromRight(word, byLetter)).toMatchObject({ text: word, warnings: [] });
+    }
+  });
+  it('keeps a vowel mark with its letter, in both directions of drawing', async () => {
+    // Shin with qamats, then lamed. A mark has no width and stands over its letter.
+    const word = '\u05e9\u05b8\u05dc';
+    const widths = { '\u05b8': 0 };
+    expect(await draw([['\u05e9', 400], ['\u05b8', 403], ['\u05dc', 394]], widths)).toMatchObject({ text: word, warnings: [] });
+    for (const mark of [55.96, 58]) {
+      const result = await draw([['\u05dc', 50], ['\u05b8', mark], ['\u05e9', 56]], widths);
+      expect(result.text).toBe(word);
+      expect(result.warnings).toHaveLength(1);
+    }
+  });
+});
+
 describe('comparePdfText', () => {
   const lines = (...words: string[]) => contentPdf([`BT /F1 12 Tf 50 700 Td ${words.map((w) => `(${w}) Tj 0 -20 Td`).join(' ')} ET`]);
   const scan = contentPdf(['0 0 10 10 re f']);
@@ -555,6 +636,28 @@ describe('inspectPdfColorSpaces', () => {
       const file = Buffer.from(contentPdf(['BT /F2 12 Tf (A) Tj ET'], [type3, stream(`${start} 1 0 0 rg 0 0 1 1 re f`)])).toString('latin1').replace('/F1 3 0 R >>', '/F2 4 0 R >>');
       expect(await names(bytesOf(file))).toEqual(expected);
     }
+  });
+  it('unpacks the letters of a font once for a page, however often the page changes the font', async () => {
+    const type3 = '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1 1] /FontMatrix [1 0 0 1 0 0] /FirstChar 65 /LastChar 65 /Widths [1] /Encoding << /Differences [65 /A] >> /CharProcs << /A 5 0 R >> /Resources << >> >>';
+    const letter = stream(deflateSync(Buffer.from('1 0 0 0 1 1 d1 1 0 0 rg 0 0 1 1 re f')).toString('latin1'), '/Filter /FlateDecode');
+    const unpacked = async (changes: number, pages: number) => {
+      const content = 'BT 0 g /F2 12 Tf (A) Tj ET '.repeat(changes);
+      const file = Buffer.from(contentPdf(Array(pages).fill(content), [type3, letter])).toString('latin1').replaceAll('/F1 3 0 R >>', '/F2 4 0 R >>');
+      const inflate = vi.spyOn(zlib, 'inflateSync');
+      syncBuiltinESMExports();
+      try {
+        expect(await names(bytesOf(file))).toEqual(['DeviceGray']);
+        return inflate.mock.calls.length;
+      } finally {
+        inflate.mockRestore();
+        syncBuiltinESMExports();
+      }
+    };
+    const once = await unpacked(1, 1);
+    expect(once).toBeGreaterThan(0);
+    expect(await unpacked(50, 1)).toBe(once);
+    // One more for each page, from the check for damage, which comes first.
+    expect(await unpacked(50, 3)).toBe(once + 2);
   });
   it('reads colour spaces chosen with cs and CS', async () => {
     expect(await names(contentPdf(['/DeviceCMYK cs 0 0 0 1 sc']))).toEqual(['DeviceCMYK']);
