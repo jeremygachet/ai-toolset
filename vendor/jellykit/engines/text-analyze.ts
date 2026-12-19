@@ -184,7 +184,7 @@ export interface ExtractResult {
   uniqueCount: number;
   items: string[];
   counts: Record<string, number>;
-  /** Uncertain items and items left out, for the caller to pass on. Set by extractEmails, extractMentions and extractUrls. */
+  /** Uncertain items and items left out, for the caller to pass on. Set by extractEmails, extractHashtags, extractMentions and extractUrls. */
   notices?: string[];
 }
 
@@ -926,121 +926,195 @@ function finalizeExtracted(rawMatches: string[], options: ExtractOptions = {}): 
   };
 }
 
+/** Opening mark of each closing one. The quotes " ' ` open and close with the same character. */
 const CLOSING_TO_OPENING: Record<string, string> = {
-  ')': '(', ']': '[', '}': '{', '»': '«', '›': '‹', '”': '“', '）': '（', '】': '【', '」': '「', '』': '『', '》': '《'
+  ')': '(', ']': '[', '}': '{', '»': '«', '›': '‹', '”': '“', '）': '（', '】': '【', '」': '「', '』': '『', '》': '《',
+  '>': '<', '’': '‘', '"': '"', "'": "'", '`': '`'
 };
-const OPENING_MARKS = new Set(Object.values(CLOSING_TO_OPENING));
-const CLOSING_QUOTE: Record<string, string> = { "'": "'", '‘': '’' };
+const OPENING_MARKS = new Set('([{«‹“（【「『《');
 
 /**
- * Decodes \u0026 and \/ as a JSON file writes them, also when that file is itself a string in JSON. The
- * escapes \n, \r and \t stay, because C:\new has the same form.
+ * Letters that can belong to one word with ASCII letters, or look like them, with accents and digits.
+ * Text in other scripts, such as Chinese or Thai, may touch an address or a mention without a space.
  */
-function decodeJsonEscapes(text: string): string {
-  return text.replace(/(?<!\\)\\+(?:u([0-9a-fA-F]{4})|\/)/g, (_, hex?: string) =>
-    hex ? String.fromCharCode(parseInt(hex, 16)) : '/'
-  );
+const WORD_CHARS = String.raw`\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\u0300-\u036f0-9`;
+/** The zero-width space U+200B is not one of them: it separates words. */
+const INVISIBLE = String.raw`\u00ad\u200c\u200d\u2060`;
+/** Hyphens that Word and PDF files use in place of "-". */
+const HYPHENS = String.raw`\u2010\u2011`;
+/** These separate an address from a word, but they may also have replaced a "-" or been put inside it. */
+const JOINERS = String.raw`\u200b\u2012-\u2015\u2212\ufe63\uff0d`;
+/** A letter, mark, digit or underscore in any script, but not the marks that make an emoji of #, 1 or ❤. */
+const ANY_WORD_CHAR = String.raw`(?![\ufe0e\ufe0f\u20e3])[\p{L}\p{M}\p{N}_]`;
+/** A letter of a script that may touch an address, such as Chinese. */
+const OTHER_LETTER = String.raw`(?![${WORD_CHARS}])[\p{L}\p{M}]`;
+
+const ENTITIES: Record<string, string> = { lt: '<', gt: '>', quot: '"', '#34': '"', apos: "'", '#39': "'", nbsp: ' ' };
+
+/**
+ * The one step that every extractor reads its text through.
+ * - JSON escapes \u0026 and \/ are decoded, also when a JSON file is itself a string in JSON. \n, \r and \t
+ *   stay, because C:\new has the same form.
+ * - HTML entities of brackets and quotes are decoded.
+ * - A run of zero-width spaces and direction marks becomes one U+200B. None stays inside the start of an item.
+ */
+function prepareText(text: string): string {
+  return text
+    .replace(/[^\s"<>]+/g, (run) => {
+      if (!run.includes('\\')) return run;
+      // JSON escapes every slash or none. Behind https:\/\/, as in s/https:\/\/a.fr/b/, a bare slash separates.
+      const separates = /:\\+\/\\+\//.test(run);
+      return run.replace(/(?<!\\)(?:\\+u([0-9a-f]{4})|\\+\/|(?<!:\/?)\/)/gi, (found, hex?: string) =>
+        hex ? String.fromCharCode(parseInt(hex, 16)) : separates && found === '/' ? '\\/' : '/'
+      );
+    })
+    .replace(/&(lt|gt|quot|apos|nbsp|#3[49]);/g, (_, name: string) => ENTITIES[name])
+    .replace(/\ufeff/g, '\u2060')
+    .replace(/[\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2061-\u206f]+/g, '\u200b')
+    .replace(/https?\p{Cf}*:\p{Cf}*\/\p{Cf}*\/\p{Cf}*|www\p{Cf}*\.\p{Cf}*|[@#]\p{Cf}+/giu, (m) => m.replace(/\p{Cf}/gu, ''));
+}
+
+/**
+ * The one check of what follows an item. Silence needs a listed ending: sentence punctuation, Markdown marks and
+ * invisible characters up to a space, the end of the text or one of `stops`. Anything else gets a notice.
+ */
+function ordinaryEnding(stops: string, skipped = ''): RegExp {
+  return new RegExp(String.raw`[.,;:!?…，。；、！？：*_~\u200b${INVISIBLE}${skipped}]*(?:$|[\s\p{Cc}]|${stops})`, 'uy');
+}
+
+function matchesAt(regex: RegExp, text: string, index: number): boolean {
+  regex.lastIndex = index;
+  return regex.test(text);
+}
+
+/** The character at `index`. The \" of a JSON text inside a JSON string is a mark of its own, with its own pairs. */
+function markAt(text: string, index: number): string {
+  return /["`]/.test(text[index]) && text[index - 1] === '\\' ? `\\${text[index]}` : text[index];
 }
 
 interface FoundLink {
   start: number;
   end: number;
-  /** The link was ended at a character that could also belong to it. */
-  maybeCut: boolean;
+  /** What follows the link, or a mark left open in it, says that it may go on. */
+  uncertain: boolean;
 }
+
+const NEXT_LINK = String.raw`['“«‘(\[{]{0,3}(?:https?:\/\/|www\.)`;
+const NEXT_LINK_RE = new RegExp(NEXT_LINK, 'iy');
+/** Also an HTML tag, a table cell and an escaped line break. A closing bracket or quote is checked in findLinks. */
+const LINK_END_RE = ordinaryEnding(String.raw`${NEXT_LINK}|<[a-zA-Z\/!]|\|\s|\|$|\\+(?:[nrt\s]|$)`);
+const SKIPPED_RE = new RegExp(String.raw`[.,;:!?…，。；、！？：*_~\u200b${INVISIBLE}\\]*`, 'uy');
+const CLOSED_QUOTE_RE = /['’]+(?:$|\/>|[\s\p{Cc}\u200b"+,;:.!?…)\]}>»”|&\\<*_~])/uy;
+const POSSESSIVE_RE = /['’]s(?![\p{L}\p{N}])/uy;
+/** A quoted value inside a link, as in Products('A1') or ?q='a'&p=2. */
+const QUOTED_VALUE_RE =
+  /(?<=[(=,]|%[0-9a-f]{2})(?:['‘’](?![,&+)])(?:[^\s\p{Cc}<>"`|\\\u200b'’]|['’]{2}|['’](?=\p{L})){1,200}['’](?!['’\p{L}])|''(?=[)&,]))/iuy;
 
 /**
  * Links start with http://, https:// or www. A link ends at a character that is not allowed in one, at a
- * closing bracket that it did not open, or at a separator that another link follows.
+ * closing bracket or quote that it did not open, or at a separator that another link follows.
  */
 function findLinks(text: string, includeWww = true): FoundLink[] {
-  const startRe = includeWww ? /https?:\/\/|(?:(?<![\w.])|(?<=\\[nrt]))www\./gi : /https?:\/\//gi;
-  const nextLinkRe = /['“«‘([{]{0,3}(?:https?:\/\/|www\.)/iy;
-  // Not the escapes \n, \r, \t and \", and not \' unless a word follows.
-  const unknownEscapeRe = /\\+(?:[^\\\s"'nrt]|'[\p{L}\p{N}%/_-])/uy;
-  const invisibleRe = /\p{Cf}+/uy;
+  const startRe = includeWww
+    ? /https?:\/\/|www\.(?:(?<!(?:[a-z0-9]|[a-z0-9_-]\.)_*www\.)|(?<=\\[nrt]www\.))/gi
+    : /https?:\/\//gi;
   const links: FoundLink[] = [];
+  /** Marks that are open in the text before the link, counted from the last blank line. */
+  let open: Record<string, number> = {};
+  let readTo = 0;
   for (let m = startRe.exec(text); m; m = startRe.exec(text)) {
     const start = m.index;
+    for (const mark of text.slice(readTo, start).matchAll(/\n[^\S\n]*\n|["`]|['*_~]+|[‘’()[\]{}<>«»‹›“”（）【】「」『』《》]/g)) {
+      const at = readTo + mark.index;
+      const ch = markAt(text, at);
+      const last = text[at - 1] ?? ' ';
+      const next = text[at + mark[0].length] ?? ' ';
+      if (ch === '\n') open = {};
+      else if (/["`]/.test(ch)) open[ch] = open[ch] ? 0 : 1;
+      else if (/['*_~’]/.test(ch) && /[\p{L}\p{N}]/u.test(last) && /[\p{L}\p{N}]/u.test(next)) continue;
+      else if (/['*_~]/.test(ch)) {
+        const opens = !/[\p{L}\p{N}]/u.test(last) && !/[\s)\]}>.,;:!?»”]/.test(next);
+        for (const each of mark[0]) open[each] = opens ? 1 : 0;
+      } else if (CLOSING_TO_OPENING[ch]) open[CLOSING_TO_OPENING[ch]] = Math.max(0, (open[CLOSING_TO_OPENING[ch]] ?? 0) - 1);
+      else open[ch] = (open[ch] ?? 0) + 1;
+    }
+
     const before = text[start - 1] ?? '';
-    const open: Record<string, number> = {};
+    const inside: Record<string, number> = {};
+    let uncertain = false;
     let afterHost = false;
-    let quoted = false;
-    let maybeCut = false;
     let end = start + m[0].length;
     for (; end < text.length; end++) {
       const ch = text[end];
-      const next = text[end + 1] ?? '';
-      if (/[\s\p{Cc}<>"`]/u.test(ch)) break;
-      if (ch === '\u200B' || DIRECTION_MARK_RE.test(ch)) {
-        invisibleRe.lastIndex = end;
-        invisibleRe.test(text);
-        nextLinkRe.lastIndex = invisibleRe.lastIndex;
-        maybeCut = /[\p{L}\p{N}%/?#=&_]/u.test(text[invisibleRe.lastIndex] ?? '') && !nextLinkRe.test(text);
-        break;
-      }
-      if (ch === '|') {
-        // A table cell, or a Slack link such as <https://example.com|Example>.
-        maybeCut = !/[|<]/.test(before) && /\S/.test(next);
-        break;
-      }
-      if (ch === '\\') {
-        unknownEscapeRe.lastIndex = end;
-        maybeCut = unknownEscapeRe.test(text) && !(next === before && text[start - 2] === '\\');
-        break;
-      }
-      if (ch === "'" || ch === '’') {
-        const inner = afterHost && /[\p{L}\p{N}%/_-]/u.test(next);
-        if (CLOSING_QUOTE[before] === ch) {
-          maybeCut = inner;
-          break;
-        }
-        // A quoted value, as in Products('A1') or ?q='a'&p=2, is part of the link. L'Or has no quoted value.
+      if (/[\s\p{Cc}<>"`|\\\u200b]/u.test(ch)) break;
+      const opening = CLOSING_TO_OPENING[ch];
+      if (/['‘’]/.test(ch)) {
         const last = text[end - 1];
-        const afterWord = /[\p{L}\p{N}]/u.test(last) && !/%[0-9a-f]{2}$/i.test(text.slice(end - 3, end));
-        if (afterHost && !afterWord && (inner || (next === ch && /[(=]/.test(last)))) quoted = true;
-        else if (quoted && !(afterWord && /\p{L}/u.test(next))) quoted = false;
-        else if (!inner) {
-          maybeCut = afterHost && (/[^\s\p{C}.,;:!?…)\]}>"»”<|\\'’]/u.test(next) || Object.values(open).some((n) => n > 0));
-          break;
+        if (opening === before) break;
+        // Inside a quotation, =' is more likely the end of both, unless & follows the value.
+        if (matchesAt(QUOTED_VALUE_RE, text, end) && !(open["'"] && /[=,]/.test(last) && text[QUOTED_VALUE_RE.lastIndex] !== '&')) {
+          end = QUOTED_VALUE_RE.lastIndex - 1;
+          continue;
         }
-      } else if (ch === '‘') {
-        quoted = afterHost;
-      } else if (CLOSING_TO_OPENING[ch]) {
-        const opening = CLOSING_TO_OPENING[ch];
-        if (!open[opening]) {
-          maybeCut = before !== opening && /[\p{L}\p{N}]/u.test(next);
-          break;
-        }
-        open[opening]--;
+        if (!afterHost || !/^(?!\/>)[\p{L}\p{N}%/_-]/u.test(text.slice(end + 1, end + 3))) break;
+        // L'Or has an apostrophe, guid'12 has a quote.
+        uncertain ||= !/\p{L}/u.test(last) || !/\p{L}/u.test(text[end + 1]);
+      } else if (opening) {
+        if (!inside[opening]) break;
+        inside[opening]--;
       } else if (OPENING_MARKS.has(ch)) {
-        open[ch] = (open[ch] ?? 0) + 1;
-      } else if (/[;,，；、]/.test(ch)) {
-        nextLinkRe.lastIndex = end + 1;
-        if (nextLinkRe.test(text)) {
-          maybeCut = text.slice(start, end).includes('?');
-          break;
-        }
+        inside[ch] = (inside[ch] ?? 0) + 1;
+      } else if (/[;,，；、]/.test(ch) && matchesAt(NEXT_LINK_RE, text, end + 1)) {
+        uncertain ||= text.slice(start, end).includes('?');
+        break;
       } else if (/[/?#]/.test(ch)) {
         afterHost = true;
       }
     }
     startRe.lastIndex = end;
-    // Punctuation of the sentence, invisible characters, and the Markdown mark that also stands before the link.
-    while (end > start && (/[.,;:!?…，。；、！？：“«‘\u00ad\u200c\u200d\u2060]/.test(text[end - 1]) || (/[*_~]/.test(before) && text[end - 1] === before))) end--;
-    links.push({ start, end, maybeCut });
+    readTo = end;
+    uncertain ||= Object.values(inside).some((n) => n > 0);
+    // Punctuation of the sentence, invisible characters, and Markdown marks that were opened before the link.
+    while (end > start && (/[.,;:!?…，。；、！？：“«‘\u00ad\u200c\u200d\u2060]/.test(text[end - 1]) || (/[*_~]/.test(text[end - 1]) && open[text[end - 1]]))) end--;
+
+    const left = { ...open };
+    for (let i = end; !uncertain && !matchesAt(LINK_END_RE, text, i); i++) {
+      matchesAt(SKIPPED_RE, text, i);
+      i = SKIPPED_RE.lastIndex;
+      const ch = text[i];
+      const opening = CLOSING_TO_OPENING[ch];
+      // A table cell, or a Slack link such as <https://example.com|Example>.
+      if (ch === '|' && /[|<]/.test(before)) break;
+      const isOpen = left[/["`]/.test(ch) ? markAt(text, i) : opening] > 0 || opening === before;
+      if (/['’]/.test(ch)) uncertain = !matchesAt(isOpen ? CLOSED_QUOTE_RE : POSSESSIVE_RE, text, i);
+      else if (!opening || !isOpen) uncertain = true;
+      if (/["`'’>]/.test(ch) || opening === before) break;
+      left[opening]--;
+    }
+    links.push({ start, end, uncertain });
   }
   return links;
 }
 
 /** Matches of `regex` that are not part of a web link, such as https://example.com/#section. */
-function matchesOutsideLinks(text: string, regex: RegExp): RegExpExecArray[] {
+function matchesOutsideLinks(text: string, regex: RegExp): { match: RegExpExecArray; maybeInLink: boolean }[] {
   const links = findLinks(text);
+  const found: { match: RegExpExecArray; maybeInLink: boolean }[] = [];
   let next = 0;
-  return [...text.matchAll(regex)].filter((m) => {
-    while (next < links.length && links[next].end <= m.index) next++;
-    return next === links.length || m.index < links[next].start;
-  });
+  let runEnd = 0;
+  for (const match of text.matchAll(regex)) {
+    while (next < links.length && links[next].end <= match.index) next++;
+    if (next < links.length && match.index >= links[next].start) continue;
+    const last = links[next - 1];
+    // An uncertain link may go on up to the next space.
+    if (last?.uncertain && last.end > runEnd) {
+      const space = /\s|$/g;
+      space.lastIndex = last.end;
+      runEnd = space.exec(text)!.index;
+    }
+    found.push({ match, maybeInLink: last?.uncertain === true && match.index < runEnd });
+  }
+  return found;
 }
 
 /** One notice that names up to 10 of the items found, or none. */
@@ -1051,56 +1125,43 @@ function listNotice(message: string, found: string[]): string[] {
   return [`${message}: ${distinct.slice(0, 10).join(', ')}${more > 0 ? ` and ${more} more` : ''}`];
 }
 
-/**
- * Letters that can belong to one word with ASCII letters, or look like them, with accents and digits.
- * Text in other scripts, such as Chinese or Thai, may touch an address or a mention without a space.
- */
-const WORD_CHARS = String.raw`\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\u0300-\u036f0-9`;
-/** The zero-width space U+200B is not one of them: it separates words. */
-const INVISIBLE = String.raw`\u00ad\u200c\u200d\u2060\ufeff`;
-/** Hyphens that Word and PDF files use in place of "-". */
-const HYPHENS = String.raw`\u2010\u2011`;
-/** These separate an address from a word, but they may also have replaced a "-" or been put inside it. */
-const JOINERS = String.raw`\u200b\u2012-\u2015\u2212\ufe63\uff0d`;
-/** A letter, mark, digit or underscore in any script, but not the marks that make an emoji of #, 1 or ❤. */
-const ANY_WORD_CHAR = String.raw`(?![\ufe0e\ufe0f\u20e3])[\p{L}\p{M}\p{N}_]`;
-
-/** A letter of a script that may touch an address, such as Chinese. */
-const OTHER_LETTER = String.raw`(?![${WORD_CHARS}])[\p{L}\p{M}]`;
-
 const LOCAL_CHARS = String.raw`${WORD_CHARS}${INVISIBLE}${HYPHENS}.!#$%&'’ʼ+^_~\-`;
 const DOMAIN_CHARS = String.raw`${WORD_CHARS}${INVISIBLE}${HYPHENS}._~\-`;
 /** Percent codes that continue a domain: a dot, hyphen, underscore, digit, letter, @ or a byte above 7F. */
 const PERCENT_IN_DOMAIN = '%(?:[89A-Fa-f][0-9A-Fa-f]|2[DEde]|3[0-9]|[46][0-9A-Fa-f]|5[0-9AFaf]|7[0-9Aa])';
+/** Percent codes of characters that end an address, such as a space, a comma or a bracket. */
+const PERCENT_SEPARATOR = '%(?:[01][0-9A-Fa-f]|2[0289ACFacf]|3[A-Fa-f]|5[B-Db-d]|60|7[BCDFbcdf])';
+const PERCENT_SEPARATOR_RE = new RegExp(PERCENT_SEPARATOR);
 
 /**
  * Matches whole runs of characters, so that an invalid address is left out and never shortened, and
- * the scan stays linear. Group 1 is the domain. Group 2 is set when the domain goes on after the run:
- * a label in another script, a second @, or an escaped character. Group 3 is a domain whose @ follows
- * another script, or a domain that has an @ in it; its labels may be in another script too.
+ * the scan stays linear. Group 1 is the domain. Group 2 is a domain without a local part in front.
  */
 const EMAIL_RUN_RE = new RegExp(
-  String.raw`[${LOCAL_CHARS}\\]+(?:@([${DOMAIN_CHARS}]*)` +
-    String.raw`(?:(?=((?<=[^.]\.)\p{L}|(?:(?!\p{Script=Latin})[\p{L}\p{M}])+\.[\p{L}\p{N}]|@[\p{L}\p{N}]|\\[._\-]+[\p{L}\p{N}]|\\u0(?:0[c-fC-F]|[1-5])|${PERCENT_IN_DOMAIN}))|))?` +
-    `|(?<=${ANY_WORD_CHAR})@((?:[${DOMAIN_CHARS}]+|(?:${OTHER_LETTER})+(?=\.[\p{L}\p{N}])|(?<=[^.]\.)(?:${OTHER_LETTER})+(?![${LOCAL_CHARS}]*@))+)`,
+  String.raw`[${LOCAL_CHARS}\\]+(?:@([${DOMAIN_CHARS}]*))?|@(?![${LOCAL_CHARS}]+@)([${DOMAIN_CHARS}]*)`,
   'gu'
 );
 const EMAIL_LOCAL_RE = /^(?!\.)(?!.*\.\.)[a-zA-Z0-9.!#$%&'’ʼ+^_~-]{1,64}(?<![.'’ʼ])$/;
 const EMAIL_DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{0,58}[a-z0-9])$/i;
+/** The domain goes on: a label in another script, a second @, or an escaped character. */
+const DOMAIN_GOES_ON_RE = new RegExp(
+  String.raw`^(?:\.${OTHER_LETTER}|[${INVISIBLE}${HYPHENS}._~\-]*(?:(?:${OTHER_LETTER})+\.[\p{L}\p{N}]|@[\p{L}\p{N}]|\\+[._\-]+[\p{L}\p{N}]|${PERCENT_IN_DOMAIN}))`,
+  'u'
+);
+/** Also text in another script, a symbol or punctuation that no domain has, or the next address. */
+const EMAIL_END_RE = ordinaryEnding(
+  String.raw`\.{2}|${OTHER_LETTER}|(?![@%._~\-${HYPHENS}${JOINERS}])[\p{P}\p{S}\p{No}]|${PERCENT_SEPARATOR}|[${LOCAL_CHARS}]{1,64}@`,
+  `${HYPHENS}${JOINERS}\\-`
+);
+const EMAIL_START_RE = new RegExp(String.raw`(?:^|[\s\p{Cc}]|${OTHER_LETTER}|(?![@${JOINERS}])[\p{P}\p{S}\p{No}])[${JOINERS}]*$`, 'u');
+/** The text that seems to go on behind a domain, up to its last letter or digit. */
+const DOMAIN_TAIL_RE = new RegExp(String.raw`^(?:[\p{L}\p{M}\p{N}@%\\._~\-${INVISIBLE}${HYPHENS}${JOINERS}]*[\p{L}\p{M}\p{N}])?`, 'u');
+/** A word that touches the @, perhaps with a closing quote or bracket between them. */
+const WORD_BEFORE_AT_RE = new RegExp(String.raw`[\p{L}\p{M}\p{N}._-]*${ANY_WORD_CHAR}["'’)\]}»”*${'`'}${JOINERS}]*$`, 'u');
 const DOMAIN_ENDING_RE = /\.[^.]*\p{L}{2}/u;
 const DOMAIN_END_RE = new RegExp(String.raw`[${INVISIBLE}${HYPHENS}._~\-]`, 'u');
 const OPENING_RE = new RegExp(`['’ʼ${INVISIBLE}${HYPHENS}]`, 'u');
 const CLOSING_MARKS_RE = new RegExp(String.raw`^['’ʼ${INVISIBLE}${HYPHENS}._~*\-]*`, 'u');
-const LOCAL_CHAR_RE = new RegExp(`[${LOCAL_CHARS}]`, 'u');
-/** Group 1 is the joiner. */
-const JOINED_BEFORE_RE = new RegExp(String.raw`[${WORD_CHARS}._\-]([${JOINERS}]+)$`, 'u');
-/** Group 1 is the text behind the joiner, unless that is the start of another address. */
-const JOINED_AFTER_RE = new RegExp(
-  String.raw`^[${JOINERS}]+(?=\.?[${WORD_CHARS}])(?![${LOCAL_CHARS}]+@)([${DOMAIN_CHARS}]+)`,
-  'u'
-);
-/** Percent codes of characters that end an address, such as a space, a comma or a bracket. */
-const PERCENT_SEPARATOR_RE = /%(?:[01][0-9a-f]|2[0289acf]|3[a-f]|5[b-d]|60|7[bcdf])/i;
 
 interface LocalPart {
   local: string;
@@ -1111,13 +1172,8 @@ interface LocalPart {
 /** Removes opening quotes, and Markdown marks that `after`, the text behind the domain, closes again. */
 function cleanLocalPart(raw: string, after: string, followsAddress: boolean): LocalPart {
   let doubt: LocalPart['doubt'];
-  // Escapes of a JSON file. Text that ends at a line break is cut there, below.
-  let local = raw
-    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => {
-      const ch = String.fromCharCode(parseInt(hex, 16));
-      return LOCAL_CHAR_RE.test(ch) ? ch : '\n';
-    })
-    .replace(/(?:\\[nrt]){2,}/g, '\n');
+  // Line breaks as a JSON file writes them. The text is cut there, below.
+  let local = raw.replace(/(?:\\[nrt]){2,}/g, '\n');
   if (followsAddress) local = local.replace(/^(?:\\[nrt]|%[0-9a-fA-F]{2})+/, '');
 
   const decoded = local.split(PERCENT_SEPARATOR_RE);
@@ -1144,49 +1200,54 @@ function cleanLocalPart(raw: string, after: string, followsAddress: boolean): Lo
 }
 
 /** An address is returned whole or left out. `notices` names uncertain addresses and those left out. */
-export function extractEmails(text: string, options: ExtractOptions = {}): ExtractResult {
+export function extractEmails(source: string, options: ExtractOptions = {}): ExtractResult {
+  const text = prepareText(source);
   const matches: string[] = [];
   const leftOut: string[] = [];
   const joined: string[] = [];
   const doubtful = { escape: [] as string[], percent: [] as string[] };
-  let previous = { run: '', end: -1, leftOut: false };
-  for (const m of text.matchAll(EMAIL_RUN_RE)) {
-    const [run, rawDomain, goesOn, lateDomain] = m;
-    const followsAddress = m.index === previous.end;
-    if (lateDomain !== undefined) {
-      if (DOMAIN_ENDING_RE.test(lateDomain) && !(followsAddress && previous.leftOut)) {
-        const word = /[\p{L}\p{M}\p{N}._-]*$/u.exec(text.slice(Math.max(0, m.index - 64), m.index))![0];
-        leftOut.push((followsAddress ? previous.run : word) + run);
-      }
-      previous = { run, end: m.index + run.length, leftOut: true };
+  let previous = { end: -1, leftOut: false };
+  const runRe = new RegExp(EMAIL_RUN_RE);
+  for (let m = runRe.exec(text); m; m = runRe.exec(text)) {
+    const run = m[0];
+    const at = run.indexOf('@');
+    if (at < 0) continue;
+    const runEnd = m.index + run.length;
+    // The rest of a@b@c.fr, which was left out as a whole.
+    if (previous.leftOut && text.indexOf('@', previous.end) === previous.end && m.index <= previous.end + 1) {
+      previous = { end: runEnd, leftOut: true };
       continue;
     }
-    if (!rawDomain && !goesOn) continue;
 
-    const at = run.indexOf('@');
-    let domain = rawDomain.split('...')[0];
+    let domain = (m[1] ?? m[2]).split('...')[0];
     let end = domain.length;
     while (end > 0 && DOMAIN_END_RE.test(domain[end - 1])) end--;
     domain = domain.slice(0, end);
     const domainEnd = m.index + at + 1 + end;
     const after = text.slice(domainEnd, domainEnd + 70);
     const raw = run.slice(0, at);
-    const { local, doubt } = cleanLocalPart(raw, after, followsAddress);
-    const joinedAfter = JOINED_AFTER_RE.exec(after)?.[1];
+    if (raw && !/[\p{L}\p{N}]/u.test(raw)) {
+      // Only marks before the @: what follows may be an address of its own.
+      runRe.lastIndex = m.index + at + 1;
+      continue;
+    }
+    const { local, doubt } = cleanLocalPart(raw, after, m.index === previous.end);
     const email = `${local}@${domain}`;
-    const valid = !goesOn && EMAIL_LOCAL_RE.test(local) && EMAIL_DOMAIN_RE.test(domain);
     let isLeftOut = false;
-    if (valid) {
+    if (EMAIL_LOCAL_RE.test(local) && EMAIL_DOMAIN_RE.test(domain) && !DOMAIN_GOES_ON_RE.test(after)) {
       matches.push(email);
       if (doubt) doubtful[doubt].push(email);
-      const joiner = JOINED_BEFORE_RE.exec(text.slice(Math.max(0, m.index - 10), m.index))?.[1];
-      const joinedBefore = joiner && raw.startsWith(local) && m.index - joiner.length !== previous.end;
-      if (joinedBefore || joinedAfter) joined.push(email);
-    } else if (local && (goesOn?.includes('.') || DOMAIN_ENDING_RE.test(domain + (joinedAfter ?? '')))) {
-      isLeftOut = true;
-      leftOut.push(goesOn ? `${local}@${rawDomain}${goesOn}…` : joinedAfter ? `${email}…` : email);
+      const startsCleanly = !raw.startsWith(local) || EMAIL_START_RE.test(text.slice(Math.max(previous.end, m.index - 64, 0), m.index));
+      if (!startsCleanly || !matchesAt(EMAIL_END_RE, after, 0)) joined.push(email);
+    } else {
+      const tail = DOMAIN_TAIL_RE.exec(after)![0];
+      if (DOMAIN_ENDING_RE.test((domain + tail).split('..')[0])) {
+        const word = raw ? local : (WORD_BEFORE_AT_RE.exec(text.slice(Math.max(0, m.index - 64), m.index))?.[0] ?? '');
+        isLeftOut = /[\p{L}\p{N}]/u.test(word);
+        if (isLeftOut) leftOut.push(`${word}@${domain}${tail}`);
+      }
     }
-    previous = { run, end: m.index + run.length, leftOut: isLeftOut };
+    previous = { end: runEnd, leftOut: isLeftOut };
   }
 
   const notices = [
@@ -1204,7 +1265,7 @@ export function extractEmails(text: string, options: ExtractOptions = {}): Extra
     ),
     ...listNotice('These addresses contain or follow a percent code such as %20, and may be wrong. Check', doubtful.percent),
     ...listNotice(
-      'These addresses were ended at a long dash or a zero-width space that touches another word, and may be incomplete. Check',
+      'These addresses touch a long dash, a zero-width space or another character that may belong to them, and may be incomplete. Check',
       joined
     ),
     ...listNotice('Left out, because they are not valid e-mail addresses as written', leftOut)
@@ -1212,42 +1273,67 @@ export function extractEmails(text: string, options: ExtractOptions = {}): Extra
   return { ...finalizeExtracted(matches, options), notices };
 }
 
-export function extractHashtags(text: string, options: ExtractOptions = {}): ExtractResult {
+/** Also brackets, quotes and marks that no tag or name has, an emoji, or the next tag or mention. */
+const TAG_STOPS =
+  String.raw`["${'`'}(){}\[\]<>«»“”‘|=!?,;…，。；、！？：（）「」『』【】《》\p{So}\p{No}]|\.{2}|&#?\w+;|\\+[nrt"'\s]` +
+  String.raw`|['’](?:s(?![\p{L}\p{N}])|(?![\p{L}\p{N}]))|(?<!${ANY_WORD_CHAR})[#@]${ANY_WORD_CHAR}`;
+const TAG_DASHES = String.raw`\/\-\u2012-\u2015`;
+const HASHTAG_END_RE = ordinaryEnding(TAG_STOPS, TAG_DASHES);
+const MENTION_END_RE = ordinaryEnding(`${TAG_STOPS}|${OTHER_LETTER}`, TAG_DASHES);
+const TAG_NOTICE = 'These may be incomplete, or part of a link, because of the characters that touch them. Check';
+
+export function extractHashtags(source: string, options: ExtractOptions = {}): ExtractResult {
+  // A zero-width joiner or non-joiner between two letters is part of a Persian or Hindi word.
   const regex = new RegExp(
     String.raw`(?:(?<!${ANY_WORD_CHAR}|&)|(?<=\\[nrt]))#([\p{L}\p{N}_](?:${ANY_WORD_CHAR}|[\u200c\u200d](?=\p{L}))*)`,
     'gu'
   );
-  // A zero-width joiner or non-joiner between two letters is part of a Persian or Hindi word.
-  const matches: string[] = [];
-  const decoded = decodeJsonEscapes(text);
   // NFC, so that a tag typed with separate accents equals the same tag typed with composed letters.
-  for (const m of matchesOutsideLinks(decoded.normalize('NFC'), regex)) {
-    matches.push(`#${m[1]}`);
+  const text = prepareText(source).normalize('NFC');
+  const matches: string[] = [];
+  const uncertain: string[] = [];
+  for (const { match, maybeInLink } of matchesOutsideLinks(text, regex)) {
+    matches.push(match[0]);
+    if (maybeInLink || !matchesAt(HASHTAG_END_RE, text, match.index + match[0].length)) uncertain.push(match[0]);
   }
-  return finalizeExtracted(matches, options);
+  return { ...finalizeExtracted(matches, options), notices: listNotice(TAG_NOTICE, uncertain) };
 }
 
-export function extractMentions(text: string, options: ExtractOptions = {}): ExtractResult {
-  // The end check drops "@zoé" instead of returning "@zo".
+export function extractMentions(source: string, options: ExtractOptions = {}): ExtractResult {
+  // Group 1 is missing when the name starts with a letter that is not allowed, as in "@élise".
   const regex = new RegExp(
-    String.raw`(?:(?<![${WORD_CHARS}_.])|(?<=\\[nrt]))@([a-zA-Z0-9_](?:[a-zA-Z0-9_.]*[a-zA-Z0-9_])?)(?!\.*[${WORD_CHARS}_])`,
+    String.raw`@(?:(?<![${WORD_CHARS}_]\.*@)|(?<=\\[nrt]@))(?=${ANY_WORD_CHAR})([a-zA-Z0-9_](?:[a-zA-Z0-9_.]*[a-zA-Z0-9_])?)?`,
     'gu'
   );
+  const goesOnRe = new RegExp(String.raw`\.*[${WORD_CHARS}_]`, 'uy');
   // After a letter of another script, @example.com is the end of an address.
   const addressEndRe = new RegExp(
-    String.raw`(?<=${ANY_WORD_CHAR})@(?:[a-zA-Z0-9_${HYPHENS}\-]+\.)+(?:[a-zA-Z]{2,}|(?:${OTHER_LETTER})+\.[\p{L}\p{N}]+)`,
+    String.raw`(?<=${ANY_WORD_CHAR}\u200b?)@(?:[a-zA-Z0-9_${HYPHENS}\-]+\.)+(?:[a-zA-Z]{2,}|(?:${OTHER_LETTER})+\.[\p{L}\p{N}]+)`,
     'uy'
   );
-  const decoded = decodeJsonEscapes(text);
+  const text = prepareText(source);
   const matches: string[] = [];
-  const leftOut: string[] = [];
-  for (const m of matchesOutsideLinks(decoded, regex)) {
-    addressEndRe.lastIndex = m.index;
-    const addressEnd = addressEndRe.exec(decoded);
-    if (addressEnd) leftOut.push(addressEnd[0]);
-    else matches.push(`@${m[1]}`);
+  const uncertain: string[] = [];
+  const addressEnds: string[] = [];
+  const otherNames: string[] = [];
+  for (const { match, maybeInLink } of matchesOutsideLinks(text, regex)) {
+    const end = match.index + match[0].length;
+    addressEndRe.lastIndex = match.index;
+    const addressEnd = addressEndRe.exec(text);
+    if (addressEnd) addressEnds.push(addressEnd[0]);
+    else if (!match[1] || matchesAt(goesOnRe, text, end)) {
+      // "@zoé" is dropped instead of returned as "@zo".
+      otherNames.push(/^@[\p{L}\p{M}\p{N}_.]*[\p{L}\p{M}\p{N}_]/u.exec(text.slice(match.index, end + 100))![0]);
+    } else {
+      matches.push(match[0]);
+      if (maybeInLink || !matchesAt(MENTION_END_RE, text, end)) uncertain.push(match[0]);
+    }
   }
-  const notices = listNotice('Left out, because the text before them makes them look like the end of an e-mail address', leftOut);
+  const notices = [
+    ...listNotice(TAG_NOTICE, uncertain),
+    ...listNotice('Left out, because the text before them makes them look like the end of an e-mail address', addressEnds),
+    ...listNotice('Left out, because a name may only have the letters a to z, digits, _ and dots', otherNames)
+  ];
   return { ...finalizeExtracted(matches, options), notices };
 }
 
@@ -1263,7 +1349,7 @@ export function extractNumbers(
     : /(?<![\d.])(?:(?<![\p{L}\p{N}.])[-+])?(?:\d{1,3}(?:,\d{3})+|\d+)(?![\d.])/gu;
 
   const rawMatches: string[] = [];
-  for (const m of text.matchAll(pattern)) {
+  for (const m of prepareText(text).matchAll(pattern)) {
     let valStr = m[0];
     if (!includeNegatives && valStr.startsWith('-')) {
       valStr = valStr.slice(1);
@@ -1307,7 +1393,7 @@ export function extractPhoneNumbers(text: string, options: ExtractOptions = {}):
     /(?<![\dA-Za-z])(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)|\d{2,4})[\s.-]?\d{3,4}[\s.-]?\d{3,4}(?:[\s.-]?\d{1,4})?(?![\dA-Za-z])/g;
 
   const matches: string[] = [];
-  for (const m of text.matchAll(regex)) {
+  for (const m of prepareText(text).matchAll(regex)) {
     const candidate = m[0].trim();
     const digitsOnly = candidate.replace(/\D/g, '');
     if (digitsOnly.length < 7 || digitsOnly.length > 15) continue;
@@ -1318,15 +1404,19 @@ export function extractPhoneNumbers(text: string, options: ExtractOptions = {}):
   return finalizeExtracted(matches, { ...options, caseSensitive: true });
 }
 
-export function extractUrls(text: string, options: UrlExtractOptions = {}): ExtractResult {
+export function extractUrls(source: string, options: UrlExtractOptions = {}): ExtractResult {
   const matches: string[] = [];
   const cut: string[] = [];
-  const decoded = decodeJsonEscapes(text);
-  for (const { start, end, maybeCut } of findLinks(decoded, options.includeWww ?? true)) {
-    const link = decoded.slice(start, end);
-    if (!/^(?:https?:\/\/|www\.)[^/?#]/i.test(link)) continue;
+  const leftOut: string[] = [];
+  const text = prepareText(source);
+  for (const { start, end, uncertain } of findLinks(text, options.includeWww ?? true)) {
+    const link = text.slice(start, end);
+    if (!/^(?:https?:\/\/|www\.)[^/?#]/i.test(link)) {
+      if (uncertain) leftOut.push(text.slice(start, end + 30).split(/\s/)[0]);
+      continue;
+    }
     matches.push(link);
-    if (maybeCut) cut.push(link);
+    if (uncertain) cut.push(link);
   }
   const notices = [
     ...listNotice(
@@ -1339,9 +1429,10 @@ export function extractUrls(text: string, options: UrlExtractOptions = {}): Extr
       matches.filter((link) => /[\u00ad\u2060]/.test(link))
     ),
     ...listNotice(
-      'These links were ended at a bracket, quote, comma, semicolon, |, \\ or invisible character that may belong to them. Check',
+      'These links may be incomplete: they were ended at a space, bracket, quote or other character that may belong to them. Check',
       cut
-    )
+    ),
+    ...listNotice('Left out, because no host name follows the start of the link', leftOut)
   ];
   // Paths are case-sensitive: /Ab and /ab are two links.
   return { ...finalizeExtracted(matches, { ...options, caseSensitive: true }), notices };

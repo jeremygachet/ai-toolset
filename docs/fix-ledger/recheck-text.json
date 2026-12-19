@@ -160,5 +160,95 @@
     "status": "engine-fixed",
     "test": "names addresses with another script on both sides of the @",
     "note": "Left out, with a notice. extractMentions no longer returns @mail from 用户@mail.例え.jp."
+  },
+  {
+    "finding": "All extractors were silent unless a case had been foreseen",
+    "status": "engine-fixed",
+    "test": "holds for generated runs: item + ordinary ending is silent, anything else has a notice",
+    "note": "One step prepares the text for all six extractors. One check then needs a listed ending behind an item; anything else gives a notice. 912 ordinary French and English sentences give no notice, before and after."
+  },
+  {
+    "finding": "extractUrls: a link with U+200B or a direction mark before . - : ~ + ( or @ was cut without a notice",
+    "status": "engine-fixed",
+    "test": "says so when a link goes on behind an invisible character",
+    "note": "The link still ends at the mark, now with a notice."
+  },
+  {
+    "finding": "extractUrls: a link with an invisible character right after https:// or www. was lost",
+    "status": "engine-fixed",
+    "test": "ignores an invisible character inside the start of an item",
+    "note": "Removed there, and inside \"https://\" itself, after @ and after #."
+  },
+  {
+    "finding": "extractUrls: closing '' or ' was added to a link that ends with =",
+    "status": "engine-fixed",
+    "test": "does not add a closing quotation mark to a link",
+    "note": "https://en.wikipedia.org/wiki/'Til_Death in quotes is returned right, with a notice."
+  },
+  {
+    "finding": "extractUrls: getbytitle('Site Pages')/items was cut at the space without a notice",
+    "status": "engine-fixed",
+    "test": "says so when a quoted value in a link may go on",
+    "note": "Any bracket or quote left open in a link gives the notice. ?q=\"Site Pages\" too."
+  },
+  {
+    "finding": "extractUrls: guid'...' and datetime'...' at the end of a link lost the closing apostrophe without a notice",
+    "status": "engine-fixed",
+    "test": "says so when a quoted value in a link may go on",
+    "note": "Notice only: the closing apostrophe is not added."
+  },
+  {
+    "finding": "extractEmails: jo@mail.例え.jp gave no item and no notice",
+    "status": "engine-fixed",
+    "test": "names an address with a Latin subdomain before a label in another script",
+    "note": "Every @ with a word before it and a domain ending behind it is now an item or is named."
+  },
+  {
+    "finding": "extractEmails: JSON escapes were not decoded",
+    "status": "engine-fixed",
+    "test": "reads the JSON escapes of an address as JSON.parse does",
+    "note": "Same preparation as the other extractors."
+  },
+  {
+    "finding": "extractUrls: the links of a sed command were one item",
+    "status": "engine-fixed",
+    "test": "separates links in a sed command, and names them",
+    "note": "Behind https:\\/\\/ a slash without a backslash ends the link, with a notice."
+  },
+  {
+    "finding": "extractUrls: **voir https://x.com/a** gave https://x.com/a**",
+    "status": "engine-fixed",
+    "test": "ends a link at Markdown marks that were opened before it",
+    "note": "Found by the sentence comparison. Also _ and ~, and _www.x.com_ is found."
+  },
+  {
+    "finding": "extractUrls: &lt;https://x.com/a&gt; gave https://x.com/a&gt",
+    "status": "engine-fixed",
+    "test": "decodes the HTML entities of brackets and quotes",
+    "note": "Same cause. &amp; stays as written."
+  },
+  {
+    "finding": "extractEmails: \"jo doe\"@x.fr and (jo)@x.fr gave no item and no notice",
+    "status": "engine-fixed",
+    "test": "names an address whose first part is not plain text",
+    "note": "Same cause. anna@mastodon.social behind another @ now has a notice."
+  },
+  {
+    "finding": "extractMentions and extractHashtags: @types/node, #aujourd'hui and #étudiant·e·s were cut, and @zoé was dropped, without a notice",
+    "status": "engine-fixed",
+    "test": "says so when a mention or a hashtag may go on, or is left out",
+    "note": "Replaces the known limit on @anna-b: the item is the same, with a notice. extractHashtags now returns notices, and the tool must pass them on."
+  },
+  {
+    "finding": "extractMentions: .@anna, and extractUrls: ...www.x.com, were not found",
+    "status": "engine-fixed",
+    "test": "does not lose an item in front of an escaped slash, after dots or behind a lone mark",
+    "note": "Found by the generated comparison."
+  },
+  {
+    "finding": "extractUrls: a www. link, a mention or a hashtag that directly follows a letter or digit (awww.x.com, %20www.x.com, C#sharp, merci@anna) gives no item and no notice",
+    "status": "known-limit",
+    "test": null,
+    "note": "By definition these are not the start of an item. merci@anna has the form of an address on a local host."
   }
 ]
