@@ -1976,12 +1976,23 @@ const storedPicture = (widget: PDFDict): unknown => {
   return pictures instanceof PDFDict ? pictures.lookup(PDFName.of('N')) : undefined;
 };
 
-/** The value of a tick box or radio button as a name. Some programs write it as text. */
+/** The value of a tick box or radio button as a name, or undefined when it has none. Some programs write it as text. */
 function tickValue(field: PDFField): PDFName | undefined {
   const value = field.acroField.dict.context.lookup(field.acroField.getInheritableAttribute(PDFName.of('V')));
-  if (value instanceof PDFString || value instanceof PDFHexString) return PDFName.of(value.decodeText());
-  return value instanceof PDFName ? value : undefined;
+  const isText = value instanceof PDFString || value instanceof PDFHexString;
+  const name = isText ? PDFName.of(value.decodeText()) : value;
+  return name instanceof PDFName && name.decodeText() !== '' ? name : undefined;
 }
+
+/** The text of a name. pdf-lib reads #E9 as one byte, but #e9 as three characters. */
+const nameText = (name: PDFName | undefined) =>
+  name?.decodeText().replace(/#([\da-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+
+/** True for the same name, also in two spellings, such as /Mari#E9 and /Mari#e9. */
+const isSameName = (a: PDFName | undefined, b: PDFName | undefined): boolean => nameText(a) === nameText(b);
+
+/** The entry with the given name, in any spelling. */
+const entryNamed = (dict: PDFDict, name: PDFName) => dict.entries().find(([key]) => isSameName(key, name))?.[1];
 
 const OFF = PDFName.of('Off');
 
@@ -2007,6 +2018,38 @@ function drawCurrentValue(doc: PDFDocument, field: PDFField): void {
 }
 
 /**
+ * Throws when the value of tick boxes or radio buttons is not what they show. The
+ * boxes of one field can stand for different choices, such as Oui and Non: the
+ * value is the name of the picture of the box that is on.
+ */
+function checkTicks(field: PDFField): void {
+  const value = tickValue(field);
+  if (!value) return;
+  const isTickBox = field instanceof PDFCheckBox;
+  const boxes = field.acroField.getWidgets().flatMap((widget) => {
+    const state = widget.getAppearanceState() ?? value;
+    const pictures = storedPicture(widget.dict);
+    // A tick box without pictures is drawn later, with the name of its state.
+    if (pictures ? !(pictures instanceof PDFDict) : !isTickBox) return [];
+    const has = (name: PDFName) => (pictures instanceof PDFDict ? !!entryNamed(pictures, name) : isSameName(name, state));
+    return [{ state, hasState: isSameName(state, value), hasValue: has(value), isOn: state !== OFF && has(state) }];
+  });
+  // Of radio buttons with the same name, one can be on alone.
+  const oneIsEnough =
+    field instanceof PDFRadioGroup && field.isMutuallyExclusive() && boxes.some(({ hasState, hasValue }) => hasState && hasValue);
+  const wrong =
+    value === OFF
+      ? boxes.find(({ isOn }) => isOn)
+      : boxes.some(({ hasValue }) => hasValue)
+        ? boxes.find(({ hasState, hasValue, isOn }) => !hasState && (isOn || (hasValue && !oneIsEnough)))
+        : // No picture has the name of the value. A tick box still shows whether it is on.
+          boxes.find(({ state, isOn }) => (isTickBox ? state === OFF : isOn));
+  if (wrong) {
+    throw new Error(`the tick box or button "${field.getName()}" has the value ${nameText(value)}, but is shown as ${nameText(wrong.state)}`);
+  }
+}
+
+/**
  * Draws new pictures for the fields that have none, and for all texts when the file
  * says that its pictures are out of date (NeedAppearances). Throws when a value
  * cannot be drawn. A password is never drawn.
@@ -2019,28 +2062,23 @@ function redrawFields(doc: PDFDocument, fields: PDFField[]): void {
     const widgets = field.acroField.getWidgets();
     const isTick = field instanceof PDFCheckBox || field instanceof PDFRadioGroup;
     const holdsText = field instanceof PDFTextField || field instanceof PDFDropdown || field instanceof PDFOptionList;
+    if (isStale && isTick) checkTicks(field);
     if ((isStale && holdsText) || !widgets.every((widget) => storedPicture(widget.dict))) {
+      const value = isTick ? tickValue(field) : undefined;
+      const names = isTick ? widgets.map((widget) => widget.getOnValue()) : [];
       try {
         drawCurrentValue(doc, field);
       } catch (error) {
         throw new Error(`the field "${field.getName()}" cannot be drawn, ${error instanceof Error ? error.message : String(error)}`);
       }
-      for (const widget of isTick ? widgets : []) {
-        const state = widget.getAppearanceState() ?? (field instanceof PDFCheckBox ? tickValue(field) : undefined);
-        // The new picture can have another name than the state.
-        if (state && state !== OFF) widget.setAppearanceState(widget.getOnValue() ?? state);
-      }
-    } else if (isStale && isTick) {
-      const value = tickValue(field);
-      for (const widget of widgets) {
-        const state = widget.getAppearanceState();
-        const pictures = storedPicture(widget.dict);
-        if (!value || !state || !(pictures instanceof PDFDict)) continue;
-        const isOn = field instanceof PDFCheckBox ? value !== OFF : pictures.has(value);
-        if (isOn !== (state !== OFF)) {
-          throw new Error(`the tick box or button "${field.getName()}" has the value ${value.decodeText()}, but is shown as ${state.decodeText()}`);
-        }
-      }
+      names.forEach((name, i) => {
+        const widget = widgets[i];
+        // A box with a name is on only when that is the value. A box without one is on unless the value names another box.
+        const isChosen = name ? isSameName(name, value) : !names.some((other) => isSameName(other, value));
+        const state = widget.getAppearanceState() ?? (field instanceof PDFCheckBox ? (isChosen ? value : OFF) : undefined);
+        // A picture that is new has another name than the state.
+        if (state) widget.setAppearanceState(state === OFF || name ? state : widget.getOnValue() ?? state);
+      });
     }
   }
 }
@@ -2072,7 +2110,7 @@ function shownPicture(field: PDFField, widget: PDFDict): PDFRef | undefined {
   if (stored instanceof PDFStream) return widget.lookup(PDFName.of('AP'), PDFDict).get(PDFName.of('N')) as PDFRef;
   // Of several pictures, /AS names the one that is shown (ISO 32000-1, 12.5.5). /V is only the value.
   const state = widget.lookup(PDFName.of('AS')) ?? tickValue(field) ?? OFF;
-  const picture = stored instanceof PDFDict && state instanceof PDFName ? stored.get(state) : undefined;
+  const picture = stored instanceof PDFDict && state instanceof PDFName ? entryNamed(stored, state) : undefined;
   return picture instanceof PDFRef && widget.context.lookup(picture) instanceof PDFStream ? picture : undefined;
 }
 

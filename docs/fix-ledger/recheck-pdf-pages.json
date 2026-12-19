@@ -76,5 +76,47 @@
     "status": "engine-fixed",
     "test": "accepts a page box given by its other two corners",
     "note": "The corners are put in order. inspectPdfMetadata and the size of blank pages had the same cause: they gave negative sizes."
+  },
+  {
+    "finding": "Forms with NeedAppearances and several boxes under one name, such as Oui and Non, were refused as contradictory",
+    "status": "engine-fixed",
+    "test": "keeps a group of boxes as it is shown when its pictures are said to be out of date: %s",
+    "note": "A box is on only when one of its own pictures has the name of the value. An error remains when a box with that name is off, or when a box with another name is on (\"refuses a group of boxes whose value and pictures differ\"). Tick boxes with the same name must all be on, because the value belongs to each of them."
+  },
+  {
+    "finding": "A radio group with NeedAppearances that has the same choice twice, with one button on, was refused",
+    "status": "engine-fixed",
+    "test": "keeps one radio button on when another one has the same name",
+    "note": "With the flag RadiosInUnison, such buttons must all be on."
+  },
+  {
+    "finding": "A radio group with NeedAppearances and the value /Off, or a tick box with an empty value, was refused",
+    "status": "engine-fixed",
+    "test": "keeps a group of boxes as it is shown when its pictures are said to be out of date: %s",
+    "note": "Same cause, found while looking for it elsewhere. An empty value counts as no value."
+  },
+  {
+    "finding": "A group with a box without a picture was drawn again with the wrong box ticked",
+    "status": "engine-fixed",
+    "test": "ticks only the box with the value when it has to draw a group: %s",
+    "note": "Same cause: the value Oui also ticked the box Non. With NeedAppearances, a tick box without a picture whose value and state differ is now an error as well; before, its value was lost without a message."
+  },
+  {
+    "finding": "Flattening lost a tick when the state and the picture spell the same name differently, such as /Mari#e9 and /Mari#E9",
+    "status": "engine-fixed",
+    "test": "keeps a group of boxes as it is shown when its pictures are said to be out of date: %s",
+    "note": "Names are compared as bytes (ISO 32000-1, 7.3.5)."
+  },
+  {
+    "finding": "Copied pages keep a state such as /Mari#e9 as /Mari#23e9, while its picture is named /Mari#E9",
+    "status": "known-limit",
+    "test": null,
+    "note": "pdf-lib does not read escapes in small letters. It only matters when one file spells the same name in both ways; with one spelling, state and picture stay equal. Only seen in a file made for a test; real files were not searched for it."
+  },
+  {
+    "finding": "Several tick boxes under one name with neither pictures nor states are all drawn as ticked when the field has a value",
+    "status": "known-limit",
+    "test": null,
+    "note": "The file does not say which box the value belongs to, and one box repeated on several pages looks the same. Unchanged."
   }
 ]

@@ -1005,6 +1005,91 @@ describe('flattenPdfForms', () => {
     await expect(engine.mergePdfs([{ bytes: file }])).rejects.toThrow(/"accord"/);
   });
 
+  /** One field with several boxes, in a file that says that its pictures are out of date. A box is [name of its picture, its state, page]; without a name it has no picture. */
+  type Box = [name: string | null, state: string | null, page?: number];
+  function boxes(field: string, list: Box[]): Uint8Array {
+    const kids = list.map((_, i) => `${7 + 2 * i} 0 R`);
+    const on = (page: number) => kids.filter((_, i) => (list[i][2] ?? 1) === page).join(' ');
+    const page = (n: number) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Annots [${on(n)}] >>`;
+    return rawPdf([
+      '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] /NeedAppearances true >> >>',
+      '<< /Type /Pages /Count 2 /Kids [4 0 R 5 0 R] >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+      page(1),
+      page(2),
+      `<< /FT /Btn /T (choix) ${field} /Kids [${kids.join(' ')}] >>`,
+      ...list.flatMap(([name, state], i) => [
+        `<< /Type /Annot /Subtype /Widget /F 4 /Parent 6 0 R /Rect [20 ${300 - 40 * i} 80 ${320 - 40 * i}] ${state ? `/AS /${state}` : ''} ${name ? `/AP << /N << /${name} ${8 + 2 * i} 0 R /Off ${7 + 2 * list.length} 0 R >> >>` : ''} >>`,
+        picture(name ?? 'unused')
+      ]),
+      stream('0 0 60 20 re S', '/Type /XObject /Subtype /Form /BBox [0 0 60 20]')
+    ]);
+  }
+  // ISO 32000-1, 12.7.4.2.3 and 12.7.4.2.4: the value is the name of the picture of the box that is on. So a box with another name is off.
+  // Flag 32768 makes radio buttons; with 33554432 as well, buttons with the same name go on and off together (table 226).
+  it.each<[string, string, Box[], string[]]>([
+    ['Oui of Oui and Non', '/V /Oui', [['Oui', 'Oui'], ['Non', 'Off']], ['Oui', '']],
+    ['Oui as text', '/V (Oui)', [['Oui', 'Oui'], ['Non', 'Off']], ['Oui', '']],
+    ['the second of three boxes', '/V /Mme', [['Mr', 'Off'], ['Mme', 'Mme'], ['Autre', 'Off']], ['Mme', '']],
+    ['Oui on page 1, Non on page 2', '/V /Oui', [['Oui', 'Oui'], ['Non', 'Off', 2]], ['Oui', '']],
+    ['Non on page 2, Oui on page 1', '/V /Non', [['Oui', 'Off'], ['Non', 'Non', 2]], ['', 'Non']],
+    ['no box', '/V /Off', [['Oui', 'Off'], ['Non', 'Off']], ['', '']],
+    ['one box twice', '/V /Oui', [['Oui', 'Oui'], ['Oui', 'Oui', 2]], ['Oui', 'Oui']],
+    ['a state without a picture', '/V /Oui', [['Oui', 'Oui'], ['Non', 'Oui']], ['Oui', '']],
+    ['a radio button', '/Ff 32768 /V /B', [['A', 'Off'], ['B', 'B']], ['B', '']],
+    ['no radio button', '/Ff 32768 /V /Off', [['A', 'Off'], ['B', 'Off']], ['', '']],
+    ['no box, with an empty value', '/V ()', [['Oui', 'Off']], ['', '']],
+    // ISO 32000-1, 7.3.5: #E9 and #e9 are the same byte of a name.
+    ['a name in two spellings', '/Ff 32768 /V /Mari#E9', [['Mari#E9', 'Mari#e9'], ['Seul', 'Off']], ['Mari#E9', '']]
+  ])('keeps a group of boxes as it is shown when its pictures are said to be out of date: %s', async (_name, field, list, expected) => {
+    const file = boxes(field, list);
+    expect(await shownText(file)).toEqual(expected);
+    expect(await shownText((await engine.flattenPdfForms(file)).bytes)).toEqual(expected);
+    expect(await shownText(await engine.mergePdfs([{ bytes: file }]))).toEqual(expected);
+    expect(await shownText(await engine.reversePdfPages(file))).toEqual([...expected].reverse());
+    for (const i of [0, 1]) expect(await shownText(await engine.extractPdfPages(file, [i]))).toEqual([expected[i]]);
+  });
+  it('keeps one radio button on when another one has the same name', async () => {
+    const file = boxes('/Ff 32768 /V /A', [['A', 'A'], ['B', 'Off'], ['A', 'Off', 2]]);
+    expect(await shownText((await engine.flattenPdfForms(file)).bytes)).toEqual(['A', '']);
+    // pdf.js shows both buttons with the name of the value as on, also in the original. So the stored states are compared.
+    const merged = await PDFDocument.load(await engine.mergePdfs([{ bytes: file }]));
+    const states = merged.getPages().flatMap((page) => page.node.Annots()!.asArray().map((ref) => merged.context.lookup(ref, PDFDict).get(PDFName.of('AS'))!.toString()));
+    expect(states).toEqual(['/A', '/Off', '/Off']);
+  });
+  it.each<[string, string, Box[]]>([
+    ['the chosen box is empty', '/V /Oui', [['Oui', 'Off'], ['Non', 'Off']]],
+    ['another box is ticked', '/V /Oui', [['Oui', 'Off'], ['Non', 'Non']]],
+    ['another box is ticked too', '/V /Oui', [['Oui', 'Oui'], ['Non', 'Non']]],
+    ['the value is Off and a box is ticked', '/V /Off', [['Oui', 'Off'], ['Non', 'Non']]],
+    ['one of two boxes with the same name is empty', '/V /Oui', [['Oui', 'Oui'], ['Oui', 'Off']]],
+    ['the only box has no picture', '/V /Oui', [[null, 'Off']]],
+    ['another radio button is on', '/Ff 32768 /V /A', [['A', 'A'], ['B', 'B']]],
+    ['no radio button is on', '/Ff 32768 /V /A', [['A', 'Off'], ['A', 'Off'], ['B', 'Off']]],
+    ['radio buttons that go together differ', '/Ff 33587200 /V /A', [['A', 'A'], ['A', 'Off']]]
+  ])('refuses a group of boxes whose value and pictures differ: %s', async (_name, field, list) => {
+    const file = boxes(field, list);
+    await expect(engine.flattenPdfForms(file)).rejects.toThrow(/"choix" has the value/);
+    await expect(engine.mergePdfs([{ bytes: file }])).rejects.toThrow(/"choix" has the value/);
+  });
+  // The box without a picture makes the engine draw the group again, as crosses without text: the picture that a box shows is found by its size.
+  it.each<[string, Box[], boolean[]]>([
+    ['the other box says nothing', [['Non', null], [null, 'Oui']], [false, true]],
+    ['the other box has a state that is not its own', [['Non', 'Oui'], [null, 'Oui']], [false, true]],
+    ['the box without a picture is the other one', [['Oui', null], [null, null]], [true, false]],
+    ['the box without a picture is off, and the other one says nothing', [['Oui', null], [null, 'Off']], [true, false]]
+  ])('ticks only the box with the value when it has to draw a group: %s', async (_name, list, expected) => {
+    const merged = await PDFDocument.load(await engine.mergePdfs([{ bytes: boxes('/V /Oui', list) }]));
+    const annotations = merged.getPage(0).node.Annots()!;
+    const ticked = list.map((_, i) => {
+      const widget = annotations.lookup(i, PDFDict);
+      const pictures = widget.lookup(PDFName.of('AP'), PDFDict).lookup(PDFName.of('N'), PDFDict);
+      const state = widget.lookup(PDFName.of('AS'), PDFName);
+      return state !== PDFName.of('Off') && pictures.has(state);
+    });
+    expect(ticked).toEqual(expected);
+  });
+
   // Worked out by hand with ISO 32000-1, 12.5.5, algorithm 8.1: the picture box is moved and scaled onto [20 300 200 320].
   it.each([
     ['in page coordinates', '[20 300 200 320]', '22 305', '', { x: 22, y: 305, angle: 0 }],
