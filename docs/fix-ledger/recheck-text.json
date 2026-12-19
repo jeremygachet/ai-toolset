@@ -321,7 +321,7 @@
     "finding": "extractNumbers: \"CORP\\u2019001\" in quotes with one backslash gives 001",
     "status": "known-limit",
     "test": null,
-    "note": "It is valid JSON for CORP’001, and JSON text such as \"Covid\\u201319\" has the same form. extractNumbers has no notices. Without quotes, in a path, or with the two backslashes of JSON the number is 2019001."
+    "note": "It is valid JSON for CORP’001, and JSON text such as \"Covid\\u201319\" has the same form. extractNumbers has no notices. Without quotes, in a path, or with the two backslashes of JSON the number is 2019001. Since the sixth review extractNumbers has notices, and names this number."
   },
   {
     "finding": "extractNumbers and extractPhoneNumbers: a number directly behind \\n or \\t in JSON loses its minus sign or is not found",
@@ -334,5 +334,41 @@
     "status": "engine-fixed",
     "test": "reads a backslash or a line break in front of an item in JSON as JSON.parse does",
     "note": "Found by the same comparison."
+  },
+  {
+    "finding": "extractUrls: the last _ of a link was removed without a notice when a word before it starts with _ (_jo<tab>https://x.com/t/abc_, @_marie, _url:, _config.yml)",
+    "status": "engine-fixed",
+    "test": "never removes the last _ of a link silently, unless the opening _ touches the link",
+    "note": "Markdown and a name read the same, so the item is still the Markdown reading, now with a notice. This holds for every single _ * and for __ that does not touch the link. _see https://x.com/a_ therefore has a notice too: 18 of 600 ordinary sentences, all of this form; before, none."
+  },
+  {
+    "finding": "extractNumbers: an account name behind ; , ' ( [ | = / or ` lost its first four digits (Dupont;CORP\\u1234567;Paris gave 567)",
+    "status": "engine-fixed",
+    "test": "keeps the whole number of an account name, whatever stands around the name",
+    "note": "The name is now looked for directly before the backslash. In 1,120 generated accounts 740 were wrong without a notice before, none now."
+  },
+  {
+    "finding": "extractNumbers and extractPhoneNumbers had no notices",
+    "status": "engine-fixed",
+    "test": "names a number behind a code that has two readings",
+    "note": "The shared preparation reports every \\uXXXX with two readings, and each extractor names the items that touch one. The tools must pass the notices on."
+  },
+  {
+    "finding": "extractEmails: C:\\Archives (2024)\\u1234567@corp.com.pst gave 567@corp.com.pst without a notice",
+    "status": "engine-fixed",
+    "test": "does not shorten an address behind a folder name with a space and a bracket",
+    "note": "A path that started earlier on the line or in the quoted string counts, and two backslashes in a JSON string are never an escape. D:\\Archives (2024)\\ufacade@x.com.pst and \\u2024001@corp.com still give the decoded reading, with a notice."
+  },
+  {
+    "finding": "A \\u code was decoded without a notice unless a case had been foreseen",
+    "status": "engine-fixed",
+    "test": "holds for generated names: the item behind \\u is whole, or a notice is given",
+    "note": "The default is reversed: silence needs a reason, such as a path, JSON's two backslashes, a neighbouring code or a range like 1990\\u20131995. Also compared with JSON.parse on 60,000 generated texts."
+  },
+  {
+    "finding": "extractNumbers: a number at the end of a sentence was not found (\"It costs 5.\" gave nothing, \"1,234.50.\" gave 1)",
+    "status": "engine-fixed",
+    "test": "finds a number in front of a full stop",
+    "note": "Not in the review; also in upstream. Versions and IP addresses such as 1.2.3 are still left out."
   }
 ]

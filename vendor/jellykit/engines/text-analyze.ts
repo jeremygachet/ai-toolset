@@ -1516,8 +1516,8 @@ export function extractNumbers(
   const includeNegatives = options.includeNegatives ?? true;
 
   const pattern = includeDecimals
-    ? /(?<![\d.])(?:(?<![\p{L}\p{N}.])[-+])?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?![\d.])/gu
-    : /(?<![\d.])(?:(?<![\p{L}\p{N}.])[-+])?(?:\d{1,3}(?:,\d{3})+|\d+)(?![\d.])/gu;
+    ? /(?<![\d.])(?:(?<![\p{L}\p{N}.])[-+])?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?!\.?\d)/gu
+    : /(?<![\d.])(?:(?<![\p{L}\p{N}.])[-+])?(?:\d{1,3}(?:,\d{3})+|\d+)(?!\.?\d)/gu;
 
   const { text, doubtAt, codes } = prepareText(source);
   const rawMatches: string[] = [];

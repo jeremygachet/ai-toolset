@@ -1127,6 +1127,14 @@ describe('sixth review: an ending or a \\u code with two readings always has a n
     }
   });
 
+  it('finds a number in front of a full stop', () => {
+    for (const [text, items] of [
+      ['It costs 5.', ['5']], ['Total : 1,234.50.', ['1,234.50']], ['En 2024. Puis -3.5...', ['2024', '-3.5']], ['Compte CORP\\u1234567.', ['1234567']],
+      ['v1.2.3, 192.168.1.1.', []]
+    ] as [string, string[]][]) expect(run('extractNumbers', text).items, text).toEqual(items);
+    expect(engine.extractNumbers('2024. 1234.5', { includeDecimals: false }).items).toEqual(['2024']);
+  });
+
   it('names a number behind a code that has two readings', () => {
     for (const text of ['"CORP\\u2019001"', "'Covid\\u201319'", 'x=(a)\\u2019001', '\\u2024001', 'https://x.com/a;\\u1234567']) expect(run('extractNumbers', text).notices, text).toMatch(/\\u.*Check: /);
     // Only a JSON string reads like this, a range has a number on both sides, and JSON doubles the backslash of a name.
