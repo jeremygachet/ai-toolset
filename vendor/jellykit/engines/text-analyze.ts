@@ -975,15 +975,27 @@ function readJson(source: string): string | undefined {
   } catch {
     return undefined;
   }
-  return source.replace(/"[^"\\]*(?:\\.[^"\\]*)*"|,/g, (token) => {
-    // [1,234] has two numbers.
-    if (token === ',') return ', ';
-    const value: string = JSON.parse(token);
+  let result = '';
+  let from = 0;
+  for (let start = source.indexOf('"'); start >= 0; start = source.indexOf('"', from)) {
+    // Not one regular expression: its stack overflows on a string with millions of escapes.
+    let end = start;
+    let slashes: number;
+    do {
+      end = source.indexOf('"', end + 1);
+      slashes = 0;
+      while (source[end - 1 - slashes] === '\\') slashes++;
+    } while (slashes % 2 === 1);
+    const value: string = JSON.parse(source.slice(start, end + 1));
     // A JSON file may itself be a string in JSON.
     const text = (/^\s*[[{]/.test(value) ? readJson(value) : undefined) ?? value;
+    // [1,234] has two numbers.
+    result += source.slice(from, start).replace(/,/g, ', ');
     // Quotes say where a link ends, but must not mix with those in the text.
-    return /[\s"\\]/.test(text) ? `\n\n${text}\n\n` : `\n\n"${text}"\n\n`;
-  });
+    result += /[\s"\\]/.test(text) ? `\n\n${text}\n\n` : `\n\n"${text}"\n\n`;
+    from = end + 1;
+  }
+  return result + source.slice(from).replace(/,/g, ', ');
 }
 
 /** HTML entities are decoded. A run of zero-width spaces and direction marks becomes one U+200B, but none stays inside the start of an item. */
@@ -996,18 +1008,21 @@ function decodeMarks(text: string): string {
 }
 
 /**
- * The one step that every extractor reads its text through. Valid JSON is read as JSON. In any other text a code such
- * as \u2019 may be a character or part of a name such as CORP\u2019001. There it is read one way, and `notices` names
- * it if `itemRe`, the mark of an item, stands in the same word.
+ * The one step that every extractor reads its text through. Valid JSON is read as JSON: a code such as \u2019 is a
+ * character, and one that a decoded string still contains stays as written. In any other text a code may be a
+ * character or part of a name such as CORP\u2019001, and is read one way. `notices` names each code that may mean
+ * something else, if `itemRe`, the mark of an item, stands in the same word in either reading.
  * \n, \r and \t stay outside JSON, because C:\new has the same form.
  */
 function prepareText(source: string, itemRe: RegExp): { text: string; notices: string[] } {
   const json = readJson(withoutBom(source));
   const codes: string[] = [];
-  const codeRe = /(?<!\\)\\+u[0-9a-fA-F]{4}[\p{L}\p{N}@._+-]{0,40}/gu;
-  // "CORP\u2019001" is valid JSON, but also a name in quotes.
-  if (json !== undefined && /^\s*"/.test(source) && itemRe.test(decodeMarks(json))) {
-    for (const [code] of source.matchAll(codeRe)) if (!code.startsWith('\\\\')) codes.push(`${code} (read as a character)`);
+  // "CORP\u2019001" and "C:\temp\bob@x.fr" are valid JSON, but also names in quotes. The letter in \n is no part of a link or tag.
+  if (json !== undefined && /^\s*"/.test(source)) {
+    const hasItem = itemRe.test(decodeMarks(json)) || itemRe.test(source);
+    for (const [code, rest] of source.matchAll(/(?<!\\)\\(?:u[0-9a-fA-F]{4}[\p{L}\p{N}@._+-]{0,40}|[bfnrt](?![*_~]*(?:https?:|www\.|#))([^\s"\\]*))/gu)) {
+      if (rest === undefined ? hasItem : itemRe.test(rest)) codes.push(`${code} (read as a character)`);
+    }
   }
   const decoded = (json ?? source).replace(/[^\s"<>]+/g, (run) => {
     if (!run.includes('\\')) return run;
@@ -1017,21 +1032,24 @@ function prepareText(source: string, itemRe: RegExp): { text: string; notices: s
     let hasDecoded = false;
     const result = run.replace(/(?<!\\)(?:(\\+)u([0-9a-fA-F]{4})|\\+\/|(?<!:\/?)\/)/g, (found, slashes: string, hex: string | undefined, at: number) => {
       if (!hex) return separates && found === '/' ? '\\/' : '/';
-      if (json !== undefined) return found;
-      const isName =
-        !hasDecoded && /[\p{L}\p{N}_.:)\]]/u.test(run[at - 1] ?? '') && NAME_CODE_RE.test(run.slice(at + slashes.length + 1, at + found.length + 10));
-      readings.push(isName ? 'written' : 'a character');
-      if (isName) return found;
+      const isWritten =
+        json !== undefined ||
+        (!hasDecoded && /[\p{L}\p{N}_.:)\]]/u.test(run[at - 1] ?? '') && NAME_CODE_RE.test(run.slice(at + slashes.length + 1, at + found.length + 10)));
+      readings.push(isWritten ? 'written' : 'a character');
+      if (isWritten) return found;
       hasDecoded = true;
       // \\\u00e9 is a backslash and a letter.
       return (slashes.length % 2 === 1 ? '\\'.repeat((slashes.length - 1) / 2) : '') + String.fromCharCode(parseInt(hex, 16));
     });
-    if (readings.length > 0 && itemRe.test(decodeMarks(result))) {
-      Array.from(run.matchAll(codeRe)).forEach(([code], i) => codes.push(`${code} (read as ${readings[i]})`));
+    if (readings.length > 0) {
+      const allDecoded = result.replace(/\\+u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+      if (itemRe.test(run) || itemRe.test(decodeMarks(allDecoded))) {
+        Array.from(run.matchAll(/(?<!\\)\\+u[0-9a-fA-F]{4}[\p{L}\p{N}@._+-]{0,40}/gu)).forEach(([code], i) => codes.push(`${code} (read as ${readings[i]})`));
+      }
     }
     return result;
   });
-  const notices = listNotice('A code such as \\u00e9 may be a character, or part of a name such as CORP\\u1234. Check', codes);
+  const notices = listNotice('A code such as \\u00e9 or \\n may be a character, or part of a name such as CORP\\u1234 or CORP\\nadia. Check', codes);
   return { text: decodeMarks(decoded), notices };
 }
 
@@ -1172,7 +1190,7 @@ function findLinks(text: string, includeWww = true): FoundLink[] {
     end = linkEnd;
     readTo = end;
     // The closing mark may stand inside, as in **https://example.com**text.
-    if (!isDelimited && /[*~]/.test(before)) uncertain ||= text.slice(start, end).includes(before);
+    if (!isDelimited && /[*_~]/.test(before)) uncertain ||= text.slice(start, end).includes(before);
 
     const left = { ...open };
     for (let i = end; !uncertain && !matchesAt(LINK_END_RE, text, i); i++) {
@@ -1455,7 +1473,7 @@ export function extractNumbers(
     ? /(?<!\d|(?<!\.)\.)(?:(?<![\p{L}\p{N}]|(?<!\.)\.)[-+])?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?!\.?\d)/gu
     : /(?<!\d|(?<!\.)\.)(?:(?<![\p{L}\p{N}]|(?<!\.)\.)[-+])?(?:\d{1,3}(?:,\d{3})+|\d+)(?!\.?\d)/gu;
 
-  const { text, notices } = prepareText(source, /(?:)/);
+  const { text, notices } = prepareText(source, /\d/);
   const rawMatches: string[] = [];
   for (const m of text.matchAll(pattern)) {
     let valStr = m[0];
@@ -1500,7 +1518,7 @@ export function extractPhoneNumbers(source: string, options: ExtractOptions = {}
   const regex =
     /(?<![\dA-Za-z])(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)|\d{2,4})[\s.-]?\d{3,4}[\s.-]?\d{3,4}(?:[\s.-]?\d{1,4})?(?![\dA-Za-z])/g;
 
-  const { text, notices } = prepareText(source, /(?:)/);
+  const { text, notices } = prepareText(source, /\d/);
   const matches: string[] = [];
   for (const m of text.matchAll(regex)) {
     const candidate = m[0].trim();

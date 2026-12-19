@@ -327,7 +327,7 @@
     "finding": "extractNumbers and extractPhoneNumbers: a number directly behind \\n or \\t in JSON loses its minus sign or is not found",
     "status": "known-limit",
     "test": null,
-    "note": "Unchanged since the import. \\n, \\r and \\t are not decoded, because C:\\new has the same form. Both tools are for later."
+    "note": "Unchanged since the import. \\n, \\r and \\t are not decoded, because C:\\new has the same form. Both tools are for later. It still holds outside JSON, as in f('\\n-5'), and for JSON text inside a longer JSON string."
   },
   {
     "finding": "extractUrls: _www.x.com directly behind \\n in JSON was not found",
@@ -393,7 +393,7 @@
     "finding": "All extractors: valid JSON with a doubled backslash ({\"u\":\"CORP\\\\u0123\"}) was read as a code",
     "status": "engine-fixed",
     "test": "reads valid JSON exactly as JSON.parse does, at every depth",
-    "note": "If JSON.parse accepts the whole text, its strings are read as JSON does. A string that is itself a JSON object or list is read the same way. Compared with JSON.parse on 60,000 generated texts for each extractor: no difference. This also ends the known limit on \\n and \\t in front of a number, for valid JSON. A text that is only one quoted string, such as \"CORP\\u2019001\", is read as JSON and still named."
+    "note": "If JSON.parse accepts the whole text, its strings are read as JSON does. A string that is itself a JSON object or list is read the same way. Compared with JSON.parse on 60,000 generated texts for each extractor: no difference. This also ends the known limit on \\n and \\t in front of a number, for valid JSON. A text that is only one quoted string, such as \"CORP\\u2019001\", is read as JSON and still named. Since the eighth review a \\uXXXX that a decoded string still contains next to an item is named."
   },
   {
     "finding": "extractNumbers: the JSON list [1,234] gave 1,234",
@@ -409,8 +409,32 @@
   },
   {
     "finding": "All extractors: escaped JSON inside a longer JSON string, such as {\"log\":\"INFO {\\\"e\\\":\\\"jo\\\\u0040x.fr\\\"}\"}, is read literally",
+    "status": "engine-fixed",
+    "test": "names a code that a string of valid JSON still contains, also when it hides an item",
+    "note": "The string is still read exactly as JSON.parse gives it. Every \\uXXXX that it still contains in the same word as an item, or that would give the mark of an item, is now named as \"read as written\". No shape of the text decides about the notice, so {\"u\":\"CORP\\\\u0123\"} is named too; its item is right."
+  },
+  {
+    "finding": "All extractors: a JSON file with about 3.3 million escapes in one string failed with \"Maximum call stack size exceeded\"",
+    "status": "engine-fixed",
+    "test": "reads a JSON string with millions of escapes",
+    "note": "The end of each string is found with a loop. 18, 27 and 36 MB give the same items as before 2d04524, in all six extractors. Time grows in line with the size (0.5, 1 and 2 million characters)."
+  },
+  {
+    "finding": "extractEmails: a Windows path in quotes that is also valid JSON (\"C:\\temp\\bob@x.fr\") gave ob@x.fr without a notice",
+    "status": "engine-fixed",
+    "test": "names an address behind a backslash in a quoted Windows path that is also valid JSON",
+    "note": "Valid JSON is still read as JSON. If the whole text is one quoted string, a single \\b, \\f, \\n, \\r or \\t in the same word before an item is named, as \\u codes were already. Not for links and hashtags directly behind it, because the letter cannot belong to them. \"Bonjour\\njo@x.fr\" has a needless notice."
+  },
+  {
+    "finding": "extractUrls: __https://x.com/a__(2) and _https://x.com/a_(2) kept the closing mark without a notice",
+    "status": "engine-fixed",
+    "test": "says so when a mark that stands directly before a link also stands inside it",
+    "note": "* and ~ were named already. A link with _ inside directly behind a _ now has a notice too; ordinary sentences keep the same rate (40 of 600 links, all in Markdown marks)."
+  },
+  {
+    "finding": "extractHashtags: one tag of several million letters fails with \"Maximum call stack size exceeded\"",
     "status": "known-limit",
     "test": null,
-    "note": "JSON.parse gives jo\\u0040x.fr there, so no address is found and no notice is given. Decided: strings of valid JSON are read exactly as JSON does."
+    "note": "Not a real hashtag. It is an error and no wrong result. No other extractor failed on 19 repeated patterns of 2 million characters."
   }
 ]

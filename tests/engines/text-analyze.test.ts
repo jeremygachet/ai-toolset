@@ -1037,7 +1037,7 @@ describe('fifth review: what stands around an item decides where it ends', () =>
       ['C:\\u1a2b3c@x.com', 'u1a2b3c@x.com']
     ]) {
       const name = /u[^@]*/.exec(item)![0];
-      expect(run('extractEmails', text), text).toEqual({ items: [item], notices: text.startsWith('{') ? '' : expect.stringContaining(`\\${name}@`) });
+      expect(run('extractEmails', text), text).toEqual({ items: [item], notices: expect.stringContaining(`\\${name}@`) });
     }
     // Valid JSON that may also be a quoted Windows name.
     for (const text of ['"CORP\\ufacade@x.com"', '"C:\\u1a2b3c@x.com"', '"C:\\u2019001@x.com"']) expect(run('extractEmails', text).notices, text).toMatch(/\\u.*@x\.com \(read as a character\)/);
@@ -1139,11 +1139,12 @@ describe('sixth review: an ending or a \\u code with two readings always has a n
 
   it('names a number behind a code that has two readings', () => {
     for (const text of ['"CORP\\u2019001"', "'Covid\\u201319'", 'x=(a)\\u2019001', '\\u2024001', 'https://x.com/a;\\u1234567']) expect(run('extractNumbers', text).notices, text).toMatch(/\\u.*Check: /);
-    // Only a JSON string reads like this, a range has a number on both sides, and JSON doubles the backslash of a name.
+    // In valid JSON a code is a character.
     for (const [text, items] of [
-      ['{"t":"1990\\u20131995"}', ['1990', '1995']], ['{"t":"\\u5468\\u57282024"}', ['2024']], ['{"t":"iPhone\\u5408\\u7ea6 5"}', ['5']], ['{"t":"caf\\u00e9 5 \\u20ac"}', ['5']],
-      ['{"p":"C:\\\\Users\\\\u2019001"}', ['2019001']], ['{"p":"(a)\\\\u2019001"}', ['2019001']]
+      ['{"t":"1990\\u20131995"}', ['1990', '1995']], ['{"t":"\\u5468\\u57282024"}', ['2024']], ['{"t":"iPhone\\u5408\\u7ea6 5"}', ['5']], ['{"t":"caf\\u00e9 5 \\u20ac"}', ['5']]
     ] as [string, string[]][]) expect(run('extractNumbers', text), text).toEqual({ items, notices: '' });
+    // With two backslashes it is text: a name, or an escape of JSON inside the string.
+    for (const text of ['{"p":"C:\\\\Users\\\\u2019001"}', '{"p":"(a)\\\\u2019001"}']) expect(run('extractNumbers', text), text).toEqual({ items: ['2019001'], notices: expect.stringContaining('\\u2019001 (read as written)') });
     expect(run('extractPhoneNumbers', '"Tel\\u20130612345678"')).toEqual({ items: ['0612345678'], notices: expect.stringContaining('0612345678') });
     expect(run('extractPhoneNumbers', "('Tel\\u20130612345678')").notices).toContain('0612345678');
   });
@@ -1242,10 +1243,10 @@ describe('seventh review: JSON is read as JSON, and a \\u code or a last mark th
         for (const [kind, account, item] of [['extractNumbers', `u${id}`, id], ['extractEmails', `u${id}@corp.com`, `u${id}@corp.com`], ['extractEmails', `u${id}ab@corp.com.pst`, `u${id}ab@corp.com.pst`]] as [Kind, string, string][]) {
           const text = open + account + close;
           if (!run(kind, text).notices.includes(`\\u${id}`)) expect.fail(`${kind}: ${text} has no notice`);
-          // JSON.stringify doubles the backslash, so the name is sure.
+          // JSON.stringify doubles the backslash, so the item is sure. The code is still named.
           const inJson = run(kind, JSON.stringify({ p: text }));
           const items = kind === 'extractNumbers' && open.includes('2024') ? ['2024', item] : [item];
-          if (inJson.notices !== '' || JSON.stringify(inJson.items) !== JSON.stringify(items)) expect.fail(`${kind}: ${text} in JSON gives ${inJson.items} ${inJson.notices}`);
+          if (!inJson.notices.includes(`\\u${id}`) || JSON.stringify(inJson.items) !== JSON.stringify(items)) expect.fail(`${kind}: ${text} in JSON gives ${inJson.items} ${inJson.notices}`);
         }
       }
     }
@@ -1285,7 +1286,7 @@ describe('seventh review: JSON is read as JSON, and a \\u code or a last mark th
       const escaped = JSON.stringify({ t: text, n: [1, 234] }).replace(/[^\0-\x7f]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
       expect(JSON.parse(escaped).t).toBe(text);
       for (const json of [escaped, `\uFEFF${escaped}\r\n`, JSON.stringify(escaped), JSON.stringify([escaped])]) {
-        expect(run('extractNumbers', json), json).toEqual({ items: [...numbers(text), '1', '234'], notices: '' });
+        expect(run('extractNumbers', json), json).toEqual({ items: [...numbers(text), '1', '234'], notices: text.includes('\\u') ? expect.stringContaining('(read as written)') : '' });
         // A text without \u codes reads the same inside and outside JSON.
         if (!text.includes('\\u')) for (const kind of ['extractEmails', 'extractHashtags', 'extractMentions', 'extractUrls'] as Kind[]) expect(run(kind, json), `${kind} ${json}`).toEqual(run(kind, text));
       }
@@ -1297,5 +1298,77 @@ describe('seventh review: JSON is read as JSON, and a \\u code or a last mark th
       ['Pages 5..10', ['5', '10']], ['Pages 5...10', ['5', '10']], ['for i in 1..10', ['1', '10']], ['-5..-1', ['-5', '-1']], ['1.5..2.5', ['1.5', '2.5']], ['Puis...3', ['3']],
       ['1.2.3', []], ['10.0.0.1.', []], ['12.05.2024.', []], ['.5', []]
     ] as [string, string[]][]) expect(run('extractNumbers', text), text).toEqual({ items, notices: '' });
+  });
+});
+
+describe('eighth review: long strings in JSON, and text in JSON that has two readings', () => {
+  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractNumbers' | 'extractPhoneNumbers' | 'extractUrls';
+  const run = (kind: Kind, text: string) => {
+    const { items, notices } = engine[kind](text, { deduplicate: false });
+    return { items, notices: (notices ?? []).join('\n') };
+  };
+
+  it('reads a JSON string with millions of escapes', () => {
+    const json = JSON.stringify({ body: `${'\n'.repeat(4_000_000)}jo@x.fr #été @anna 0612345678 https://x.com/a \\` });
+    for (const [kind, item] of [['extractEmails', 'jo@x.fr'], ['extractHashtags', '#été'], ['extractMentions', '@anna'], ['extractNumbers', '0612345678'], ['extractPhoneNumbers', '0612345678'], ['extractUrls', 'https://x.com/a']] as [Kind, string][]) {
+      expect(run(kind, json), kind).toEqual({ items: [item], notices: '' });
+    }
+  });
+
+  it('finds the end of every JSON string', () => {
+    // The value of each string ends with quotes and backslashes.
+    for (const value of ['', '"', '\\', '\\"', '"\\', '\\\\', '\\\\"', ',', '","']) {
+      const json = JSON.stringify([`a ${value}`, '1,234', [5, 6], { 'k,"': `${value} 7` }]);
+      expect(run('extractNumbers', json), json).toEqual({ items: ['1,234', '5', '6', '7'], notices: '' });
+    }
+  });
+
+  it('names an address behind a backslash in a quoted Windows path that is also valid JSON', () => {
+    for (const [text, name] of [
+      ['"C:\\temp\\bob@x.fr"', 'bob@x.fr'], ['"C:\\backup\\nadia@corp.com.pst"', 'nadia@corp.com.pst'], ['"CORP\\bob@corp.com"', 'bob@corp.com'], ['"CORP\\fred@corp.com"', 'fred@corp.com'],
+      ['"\\\\filesrv\\backup\\bob@corp.com.pst"', 'bob@corp.com.pst'], ['"CORP\\brian.o\'neil@x.fr"\r\n', "brian.o'neil@x.fr"], ['"CORP\\b@x.fr"', 'b@x.fr']
+    ]) expect(run('extractEmails', text).notices, text).toContain(`\\${name} (read as a character)`);
+  });
+
+  it('holds for generated quoted paths: the address is whole, or a notice names it', () => {
+    for (const folder of ['CORP\\', 'C:\\temp\\', 'C:\\backup\\new\\', 'C:\\Users\\', '\\\\srv\\files\\', 'D:\\', 'C:\\a b\\', '.\\']) {
+      for (const name of ['bob', 'fred', 'nadia', 'rose', 'tom', 'anna', 'ugo', 'u1234', "b.o'neil", 'n', 'été', `b${'x'.repeat(60)}`]) {
+        for (const end of ['@corp.com', '@corp.com.pst']) {
+          const { items, notices } = run('extractEmails', `"${folder}${name}${end}"`);
+          expect(notices !== '' || items.join() === name + end, `${folder}${name}${end} -> ${items}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('stays silent in a quoted string when the letter behind the backslash cannot change the item', () => {
+    for (const [kind, text, items] of [
+      ['extractUrls', '"Voir\\nhttps://x.com/a\\twww.x.com/b"', ['https://x.com/a', 'www.x.com/b']], ['extractHashtags', '"a\\n#b"', ['#b']], ['extractEmails', '"Bonjour,\\nvoir jo@x.fr\\nMerci"', ['jo@x.fr']], ['extractNumbers', '"Total 12\\nMerci"', ['12']]
+    ] as [Kind, string, string[]][]) expect(run(kind, text), text).toEqual({ items, notices: '' });
+  });
+
+  it('names a code that a string of valid JSON still contains, also when it hides an item', () => {
+    for (const [kind, inner, code] of [
+      ['extractEmails', '{"to":"Jo \\u003cjo@x.fr, Anna"}', '\\u003cjo@x.fr'],
+      ['extractEmails', '{"to":"jo\\u0040x.fr"}', '\\u0040x.fr'],
+      ['extractNumbers', '{"city":"Orl\\u00e9ans","total":30}', '\\u00e9ans'],
+      ['extractMentions', '{"text":"\\u003c@U024BE7LH\\u003e salut"}', '\\u003c@U024BE7LH'],
+      ['extractHashtags', '{"text":"#\\u00e9t\\u00e9 ok"}', '\\u00e9t'],
+      ['extractHashtags', '{"text":"\\u0023paris"}', '\\u0023paris'],
+      ['extractPhoneNumbers', '{"tel":"T\\u00e9l\\u00a00612345678"}', '\\u00a00612345678'],
+      ['extractUrls', '{"u":"https://x.com/?a=1\\u0026b=2"}', '\\u0026b'],
+      ['extractUrls', '{"u":"https\\u003a\\/\\/x.com"}', '\\u003a'],
+      ['extractUrls', "print('https\\u003a//x.com/a')", '\\u003a']
+    ] as [Kind, string, string][]) {
+      // JSON.stringify is the independent writer of a structured log.
+      const log = JSON.stringify({ level: 'info', msg: `payload: ${inner}` });
+      expect(run(kind, log).notices, log).toContain(`${code} (read as written)`);
+    }
+    // The code stands in another word.
+    expect(run('extractEmails', JSON.stringify({ msg: 'payload: {"a":"D\\u00e9j\\u00e0 vu","b":"jo@x.fr"}' }))).toEqual({ items: ['jo@x.fr'], notices: '' });
+  });
+
+  it('says so when a mark that stands directly before a link also stands inside it', () => {
+    for (const text of ['__https://x.com/a__(2)', '_https://x.com/a_(2)', '**https://x.com/a**(2)']) expect(run('extractUrls', text).notices, text).toContain('https://x.com/a');
   });
 });
