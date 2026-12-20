@@ -38,7 +38,8 @@ Or call this tool directly by its name:
 | Parameter | Value | Required | Description |
 |---|---|---|---|
 | `text` | text | Yes | The exact text, read as UTF-8. Every space and every capital letter counts. |
-| `algorithm` | `md5`, `sha1`, `sha256`, `sha384`, `sha512` | Yes | The method: `sha256`, `sha384` or `sha512`. `sha1` and `md5` exist for old systems and are not safe. |
+| `algorithm` | `md5`, `sha1`, `sha256`, `sha384`, `sha512` | No | The method: `sha256`, `sha384` or `sha512`. `sha1` and `md5` exist for old systems and are not safe. |
+| `algorithms` | list: `md5`, `sha1`, `sha256`, `sha384`, `sha512` | No | Several methods for the same text: a list of `sha256`, `sha384`, `sha512`, `sha1`, `md5`. Use `algorithms` or `algorithm`, not both. The result gives one hash for each method. |
 | `digest_format` | `hex`, `base64` | No | The form of the result: `hex` (hexadecimal) or `base64`. Default: `hex`. |
 
 You do not have to write these names: Claude fills them in from your sentence. If a required value is missing, it asks you for it.

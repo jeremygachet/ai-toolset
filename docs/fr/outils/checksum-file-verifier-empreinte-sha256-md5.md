@@ -38,7 +38,8 @@ Ou appelle cet outil directement par son nom :
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
 | `path` | texte | Oui | Le chemin complet du fichier à contrôler. Tous les types de fichiers conviennent. |
-| `algorithm` | `md5`, `sha1`, `sha256`, `sha384`, `sha512` | Oui | La méthode de calcul, la même que celle de l'empreinte attendue. Sans consigne particulière, prends `sha256`. |
+| `algorithm` | `md5`, `sha1`, `sha256`, `sha384`, `sha512` | Non | La méthode de calcul, la même que celle de l'empreinte attendue. Sans consigne particulière, prends `sha256`. |
+| `algorithms` | liste : `md5`, `sha1`, `sha256`, `sha384`, `sha512` | Non | Plusieurs méthodes en une lecture du fichier : une liste parmi `sha256`, `sha384`, `sha512`, `sha1`, `md5`. Utilise `algorithms` ou `algorithm`, pas les deux, et pas avec `expected_hash`. Le résultat donne une empreinte par méthode. |
 | `expected_hash` | texte | Non | L'empreinte attendue, en hexadécimal, en majuscules ou en minuscules. La réponse contient alors `match` : `true` si elle correspond, `false` sinon. |
 
 Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.

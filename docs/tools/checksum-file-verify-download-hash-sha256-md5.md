@@ -38,7 +38,8 @@ Or call this tool directly by its name:
 | Parameter | Value | Required | Description |
 |---|---|---|---|
 | `path` | text | Yes | The full path of the file to check. Any file type is suitable. |
-| `algorithm` | `md5`, `sha1`, `sha256`, `sha384`, `sha512` | Yes | The calculation method, the same as the one used for the expected checksum. Without a particular instruction, use `sha256`. |
+| `algorithm` | `md5`, `sha1`, `sha256`, `sha384`, `sha512` | No | The calculation method, the same as the one used for the expected checksum. Without a particular instruction, use `sha256`. |
+| `algorithms` | list: `md5`, `sha1`, `sha256`, `sha384`, `sha512` | No | Several methods from one reading of the file: a list of `sha256`, `sha384`, `sha512`, `sha1`, `md5`. Use `algorithms` or `algorithm`, not both, and not with `expected_hash`. The result gives one checksum for each method. |
 | `expected_hash` | text | No | The expected checksum, in hexadecimal, in upper or lower case. The response then contains `match`: `true` if it matches, `false` otherwise. |
 
 You do not have to write these names: Claude fills them in from your sentence. If a required value is missing, it asks you for it.

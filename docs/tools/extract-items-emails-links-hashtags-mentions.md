@@ -41,7 +41,8 @@ Or call this tool directly by its name:
 | `text` | text | One of the two | The content itself, if it is short. Give `text` or `path`, not both. |
 | `path` | text | One of the two | The full path of the file to read, instead of `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | No | The encoding of the file, only with `path`. Default: `utf-8`. |
-| `kind` | `emails`, `urls`, `hashtags`, `mentions` | Yes | What to pull out: `emails` (email addresses), `urls` (links), `hashtags` or `mentions` (accounts preceded by @). |
+| `kind` | `emails`, `urls`, `hashtags`, `mentions` | No | What to pull out: `emails` (email addresses), `urls` (links), `hashtags` or `mentions` (accounts preceded by @). |
+| `kinds` | list: `emails`, `urls`, `hashtags`, `mentions` | No | Several kinds from one reading of the text: a list of `emails`, `urls`, `hashtags`, `mentions`. Use `kinds` or `kind`, not both. The result is given for each kind. No `cursor`: for long lists, use `output_path`, which then has a line `[kind]` before the items of each kind. |
 | `deduplicate` | `true` or `false` | No | `true` to list each item once, with its number of occurrences. Default: `false`. |
 | `sort` | `appearance`, `asc`, `desc` | No | The order: `appearance` (order in the text), `asc` (A to Z) or `desc` (Z to A). Default: `appearance`. |
 | `case_sensitive` | `true` or `false` | No | `true` to tell upper and lower case apart. Default: `false`. Refused for links, where upper case always counts. |

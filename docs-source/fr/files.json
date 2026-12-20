@@ -17,6 +17,7 @@
     "parameters": {
       "path": "Le chemin complet du fichier à contrôler. Tous les types de fichiers conviennent.",
       "algorithm": "La méthode de calcul, la même que celle de l'empreinte attendue. Sans consigne particulière, prends `sha256`.",
+      "algorithms": "Plusieurs méthodes en une lecture du fichier : une liste parmi `sha256`, `sha384`, `sha512`, `sha1`, `md5`. Utilise `algorithms` ou `algorithm`, pas les deux, et pas avec `expected_hash`. Le résultat donne une empreinte par méthode.",
       "expected_hash": "L'empreinte attendue, en hexadécimal, en majuscules ou en minuscules. La réponse contient alors `match` : `true` si elle correspond, `false` sinon."
     },
     "example": {

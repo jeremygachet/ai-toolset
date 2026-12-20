@@ -41,7 +41,8 @@ Ou appelle cet outil directement par son nom :
 | `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
-| `kind` | `emails`, `urls`, `hashtags`, `mentions` | Oui | Ce qu'il faut relever : `emails` (adresses e-mail), `urls` (liens), `hashtags` ou `mentions` (comptes précédés de @). |
+| `kind` | `emails`, `urls`, `hashtags`, `mentions` | Non | Ce qu'il faut relever : `emails` (adresses e-mail), `urls` (liens), `hashtags` ou `mentions` (comptes précédés de @). |
+| `kinds` | liste : `emails`, `urls`, `hashtags`, `mentions` | Non | Plusieurs sortes en une lecture du texte : une liste parmi `emails`, `urls`, `hashtags`, `mentions`. Utilise `kinds` ou `kind`, pas les deux. Le résultat est donné pour chaque sorte. Pas de `cursor` : pour les longues listes, utilise `output_path`, où une ligne `[kind]` précède les éléments de chaque sorte. |
 | `deduplicate` | `true` ou `false` | Non | `true` pour lister chaque élément une seule fois, avec son nombre d'apparitions. Par défaut : `false`. |
 | `sort` | `appearance`, `asc`, `desc` | Non | L'ordre : `appearance` (celui du texte), `asc` (de A à Z) ou `desc` (de Z à A). Par défaut : `appearance`. |
 | `case_sensitive` | `true` ou `false` | Non | `true` pour distinguer majuscules et minuscules. Par défaut : `false`. Refusé pour les liens, où les majuscules comptent toujours. |
