@@ -1,4 +1,6 @@
 import { existsSync, readFileSync, unlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname } from 'node:path';
 import { MAX_RESULT_LENGTH, type BatchItem, describeFailure, type Failure, type Response } from './core';
 import { writeNewFiles } from './files';
 import { ToolError } from './operation';
@@ -18,7 +20,8 @@ export interface BatchAnswer {
 /** The answers of the calls that a process that never ended could not finish, left for this one by the thread. */
 export function readResumed(): ItemResult[] {
   const file = process.env.TOOLSET_RESUME;
-  if (!file || !existsSync(file)) return [];
+  // Only the file that the thread makes, in the folder for temporary files.
+  if (!file || dirname(file) !== tmpdir() || !/^toolset-\d+-\d+\.json$/.test(basename(file)) || !existsSync(file)) return [];
   const before = JSON.parse(readFileSync(file, 'utf8')) as ItemResult[];
   unlinkSync(file);
   return before;
