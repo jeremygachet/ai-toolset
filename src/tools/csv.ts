@@ -625,7 +625,7 @@ const family: Family = {
     },
     {
       name: 'transform_csv',
-      title: 'Run several steps on one CSV table: clean, remove duplicates, fill, sort, merge, split, change the delimiter, format',
+      title: 'Run several steps on one CSV table, which is read once and written once: clean, sort, merge, split, and more',
       ...FROM_TEXT,
       fields: {
         delimiter,
