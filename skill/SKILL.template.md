@@ -33,8 +33,8 @@ JSON
 
 - `run` lit seulement dans le dossier courant et ne crée aucun fichier.
 - `run-approved` sert pour un fichier situé ailleurs, ou pour créer un fichier. Dis d'abord quel fichier sera lu ou créé. Un fichier existant n'est jamais remplacé.
-- Pour un fichier, donne son chemin absolu avec des `/`. Ne recopie pas son contenu.
-- Écris les nombres et les dates pour le programme : `1 234,56` devient `1234.56`, et `4/1/2027` devient `2027-01-04`.
+- Pour un fichier, donne son chemin absolu avec des `/`. Ne recopie pas son contenu. Pour un CSV, regarde d'abord les premières lignes : séparateur, titres, virgule ou point.
+- Écris les nombres et les dates pour le programme : `1 234,56` devient `1234.56`, et `4/1/2027` (jour/mois/année) devient `2027-01-04`.
 - Pour un texte collé de plus de 8 000 caractères, écris-le d'abord dans un fichier temporaire, puis donne son chemin.
 - Pour enchaîner deux outils, repasse un résultat court dans `text`. S'il est long, enregistre-le avec `output_path` dans un fichier temporaire, puis donne son chemin à l'outil suivant.
 - `node "${CLAUDE_SKILL_DIR}/programme/outils.mjs" show <outil>` donne le détail des champs et un exemple.
