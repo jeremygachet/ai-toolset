@@ -1,9 +1,13 @@
-import { parentPort, workerData } from 'node:worker_threads';
-import { describeFailure, perform } from './lib/execute';
+import { describeFailure, perform, type Performed, type Failure } from './lib/execute';
 
-const { operation, args, cwd, approved } = workerData;
-try {
-  parentPort!.postMessage(await perform(operation, args, { cwd, approved }));
-} catch (error) {
-  parentPort!.postMessage({ failure: describeFailure(error, operation) });
-}
+// The program that started this one is gone: nobody waits for the answer.
+process.once('disconnect', () => process.exit());
+process.once('message', async ({ operation, args, cwd, approved }: { operation: string; args: object; cwd: string; approved: boolean }) => {
+  let answer: Performed | { failure: Failure };
+  try {
+    answer = await perform(operation, args, { cwd, approved });
+  } catch (error) {
+    answer = { failure: describeFailure(error, operation) };
+  }
+  process.send!(answer);
+});

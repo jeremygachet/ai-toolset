@@ -61,8 +61,9 @@ describe('the built program', () => {
       const { code: exit, out } = await start(['run'], JSON.stringify({ operation: 'convert_unit', args: mile }), join(copy, 'programme', 'toolset.mjs'));
       return { exit, code: JSON.parse(out).error.code };
     };
-    expect(await Promise.all([broken('for(;;);'), broken('process.exit(3)'), broken('import "./missing.mjs"')])).toEqual([
+    expect(await Promise.all([broken('for(;;);'), broken('process.exit(3)'), broken('import "./missing.mjs"'), broken('process.kill(process.pid, "SIGKILL")')])).toEqual([
       { exit: 1, code: 'TIMEOUT' },
+      { exit: 1, code: 'INTERNAL' },
       { exit: 1, code: 'INTERNAL' },
       { exit: 1, code: 'INTERNAL' }
     ]);

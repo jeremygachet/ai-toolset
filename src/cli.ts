@@ -1,4 +1,4 @@
-import { Worker } from 'node:worker_threads';
+import { fork } from 'node:child_process';
 import { describeFailure, type Failure, findOperation, parseRequest, type Performed, type Response } from './lib/execute';
 import { writeNewFiles } from './lib/files';
 import { allFields, card, ToolError } from './lib/operation';
@@ -22,23 +22,29 @@ async function readRequest(): Promise<string> {
   }
 }
 
-/** Runs the calculation in a thread of its own, so that an endless one can be stopped. */
-async function runInWorker(operation: string, args: object, approved: boolean, seconds: number): Promise<Performed | { failure: Failure }> {
-  // stdout and stderr: what a package writes on the screen, as pdf.js does, must not mix with the answer.
-  const worker = new Worker(new URL('./worker.mjs', import.meta.url), { workerData: { operation, args, approved, cwd: process.cwd() }, stdout: true, stderr: true });
+/**
+ * Runs the calculation in a process of its own. An endless one can be stopped, and a crash cannot take the answer with it:
+ * in a thread, Windows ended the whole program without a word in up to 8 of 100 calls that read a PDF.
+ */
+async function runApart(operation: string, args: object, approved: boolean, seconds: number): Promise<Performed | { failure: Failure }> {
+  // What a package writes on the screen, as pdf.js does, must not mix with the answer.
+  const child = fork(new URL('./worker.mjs', import.meta.url), { serialization: 'advanced', stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
   let timer: NodeJS.Timeout | undefined;
+  let noise = '';
+  child.stderr!.setEncoding('utf8').on('data', (part: string) => (noise = (noise + part).slice(-5000)));
   try {
     return await new Promise((resolve, reject) => {
       timer = setTimeout(() => reject(new ToolError('TIMEOUT', `Stopped after ${seconds} s without a result`, 'Try a smaller input.')), seconds * 1000);
-      worker.once('message', resolve);
+      child.once('message', (answer) => resolve(answer as Performed | { failure: Failure }));
       // Errors of a tool come as a message. These two mean that the program itself failed.
-      worker.once('error', (error: NodeJS.ErrnoException) =>
-        reject(error.code === 'ERR_WORKER_OUT_OF_MEMORY' ? new ToolError('TOO_LARGE', 'The calculation needs too much memory', 'Try a smaller input.') : new ToolError('INTERNAL', `The calculation failed: ${error.message}`)));
-      worker.once('exit', (code) => reject(new ToolError('INTERNAL', `The calculation stopped without a result (exit ${code})`)));
+      child.once('error', (error) => reject(new ToolError('INTERNAL', `The calculation failed: ${error.message}`)));
+      child.once('close', (code) =>
+        reject(/heap out of memory/i.test(noise) ? new ToolError('TOO_LARGE', 'The calculation needs too much memory', 'Try a smaller input.') : new ToolError('INTERNAL', `The calculation stopped without a result (exit ${code})`)));
+      child.send({ operation, args, approved, cwd: process.cwd() }, (error) => error && reject(new ToolError('INTERNAL', `The calculation failed: ${error.message}`)));
     });
   } finally {
     clearTimeout(timer);
-    await worker.terminate();
+    child.kill('SIGKILL');
   }
 }
 
@@ -47,7 +53,7 @@ async function run(approved: boolean): Promise<Response | Failure> {
   try {
     const request = parseRequest(await readRequest());
     name = request.operation;
-    const answer = await runInWorker(name, request.args, approved, findOperation(name).slow ? 60 : 10);
+    const answer = await runApart(name, request.args, approved, findOperation(name).slow ? 60 : 10);
     if ('failure' in answer) return answer.failure;
     await writeNewFiles(answer.files);
     return answer.response;
