@@ -189,7 +189,7 @@ describe('json, found in review', () => {
     for (const operation of json.operations.filter(({ fields }) => fields.indent)) expect(card(operation), operation.name).toContain(':"2"|"4"|"tab"|"none"');
   });
   it('shows in the card when a schema needs a draft', () => {
-    expect(card(json.operations.find(({ name }) => name === 'validate_schema')!)).toContain('draft needed if the schema has no $schema');
+    expect(card(json.operations.find(({ name }) => name === 'validate_schema')!)).toContain('draft needed if the schema does not name one');
   });
   it('says how levels are counted', async () => {
     expect(await call('validate_syntax', { text: '{"a":1}' })).toMatchObject({ result: { levels: 2 }, assumptions: [expect.stringContaining('{"a":1} has 2')] });
