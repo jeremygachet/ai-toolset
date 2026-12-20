@@ -78,6 +78,13 @@ describe('convert_encoding', () => {
     expect(await refusal('base64', 'decode', ' \n')).toContain('nothing');
     expect(await refusal('rot13', 'encode', 'a\ud800')).toContain('half');
   });
+  it('says what to do with bytes that are not UTF-8 text', async () => {
+    // The start of a PDF, then "é" in windows-1252.
+    for (const text of ['JVBERi0xLjcKJeLjz9M=', '6Q==']) expect((await convert('base64', 'decode', text)).error).toMatchObject({ code: 'UNSUPPORTED', fix: expect.stringMatching(/PDF.*windows-1252.*another way/) });
+    expect((await convert('hex', 'decode', 'ff')).error?.code).toBe('UNSUPPORTED');
+    expect((await convert('url', 'decode', 'caf%E9')).error).toMatchObject({ code: 'INVALID_INPUT', fix: expect.stringContaining('%E9') });
+    expect((await convert('base64', 'decode', 'data:text/plain;base64,Q2Fmw6k=')).error?.fix).toContain('data:');
+  });
   it('refuses options without effect', async () => {
     expect(await refusal('base32', 'decode', 'MZXW6===', { padding: true })).toContain('padding is only for encoding');
     expect(await refusal('base64', 'decode', 'YQ==', { url_safe: true })).toContain('encoding base64');

@@ -5,6 +5,15 @@ const identifiers = () => import('../../vendor/jellykit/engines/dev-utilities');
 
 const upTo = (maximum: number): Field => ({ type: 'integer', minimum: 1, maximum, description: `1 to ${maximum}. Default 1.` });
 
+/** A list of long values can pass the limit of one answer, although its number of values is allowed. */
+function checkLength(values: string[]): string[] {
+  const { length } = JSON.stringify(values);
+  if (length > 19_700) {
+    throw new ToolError('TOO_LARGE', `${values.length} values of this length do not fit in one answer`, `Ask for at most ${Math.floor((19_700 * values.length) / length)} at a time.`);
+  }
+  return values;
+}
+
 export const random: Family = {
   id: 'hasard',
   title: 'Tirages et identifiants',
@@ -103,7 +112,7 @@ export const random: Family = {
       example: { version: 'v4', count: 3 },
       async run({ version = 'v4', count = 1, format = 'standard' }): Promise<Outcome> {
         const uuids = (await identifiers()).generateUuidBatch({ version, count, format: format.replace('_', '-') });
-        return { result: { uuids }, assumptions: version === 'v7' ? ['A v7 value shows the time at which it was made.'] : [] };
+        return { result: { uuids: checkLength(uuids) }, assumptions: version === 'v7' ? ['A v7 value shows the time at which it was made.'] : [] };
       }
     },
     {
@@ -125,7 +134,7 @@ export const random: Family = {
         if ((alphabet === 'custom') !== (custom_alphabet !== undefined)) throw new ToolError('INVALID_INPUT', 'alphabet "custom" and custom_alphabet go together: give both or neither');
         const batch = (await identifiers()).generateNanoids({ count, size, preset: alphabet.replace('_', '-'), customAlphabetStr: custom_alphabet });
         return {
-          result: { ids: batch.ids, entropy_bits: batch.entropyBits },
+          result: { ids: checkLength(batch.ids), entropy_bits: batch.entropyBits },
           warnings: new Set(batch.ids).size < batch.ids.length ? ['Some of these values are the same, because so few are possible. Raise size.'] : []
         };
       }

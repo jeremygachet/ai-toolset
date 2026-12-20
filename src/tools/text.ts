@@ -2,7 +2,11 @@ import { type Family, type Field, type Outcome, ToolError } from '../lib/operati
 
 const engine = () => import('../../vendor/jellykit/engines/text-analyze');
 
-const WORDS = 'Words are cut as in the Unicode standard: "porte-monnaie" is 2 words and "l\'été" is 1. Word can give another count.';
+const WORDS = 'Words are cut as in the Unicode standard: "porte-monnaie" is 2 words, and "l\'été" is 1 that differs from "été". Microsoft Word can give another count.';
+const SAME_WORDS = `${WORDS} Straight and curved apostrophes are taken as the same.`;
+
+/** One spelling for each word: Word writes ’ where others write ', and an accent can be a mark of its own. No count of characters or words changes. */
+const oneSpelling = (source: string) => source.normalize('NFC').replaceAll('’', "'");
 const SENTENCES = 'The number of sentences is an estimate: the dot of "M. Dupont" and every line break also end one.';
 
 const cursor: Field = { type: 'integer', minimum: 0, description: 'next_cursor of the previous answer, to read on.' };
@@ -15,6 +19,9 @@ const PAGE_LENGTH = 14_000;
 /** The entries from `start` that fit in one answer. */
 function pageOf<T>(entries: T[], start: number): { entries: T[]; next: { next_cursor?: number } } {
   if (start > 0 && start >= entries.length) throw new ToolError('INVALID_INPUT', `cursor is past the end: there are ${entries.length} entries`);
+  if (start < entries.length && JSON.stringify(entries[start]).length > 18_000) {
+    throw new ToolError('TOO_LARGE', `Entry ${start + 1} of ${entries.length} alone is too long for one answer`, `Read on without it with cursor ${start + 1}, and say so. extract_items can also write the whole list with output_path.`);
+  }
   let end = start;
   for (let length = 0; end < entries.length; end++) {
     length += JSON.stringify(entries[end]).length + 1;
@@ -72,8 +79,8 @@ export const text: Family = {
           };
         }
         if (unit === 'words') {
-          const count = countWords(source);
-          return { result: { words: count.total, different_words: count.unique, average_length: count.avgLength }, assumptions: [WORDS] };
+          const count = countWords(oneSpelling(source));
+          return { result: { words: count.total, different_words: count.unique, average_length: count.avgLength }, assumptions: [SAME_WORDS] };
         }
         if (unit === 'lines') {
           const count = countLines(source);
@@ -124,7 +131,7 @@ export const text: Family = {
             reading_wpm: time.readingWpm,
             speaking_wpm: time.speakingWpm
           },
-          assumptions: [...speedNotes(reading_wpm, speaking_wpm), 'Times are rounded up to a whole second.']
+          assumptions: [WORDS, ...speedNotes(reading_wpm, speaking_wpm), 'Times are rounded up to a whole second.']
         };
       }
     },
@@ -137,7 +144,7 @@ export const text: Family = {
       required: ['language'],
       example: { text: 'The cat sat. The dog ran.', language: 'en' },
       async run({ language, reading_wpm, speaking_wpm }, _context, source): Promise<Outcome> {
-        const all = (await engine()).analyzeText(source, { language, readingWpm: reading_wpm, speakingWpm: speaking_wpm });
+        const all = (await engine()).analyzeText(oneSpelling(source), { language, readingWpm: reading_wpm, speakingWpm: speaking_wpm });
         // As the engine decides it: "eng" is English too.
         const isEnglish = new Intl.Locale(language).language === 'en';
         return {
@@ -160,7 +167,7 @@ export const text: Family = {
             top_characters: all.topChars.map(({ label, count, percent }) => ({ character: label, count, percent }))
           },
           assumptions: [
-            WORDS,
+            SAME_WORDS,
             'The lists stop at the 20 most frequent words and 15 most frequent characters. Capital letters make no difference for words.',
             'A blank line ends a paragraph. A line break at the very end does not start another line.',
             ...speedNotes(reading_wpm, speaking_wpm)
@@ -184,7 +191,7 @@ export const text: Family = {
       required: [],
       example: { text: 'the cat saw the dog and the bird' },
       async run({ case_sensitive, min_count, min_length, ignore_english_stop_words, cursor: start = 0 }, _context, source): Promise<Outcome> {
-        const found = (await engine()).findDuplicateWords(source, {
+        const found = (await engine()).findDuplicateWords(oneSpelling(source), {
           caseSensitive: case_sensitive,
           minCount: min_count,
           minLength: min_length,
@@ -195,6 +202,7 @@ export const text: Family = {
           result: { total_words: found.totalWords, repeated_words: found.duplicateTypes, ...next },
           data: { items: entries.map(({ label, count, percent }) => ({ word: label, count, percent })) },
           assumptions: [
+            SAME_WORDS,
             'Words repeated anywhere in the text are counted, not only words that follow each other. percent is the share of all words.',
             ...(case_sensitive ? [] : ['Capital letters make no difference.'])
           ],
@@ -220,12 +228,13 @@ export const text: Family = {
       async run({ min_words, max_words, min_count, case_sensitive, cross_sentence, cursor: start = 0 }, _context, source): Promise<Outcome> {
         const longest = max_words ?? Math.max(4, min_words ?? 2);
         if (longest < (min_words ?? 2)) throw new ToolError('INVALID_INPUT', 'max_words is below min_words');
-        const found = (await engine()).findRepeatedPhrases(source, { minN: min_words, maxN: longest, minCount: min_count, caseSensitive: case_sensitive, crossSentence: cross_sentence });
+        const found = (await engine()).findRepeatedPhrases(oneSpelling(source), { minN: min_words, maxN: longest, minCount: min_count, caseSensitive: case_sensitive, crossSentence: cross_sentence });
         const { entries, next } = pageOf(found.items, start);
         return {
           result: { repeated_phrases: found.repeatedCount, min_words: min_words ?? 2, max_words: longest, ...next },
           data: { items: entries.map(({ phrase, n, count }) => ({ phrase, words: n, count })) },
           assumptions: [
+            SAME_WORDS,
             cross_sentence ? 'Phrases may go on over the end of a sentence or line.' : 'A phrase ends at . ! ? ; : and at a line break. The dot in 3.5 ends it too.',
             'The parts of a longer repeated phrase are listed as well.',
             ...(case_sensitive ? [] : ['Capital letters make no difference.'])

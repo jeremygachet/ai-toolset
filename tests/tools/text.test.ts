@@ -18,6 +18,14 @@ describe('count_text', () => {
     expect((await count('words', 'porte-monnaie')).result).toMatchObject({ words: 2 });
     expect((await count('words', "l'été")).result).toMatchObject({ words: 1 });
   });
+  it('takes both apostrophes and both forms of an accent as the same word', async () => {
+    const text = "L’été, l'été, l'e\u0301te\u0301";
+    expect((await count('words', text)).result).toMatchObject({ words: 3, different_words: 1 });
+    const answer = await call('analyze_text', { text, language: 'fr' });
+    expect(answer.result).toMatchObject({ words: 3, different_words: 1 });
+    expect(answer.untrusted_content).toMatchObject({ top_words: [{ word: "l'été", count: 3 }] });
+    expect(answer.assumptions!.join(' ')).toContain('curved apostrophes');
+  });
   it('counts lines without a last empty one', async () => {
     expect((await count('lines', 'one\ntwo\n\nthree\n')).result).toEqual({ lines: 4, non_empty: 3, empty: 1, longest_line: 5, average_length: 2.8, line_endings: 'lf', trailing_newline: true });
     expect((await count('lines', 'one\r\ntwo')).result).toMatchObject({ lines: 2, line_endings: 'crlf', trailing_newline: false });
@@ -49,6 +57,7 @@ describe('estimate_reading_time', () => {
     const answer = await call('estimate_reading_time', { text: 'one two three four five six seven eight nine ten', reading_wpm: 60, speaking_wpm: 120 });
     expect(answer.result).toMatchObject({ words: 10, reading_seconds: 10, speaking_seconds: 5 });
     expect(answer.assumptions!.join(' ')).not.toContain('Usual');
+    expect(answer.assumptions!.join(' ')).toContain('porte-monnaie');
   });
   it('names the usual speeds, and does not add a second by rounding', async () => {
     // 1079 * 60 / 130 = 498 exactly.
@@ -115,6 +124,11 @@ describe('find_duplicate_words', () => {
     expect(new Set(seen)).toEqual(new Set(words));
     expect((await call('find_duplicate_words', { text, cursor: 1500 })).error?.message).toContain('past the end');
   });
+  it('counts French words with either apostrophe, and says that "l\'été" is not "été"', async () => {
+    const answer = await call('find_duplicate_words', { text: "L’entreprise paie. L'entreprise vend. Une entreprise." });
+    expect(items(answer)).toEqual([{ word: "l'entreprise", count: 2, percent: 33.3 }]);
+    expect(answer.assumptions!.join(' ')).toMatch(/differs from "été".*curved apostrophes/);
+  });
   it('refuses values below the minimum', async () => {
     for (const args of [{ min_count: 1 }, { min_length: 0 }, { min_count: 2.5 }]) expect((await call('find_duplicate_words', { text: 'a a', ...args })).error?.code).toBe('INVALID_INPUT');
   });
@@ -126,6 +140,11 @@ describe('find_repeated_phrases', () => {
     expect(phrases(await call('find_repeated_phrases', { text: 'to be or not to be', min_words: 2, max_words: 2 }))).toEqual([{ phrase: 'to be', words: 2, count: 2 }]);
     expect((await call('find_repeated_phrases', { text: 'a' })).result).toEqual({ repeated_phrases: 0, min_words: 2, max_words: 4 });
     expect((await call('find_repeated_phrases', { text: 'a', min_words: 6 })).result).toMatchObject({ max_words: 6 });
+  });
+  it('finds a phrase written with either apostrophe', async () => {
+    const answer = await call('find_repeated_phrases', { text: "L’été dernier et l'été dernier" });
+    expect(phrases(answer)).toEqual([{ phrase: "l'été dernier", words: 2, count: 2 }]);
+    expect(answer.assumptions!.join(' ')).toContain('curved apostrophes');
   });
   it('stops at the end of a sentence unless asked', async () => {
     const text = 'chat noir. chat\nnoir';
@@ -182,6 +201,11 @@ describe('extract_items', () => {
     expect((await extract('emails', 'a', { include_www: true })).error?.message).toContain('urls');
     expect((await extract('phones', 'a')).error?.message).toContain('hashtags');
     expect((await call('extract_items', { text: 'a' })).error?.message).toContain('kind');
+  });
+  it('names an item that is too long for one answer, and how to go on', async () => {
+    const text = `https://a.fr/${'x'.repeat(21_000)} https://b.fr`;
+    expect((await extract('urls', text)).error).toMatchObject({ code: 'TOO_LARGE', message: expect.stringContaining('Entry 1'), fix: expect.stringMatching(/cursor 1.*output_path/) });
+    expect(items(await extract('urls', text, { cursor: 1 }))).toEqual(['https://b.fr']);
   });
   it('gives a long list in parts, or whole in a new file', async () => {
     const cwd = tempFolder();

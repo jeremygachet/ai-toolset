@@ -257,6 +257,15 @@ describe('relative_time', () => {
     expect(await call('relative_time', { target_datetime: '2026-12-29T02:00:00Z', reference_datetime: '2026-12-28T00:00:00Z', language: 'en' })).toMatchObject({ result: { wording: 'in 1 day', breakdown: '1d 2h' }, assumptions: [expect.stringContaining('rounded')] });
     expect(await result('relative_time', { target_datetime: '2026-12-28', reference_datetime: '2026-12-31', language: 'fr', time_zone: 'Europe/Paris' })).toMatchObject({ wording: 'il y a 3 jours', direction: 'past', diff_seconds: -259200 });
   });
+  it('counts whole days between dates alone, also over a clock change', async () => {
+    // Midnight to midnight in Paris is 23 hours that day.
+    const days = { target_datetime: '2026-03-30', reference_datetime: '2026-03-29', language: 'fr' };
+    const answer = await call('relative_time', { ...days, time_zone: 'Europe/Paris' });
+    expect(answer).toMatchObject({ result: { wording: 'dans 1 jour', diff_seconds: 86400 }, assumptions: [expect.stringMatching(/whole days.*time_zone/)] });
+    expect(await result('relative_time', days)).toMatchObject({ wording: 'dans 1 jour' });
+    expect((await error('relative_time', { ...days, time_zone: 'Paris' })).message).toContain('Region/City');
+    expect((await error('relative_time', { ...days, reference_datetime: '2026-03-29T12:00' })).message).toContain('time zone');
+  });
   it('refuses an unknown language and a zone without use', async () => {
     const times = { target_datetime: '2026-12-31T00:00:00Z', reference_datetime: '2026-12-28T00:00:00Z' };
     for (const language of ['french', 'fr_FR', '']) expect((await error('relative_time', { ...times, language })).message).toContain('language');

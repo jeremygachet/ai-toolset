@@ -128,6 +128,17 @@ describe('uuid', () => {
   });
 });
 
+describe('values that are too long for one answer', () => {
+  it('says how many fit', async () => {
+    for (const [operation, args] of [['uuid', { format: 'urn' }], ['nanoid', { size: 128 }]] as const) {
+      const { code, fix } = await error(operation, { ...args, count: 500 });
+      expect(code).toBe('TOO_LARGE');
+      const count = Number(/at most (\d+)/.exec(fix!)![1]);
+      expect(Object.values(await result(operation, { ...args, count }))[0]).toHaveLength(count);
+    }
+  });
+});
+
 describe('nanoid', () => {
   it('makes values of the size and alphabet asked for', async () => {
     const { ids } = await result('nanoid', { count: 2, size: 21 });

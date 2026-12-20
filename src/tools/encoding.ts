@@ -57,6 +57,11 @@ function checkOptions(args: Args): void {
   }
 }
 
+const DECODING_FIXES: Record<string, string> = {
+  'base64 decode': 'Give the Base64 text alone, without a start such as "data:text/plain;base64,".',
+  'url decode': 'Write a "%" that is not a code as %25. Codes of an older encoding, such as %E9 for é, are not supported: decode them another way and say so.'
+};
+
 /** The engine quotes parts of the text in its messages. They get quotation marks and a limit here. */
 function quoteList(warning: string): string {
   const at = warning.indexOf(': ');
@@ -154,7 +159,11 @@ export const encoding: Family = {
         } catch (error) {
           if ((error as Error).name !== 'Error') throw error;
           // The message may quote a long part of the text.
-          throw new ToolError('INVALID_INPUT', (error as Error).message.slice(0, 400));
+          const message = (error as Error).message.slice(0, 400);
+          if (/^Decoded .*not valid UTF-8 text$/.test(message)) {
+            throw new ToolError('UNSUPPORTED', message, 'The bytes may be a file, such as a PDF or an image, or text in another encoding, such as windows-1252. Decode them another way and say so.');
+          }
+          throw new ToolError('INVALID_INPUT', message, DECODING_FIXES[`${format} ${args.direction}`]);
         }
         if (converted === '') throw new ToolError('INVALID_INPUT', 'There is nothing to convert in this text');
         return { content: converted, assumptions: explainConversion(args, text), warnings: conversionWarnings(FORMATS[format], text, options).map(quoteList) };

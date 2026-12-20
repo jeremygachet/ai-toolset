@@ -348,11 +348,16 @@ export const dates: Family = {
         time_zone: optionalZone
       },
       required: ['target_datetime', 'reference_datetime', 'language'],
-      hint: 'time_zone if a value has no offset',
+      hint: 'time_zone if a time has no offset',
       example: { target_datetime: '2026-12-31T00:00:00Z', reference_datetime: '2026-12-28T00:00:00Z', language: 'fr' },
       async run({ target_datetime, reference_datetime, language, time_zone }): Promise<Outcome> {
         const loaded = await engine();
-        const { instants, usedTimeZone, assumptions } = readInstants(loaded, [target_datetime, reference_datetime], time_zone);
+        const values = [target_datetime, reference_datetime];
+        // From midnight to midnight, the day of a clock change would give 23 or 25 hours.
+        const areDates = values.every(isDateAlone);
+        if (areDates && time_zone !== undefined) loaded.assertTimeZone(time_zone);
+        const { instants, usedTimeZone, assumptions: conventions } = readInstants(loaded, values, areDates ? 'UTC' : time_zone);
+        const assumptions = areDates ? ['Both values are dates alone, so whole days are counted, and time_zone changes nothing.'] : conventions;
         if (time_zone !== undefined && !usedTimeZone) throw new ToolError('INVALID_INPUT', 'Both values carry an offset, so time_zone has no effect. Leave it out.');
         const [target, reference] = instants.map((instant) => instant.getTime());
         const relative = loaded.formatRelativeTime(target, reference, language);
