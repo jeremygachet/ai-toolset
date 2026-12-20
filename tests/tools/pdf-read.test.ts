@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
 import { degrees, PDFDocument, PDFHexString, PDFName, PDFString, StandardFonts } from 'pdf-lib';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { pageList } from '../../src/tools/pdf-read';
 import { call, tempFolder } from './helpers';
 
@@ -163,6 +163,15 @@ describe('compare_text', () => {
     expect(answer.result).toEqual({ same_text: false, removed_lines: 1, added_lines: 1, page_count: 2, page_count_b: 2 });
     expect(answer.untrusted_content).toEqual({ changes: [{ page_a: 2, removed: ['Prix : 100'], page_b: 2, added: ['Prix : 120'] }] });
     expect(answer.assumptions).toEqual([expect.stringContaining('not layout')]);
+  });
+  it('reads each file once', async () => {
+    const path = await make('once-v1.pdf', ['Debut', lines.join('\n')]);
+    const path_b = await make('once-v2.pdf', ['Debut', lines.join('\n').replace('100', '120')]);
+    const load = vi.spyOn(PDFDocument, 'load');
+    const answer = await read('compare_text', { path, path_b });
+    expect(load).toHaveBeenCalledTimes(2);
+    load.mockRestore();
+    expect(answer.untrusted_content).toEqual({ changes: [{ page_a: 2, removed: ['Prix : 100'], page_b: 2, added: ['Prix : 120'] }] });
   });
   it('finds no change in the same file', async () => {
     expect(await read('compare_text', { path: five, path_b: five })).toMatchObject({ result: { same_text: true, removed_lines: 0, added_lines: 0 }, untrusted_content: { changes: [] } });

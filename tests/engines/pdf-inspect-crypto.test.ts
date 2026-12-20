@@ -1029,6 +1029,11 @@ describe('comparePdfText', () => {
     await expect(engine.comparePdfText(scan, scan)).rejects.toThrow(/no text to compare/i);
     await expect(engine.comparePdfText(lines('a'), scan)).rejects.toThrow(/second file has no text to compare/i);
   });
+  it('gives the same answer from pages already read as from the files', async () => {
+    const [left, right] = [lines('a', 'b', 'c'), lines('a', 'x', 'c')];
+    const read = await Promise.all([engine.extractPdfPagesText(left), engine.extractPdfPagesText(right)]);
+    expect(await engine.comparePdfText(read[0], read[1])).toEqual(await engine.comparePdfText(left, right));
+  });
   it('names pages without text in files that have some', async () => {
     const mixed = contentPdf(['BT /F1 12 Tf 50 700 Td (a) Tj ET', '0 0 10 10 re f']);
     expect(await engine.comparePdfText(mixed, lines('a'))).toMatchObject({ leftPagesWithoutText: [2], rightPagesWithoutText: [] });

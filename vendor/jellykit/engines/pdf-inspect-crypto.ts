@@ -1046,14 +1046,13 @@ function compareLines(leftText: string, rightText: string): PdfTextDiffPart[] {
   return parts;
 }
 
+/** Each file is given as its bytes, or as the pages that extractPdfPagesText already read from it, so that it is read once. */
 export async function comparePdfText(
-  leftBytes: Uint8Array,
-  rightBytes: Uint8Array
+  leftFile: Uint8Array | PageTextMetrics[],
+  rightFile: Uint8Array | PageTextMetrics[]
 ): Promise<PdfTextCompareResult> {
-  const [left, right] = await Promise.all([
-    extractPdfPagesText(leftBytes),
-    extractPdfPagesText(rightBytes)
-  ]);
+  const pagesOf = (file: Uint8Array | PageTextMetrics[]) => (file instanceof Uint8Array ? extractPdfPagesText(file) : file);
+  const [left, right] = await Promise.all([pagesOf(leftFile), pagesOf(rightFile)]);
   const empty = [left, right].flatMap((pages, i) => (pages.some((p) => p.text) ? [] : [i === 0 ? 'first' : 'second']));
   if (empty.length > 0) {
     throw new Error(
