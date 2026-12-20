@@ -151,7 +151,9 @@ export const encoding: Family = {
           // Explicit, because the engine once read "+" as a space by itself.
           urlPlusSpace: args.plus_as_space ?? false,
           unicodeStyle: args.escape_style?.replaceAll('_', '-'),
-          rotVariant: format === 'rot47' ? 'rot47' : 'rot13'
+          rotVariant: format === 'rot47' ? 'rot47' : 'rot13',
+          // The table of HTML entities is large, so it loads only to decode them.
+          htmlDecoder: format === 'html_entities' && args.direction === 'decode' ? await import('../../vendor/jellykit/engines/html-decode') : undefined
         };
         let converted: string;
         try {

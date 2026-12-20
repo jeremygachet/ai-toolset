@@ -1,6 +1,3 @@
-import { decodeHTML, decodeHTMLStrict } from 'entities';
-import { replaceCodePoint } from 'entities/decode';
-
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
@@ -14,7 +11,8 @@ export function bytesToUtf8(bytes: Uint8Array): string {
 }
 
 function refuseHalfPairs(text: string): void {
-  if (/\p{Surrogate}/u.test(text)) {
+  // The cast is because the TypeScript library is ES2023.
+  if (!(text as string & { isWellFormed(): boolean }).isWellFormed()) {
     throw new Error('The text holds half of a surrogate pair, which is not a character. Give both halves or the full code point');
   }
 }
@@ -37,7 +35,7 @@ const OPTION_VALUES = {
   rotVariant: ['rot13', 'rot47'],
   unicodeStyle: ['js-es6', 'js-utf16', 'u-plus', 'css'],
   codePointRadix: [16, 10]
-} as const satisfies { [K in keyof M41RunOptions]-?: readonly M41RunOptions[K][] };
+} as const satisfies { [K in Exclude<keyof M41RunOptions, 'htmlDecoder'>]-?: readonly M41RunOptions[K][] };
 
 /** An unknown value is an error, because falling back to another format would give a wrong result without notice. */
 function checkOption(name: keyof typeof OPTION_VALUES, value: unknown): void {
@@ -62,20 +60,12 @@ export interface Base64EncodeOptions {
 }
 
 export function encodeBase64Bytes(bytes: Uint8Array, options: Base64EncodeOptions = {}): string {
-  let binary = '';
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    const slice = bytes.subarray(i, i + chunkSize);
-    binary += String.fromCharCode(...slice);
-  }
-  let out = btoa(binary);
-  if (options.urlSafe) {
-    out = out.replace(/\+/g, '-').replace(/\//g, '_');
-  }
-  if (options.omitPadding) {
-    out = out.replace(/=+$/, '');
-  }
-  return out;
+  const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
+  // The base64url form of Node has no padding.
+  if (options.urlSafe && options.omitPadding) return buffer.toString('base64url');
+  const out = buffer.toString('base64');
+  if (options.urlSafe) return out.replace(/\+/g, '-').replace(/\//g, '_');
+  return options.omitPadding ? out.replace(/=+$/, '') : out;
 }
 
 export function encodeBase64(input: string, options: Base64EncodeOptions = {}): string {
@@ -212,15 +202,12 @@ export interface HexEncodeOptions {
 export function encodeHexBytes(bytes: Uint8Array, options: HexEncodeOptions = {}): string {
   const { uppercase = false, separator = 'space' } = options;
   checkOption('hexSep', separator);
-  const parts: string[] = [];
-  for (let i = 0; i < bytes.length; i++) {
-    let hex = bytes[i].toString(16).padStart(2, '0');
-    if (uppercase) hex = hex.toUpperCase();
-    parts.push(separator === 'prefix' ? `0x${hex}` : hex);
-  }
-  if (separator === 'none') return parts.join('');
-  if (separator === 'colon') return parts.join(':');
-  return parts.join(' ');
+  const hex = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('hex');
+  const text = uppercase ? hex.toUpperCase() : hex;
+  if (separator === 'none') return text;
+  const pairs = text.match(/../g) ?? [];
+  if (separator === 'colon') return pairs.join(':');
+  return (separator === 'prefix' ? pairs.map((pair) => `0x${pair}`) : pairs).join(' ');
 }
 
 export function encodeHex(input: string, options: HexEncodeOptions = {}): string {
@@ -392,121 +379,6 @@ export function asciiCodesToText(input: string, format: AsciiFormat = 'dec'): st
   return out;
 }
 
-export interface AsciiEntry {
-  dec: number;
-  hex: string;
-  oct: string;
-  bin: string;
-  symbol: string;
-  category: 'Control' | 'Printable' | 'Digit' | 'Uppercase' | 'Lowercase' | 'Symbol';
-  description: string;
-}
-
-const CONTROL_NAMES: readonly [string, string][] = [
-  ['NUL', 'Null character'],
-  ['SOH', 'Start of Heading'],
-  ['STX', 'Start of Text'],
-  ['ETX', 'End of Text'],
-  ['EOT', 'End of Transmission'],
-  ['ENQ', 'Enquiry'],
-  ['ACK', 'Acknowledge'],
-  ['BEL', 'Bell / Alert'],
-  ['BS', 'Backspace'],
-  ['HT', 'Horizontal Tab'],
-  ['LF', 'Line Feed'],
-  ['VT', 'Vertical Tab'],
-  ['FF', 'Form Feed'],
-  ['CR', 'Carriage Return'],
-  ['SO', 'Shift Out'],
-  ['SI', 'Shift In'],
-  ['DLE', 'Data Link Escape'],
-  ['DC1', 'Device Control 1 (XON)'],
-  ['DC2', 'Device Control 2'],
-  ['DC3', 'Device Control 3 (XOFF)'],
-  ['DC4', 'Device Control 4'],
-  ['NAK', 'Negative Acknowledge'],
-  ['SYN', 'Synchronous Idle'],
-  ['ETB', 'End of Transmission Block'],
-  ['CAN', 'Cancel'],
-  ['EM', 'End of Medium'],
-  ['SUB', 'Substitute'],
-  ['ESC', 'Escape'],
-  ['FS', 'File Separator'],
-  ['GS', 'Group Separator'],
-  ['RS', 'Record Separator'],
-  ['US', 'Unit Separator']
-];
-
-const SYMBOL_NAMES: Record<number, string> = {
-  32: 'Space',
-  33: 'Exclamation mark',
-  34: 'Double quote',
-  35: 'Number sign (hash)',
-  36: 'Dollar sign',
-  37: 'Percent sign',
-  38: 'Ampersand',
-  39: 'Apostrophe (single quote)',
-  40: 'Left parenthesis',
-  41: 'Right parenthesis',
-  42: 'Asterisk',
-  43: 'Plus sign',
-  44: 'Comma',
-  45: 'Hyphen-minus',
-  46: 'Period (dot)',
-  47: 'Slash (solidus)',
-  58: 'Colon',
-  59: 'Semicolon',
-  60: 'Less-than sign',
-  61: 'Equals sign',
-  62: 'Greater-than sign',
-  63: 'Question mark',
-  64: 'At sign',
-  91: 'Left square bracket',
-  92: 'Backslash',
-  93: 'Right square bracket',
-  94: 'Caret (circumflex)',
-  95: 'Underscore',
-  96: 'Grave accent (backtick)',
-  123: 'Left curly brace',
-  124: 'Vertical bar (pipe)',
-  125: 'Right curly brace',
-  126: 'Tilde',
-  127: 'Delete (DEL)'
-};
-
-export const ASCII_TABLE: readonly AsciiEntry[] = Array.from({ length: 128 }, (_, dec) => {
-  const hex = dec.toString(16).toUpperCase().padStart(2, '0');
-  const oct = dec.toString(8).padStart(3, '0');
-  const bin = dec.toString(2).padStart(8, '0');
-
-  if (dec < 32) {
-    const [sym, desc] = CONTROL_NAMES[dec];
-    return { dec, hex, oct, bin, symbol: sym, category: 'Control', description: desc };
-  }
-  if (dec === 127) {
-    return { dec, hex, oct, bin, symbol: 'DEL', category: 'Control', description: SYMBOL_NAMES[127] };
-  }
-  const ch = String.fromCharCode(dec);
-  if (dec >= 48 && dec <= 57) {
-    return { dec, hex, oct, bin, symbol: ch, category: 'Digit', description: `Digit ${ch}` };
-  }
-  if (dec >= 65 && dec <= 90) {
-    return { dec, hex, oct, bin, symbol: ch, category: 'Uppercase', description: `Latin Capital Letter ${ch}` };
-  }
-  if (dec >= 97 && dec <= 122) {
-    return { dec, hex, oct, bin, symbol: ch, category: 'Lowercase', description: `Latin Small Letter ${ch}` };
-  }
-  return {
-    dec,
-    hex,
-    oct,
-    bin,
-    symbol: dec === 32 ? 'SP' : ch,
-    category: 'Symbol',
-    description: SYMBOL_NAMES[dec] ?? `ASCII ${dec}`
-  };
-});
-
 // --- HTML Entities ---
 
 const NAMED_ENCODE_MAP: Record<string, string> = {
@@ -580,17 +452,6 @@ export function encodeHtmlEntities(input: string, mode: HtmlEncodeMode = 'named-
     }
   }
   return out;
-}
-
-/** Decodes as HTML does, once, and only with the closing ";". References to no valid character stay as they are. */
-export function decodeHtmlEntities(input: string): string {
-  return input.replace(/&(?:#(?:[xX]([0-9a-fA-F]+)|([0-9]+))|[a-zA-Z][a-zA-Z0-9]+);/g, (full, hex?: string, dec?: string) => {
-    if (hex ?? dec) {
-      const cp = hex ? parseInt(hex, 16) : parseInt(dec!, 10);
-      if (cp === 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return full;
-    }
-    return decodeHTMLStrict(full);
-  });
 }
 
 // --- URL Encoder & Decoder ---
@@ -740,90 +601,6 @@ export function decodeMorse(input: string): string {
     throw new Error(`Unknown Morse code: ${listSome(unknown)}. Put a space between letters and " / " between words`);
   }
   return out;
-}
-
-export interface MorsePlaybackHandle {
-  stop: () => void;
-  durationMs: number;
-}
-
-export function playMorseAudio(
-  morse: string,
-  options: { wpm?: number; frequency?: number; onDone?: () => void } = {}
-): MorsePlaybackHandle {
-  const { wpm = 18, frequency = 650, onDone } = options;
-  const AudioCtx =
-    typeof window !== 'undefined'
-      ? window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-      : undefined;
-  if (!AudioCtx) {
-    throw new Error('Web Audio API is unavailable in this environment');
-  }
-
-  const unitSec = 1.2 / Math.max(5, Math.min(40, wpm));
-  const ctx = new AudioCtx();
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0, ctx.currentTime);
-  gain.connect(ctx.destination);
-
-  const osc = ctx.createOscillator();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(frequency, ctx.currentTime);
-  osc.connect(gain);
-
-  let cursor = ctx.currentTime + 0.04;
-  const tokens = morse.trim().split(/(\s+|\/)/);
-
-  for (const tok of tokens) {
-    if (!tok) continue;
-    if (tok === '/') {
-      cursor += unitSec * 4;
-      continue;
-    }
-    if (/^\s+$/.test(tok)) {
-      cursor += unitSec * 2;
-      continue;
-    }
-    for (let i = 0; i < tok.length; i++) {
-      const sym = tok[i];
-      if (sym !== '.' && sym !== '-') continue;
-      const len = sym === '.' ? unitSec : unitSec * 3;
-      gain.gain.setValueAtTime(0, cursor);
-      gain.gain.linearRampToValueAtTime(0.25, cursor + 0.005);
-      gain.gain.setValueAtTime(0.25, cursor + len - 0.005);
-      gain.gain.linearRampToValueAtTime(0, cursor + len);
-      cursor += len + unitSec;
-    }
-  }
-
-  const totalMs = Math.max(100, Math.ceil((cursor - ctx.currentTime + 0.05) * 1000));
-  osc.start();
-  osc.stop(cursor + 0.05);
-
-  let stopped = false;
-  const timer = window.setTimeout(() => {
-    if (!stopped) {
-      stopped = true;
-      void ctx.close().catch(() => undefined);
-      onDone?.();
-    }
-  }, totalMs);
-
-  return {
-    durationMs: totalMs,
-    stop: () => {
-      if (stopped) return;
-      stopped = true;
-      window.clearTimeout(timer);
-      try {
-        osc.stop();
-      } catch {
-        // Ignore already-stopped oscillator
-      }
-      void ctx.close().catch(() => undefined);
-      onDone?.();
-    }
-  };
 }
 
 // --- ROT13 & ROT47 ---
@@ -985,6 +762,15 @@ export function detectUnicodeBlock(cp: number): string {
   return 'Other Unicode Block';
 }
 
+/** HTML reads &#128; to &#159; as Windows-1252, so these five are the only ones of that range that it keeps. */
+const KEPT_C1 = new Set([0x81, 0x8d, 0x8f, 0x90, 0x9d]);
+
+/** False where a numeric reference is replaced when HTML reads it: U+0000, half surrogates, above U+10FFFF, and most of U+0080 to U+009F. */
+function hasHtmlReference(cp: number): boolean {
+  if (cp === 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return false;
+  return cp < 0x80 || cp > 0x9f || KEPT_C1.has(cp);
+}
+
 export function inspectUnicode(input: string): UnicodeCharInfo[] {
   const list: UnicodeCharInfo[] = [];
   let idx = 0;
@@ -1008,83 +794,16 @@ export function inspectUnicode(input: string): UnicodeCharInfo[] {
       utf8Bytes: utf8,
       utf16Units: utf16.join(' '),
       jsEscape,
-      htmlEntity: replaceCodePoint(cp) === cp ? `&#${cp};` : null,
+      htmlEntity: hasHtmlReference(cp) ? `&#${cp};` : null,
       block: detectUnicodeBlock(cp)
     });
   }
   return list;
 }
 
-export interface UnicodeRefEntry {
-  char: string;
-  code: string;
-  name: string;
-  group: string;
-}
-
-export const UNICODE_QUICK_REF: readonly UnicodeRefEntry[] = [
-  { char: '→', code: 'U+2192', name: 'Rightwards Arrow', group: 'Arrows' },
-  { char: '←', code: 'U+2190', name: 'Leftwards Arrow', group: 'Arrows' },
-  { char: '↑', code: 'U+2191', name: 'Upwards Arrow', group: 'Arrows' },
-  { char: '↓', code: 'U+2193', name: 'Downwards Arrow', group: 'Arrows' },
-  { char: '↔', code: 'U+2194', name: 'Left Right Arrow', group: 'Arrows' },
-  { char: '✓', code: 'U+2713', name: 'Check Mark', group: 'Symbols' },
-  { char: '✗', code: 'U+2717', name: 'Ballot X', group: 'Symbols' },
-  { char: '★', code: 'U+2605', name: 'Black Star', group: 'Symbols' },
-  { char: '©', code: 'U+00A9', name: 'Copyright Sign', group: 'Latin-1' },
-  { char: '®', code: 'U+00AE', name: 'Registered Sign', group: 'Latin-1' },
-  { char: '™', code: 'U+2122', name: 'Trade Mark Sign', group: 'Symbols' },
-  { char: '€', code: 'U+20AC', name: 'Euro Sign', group: 'Currency' },
-  { char: '£', code: 'U+00A3', name: 'Pound Sign', group: 'Currency' },
-  { char: '¥', code: 'U+00A5', name: 'Yen Sign', group: 'Currency' },
-  { char: '₹', code: 'U+20B9', name: 'Indian Rupee Sign', group: 'Currency' },
-  { char: '°', code: 'U+00B0', name: 'Degree Sign', group: 'Math' },
-  { char: '±', code: 'U+00B1', name: 'Plus-Minus Sign', group: 'Math' },
-  { char: '×', code: 'U+00D7', name: 'Multiplication Sign', group: 'Math' },
-  { char: '÷', code: 'U+00F7', name: 'Division Sign', group: 'Math' },
-  { char: '≈', code: 'U+2248', name: 'Almost Equal To', group: 'Math' },
-  { char: '≠', code: 'U+2260', name: 'Not Equal To', group: 'Math' },
-  { char: '≤', code: 'U+2264', name: 'Less-Than or Equal To', group: 'Math' },
-  { char: '≥', code: 'U+2265', name: 'Greater-Than or Equal To', group: 'Math' },
-  { char: '∞', code: 'U+221E', name: 'Infinity', group: 'Math' },
-  { char: '—', code: 'U+2014', name: 'Em Dash', group: 'Punctuation' },
-  { char: '–', code: 'U+2013', name: 'En Dash', group: 'Punctuation' },
-  { char: '…', code: 'U+2026', name: 'Horizontal Ellipsis', group: 'Punctuation' },
-  { char: '•', code: 'U+2022', name: 'Bullet', group: 'Punctuation' },
-  { char: '🌍', code: 'U+1F30D', name: 'Earth Globe Europe-Africa', group: 'Emoji' },
-  { char: '⚡', code: 'U+26A1', name: 'High Voltage', group: 'Emoji' }
-];
-
 // --- Unified M4.1 Tool Config & Dispatcher ---
 
 export type M41Direction = 'encode' | 'decode';
-
-export interface M41ToolConfig {
-  direction: M41Direction;
-  sampleEncode: string;
-  sampleDecode: string;
-  encodeLabel: string;
-  decodeLabel: string;
-}
-
-export const M41_TOOL_CONFIGS: Record<string, M41ToolConfig> = {
-  'ascii-converter': { direction: 'encode', sampleEncode: 'Hello, Jellykit! 123', sampleDecode: '72 101 108 108 111 33', encodeLabel: 'Text → ASCII', decodeLabel: 'ASCII → Text' },
-  'base32-encoder': { direction: 'encode', sampleEncode: 'Hello 🌍 café', sampleDecode: 'JBSWY3DPEDYJ7DENEBRWCZWDVE======', encodeLabel: 'Encode Base32', decodeLabel: 'Decode Base32' },
-  base64: { direction: 'encode', sampleEncode: 'Hello 🌍 café 日本語', sampleDecode: 'SGVsbG8g8J+MjSBjYWbDqSDml6XmnKzoqp4=', encodeLabel: 'Encode Base64', decodeLabel: 'Decode Base64' },
-  'base64-decode': { direction: 'decode', sampleEncode: 'Hello 🌍 café 日本語', sampleDecode: 'SGVsbG8g8J+MjSBjYWbDqSDml6XmnKzoqp4=', encodeLabel: 'Encode Base64', decodeLabel: 'Decode Base64' },
-  'binary-converter': { direction: 'encode', sampleEncode: 'Hi ⚡', sampleDecode: '01001000 01101001', encodeLabel: 'Text → Binary', decodeLabel: 'Binary → Text' },
-  'code-point-converter': { direction: 'encode', sampleEncode: 'Hello 🌍 café', sampleDecode: 'U+0048 U+0069 U+0020 U+1F30D', encodeLabel: 'Text → Code Points', decodeLabel: 'Code Points → Text' },
-  'hex-encoder': { direction: 'encode', sampleEncode: 'Hello 🌍', sampleDecode: '48 65 6c 6c 6f 20 f0 9f 8c 8d', encodeLabel: 'Encode Hex', decodeLabel: 'Decode Hex' },
-  'hex-decoder': { direction: 'decode', sampleEncode: 'Hello 🌍', sampleDecode: '48 65 6c 6c 6f 20 f0 9f 8c 8d', encodeLabel: 'Encode Hex', decodeLabel: 'Decode Hex' },
-  'html-entities': { direction: 'encode', sampleEncode: '<div class="tag">Fish & Chips © 2026 — €5</div>', sampleDecode: '&lt;div class=&quot;tag&quot;&gt;Fish &amp; Chips &copy; 2026&lt;/div&gt;', encodeLabel: 'Encode Entities', decodeLabel: 'Decode Entities' },
-  'html-decode': { direction: 'decode', sampleEncode: '<a href="?a=1&b=2">5 < 10</a>', sampleDecode: '&lt;a href=&quot;?a=1&amp;b=2&quot;&gt;5 &lt; 10 &mdash; &euro;5&lt;/a&gt;', encodeLabel: 'Encode Entities', decodeLabel: 'Decode Entities' },
-  'morse-code': { direction: 'encode', sampleEncode: 'SOS JELLYKIT', sampleDecode: '... --- ... / .--- . .-.. .-.. -.-- -.- .. -', encodeLabel: 'Text → Morse', decodeLabel: 'Morse → Text' },
-  'octal-converter': { direction: 'encode', sampleEncode: 'Hello!', sampleDecode: '110 145 154 154 157 041', encodeLabel: 'Text → Octal', decodeLabel: 'Octal → Text' },
-  rot13: { direction: 'encode', sampleEncode: 'Hello, Secret World 123!', sampleDecode: 'Uryyb, Frperg Jbeyq 123!', encodeLabel: 'Transform', decodeLabel: 'Transform' },
-  'unicode-converter': { direction: 'encode', sampleEncode: 'Café 🌍 日本語', sampleDecode: 'Caf\\u00E9 \\u{1F30D} \\u65E5\\u672C\\u8A9E', encodeLabel: 'Text → Escapes', decodeLabel: 'Escapes → Text' },
-  'url-encoder': { direction: 'encode', sampleEncode: 'https://example.com/search?q=hello world & café=🌍', sampleDecode: 'hello%20world%20%26%20caf%C3%A9%3D%F0%9F%8C%8D', encodeLabel: 'Encode URL', decodeLabel: 'Decode URL' },
-  'url-decoder': { direction: 'decode', sampleEncode: 'hello world & café', sampleDecode: 'hello%20world%20%26%20caf%C3%A9%20%F0%9F%8C%8D', encodeLabel: 'Encode URL', decodeLabel: 'Decode URL' }
-};
 
 export interface M41RunOptions {
   direction: M41Direction;
@@ -1102,6 +821,13 @@ export interface M41RunOptions {
   rotVariant?: 'rot13' | 'rot47';
   unicodeStyle?: UnicodeEscapeStyle;
   codePointRadix?: 16 | 10;
+  /** The module html-decode, which holds the table of HTML entities. Load it only to decode HTML: `await import('./html-decode')`. */
+  htmlDecoder?: typeof import('./html-decode');
+}
+
+function htmlDecoder(opts: M41RunOptions): typeof import('./html-decode') {
+  if (!opts.htmlDecoder) throw new Error('Decoding HTML entities needs the option htmlDecoder: the module html-decode.');
+  return opts.htmlDecoder;
 }
 
 export function runM41Conversion(slug: string, input: string, opts: M41RunOptions): string {
@@ -1135,7 +861,7 @@ export function runM41Conversion(slug: string, input: string, opts: M41RunOption
     case 'html-decode':
       return direction === 'encode'
         ? encodeHtmlEntities(input, opts.htmlMode ?? 'named-and-non-ascii')
-        : decodeHtmlEntities(input);
+        : htmlDecoder(opts).decodeHtmlEntities(input);
     case 'url-encoder':
     case 'url-decoder':
       return direction === 'encode'
@@ -1170,11 +896,7 @@ export function conversionWarnings(slug: string, input: string, opts: M41RunOpti
     if (found?.length) warnings.push(`${message}: ${listSome(found)}`);
   };
   if ((slug === 'html-entities' || slug === 'html-decode') && decoding) {
-    const refs = input.match(/&(?:#[xX]?[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);?/g) ?? [];
-    report(
-      refs.filter((ref) => (ref.endsWith(';') ? decodeHtmlEntities(ref) === ref : decodeHTML(ref) !== ref)),
-      'HTML entities left undecoded (unknown, no valid character, or no closing ";")'
-    );
+    report(htmlDecoder(opts).undecodedReferences(input), 'HTML entities left undecoded (unknown, no valid character, or no closing ";")');
   } else if (slug === 'url-encoder' || slug === 'url-decoder') {
     if (!decoding) {
       report(input.match(/%[0-9a-fA-F]{2}/g), 'The text already holds percent codes, and their % was encoded again');

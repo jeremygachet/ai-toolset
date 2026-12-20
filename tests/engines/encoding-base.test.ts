@@ -1,11 +1,13 @@
 // Expected values: RFC 4648, the HTML standard, ITU-R M.1677-1 and Python 3.12
 // (base64, html, hashlib, urllib). None were produced by the engine under test.
 import { describe, expect, it } from 'vitest';
+import { replaceCodePoint } from 'entities/decode';
 import * as base from '../../vendor/jellykit/engines/encoding-base';
+import * as html from '../../vendor/jellykit/engines/html-decode';
 
 const { runM41Conversion: run } = base;
 const enc = (slug: string, text: string, opts: Partial<base.M41RunOptions> = {}) => run(slug, text, { direction: 'encode', ...opts });
-const dec = (slug: string, text: string, opts: Partial<base.M41RunOptions> = {}) => run(slug, text, { direction: 'decode', ...opts });
+const dec = (slug: string, text: string, opts: Partial<base.M41RunOptions> = {}) => run(slug, text, { direction: 'decode', htmlDecoder: html, ...opts });
 
 // Decomposed accent, joined emoji, byte order mark, CRLF: nothing may normalise these.
 const FAITHFUL = ['Café', 'Cafe\u0301', '👩\u200d💻 日本語', '\ufeffabc', 'a\r\nb\n', ' x '];
@@ -39,20 +41,20 @@ describe('HTML entities', () => {
     expect(dec('html-decode', '&Eacute;&frac12;&hearts;&COPY;&apos;&NotEqualTilde;&fjlig;')).toBe("É½♥©'\u2242\u0338fj");
   });
   it('respects case in entity names', () => {
-    expect(base.decodeHtmlEntities('&Larr;&larr;')).toBe('\u219e\u2190');
+    expect(html.decodeHtmlEntities('&Larr;&larr;')).toBe('\u219e\u2190');
   });
   it('does not return JavaScript source for names such as &constructor;', () => {
-    expect(base.decodeHtmlEntities('&constructor; &toString;')).toBe('&constructor; &toString;');
+    expect(html.decodeHtmlEntities('&constructor; &toString;')).toBe('&constructor; &toString;');
   });
   it('decodes numeric references as HTML does', () => {
-    expect(base.decodeHtmlEntities('&#X41;&#x41;&#65;')).toBe('AAA');
-    expect(base.decodeHtmlEntities('&#128;&#x85;')).toBe('€…');
+    expect(html.decodeHtmlEntities('&#X41;&#x41;&#65;')).toBe('AAA');
+    expect(html.decodeHtmlEntities('&#128;&#x85;')).toBe('€…');
   });
   it('leaves references that stand for no character', () => {
-    expect(base.decodeHtmlEntities('&#0; &#xD800; &#1114112;')).toBe('&#0; &#xD800; &#1114112;');
+    expect(html.decodeHtmlEntities('&#0; &#xD800; &#1114112;')).toBe('&#0; &#xD800; &#1114112;');
   });
   it('decodes once only and leaves a name without ;', () => {
-    expect(base.decodeHtmlEntities('&amp;eacute; ?a=1&copy=2')).toBe('&eacute; ?a=1&copy=2');
+    expect(html.decodeHtmlEntities('&amp;eacute; ?a=1&copy=2')).toBe('&eacute; ?a=1&copy=2');
   });
 });
 
@@ -332,7 +334,7 @@ describe('option values', () => {
 });
 
 describe('conversionWarnings', () => {
-  const warn = (slug: string, text: string, opts: Partial<base.M41RunOptions>) => base.conversionWarnings(slug, text, { direction: 'encode', ...opts }).join('\n');
+  const warn = (slug: string, text: string, opts: Partial<base.M41RunOptions>) => base.conversionWarnings(slug, text, { direction: 'encode', htmlDecoder: html, ...opts }).join('\n');
   it('lists HTML entities left undecoded', () => {
     expect(warn('html-decode', '&eacute; &nosuch; &#0; &copy 2026 &amp;x;', { direction: 'decode' })).toMatch(/&nosuch;, &#0;, &copy$/);
     expect(warn('html-decode', '&eacute; AT&T a & b', { direction: 'decode' })).toBe('');
@@ -385,14 +387,41 @@ describe('conversionWarnings', () => {
   });
 });
 
-describe('M41_TOOL_CONFIGS', () => {
-  it('has samples that convert in both directions', () => {
-    for (const [slug, config] of Object.entries(base.M41_TOOL_CONFIGS)) {
-      expect(enc(slug, config.sampleEncode), slug).not.toBe('');
-      expect(dec(slug, config.sampleDecode), slug).not.toBe('');
+describe('the HTML table', () => {
+  it('is needed only to decode, and is asked for when it is missing', () => {
+    expect(enc('html-entities', '<é>')).toBe('&lt;&#233;&gt;');
+    expect(() => run('html-decode', '&amp;', { direction: 'decode' })).toThrow(/htmlDecoder/);
+    expect(() => base.conversionWarnings('html-decode', '&amp;', { direction: 'decode' })).toThrow(/htmlDecoder/);
+  });
+});
+
+describe('inspectUnicode htmlEntity', () => {
+  it('is null exactly where HTML replaces the numeric reference', () => {
+    // Every code point of Unicode that a string can hold, half surrogates included.
+    for (let cp = 0; cp <= 0x10ffff; cp++) {
+      const info = base.inspectUnicode(String.fromCodePoint(cp))[0];
+      expect(info.htmlEntity === null, `U+${cp.toString(16)}`).toBe(replaceCodePoint(cp) !== cp);
     }
-    // Python: base64.b32encode('Hello 🌍 café'.encode())
-    expect(base.M41_TOOL_CONFIGS['base32-encoder'].sampleDecode).toBe('JBSWY3DPEDYJ7DENEBRWCZWDVE======');
-    expect(dec('base32-encoder', base.M41_TOOL_CONFIGS['base32-encoder'].sampleDecode)).toBe('Hello 🌍 café');
+  });
+});
+
+describe('large input', () => {
+  const bytes = Uint8Array.from({ length: 200_003 }, (_, i) => (i * 31 + (i >> 8)) & 255);
+  it('gives back the same bytes through Base64 in its four forms', () => {
+    for (const options of [{}, { urlSafe: true }, { omitPadding: true }, { urlSafe: true, omitPadding: true }]) {
+      const text = base.encodeBase64Bytes(bytes, options);
+      expect(text, JSON.stringify(options)).toMatch(options.urlSafe ? /^[A-Za-z0-9_-]+=*$/ : /^[A-Za-z0-9+/]+=*$/);
+      expect(text.endsWith('='), JSON.stringify(options)).toBe(!options.omitPadding && bytes.length % 3 !== 0);
+      expect(Buffer.compare(base.decodeBase64ToBytes(text), bytes)).toBe(0);
+    }
+  });
+  it('gives back the same bytes through hexadecimal in every separator', () => {
+    for (const separator of ['space', 'none', 'colon', 'prefix'] as const) {
+      const text = base.encodeHexBytes(bytes, { separator, uppercase: true });
+      expect(text.replaceAll('0x', '')).toBe(text.replaceAll('0x', '').toUpperCase());
+      expect(Buffer.compare(base.decodeHexToBytes(text), bytes), separator).toBe(0);
+    }
+    expect(base.encodeHexBytes(new Uint8Array(0))).toBe('');
+    expect(base.encodeHexBytes(Uint8Array.of(1, 171), { separator: 'prefix' })).toBe('0x01 0xab');
   });
 });
