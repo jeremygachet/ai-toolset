@@ -602,6 +602,96 @@ describe('right-to-left text in single pieces', () => {
   });
 });
 
+describe('letters that the file does not identify', () => {
+  const descriptor = (name: string) => `<< /Type /FontDescriptor /FontName /${name} /Flags 4 /FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 >>`;
+  /** The second half of a font without a map to characters; `at` is the number of its descriptor. */
+  const unmapped = (at: number) => `<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Arial /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${at} 0 R /DW 500 >>`;
+  const hex = (text: string) => Buffer.from(text, 'utf16le').swap16().toString('hex');
+  /**
+   * One page per entry. Each piece is [font, text]: /T and /U are two fonts that map every
+   * code to the character given here, /N is a font without such a map, /F1 is Helvetica.
+   */
+  const file = (pages: Array<Array<[font: 'T' | 'U' | 'N' | 'F1', text: string]>>) => {
+    const used = [...new Set(pages.flat().flatMap(([font, text]) => (font === 'T' || font === 'U' ? [...text] : [])))];
+    const code = (c: string) => (0x21 + used.indexOf(c)).toString(16);
+    const cmap = `/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /T def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange ${used.length} beginbfchar ${used.map((c) => `<${code(c)}> <${hex(c)}>`).join(' ')} endbfchar endcmap end end`;
+    const mapped = '<< /Type /Font /Subtype /TrueType /BaseFont /Arial /Encoding /WinAnsiEncoding /ToUnicode 4 0 R >>';
+    const contents = pages.map((pieces) => pieces.map(([font, text], i) =>
+      `BT /${font} 12 Tf 50 ${700 - 20 * i} Td ${font === 'F1' ? `(${text})` : `<${font === 'N' ? text : [...text].map(code).join('')}>`} Tj ET`).join(' '));
+    const raw = Buffer.from(contentPdf(contents, [
+      stream(cmap), mapped, `${mapped} `,
+      '<< /Type /Font /Subtype /Type0 /BaseFont /Arial /Encoding /Identity-H /DescendantFonts [8 0 R] >>',
+      unmapped(9),
+      descriptor('Arial')
+    ], '/Font << /F1 3 0 R /T 5 0 R /U 6 0 R /N 7 0 R >>')).toString('latin1');
+    return bytesOf(raw.replaceAll('/Font << /F1 3 0 R >>', ' '.repeat(21)));
+  };
+  const read = async (...pieces: Array<['T' | 'U' | 'N' | 'F1', string]>) => (await engine.extractPdfPagesText(file([pieces])))[0];
+  const unidentified = (pages: string) => expect.stringMatching(new RegExp(`^The file does not say which characters some letters on ${pages} are\\b.*OCR`));
+
+  it.each([
+    // "in Hindi" as Edge prints it: no character for the glyph that joins n and d, and none for m with its vowel.
+    ['U+0000 in Hindi', '\u093f\u0939\0\u0940 \u092e\0'],
+    ['U+0000 in Thai', '\u0e17\u0e35\0\u0e19\u0e35\0'],
+    ['U+FFFD', 'caf\ufffd'],
+    ['a control character', 'to\u0002al'],
+    ['a code that is no character', 'to\uffffal'],
+    ['a private-use letter in a font of text', 'of\ue001ce'],
+    ['a private-use letter at the start of a word', '\ue001rst'],
+    ['a private-use letter beyond U+FFFF', 'of\u{f0001}ce'],
+    // Fonts with their own character set put a letter at F000 plus its code; Adobe's old-style digits start at F730.
+    ['a word in private-use letters', '\uf054\uf06f\uf074\uf061\uf06c'],
+    ['a year in private-use digits', '\uf732\uf730\uf732\uf736'],
+    ['a word in private-use codes without any order', '\ue001\ue002\ue003\ue004\ue005\ue006']
+  ])('warns about %s, and leaves the text as it is', async (_name, text) => {
+    expect(await read(['T', text])).toMatchObject({ text, hasUnidentifiedText: true, warnings: [unidentified('page 1')] });
+  });
+  it('warns when a font gives no characters at all, so that other letters come back', async () => {
+    // "Total" in the glyph numbers of Arial: T 55, o 82, t 87, a 68, l 79. As characters, these numbers are 7RWDO.
+    expect(await read(['N', '0037005200570044004f'])).toMatchObject({ text: '7RWDO', hasUnidentifiedText: true, warnings: [unidentified('page 1')] });
+    const inForm = contentPdf(['/Fm0 Do'], [
+      stream('BT /N 12 Tf 5 5 Td <00370052> Tj ET', '/Type /XObject /Subtype /Form /BBox [0 0 99 99] /Resources << /Font << /N 5 0 R >> >>'),
+      '<< /Type /Font /Subtype /Type0 /BaseFont /Arial /Encoding /Identity-H /DescendantFonts [6 0 R] >>',
+      unmapped(7),
+      descriptor('Arial')
+    ], '/XObject << /Fm0 4 0 R >>');
+    expect((await engine.extractPdfPagesText(inForm))[0]).toMatchObject({ text: '7R', warnings: [unidentified('page 1')] });
+  });
+  it.each<[string, Array<['T' | 'U' | 'F1', string]>]>([
+    ['bullets', [['U', '\uf0b7'], ['T', 'Livraison'], ['U', '\uf0a7'], ['T', 'Garantie']]],
+    ['icons before a telephone number and an address', [['U', '\uf095'], ['T', '01 23 45'], ['U', '\uf041'], ['T', 'Namur']]],
+    ['stars, a half star and an empty star', [['T', 'Service'], ['U', '\uf005\uf005\uf005\uf123\uf006']]],
+    ['two icons side by side', [['U', '\uf040\uf1f8'], ['T', 'Ligne 1']]],
+    ['a row of different icons without gaps', [['U', '\uf09a\uf099\uf0e1\uf16d']]],
+    ['the signs and pieces of brackets of the font Symbol', [['T', 'Acme\uf6db \u03b1\uf8ee\uf8f0']]],
+    ['ordinary text with accents, ligatures, emoji and Arabic', [['T', 'e\u0301t\u00e9 o\ufb03ce \u{1f600} \u0645\u0651 \u00a0\u200b']]],
+    ['plain Helvetica', [['F1', 'Total 1 234,56']]]
+  ])('gives no warning for %s', async (_name, pieces) => {
+    expect(await read(...pieces)).toMatchObject({ hasUnidentifiedText: false, warnings: [] });
+  });
+  it('gives no warning for Japanese text without a map of its own, because its character set is known', async () => {
+    const japanese = contentPdf(['BT /F2 12 Tf 50 700 Td <93FA967B> Tj ET'], [
+      '<< /Type /Font /Subtype /Type0 /BaseFont /Ryumin-Light /Encoding /90ms-RKSJ-H /DescendantFonts [5 0 R] >>',
+      '<< /Type /Font /Subtype /CIDFontType0 /BaseFont /Ryumin-Light /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 2 >> /FontDescriptor 6 0 R /DW 1000 >>',
+      descriptor('Ryumin-Light')
+    ]);
+    const withFont = bytesOf(Buffer.from(japanese).toString('latin1').replace('/F1 3 0 R >>', '/F2 4 0 R >>'));
+    expect((await engine.extractPdfPagesText(withFont))[0]).toMatchObject({ text: '\u65e5\u672c', warnings: [] });
+  });
+  it('gives one warning that names the pages, in the word count and for each file of a comparison', async () => {
+    const good: Array<['T', string]> = [['T', 'bon']];
+    const bad: Array<['T', string]> = [['T', 'ma\0l']];
+    const left = file([bad, bad, bad, good, bad, good, [['N', '0037']]]);
+    expect((await engine.inspectPdfWords(left)).warnings).toEqual([unidentified('pages 1-3, 5 and 7')]);
+    expect((await engine.comparePdfText(left, left)).warnings).toEqual([
+      expect.stringMatching(/^First file: The file does not say .* on pages 1-3, 5 and 7 are/),
+      expect.stringMatching(/^Second file: The file does not say .* on pages 1-3, 5 and 7 are/)
+    ]);
+    expect((await engine.comparePdfText(file([good, good]), file([good, bad]))).warnings).toEqual([expect.stringMatching(/^Second file: .* on page 2 are/)]);
+    expect((await engine.extractPdfPagesText(left, undefined, { pages: '4-5' })).map((page) => page.warnings)).toEqual([[], [unidentified('page 5')]]);
+  });
+});
+
 describe('comparePdfText', () => {
   const lines = (...words: string[]) => contentPdf([`BT /F1 12 Tf 50 700 Td ${words.map((w) => `(${w}) Tj 0 -20 Td`).join(' ')} ET`]);
   const scan = contentPdf(['0 0 10 10 re f']);

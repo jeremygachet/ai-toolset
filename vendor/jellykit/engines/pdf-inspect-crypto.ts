@@ -687,9 +687,11 @@ export interface PageTextMetrics {
   charactersNoSpaces: number;
   lines: number;
   readingTimeSec: number;
-  /** False for an encrypted file: damage that changes or shortens its text cannot be detected. */
+  /** False for an encrypted file: damage that changes or shortens its text, and fonts without a map to characters, cannot be detected. */
   integrityChecked: boolean;
-  /** Says when the order or the letters of right-to-left text may differ from what a reader sees. */
+  /** True when the file does not say which characters some letters of the page are: `text` then differs from what a reader sees. */
+  hasUnidentifiedText: boolean;
+  /** Says when the order or the letters of the text may differ from what a reader sees. */
   warnings: string[];
 }
 
@@ -711,7 +713,7 @@ export interface PdfWordCountReport {
   /** Pages left out of every count because they are damaged. */
   unreadablePages: number[];
   integrityChecked: boolean;
-  /** The warnings of all pages: see PageTextMetrics. */
+  /** The warnings of all pages: see PageTextMetrics. Unidentified text has one warning for all its pages. */
   warnings: string[];
   fullText: string;
 }
@@ -726,6 +728,7 @@ function formatReadingTime(totalWords: number): string {
 
 interface TextPiece {
   str: string;
+  fontName: string;
   dir: string;
   transform: number[];
   width: number;
@@ -968,6 +971,46 @@ function joinTextPieces(pieces: TextPiece[]): string {
   return text;
 }
 
+// What pdf.js gives for a letter to which the file gives no character, or none that has a meaning.
+const NO_CHARACTER = /[\0-\x08\x0e-\x1f\x7f-\x9f\ufffd]|\p{Noncharacter_Code_Point}/u;
+// Private-use characters, without the trademark signs and the pieces of brackets of the font Symbol.
+const PRIVATE_LETTER = /(?![\uf6d9-\uf6db\uf8e5-\uf8ff])\p{Co}/u;
+// Where fonts with a character set of their own put digits and letters (F000 plus the usual code), and Adobe its old-style digits and small capitals.
+const PRIVATE_WORD = /[\uf030-\uf039\uf041-\uf05a\uf061-\uf07a\uf730-\uf739\uf761-\uf77a]{3,}/g;
+
+/**
+ * True when the text holds characters that the file does not identify. Bullets and icons are
+ * private-use characters too, and everyday pages are full of them. They come from a font that
+ * gives no ordinary letters, and only a few different ones stand together.
+ */
+function holdsUnidentified(pieces: TextPiece[], text: string): boolean {
+  if (NO_CHARACTER.test(text)) return true;
+  if (!PRIVATE_LETTER.test(text)) return false;
+  const textFonts = new Set(pieces.filter((piece) => /[\p{L}\p{N}]/u.test(piece.str)).map((piece) => piece.fontName));
+  if (pieces.some((piece) => textFonts.has(piece.fontName) && PRIVATE_LETTER.test(piece.str))) return true;
+  const words = (pattern: RegExp, different: number) => (text.match(pattern) ?? []).some((word) => new Set(word).size >= different);
+  return words(PRIVATE_WORD, 3) || words(/\p{Co}{6,}/gu, 6);
+}
+
+function warnAboutUnidentified(pageNumbers: number[]): string {
+  const ranges: string[] = [];
+  for (let i = 0; i < pageNumbers.length; i++) {
+    const first = pageNumbers[i];
+    while (pageNumbers[i + 1] === pageNumbers[i] + 1) i++;
+    ranges.push(first === pageNumbers[i] ? `${first}` : `${first}-${pageNumbers[i]}`);
+  }
+  const last = ranges.pop();
+  const pages = `page${pageNumbers.length > 1 ? 's' : ''} ${ranges.length ? `${ranges.join(', ')} and ` : ''}${last}`;
+  return `The file does not say which characters some letters on ${pages} are. They come back as signs without a meaning (such as U+0000, U+FFFD or private-use characters) or as wrong letters, so the text, its counts, and any search or comparison can be wrong there. Compare it with the page, or run text recognition (OCR) on it.`;
+}
+
+/** The warnings of all pages, with one for all pages that have unidentified text. */
+function collectWarnings(pages: PageTextMetrics[]): string[] {
+  const unidentified = pages.filter((page) => page.hasUnidentifiedText).map((page) => page.pageNumber);
+  const others = pages.flatMap((page) => page.warnings.filter((warning) => warning !== warnAboutUnidentified([page.pageNumber])));
+  return unidentified.length ? [...others, warnAboutUnidentified(unidentified)] : others;
+}
+
 /** Characters as a reader sees them: an accented letter or an emoji is one. */
 function countCharacters(text: string): number {
   return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].length;
@@ -976,12 +1019,26 @@ function countCharacters(text: string): number {
 /** Entries of a font that its text does not need. */
 const NOT_NEEDED_FOR_TEXT = new Set(['Parent', 'Metadata', 'PieceInfo', 'Length', 'Resources']);
 
+/** False for a font without a map to characters, unless its character set is known. pdf.js then gives the numbers of its letters as characters. */
+function identifiesCharacters(font: unknown): boolean {
+  if (!(font instanceof PDFDict) || font.lookup(PDFName.of('Subtype')) !== PDFName.of('Type0') || font.lookup(PDFName.of('ToUnicode'))) return true;
+  const encoding = font.lookup(PDFName.of('Encoding'));
+  if (encoding instanceof PDFName && !/^Identity-[HV]$/.test(encoding.decodeText())) return true;
+  const descendants = font.lookup(PDFName.of('DescendantFonts'));
+  const descendant = descendants instanceof PDFArray ? descendants.lookup(0) : undefined;
+  const system = descendant instanceof PDFDict ? descendant.lookup(PDFName.of('CIDSystemInfo')) : undefined;
+  const ordering = system instanceof PDFDict ? system.lookup(PDFName.of('Ordering')) : undefined;
+  return /^(GB1|CNS1|Japan1|Korea1)$/.test(decodePdfText(ordering));
+}
+
 /**
  * Throws when something that holds the text of a page is missing or damaged: its
  * content, its fonts, and the forms it draws. Pictures do not matter here.
  * `intact` keeps what was already read, because pages share fonts.
+ * Returns false when a font of the page does not say which characters its letters are.
  */
-function checkPageText(doc: PDFDocument, pageNumber: number, intact: Set<unknown>): void {
+function checkPageText(doc: PDFDocument, pageNumber: number, intact: Set<unknown>): boolean {
+  let identified = true;
   const readable = <T>(what: string, read: () => T): T => {
     try {
       return read();
@@ -1008,6 +1065,10 @@ function checkPageText(doc: PDFDocument, pageNumber: number, intact: Set<unknown
       throw error;
     }
   };
+  const checkUsedFont = (value: unknown, what: string): void => {
+    checkFont(value, what);
+    identified &&= identifiesCharacters(requireObject(doc, value, what));
+  };
   const drawn = new Set<unknown>();
   const checkContent = (content: string, resources: unknown, what: string): void => {
     const lists = resources === undefined ? undefined : requireObject(doc, resources, `the resource list of ${what}`);
@@ -1020,12 +1081,12 @@ function checkPageText(doc: PDFDocument, pageNumber: number, intact: Set<unknown
       const name = names.at(-1);
       if (name === undefined) return;
       if (command === 'Tf') {
-        checkFont(find('Font', name), `the Font ${name}`);
+        checkUsedFont(find('Font', name), `the Font ${name}`);
       } else if (command === 'gs') {
         const entry = find('ExtGState', name);
         const state = entry && requireObject(doc, entry, `the ExtGState ${name}`);
         const font = state instanceof PDFDict ? state.lookup(PDFName.of('Font')) : undefined;
-        if (font instanceof PDFArray) checkFont(font.get(0), `the font of the ExtGState ${name}`);
+        if (font instanceof PDFArray) checkUsedFont(font.get(0), `the font of the ExtGState ${name}`);
       } else if (command === 'Do') {
         const form = requireObject(doc, find('XObject', name), `the XObject ${name}`);
         if (!(form instanceof PDFStream) || form.dict.lookup(PDFName.of('Subtype')) !== PDFName.of('Form')) return;
@@ -1044,6 +1105,7 @@ function checkPageText(doc: PDFDocument, pageNumber: number, intact: Set<unknown
   }
   const content = readable('its content', () => readPageContent(doc, pageNumber));
   checkContent(content, node.getInheritableAttribute(PDFName.of('Resources')), 'its content');
+  return identified;
 }
 
 export async function extractPdfPagesText(
@@ -1071,8 +1133,9 @@ export async function extractPdfPagesText(
     for (const index of indices) {
       const pageNum = index + 1;
       let pieces: TextPiece[];
+      let identified = true;
       try {
-        if (checked) checkPageText(checked, pageNum, intact);
+        if (checked) identified = checkPageText(checked, pageNum, intact);
         const page = await pdfDoc.getPage(pageNum);
         const content = await page.getTextContent({ disableNormalization: true } as Parameters<typeof page.getTextContent>[0]);
         pieces = content.items.filter((item) => 'str' in item);
@@ -1104,6 +1167,8 @@ export async function extractPdfPagesText(
           `Page ${pageNum} stores Arabic letters in the form in which they are drawn. They look the same, but a search for the ordinary letters does not find them.`
         );
       }
+      const hasUnidentifiedText = text !== '' && (!identified || holdsUnidentified(pieces, text));
+      if (hasUnidentifiedText) warnings.push(warnAboutUnidentified([pageNum]));
       pages.push({
         pageNumber: pageNum,
         pageCount: pdfDoc.numPages,
@@ -1114,6 +1179,7 @@ export async function extractPdfPagesText(
         lines,
         readingTimeSec: Math.round((words / 200) * 60),
         integrityChecked: checked !== null,
+        hasUnidentifiedText,
         warnings
       });
     }
@@ -1159,7 +1225,7 @@ export async function inspectPdfWords(
     pagesWithoutText: listPagesWithoutText(pages),
     unreadablePages,
     integrityChecked: pages.every((page) => page.integrityChecked),
-    warnings: pages.flatMap((page) => page.warnings),
+    warnings: collectWarnings(pages),
     fullText
   };
 }
@@ -1334,8 +1400,8 @@ export async function comparePdfText(
     rightPagesWithoutText: listPagesWithoutText(right),
     integrityChecked: [...left, ...right].every((page) => page.integrityChecked),
     warnings: [
-      ...left.flatMap((page) => page.warnings.map((warning) => `First file: ${warning}`)),
-      ...right.flatMap((page) => page.warnings.map((warning) => `Second file: ${warning}`))
+      ...collectWarnings(left).map((warning) => `First file: ${warning}`),
+      ...collectWarnings(right).map((warning) => `Second file: ${warning}`)
     ],
     patch: formatChanges(parts)
   };

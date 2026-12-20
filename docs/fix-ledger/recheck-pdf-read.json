@@ -181,9 +181,9 @@
   },
   {
     "finding": "U+0000 in the text where the file gives no character for a glyph",
-    "status": "known-limit",
-    "test": null,
-    "note": "Not new, also in Hindi and Thai pages printed by Edge. The missing character cannot be worked out. The result has no warning about it: 40 such Hindi and Thai lines in the printed pages have no warning at all."
+    "status": "engine-fixed",
+    "test": "warns about %s, and leaves the text as it is",
+    "note": "The missing character cannot be worked out, so the text is unchanged, but the page now has a warning and the new field hasUnidentifiedText. Also for U+FFFD, control characters and codes that are no character. The word count and the comparison give one warning that names all pages. Pages printed by Edge, 15,412 lines: 40 Hindi and Thai lines with U+0000 had no warning before, 0 now; no page without U+0000 is warned about."
   },
   {
     "finding": "One glyph that holds a letter and its vowel mark, such as lamed with holam",
@@ -196,5 +196,23 @@
     "status": "known-limit",
     "test": null,
     "note": "The mark can come back on the letter beside it when it stands near both. The letters are in order and the page has a warning. Seen only in generated files; browsers draw the mark first."
+  },
+  {
+    "finding": "Private-use characters in the text",
+    "status": "engine-fixed",
+    "test": "gives no warning for %s",
+    "note": "Icons and bullets are left out: a demo invoice of Odoo has two, and 19 kinds of everyday icon use printed by Edge (bullets, contact lines, stars, buttons, tables) would all have had a needless warning. The name of the font does not help: the invoice calls its icon fonts Chandas and Tibetan Machine Uni. There is a warning when the font of the character also gives ordinary letters or digits, for three different characters in a row at the codes that fonts use for letters and digits, and for six different ones in a row. A shorter private-use word from a font of its own has no warning, nor do the trademark signs and bracket pieces of the font Symbol."
+  },
+  {
+    "finding": "A font without any map to characters gave other letters without a warning: Total came back as 7RWDO",
+    "status": "engine-fixed",
+    "test": "warns when a font gives no characters at all, so that other letters come back",
+    "note": "Same cause: pdf.js gives the number of the letter as its character. Fonts of the known Chinese, Japanese and Korean character sets are not concerned. Not detected in encrypted files, whose fonts cannot be read: integrityChecked is false there."
+  },
+  {
+    "finding": "A font whose map to characters leaves out single letters",
+    "status": "known-limit",
+    "test": null,
+    "note": "pdf.js gives the number of the letter as its character: Total comes back as TotaO when the map has no entry for l, without a warning unless that number is a control or private-use character. Finding it needs every code of the page compared with the map. Not seen in 62 existing files or 170 files printed by Edge, which write U+0000 instead."
   }
 ]
