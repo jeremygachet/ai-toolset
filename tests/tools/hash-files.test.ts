@@ -36,6 +36,25 @@ describe('checksum_file', () => {
       expect((await call('checksum_file', { path, algorithm: 'md5', expected_hash }, { cwd })).error?.message).toContain('32 hex digits');
     }
   });
+  it('gives several checksums from one call with algorithms', async () => {
+    const { cwd, paths: [path] } = folderWith({ 'abc.txt': 'abc' });
+    const answer = await call('checksum_file', { path, algorithms: ['sha256', 'md5'] }, { cwd });
+    expect(answer.result).toEqual({
+      bytes: 3,
+      hashes: { sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', md5: '900150983cd24fb0d6963f7d28e17f72' }
+    });
+    expect(answer.warnings).toEqual([expect.stringContaining('md5 is not secure')]);
+  });
+  it('takes algorithm or algorithms, never both and never neither', async () => {
+    const { cwd, paths: [path] } = folderWith({ 'abc.txt': 'abc' });
+    const message = async (args: object) => (await call('checksum_file', { path, ...args }, { cwd })).error?.message;
+    expect(await message({})).toContain('exactly one of algorithm and algorithms');
+    expect(await message({ algorithm: 'md5', algorithms: ['md5'] })).toContain('exactly one of algorithm and algorithms');
+    expect(await message({ algorithms: ['md5'], expected_hash: '0'.repeat(32) })).toContain('expected_hash goes with algorithm');
+    expect(await message({ algorithms: ['md5', 'md5'] })).toContain('names an algorithm twice');
+    expect(await message({ algorithms: ['crc32'] })).toContain('sha512');
+    expect(await message({ algorithms: [] })).toBeDefined();
+  });
   it('needs approval outside the folder, and a file', async () => {
     const { cwd, paths: [path] } = folderWith({ 'a/abc.txt': 'abc', 'b/x.txt': '' });
     expect((await call('checksum_file', { path, algorithm: 'sha256' }, { cwd: join(cwd, 'b') })).error?.code).toBe('NEEDS_APPROVAL');
