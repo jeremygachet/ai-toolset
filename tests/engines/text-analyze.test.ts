@@ -1450,6 +1450,11 @@ describe('tenth review: a wrong item behind a code such as \\n in text that is n
       ['s = "a\\f_voir https://x.com/a_"', 'https://x.com/a_'], ['s = "a\\b_voir https://x.com/a_"', 'https://x.com/a_'],
       ['s = "a\\r\\n__voir https://x.com/a__"', 'https://x.com/a__'], ['s = "a\\t_été https://x.com/a_"', 'https://x.com/a_']
     ]) expect(run('extractUrls', text), text).toEqual({ items: [link], notices: expect.stringMatching(/end with a Markdown mark.*Check: https/) });
+    // A check mark written as a code is no letter either.
+    for (const code of ['\\u2705', '\\u2192']) {
+      const text = `{"text":"Bonjour,\\n${code}_Source : https://x.com/doc/a_"}\n{"text":"ok"}`;
+      expect(run('extractUrls', text), text).toEqual({ items: ['https://x.com/doc/a_'], notices: expect.stringMatching(/end with a Markdown mark/) });
+    }
     // No _ could open there, or none closes.
     for (const [text, link] of [
       ['{"m":"mon_rapport\\nhttps://x.com/a_"}\n{}', 'https://x.com/a_'], ['{"m":"ok\\n_voir https://x.com/a"}\n{}', 'https://x.com/a']

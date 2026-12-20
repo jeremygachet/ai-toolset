@@ -1042,7 +1042,7 @@ function prepareText(source: string, itemRe: RegExp): { text: string; notices: s
       return (slashes.length % 2 === 1 ? '\\'.repeat((slashes.length - 1) / 2) : '') + String.fromCharCode(parseInt(hex, 16));
     });
     if (readings.length > 0) {
-      const allDecoded = result.replace(/\\+u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+      const allDecoded = result.replace(/(?<!\\)\\+u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
       if (itemRe.test(run) || itemRe.test(decodeMarks(allDecoded))) {
         Array.from(run.matchAll(/(?<!\\)\\+u[0-9a-fA-F]{4}[\p{L}\p{N}@._+-]{0,40}/gu)).forEach(([code], i) => codes.push(`${code} (read as ${readings[i]})`));
       }
@@ -1125,8 +1125,8 @@ function findLinks(text: string, includeWww = true): FoundLink[] {
       } else if (/[*_~]/.test(ch)) {
         // The _ in a_b is no mark.
         if (ch === '_' && WORD_CHAR_RE.test(last) && WORD_CHAR_RE.test(next)) {
-          // Behind a code such as \n it may be one.
-          if (/\\[bfnrt]$/.test(text.slice(Math.max(0, at - 2), at))) seenMarks.add(ch);
+          // Behind a code such as \n or \u2705 it may be one.
+          if (/\\(?:[bfnrt]|u[0-9a-fA-F]{4})$/.test(text.slice(Math.max(0, at - 6), at))) seenMarks.add(ch);
           continue;
         }
         if (openMarks.has(run) && !/\s/.test(last)) openMarks.delete(run);

@@ -478,5 +478,23 @@
     "status": "engine-fixed",
     "test": "finds a mention with a dot before it, as in .@anna, behind a code",
     "note": "Not in the review; same cause, found by the comparison with JSON.parse. It is now read like \\n@anna."
+  },
+  {
+    "finding": "extractUrls: a _ directly behind a code such as \\u2705 outside JSON counted as a part of a word, so that a link in italics kept its closing _ without a notice",
+    "status": "engine-fixed",
+    "test": "names a link that ends with _ when a _ directly behind a code could open italics",
+    "note": "The reading is kept, and the notice on a last Markdown mark is given, as behind \\n."
+  },
+  {
+    "finding": "prepareText: a word with tens of thousands of backslashes and a \\u code took time that grew with the square of its length",
+    "status": "engine-fixed",
+    "test": "",
+    "note": "The search for codes now starts only at the first backslash of a run. Growth measured by script at three sizes, no test."
+  },
+  {
+    "finding": "extractUrls: text directly behind the closing mark of bold text that began with other words (**Voir https://x.com/a**et) stays in the link without a notice",
+    "status": "known-limit",
+    "test": "",
+    "note": "The mark stays visible in the item. A wider notice would also appear on ordinary text, for example on a Wikipedia link with _ behind a word in italics."
   }
 ]
