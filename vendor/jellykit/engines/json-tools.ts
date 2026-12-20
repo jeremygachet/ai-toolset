@@ -599,6 +599,18 @@ export function evaluateJsonPath(
   return { matches, formatted: JSON.stringify(matches, null, jsonIndent(options.indent)), count: matches.length };
 }
 
+/** Several paths on one document, which is read once. A path that cannot be used gives its own failure and does not stop the others. */
+export function evaluateJsonPaths(input: string, expressions: string[]): Array<{ matches: unknown[] } | { failure: string }> {
+  const root = parseJsonExact(plainEdges(input));
+  return expressions.map((expression) => {
+    try {
+      return { matches: runSegments(parseJsonPath(expression), [root], root)[0] };
+    } catch (error) {
+      return { failure: (error as Error).message };
+    }
+  });
+}
+
 // ---------------------------------------------------------------------------
 // 5. JSON to TypeScript Interface Inferrer
 // ---------------------------------------------------------------------------

@@ -261,19 +261,26 @@ function usesKeyword(schema: unknown, word: string): boolean {
 export async function validateJsonSchema(
   dataRaw: string,
   schemaRaw: string,
-  opts: { draft?: JsonSchemaDraft } = {}
+  opts: SchemaOptions = {}
 ): Promise<JsonSchemaValidationResult> {
   // The size of the document is not the fault of the schema, so a large one gets more time.
   return checkJsonSchema(dataRaw, schemaRaw, opts, PATTERN_TIME_LIMIT_MS * Math.ceil(dataRaw.length / 1_000_000));
+}
+
+/** Documents that the caller has scanned already are not scanned again. */
+export interface SchemaOptions {
+  draft?: JsonSchemaDraft;
+  dataScan?: ScannedJson;
+  schemaScan?: ScannedJson;
 }
 
 /** One schema, compiled once, for any number of documents. A bad document gives its own error and does not stop the others. */
 export async function validateManyAgainstSchema(
   dataRaws: string[],
   schemaRaw: string,
-  opts: { draft?: JsonSchemaDraft } = {}
+  opts: { draft?: JsonSchemaDraft; schemaScan?: ScannedJson } = {}
 ): Promise<Array<JsonSchemaValidationResult | { failure: string }>> {
-  const schemaScan = scanDocument(schemaRaw);
+  const schemaScan = opts.schemaScan ?? scanDocument(schemaRaw);
   if (!schemaScan.check.valid) throw new Error(`Schema JSON error: ${schemaScan.check.error?.message}`);
   const ajv = await loadAjv();
   const compiled = compileSchema(ajv, schemaRaw, schemaScan, opts.draft);
@@ -342,11 +349,11 @@ function runSchema({ validate, draft, warnings }: CompiledSchema, data: unknown,
 async function checkJsonSchema(
   dataRaw: string,
   schemaRaw: string,
-  opts: { draft?: JsonSchemaDraft },
+  opts: SchemaOptions,
   timeLimit: number | null
 ): Promise<JsonSchemaValidationResult> {
-  const dataScan = scanDocument(dataRaw);
-  const schemaScan = scanDocument(schemaRaw);
+  const dataScan = opts.dataScan ?? scanDocument(dataRaw);
+  const schemaScan = opts.schemaScan ?? scanDocument(schemaRaw);
   if (!dataScan.check.valid || !schemaScan.check.valid) {
     const msgs: string[] = [];
     if (!dataScan.check.valid) msgs.push(`Data JSON error: ${dataScan.check.error?.message}`);

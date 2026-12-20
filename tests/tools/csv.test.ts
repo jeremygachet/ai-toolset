@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { csv } from '../../src/tools/csv';
 import { call, tempFolder } from './helpers';
 
@@ -435,5 +435,150 @@ describe('csv, found in review', () => {
     const header = Array.from({ length: 700 }, (_, i) => ` colonne ${i} `).join(';');
     const wide = { text: `${header}\n1`, delimiter: 'semicolon', has_header: true, to_delimiter: 'tab', output_path };
     expect((await call('change_delimiter', wide, { approved: true })).outputs).toEqual([output_path]);
+  });
+});
+
+describe('csv, a quote inside a cell', () => {
+  it('warns in every operation that reads a table, and keeps the cell as written', async () => {
+    const answer = await call('change_delimiter', { text: 'a,b\n1,x"y', delimiter: 'comma', to_delimiter: 'semicolon', has_header: true });
+    expect(answer.untrusted_content).toBe('a;b\n1;"x""y"');
+    expect(answer.warnings).toEqual([expect.stringMatching(/quote inside a cell.*Records: 2\./)]);
+    expect((await call('validate_csv', { text: 'a,b\n1,x"y', delimiter: 'comma', has_header: true })).warnings).toEqual([expect.stringContaining('Records: 2.')]);
+  });
+});
+
+describe('json_to_csv reads the document once', () => {
+  it('scans the text one time, in the tool and in the engine together', async () => {
+    const text = '[{"a":"x","b":"y"},{"a":"z","b":"w"}]';
+    const parse = vi.spyOn(JSON, 'parse');
+    try {
+      const answer = await call('json_to_csv', { text, to_delimiter: 'comma' });
+      expect(answer.untrusted_content).toBe('a,b\nx,y\nz,w');
+      expect(parse.mock.calls.filter(([argument]) => argument === text)).toHaveLength(1);
+    } finally {
+      parse.mockRestore();
+    }
+  });
+  it('still gives the position of an error and stops on duplicate keys', async () => {
+    expect((await call('json_to_csv', { text: '[{"a":1,}]', to_delimiter: 'comma' })).error?.message).toMatch(/line 1, column 9/);
+    expect((await call('json_to_csv', { text: '[{"a":1,"a":2}]', to_delimiter: 'comma' })).error?.message).toContain('Duplicate key');
+  });
+});
+
+describe('transform_csv', () => {
+  const table = 'name,city,score\n  Ada  ,Paris,10\nBob,Lyon,\n  Ada  ,Paris,10\nCy,Nice,30\n';
+  const steps = [
+    { operation: 'clean_cells' },
+    { operation: 'handle_duplicates', args: { mode: 'remove' } },
+    { operation: 'fill_or_drop_missing', args: { strategy: 'fill_value', fill_value: '0', columns: ['score'] } },
+    { operation: 'sort_filter', args: { sort_column: 'score', sort_direction: 'desc', sort_type: 'number', decimal_separator: 'point' } },
+    { operation: 'merge_columns', args: { columns: ['name', 'city'], separator: ' - ', new_column: 'who', drop_originals: true } },
+    { operation: 'change_delimiter', args: { to_delimiter: 'semicolon' } },
+    { operation: 'format_layout', args: { mode: 'quote_all' } }
+  ];
+
+  it('gives what the same operations give one after the other, and counts after each step', async () => {
+    let expected = table;
+    let delimiter = 'comma';
+    const one = async (name: string, args: object) => {
+      expected = (await call(name, { text: expected, delimiter, ...args })).untrusted_content as string;
+    };
+    await one('clean_cells', { has_header: true });
+    await one('handle_duplicates', { has_header: true, mode: 'remove' });
+    await one('fill_or_drop_missing', { strategy: 'fill_value', fill_value: '0', columns: ['score'] });
+    await one('sort_filter', { sort_column: 'score', sort_direction: 'desc', sort_type: 'number', decimal_separator: 'point' });
+    await one('merge_columns', { columns: ['name', 'city'], separator: ' - ', new_column: 'who', drop_originals: true });
+    await one('change_delimiter', { has_header: true, to_delimiter: 'semicolon' });
+    delimiter = 'semicolon';
+    await one('format_layout', { has_header: true, mode: 'quote_all' });
+    expect(expected).toBe('"score";"who"\n"30";"Cy - Nice"\n"10";"Ada - Paris"\n"0";"Bob - Lyon"');
+
+    const answer = await call('transform_csv', { text: table, delimiter: 'comma', steps });
+    expect(answer.untrusted_content).toBe(expected);
+    expect(answer.result).toEqual({
+      rows: 3,
+      columns: 2,
+      steps: [
+        { step: 1, operation: 'clean_cells', rows: 4, columns: 3 },
+        { step: 2, operation: 'handle_duplicates', rows: 3, columns: 3 },
+        { step: 3, operation: 'fill_or_drop_missing', rows: 3, columns: 3 },
+        { step: 4, operation: 'sort_filter', rows: 3, columns: 3 },
+        { step: 5, operation: 'merge_columns', rows: 3, columns: 2 },
+        { step: 6, operation: 'change_delimiter', rows: 3, columns: 2 },
+        { step: 7, operation: 'format_layout', rows: 3, columns: 2 }
+      ]
+    });
+  });
+
+  it('reads the table once and writes the result once, to a file', async () => {
+    const cwd = tempFolder();
+    const [input, output] = ['in.csv', 'out.csv'].map((name) => join(cwd, name));
+    writeFileSync(input, table);
+    const answer = await call('transform_csv', { path: input, delimiter: 'comma', steps: steps.slice(0, 2), output_path: output }, { cwd, approved: true });
+    expect(answer).toMatchObject({ outputs: [output], result: { rows: 3, columns: 3 } });
+    expect(answer).not.toHaveProperty('untrusted_content');
+    expect(readFileSync(output, 'utf8')).toBe('name,city,score\nAda,Paris,10\nBob,Lyon,\nCy,Nice,30');
+  });
+
+  it('finds the delimiter once, and a step after change_delimiter works on the new one', async () => {
+    const answer = await call('transform_csv', {
+      text: 'a;b\n2;x\n1;y',
+      delimiter: 'auto',
+      steps: [{ operation: 'change_delimiter', args: { to_delimiter: 'tab' } }, { operation: 'sort_filter', args: { sort_column: 'a', sort_direction: 'asc', sort_type: 'number', decimal_separator: 'point' } }]
+    });
+    expect(answer.untrusted_content).toBe('a\tb\n1\ty\n2\tx');
+    expect(answer.assumptions).toContain('The delimiter was found automatically: semicolon.');
+    expect(answer.assumptions!.filter((note) => note.includes('found automatically'))).toHaveLength(1);
+  });
+
+  it('names the step of an error, with the help that the operation gives', async () => {
+    const wrongColumn = await call('transform_csv', { text: table, delimiter: 'comma', steps: [{ operation: 'clean_cells' }, { operation: 'sort_filter', args: { sort_column: 'zzz', sort_direction: 'asc', sort_type: 'text' } }] });
+    expect(wrongColumn.error).toMatchObject({ code: 'INVALID_INPUT', message: 'Step 2 (sort_filter): There is no column "zzz"', fix: expect.stringContaining('"name"') });
+    const unknown = await call('transform_csv', { text: table, delimiter: 'comma', steps: [{ operation: 'clean_cells', args: { nope: 1 } }] });
+    expect(unknown.error?.message).toBe('Step 1 (clean_cells): unknown field "nope"');
+    const missing = await call('transform_csv', { text: table, delimiter: 'comma', steps: [{ operation: 'merge_columns', args: { columns: ['name', 'city'] } }] });
+    expect(missing.error?.message).toBe('Step 1 (merge_columns): missing field "separator"');
+    const wrongType = await call('transform_csv', { text: table, delimiter: 'comma', steps: [{ operation: 'handle_duplicates', args: { mode: 'keep' } }] });
+    expect(wrongType.error?.message).toMatch(/^Step 1 \(handle_duplicates\): mode must be one of remove, only_duplicates, mark/);
+    const combined = await call('transform_csv', { text: table, delimiter: 'comma', steps: [{ operation: 'fill_or_drop_missing', args: { strategy: 'fill_mean', decimal_separator: 'point' } }, { operation: 'sort_filter', args: { sort_column: 'name', sort_direction: 'asc', sort_type: 'number', decimal_separator: 'point' } }] });
+    expect(combined.error?.message).toMatch(/^Step 2 \(sort_filter\): /);
+  });
+
+  it('refuses what a step may not do', async () => {
+    const run = (stepList: object[], more: object = {}) => call('transform_csv', { text: table, delimiter: 'comma', steps: stepList, ...more });
+    expect((await run([{ operation: 'clean_cells', args: { delimiter: 'comma' } }])).error?.message).toBe('Step 1 (clean_cells): delimiter is given once for the table, not in a step');
+    expect((await run([{ operation: 'clean_cells', args: { has_header: true } }])).error?.message).toContain('has_header is given once');
+    expect((await run([{ operation: 'format_layout', args: { mode: 'aligned_text' } }, { operation: 'clean_cells' }])).error?.message).toBe('Step 1 (format_layout): aligned_text gives text for reading, so it can only be the last step');
+    expect((await run([{ operation: 'csv_to_json' }])).error?.message).toContain('operation');
+    expect((await run([{ operation: 'sort_filter', args: { sort_column: 'name', sort_direction: 'asc', sort_type: 'text' } }], { has_header: false })).error?.message).toBe(
+      'Step 1 (sort_filter): this step reads the first record as the column names, but has_header is false'
+    );
+    expect((await run([])).error?.message).toContain('steps');
+    expect((await run(Array.from({ length: 21 }, () => ({ operation: 'clean_cells' })))).error?.message).toContain('steps');
+    expect((await call('transform_csv', { text: ' ', delimiter: 'comma', steps: [{ operation: 'clean_cells' }] })).error?.message).toContain('empty');
+    expect((await call('transform_csv', { text: table, delimiter: 'comma' })).error?.message).toContain('steps');
+  });
+
+  it('ends with aligned text for reading', async () => {
+    const answer = await call('transform_csv', { text: 'a,b\n1,22', delimiter: 'comma', steps: [{ operation: 'clean_cells' }, { operation: 'format_layout', args: { mode: 'aligned_text' } }] });
+    expect(answer.untrusted_content).toBe('a   | b\n----+---\n1   | 22');
+    expect(answer.result).toMatchObject({ rows: 1, columns: 2 });
+    expect(answer.assumptions).toContainEqual(expect.stringContaining('not a CSV file'));
+  });
+
+  it('puts the label of the step before its warnings, and does not repeat a warning', async () => {
+    const answer = await call('transform_csv', {
+      text: 'a,b,b\n1,2\n=1+1,x,y',
+      delimiter: 'comma',
+      steps: [{ operation: 'clean_cells' }, { operation: 'clean_cells' }]
+    });
+    expect(answer.warnings!.every((warning) => warning.startsWith('Step 1 (clean_cells): '))).toBe(true);
+    expect(answer.warnings!.join()).toContain('"b" became "b_2"');
+  });
+
+  it('says once that line breaks and accents depend on the file', async () => {
+    const answer = await call('transform_csv', { text: 'a,b\r\né,1\r\n', delimiter: 'comma', steps: [{ operation: 'clean_cells' }, { operation: 'format_layout', args: { mode: 'minimal' } }] });
+    expect(answer.assumptions!.filter((note) => note.startsWith('Line breaks'))).toHaveLength(1);
+    expect(answer.assumptions!.filter((note) => note.startsWith('A file saved'))).toHaveLength(1);
   });
 });

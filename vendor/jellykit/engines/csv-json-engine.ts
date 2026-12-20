@@ -1,5 +1,5 @@
 import Papa from 'papaparse';
-import { assertOneOf, compilePattern, isExactNumber, jsonNodeType, mapWithPattern, parseJsonNodes, renderJsonNode, testPattern, utf8ByteLength, validateJson, type JsonEntry, type JsonNode } from './json-core';
+import { assertOneOf, compilePattern, isExactNumber, jsonNodeType, mapWithPattern, renderJsonNode, scanDocument, scanJsonStrict, testPattern, utf8ByteLength, type JsonEntry, type JsonNode, type ScannedJson } from './json-core';
 import { compareDecimals, computePercentile, divideDecimal, exactMoments, parseDecimal, sumDecimals, type Decimal } from './stats';
 
 export * from './json-core';
@@ -303,6 +303,10 @@ function readWithDelimiter(text: string, delimiter: string | undefined, linesBef
   };
 }
 
+function strayQuoteWarning(records: number[]): string {
+  return `${records.length} record(s) have a quote inside a cell that does not start with one, such as b"c. The quote was kept as text, as it is written. To write a quote in a cell, put the whole cell between quotes and double the quote. Records: ${listNumbers(records)}.`;
+}
+
 function listNumbers(numbers: number[]): string {
   return numbers.slice(0, 10).join(', ') + (numbers.length > 10 ? ` and ${numbers.length - 10} more` : '');
 }
@@ -378,11 +382,7 @@ export function parseCsvData(input: string, opts: CsvParseOptions = {}): CsvPars
   if (skippedBlank.length > 0) {
     warnings.push(`${skippedBlank.length} blank record(s) were left out. Records: ${listNumbers(skippedBlank)}.`);
   }
-  if (strayQuotes.length > 0) {
-    warnings.push(
-      `${strayQuotes.length} record(s) have a quote inside a cell that does not start with one, such as b"c. The quote was kept as text, as it is written. To write a quote in a cell, put the whole cell between quotes and double the quote. Records: ${listNumbers(strayQuotes)}.`
-    );
-  }
+  if (strayQuotes.length > 0) warnings.push(strayQuoteWarning(strayQuotes));
   if (colCount === 1) warnings.push('Only one column was found. If the data has more, the delimiter is wrong.');
 
   return {
@@ -1526,13 +1526,15 @@ export function validateCsv(
   }
 
   const hasHeader = opts.hasHeader ?? true;
-  const { records: rows, delimiter, errors: parseErrors } = readWithDelimiter(cleanText, askedDelimiter, linesBefore);
+  const { records: rows, delimiter, errors: parseErrors, strayQuotes } = readWithDelimiter(cleanText, askedDelimiter, linesBefore);
   const expectedCols = rows[0]?.length ?? 0;
 
   for (const { row, code, message } of parseErrors) errors.push({ severity: 'error', row, message: `${code}: ${message}` });
   if (rows.every((record) => record.length === 1)) {
     warnings.push({ severity: 'warning', message: 'Only one column was found. If the data has more, the delimiter is wrong.' });
   }
+
+  if (strayQuotes.length > 0) warnings.push({ severity: 'warning', row: strayQuotes[0], message: strayQuoteWarning(strayQuotes) });
 
   if (hasBom) {
     warnings.push({ severity: 'warning', row: 1, message: 'UTF-8 BOM detected at start of file.' });
@@ -1628,9 +1630,10 @@ function nodeToCellText(node: JsonNode): string {
 
 export function jsonToCsv(
   input: string,
-  opts: { delimiter?: string; flattenNested?: boolean; flattenDelimiter?: string; includeHeader?: boolean; arrayMode?: 'join' | 'json' } = {}
+  opts: { delimiter?: string; flattenNested?: boolean; flattenDelimiter?: string; includeHeader?: boolean; arrayMode?: 'join' | 'json'; scanned?: ScannedJson } = {}
 ) {
-  const check = validateJson(input);
+  const scanned = opts.scanned ?? scanDocument(input);
+  const { check } = scanned;
   if (!check.valid) {
     return {
       output: '',
@@ -1648,7 +1651,7 @@ export function jsonToCsv(
   if (!flatSep) throw new Error('The key separator cannot be empty.');
 
   const warnings: string[] = [];
-  const root = parseJsonNodes(input);
+  const { root } = scanJsonStrict(input, scanned).scan;
   let items: JsonNode[] = [root];
   if (root.kind === 'array') {
     items = root.items;

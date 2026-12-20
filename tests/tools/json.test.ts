@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { card } from '../../src/lib/operation';
 import { json } from '../../src/tools/json';
 import { call, tempFolder } from './helpers';
@@ -198,5 +198,109 @@ describe('json, found in review', () => {
     const answer = await call('compare_json', { text: '[1,2,3]', text_b: '[3,2]', ignore_array_order: true });
     expect(answer.result).toMatchObject({ differences: 3 });
     expect(answer.assumptions!.join()).toContain('one item more or less changes every later position');
+  });
+});
+
+/** How many times JSON.parse was given exactly this text while the call ran. */
+async function parsesOf(texts: string[], run: () => Promise<unknown>): Promise<number[]> {
+  const parse = vi.spyOn(JSON, 'parse');
+  try {
+    await run();
+    return texts.map((text) => parse.mock.calls.filter(([argument]) => argument === text).length);
+  } finally {
+    parse.mockRestore();
+  }
+}
+
+describe('json, several at once', () => {
+  const text = '{"books":[{"t":"A","p":25},{"t":"B","p":42}],"n":1}';
+
+  it('queries several paths in one call, each with its own answer', async () => {
+    const answer = await call('query_path', { text, json_paths: ['$.books[?(@.p < 30)].t', '$.n', '$.none', '$.a['] });
+    expect(answer).toMatchObject({
+      result: { paths: 4, with_matches: 2, failed: 1 },
+      untrusted_content: {
+        items: [
+          { json_path: '$.books[?(@.p < 30)].t', count: 1, matches: ['A'] },
+          { json_path: '$.n', count: 1, matches: [1] },
+          { json_path: '$.none', count: 0, matches: [] },
+          { json_path: '$.a[', failure: expect.any(String) }
+        ]
+      },
+      warnings: [expect.stringContaining('"$.none"')]
+    });
+  });
+  it('reads the document once for all the paths', async () => {
+    const [times] = await parsesOf([text], () => call('query_path', { text, json_paths: ['$.n', '$.books', '$..t'] }));
+    expect(times).toBe(1);
+  });
+  it('wants one of json_path and json_paths, and an indent only for one path', async () => {
+    expect(await message('query_path', { text, json_path: '$.n', json_paths: ['$.n'] })).toContain('exactly one of json_path and json_paths');
+    expect(await message('query_path', { text })).toContain('exactly one of json_path and json_paths');
+    expect(await message('query_path', { text, json_paths: ['$.n'], indent: '4' })).toBe('indent is only for json_path');
+    expect(await message('query_path', { text, json_paths: [] })).toContain('json_paths');
+    expect(await message('query_path', { text: '{"a":1,"a":2}', json_paths: ['$.a'] })).toContain('Duplicate key');
+  });
+
+  const schema = '{"type":"object","properties":{"age":{"type":"integer"}}}';
+  it('checks several texts against one schema, with one answer for each', async () => {
+    const answer = await call('validate_schema', { texts: ['{"age":1}', '{"age":"x"}', '{', '{"age":2.5}'], text_b: schema, draft: '2020-12' });
+    expect(answer.result).toEqual({ checked: 3, valid: 1, invalid: 2, could_not_check: 1, draft: '2020-12' });
+    expect(answer.untrusted_content).toMatchObject({
+      items: [
+        { item: 'texts[0]', valid: true, errors: 0 },
+        { item: 'texts[1]', valid: false, errors: 1, first_errors: [{ path: '/age', keyword: 'type' }] },
+        { item: 'texts[2]', failure: expect.stringContaining('Data JSON error') },
+        { item: 'texts[3]', valid: false }
+      ]
+    });
+  });
+  it('checks several files, and names the file that cannot be read', async () => {
+    const cwd = tempFolder();
+    const [good, bad, missing] = ['good.json', 'bad.json', 'missing.json'].map((name) => join(cwd, name));
+    writeFileSync(good, '{"age":1}');
+    writeFileSync(bad, '{"age":"x"}');
+    const answer = await call('validate_schema', { paths: [good, bad, missing], text_b: schema, draft: '2020-12' }, { cwd });
+    expect(answer.result).toEqual({ checked: 2, valid: 1, invalid: 1, could_not_check: 1, draft: '2020-12' });
+    expect(answer.untrusted_content).toMatchObject({
+      items: [{ item: good, valid: true }, { item: bad, valid: false }, { item: missing, failure: expect.stringContaining('no file') }]
+    });
+    const elsewhere = join(tempFolder(), 'x.json');
+    writeFileSync(elsewhere, '{}');
+    const outside = await call('validate_schema', { paths: [elsewhere], text_b: schema, draft: '2020-12' }, { cwd });
+    expect(outside.error?.code).toBe('NEEDS_APPROVAL');
+  });
+  it('lists at most 20 errors of a document and says so', async () => {
+    const answer = await call('validate_schema', { texts: [JSON.stringify(Array.from({ length: 30 }, () => 'x'))], text_b: '{"items":{"type":"integer"}}', draft: '2020-12' });
+    expect(answer.untrusted_content).toMatchObject({ items: [{ errors: 30, first_errors: expect.any(Array) }] });
+    expect((answer.untrusted_content as { items: Array<{ first_errors: unknown[] }> }).items[0].first_errors).toHaveLength(20);
+    expect(answer.assumptions).toContainEqual(expect.stringContaining('first 20 errors'));
+  });
+  it('compiles the schema once and reads each document and the schema once', async () => {
+    const texts = ['{"age":1}', '{"age":2}', '{"age":3}'];
+    const [first, second, third, forSchema] = await parsesOf([...texts, schema], () => call('validate_schema', { texts, text_b: schema, draft: '2020-12' }));
+    expect([first, second, third, forSchema]).toEqual([1, 1, 1, 1]);
+  });
+  it('reads the data and the schema once for one document', async () => {
+    const data = '{"age":"x"}';
+    expect(await parsesOf([data, schema], () => call('validate_schema', { text: data, text_b: schema, draft: '2020-12' }))).toEqual([1, 1]);
+  });
+  it('wants exactly one of text, path, texts and paths, and a draft', async () => {
+    expect(await message('validate_schema', { text_b: schema, draft: '2020-12' })).toContain('exactly one of text, path, texts and paths');
+    expect(await message('validate_schema', { text: '1', texts: ['1'], text_b: schema, draft: '2020-12' })).toContain('exactly one of text, path, texts and paths');
+    expect(await message('validate_schema', { texts: ['1'], text_b: schema })).toContain('which draft');
+    expect(await message('validate_schema', { texts: ['1'], encoding: 'utf-8', text_b: schema, draft: '2020-12' })).toContain('encoding is only for path and paths');
+    expect(await message('validate_schema', { texts: ['1'], draft: '2020-12' })).toContain('exactly one of text_b and path_b');
+    expect(await message('validate_schema', { texts: ['1'], text_b: '{', draft: '2020-12' })).toMatch(/^The schema: /);
+  });
+  it('writes a long answer to a file', async () => {
+    const cwd = tempFolder();
+    const out = join(cwd, 'checked.json');
+    const texts = Array.from({ length: 100 }, (_, index) => JSON.stringify(index % 2 ? Array.from({ length: 25 }, () => 'x') : [index]));
+    const arguments_ = { texts, text_b: '{"items":{"type":"integer"}}', draft: '2020-12' };
+    expect((await call('validate_schema', arguments_)).error?.code).toBe('TOO_LARGE');
+    const saved = await call('validate_schema', { ...arguments_, output_path: out }, { cwd, approved: true });
+    expect(saved).toMatchObject({ result: { checked: 100, valid: 50, invalid: 50 }, outputs: [out] });
+    expect(JSON.parse(readFileSync(out, 'utf8')).items).toHaveLength(100);
   });
 });
