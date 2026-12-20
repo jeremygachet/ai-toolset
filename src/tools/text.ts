@@ -45,6 +45,72 @@ const KIND_NOTES: Record<Kind, string> = {
   mentions: 'The end of an e-mail address and an @ inside a link are not mentions.'
 };
 
+const UNITS = ['characters', 'words', 'lines', 'sentences', 'paragraphs'] as const;
+type Unit = (typeof UNITS)[number];
+
+/** "all" stands for the five units and cannot be mixed with others; a unit named twice is an error. */
+function expandUnits(units: string[]): Unit[] {
+  if (units.includes('all')) {
+    if (units.length > 1) throw new ToolError('INVALID_INPUT', 'all stands alone in units: it already means the five units');
+    return [...UNITS];
+  }
+  if (new Set(units).size !== units.length) throw new ToolError('INVALID_INPUT', 'units names a unit twice');
+  return units as Unit[];
+}
+
+/** The answer for one unit. The same for a call with unit and for each unit of a call with units. */
+async function measurer(byNewline: boolean): Promise<(unit: Unit, source: string) => Outcome> {
+  const { countCharacters, countLines, countParagraphs, countSentences, countWords } = await engine();
+  return (unit, source) => {
+    if (unit === 'characters') {
+      const count = countCharacters(source);
+      return {
+        result: {
+          characters: count.total,
+          without_spaces: count.withoutSpaces,
+          letters: count.letters,
+          digits: count.digits,
+          punctuation: count.punctuation,
+          utf8_bytes: count.bytes,
+          utf16_units: count.utf16Length
+        },
+        assumptions: ['Characters are those that a reader sees: an emoji counts as 1, and so does a Windows line break. without_spaces also leaves out tabs and line breaks.']
+      };
+    }
+    if (unit === 'words') {
+      const count = countWords(oneSpelling(source));
+      return { result: { words: count.total, different_words: count.unique, average_length: count.avgLength }, assumptions: [SAME_WORDS] };
+    }
+    if (unit === 'lines') {
+      const count = countLines(source);
+      return {
+        result: {
+          lines: count.total,
+          non_empty: count.nonEmpty,
+          empty: count.empty,
+          longest_line: count.maxLength,
+          average_length: count.avgLength,
+          line_endings: count.lineEnding.toLowerCase(),
+          trailing_newline: count.trailingNewline
+        },
+        assumptions: ['A line break at the very end does not start another line. Lines with only spaces count as empty.']
+      };
+    }
+    if (unit === 'sentences') {
+      const count = countSentences(source);
+      return { result: { sentences: count.total, average_words: count.avgWords }, warnings: [SENTENCES] };
+    }
+    const count = countParagraphs(source, byNewline);
+    // The second reading is only for the warning, which applies to one paragraph that holds several lines.
+    const lines = byNewline || count.total !== 1 ? count.total : countParagraphs(source, true).total;
+    return {
+      result: { paragraphs: count.total, average_words: count.avgWords, longest_paragraph_words: count.longestParagraphWords },
+      assumptions: [byNewline ? 'Every line break ends a paragraph.' : 'A blank line ends a paragraph; a single line break does not.'],
+      warnings: count.total === 1 && lines > 1 ? [`The text has no blank line. With paragraph_break newline there are ${lines} paragraphs.`] : []
+    };
+  };
+}
+
 export const text: Family = {
   id: 'text',
   title: 'Counting and analysing text',
@@ -55,59 +121,24 @@ export const text: Family = {
       source: 'text',
       slow: true,
       fields: {
-        unit: { type: 'string', enum: ['characters', 'words', 'lines', 'sentences', 'paragraphs'] },
+        unit: { type: 'string', enum: UNITS },
+        units: { type: 'array', items: { type: 'string', enum: [...UNITS, 'all'] }, minItems: 1, maxItems: 5, description: 'Several units from one reading of the text, or ["all"] for the five. Instead of unit.' },
         paragraph_break: { type: 'string', enum: ['blank_line', 'newline'], description: 'Only for paragraphs: what ends one. Default blank_line.' }
       },
-      required: ['unit'],
+      required: [],
+      hint: 'exactly one of unit, units',
       example: { text: "Bonjour, l'été arrive.", unit: 'words' },
-      async run({ unit, paragraph_break }, _context, source): Promise<Outcome> {
-        if (paragraph_break !== undefined && unit !== 'paragraphs') throw new ToolError('INVALID_INPUT', 'paragraph_break is only for unit paragraphs');
-        const { countCharacters, countLines, countParagraphs, countSentences, countWords } = await engine();
-        if (unit === 'characters') {
-          const count = countCharacters(source);
-          return {
-            result: {
-              characters: count.total,
-              without_spaces: count.withoutSpaces,
-              letters: count.letters,
-              digits: count.digits,
-              punctuation: count.punctuation,
-              utf8_bytes: count.bytes,
-              utf16_units: count.utf16Length
-            },
-            assumptions: ['Characters are those that a reader sees: an emoji counts as 1, and so does a Windows line break. without_spaces also leaves out tabs and line breaks.']
-          };
-        }
-        if (unit === 'words') {
-          const count = countWords(oneSpelling(source));
-          return { result: { words: count.total, different_words: count.unique, average_length: count.avgLength }, assumptions: [SAME_WORDS] };
-        }
-        if (unit === 'lines') {
-          const count = countLines(source);
-          return {
-            result: {
-              lines: count.total,
-              non_empty: count.nonEmpty,
-              empty: count.empty,
-              longest_line: count.maxLength,
-              average_length: count.avgLength,
-              line_endings: count.lineEnding.toLowerCase(),
-              trailing_newline: count.trailingNewline
-            },
-            assumptions: ['A line break at the very end does not start another line. Lines with only spaces count as empty.']
-          };
-        }
-        if (unit === 'sentences') {
-          const count = countSentences(source);
-          return { result: { sentences: count.total, average_words: count.avgWords }, warnings: [SENTENCES] };
-        }
-        const byNewline = paragraph_break === 'newline';
-        const count = countParagraphs(source, byNewline);
-        const lines = byNewline ? count.total : countParagraphs(source, true).total;
+      async run({ unit, units, paragraph_break }, _context, source): Promise<Outcome> {
+        if ((unit === undefined) === (units === undefined)) throw new ToolError('INVALID_INPUT', 'Give exactly one of unit and units');
+        const chosen: Unit[] = units === undefined ? [unit] : expandUnits(units);
+        if (paragraph_break !== undefined && !chosen.includes('paragraphs')) throw new ToolError('INVALID_INPUT', 'paragraph_break is only for unit paragraphs');
+        const measure = await measurer(paragraph_break === 'newline');
+        if (units === undefined) return measure(unit, source);
+        const parts = chosen.map((name) => [name, measure(name, source)] as const);
         return {
-          result: { paragraphs: count.total, average_words: count.avgWords, longest_paragraph_words: count.longestParagraphWords },
-          assumptions: [byNewline ? 'Every line break ends a paragraph.' : 'A blank line ends a paragraph; a single line break does not.'],
-          warnings: count.total === 1 && lines > 1 ? [`The text has no blank line. With paragraph_break newline there are ${lines} paragraphs.`] : []
+          result: { units: Object.fromEntries(parts.map(([name, { result }]) => [name, result])) },
+          assumptions: [...new Set(parts.flatMap(([, { assumptions }]) => assumptions ?? []))],
+          warnings: [...new Set(parts.flatMap(([, { warnings }]) => warnings ?? []))]
         };
       }
     },

@@ -40,6 +40,33 @@ describe('count_text', () => {
     expect((await count('words', 'A.', { paragraph_break: 'newline' })).error?.message).toContain('paragraphs');
     expect((await count('pages', 'A.')).error?.message).toContain('characters');
   });
+  it('counts several units of one text with units, as each unit alone', async () => {
+    const text = 'A b.\n\nC d e. F!';
+    const several = await call('count_text', { text, units: ['words', 'lines', 'paragraphs'] });
+    const alone = await Promise.all(['words', 'lines', 'paragraphs'].map((unit) => count(unit, text)));
+    expect(several.result).toEqual({ units: { words: alone[0].result, lines: alone[1].result, paragraphs: alone[2].result } });
+    expect(several.assumptions).toEqual([...alone[0].assumptions!, ...alone[1].assumptions!, ...alone[2].assumptions!]);
+  });
+  it('gives the five units with all, and the warnings once', async () => {
+    const answer = await call('count_text', { text: 'A.\nB.', units: ['all'], paragraph_break: 'blank_line' });
+    expect(Object.keys((answer.result as { units: object }).units)).toEqual(['characters', 'words', 'lines', 'sentences', 'paragraphs']);
+    expect(answer.warnings).toEqual([expect.stringContaining('estimate'), expect.stringContaining('2 paragraphs')]);
+  });
+  it('takes unit or units, never both and never neither, and checks the list', async () => {
+    const message = async (args: object) => (await call('count_text', { text: 'A.', ...args })).error?.message;
+    expect(await message({})).toContain('exactly one of unit and units');
+    expect(await message({ unit: 'words', units: ['words'] })).toContain('exactly one of unit and units');
+    expect(await message({ units: ['all', 'words'] })).toContain('all stands alone');
+    expect(await message({ units: ['words', 'words'] })).toContain('names a unit twice');
+    expect(await message({ units: ['pages'] })).toContain('characters');
+    expect(await message({ units: ['words'], paragraph_break: 'newline' })).toContain('paragraphs');
+    expect((await call('count_text', { text: 'A.\nB.', units: ['words', 'paragraphs'], paragraph_break: 'newline' })).result).toMatchObject({ units: { paragraphs: { paragraphs: 2 } } });
+  });
+  it('gives the paragraph warning only for one paragraph of several lines', async () => {
+    expect((await count('paragraphs', 'A.\n\nB.\nC.')).warnings).toBeUndefined();
+    expect((await count('paragraphs', 'A. B.')).warnings).toBeUndefined();
+    expect((await count('paragraphs', 'A.\nB.\nC.')).warnings).toEqual([expect.stringContaining('3 paragraphs')]);
+  });
   it('reads files strictly, without the byte order mark', async () => {
     const cwd = tempFolder();
     const path = join(cwd, 'texte é.txt');
