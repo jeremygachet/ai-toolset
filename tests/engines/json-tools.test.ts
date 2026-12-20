@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import * as engine from '../../vendor/jellykit/engines/code-formatters';
+import * as engine from '../../vendor/jellykit/engines/json-tools';
 
-const { escapeJsonString, evaluateJsonPath, flattenJson, jsonToTypeScript, minifyJson, sortJsonKeys, unescapeJsonString, unflattenJson } = engine;
+const { escapeJsonString, evaluateJsonPath, flattenJsonWithWarnings, jsonToTypeScript, unescapeJsonString, unflattenJsonWithWarnings } = engine;
+const flattenJson = (input: string, options?: Parameters<typeof flattenJsonWithWarnings>[1]) => flattenJsonWithWarnings(input, options).output;
+const unflattenJson = (input: string, options?: Parameters<typeof unflattenJsonWithWarnings>[1]) => unflattenJsonWithWarnings(input, options).output;
 
 // Counts the sandboxes that run the patterns. Nothing else changes.
 const sandboxes = vi.hoisted(() => ({ count: 0 }));
@@ -14,26 +16,9 @@ vi.mock('node:vm', async (importOriginal) => {
   return { ...vm, createContext, default: { ...vm, createContext } };
 });
 
-describe('minifyJson and sortJsonKeys', () => {
-  it('keeps every number and string as written', () => {
-    expect(minifyJson('{\n  "app": "x y",\n  "n": [1, 2.50]\n}')).toBe('{"app":"x y","n":[1,2.50]}');
-    expect(minifyJson('{"b": 12345678901234567890, "2": 1e400}')).toBe('{"b":12345678901234567890,"2":1e400}');
-    expect(() => minifyJson('{"a":1,"a":2}')).toThrow(/Duplicate key/);
-  });
-
-  it('sorts number-like keys by code unit and keeps __proto__', () => {
-    expect(sortJsonKeys('{"b":1,"10":2,"2":3,"__proto__":4.0}', { indent: 0 })).toBe('{"10":2,"2":3,"__proto__":4.0,"b":1}');
-    expect(sortJsonKeys('{"b":1,"10":2,"2":3}', { order: 'desc', indent: '\t' })).toBe('{\n\t"b": 1,\n\t"2": 3,\n\t"10": 2\n}');
-    expect(sortJsonKeys('{"b":1,"a":{"d":1,"c":2}}', { indent: 0 })).toBe('{"a":{"c":2,"d":1},"b":1}');
-    expect(sortJsonKeys('{"b":1,"a":{"d":1,"c":2}}', { indent: 0, deep: false })).toBe('{"a":{"d":1,"c":2},"b":1}');
-  });
-});
-
 describe('JSON pasted with Unicode white space around it', () => {
   it('is read like the same JSON without it', () => {
     const pasted = '\uFEFF\u00a0\n\u202f{"a":{"b":"\u00a01 234"}}\u00a0\u3000\n';
-    expect(minifyJson(pasted)).toBe('{"a":{"b":"\u00a01 234"}}');
-    expect(sortJsonKeys(pasted, { indent: 0 })).toBe('{"a":{"b":"\u00a01 234"}}');
     expect(flattenJson(pasted, { indent: 0 })).toBe('{"a.b":"\u00a01 234"}');
     expect(unflattenJson(pasted, { indent: 0 })).toBe('{"a":{"b":"\u00a01 234"}}');
     expect(evaluateJsonPath(pasted, '$.a.b').matches).toEqual(['\u00a01 234']);
@@ -41,8 +26,8 @@ describe('JSON pasted with Unicode white space around it', () => {
   });
 
   it('keeps the positions in errors, and stays an error without any JSON', () => {
-    expect(() => minifyJson('\u00a0\n\u00a0{"a":x}')).toThrow(/line 2, column 7/);
-    expect(() => minifyJson('\u00a0\n')).toThrow(/empty/);
+    expect(() => flattenJson('\u00a0\n\u00a0{"a":x}')).toThrow(/line 2, column 7/);
+    expect(() => flattenJson('\u00a0\n')).toThrow(/empty/);
   });
 });
 
@@ -407,19 +392,5 @@ describe('jsonToTypeScript', () => {
   it('marks null fields optional only when asked', () => {
     expect(jsonToTypeScript('{"a":null}')).toContain('a: null;');
     expect(jsonToTypeScript('{"a":null}', { optionalNullables: true })).toContain('a?: null;');
-  });
-});
-
-describe('runCodeFormatterTool', () => {
-  it('still runs the JSON samples of the site', () => {
-    const opts = {
-      indentChoice: '2', jsonPathExpr: '$', delimiter: '.', sortOrder: 'asc', deepSort: true, wrapQuotes: false, tsRootName: 'Root', tsUseType: false
-    } as unknown as engine.M42RunOptions;
-    for (const slug of ['json-escape', 'json-unescape', 'json-flatten', 'json-unflatten', 'json-minifier', 'json-sort-keys', 'json-path', 'json-to-typescript']) {
-      const spec = engine.M42_TOOL_SPECS[slug];
-      const res = engine.runCodeFormatterTool(slug, spec.sample, { ...opts, jsonPathExpr: spec.samplePath ?? '$' });
-      expect([slug, res.error]).toEqual([slug, null]);
-      expect(res.output.length).toBeGreaterThan(0);
-    }
   });
 });

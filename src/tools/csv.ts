@@ -107,6 +107,55 @@ const TEXT_OPERATORS = ['contains', 'not_contains', 'equals', 'not_equals', 'sta
 const NUMBER_OPERATORS = ['gt', 'gte', 'lt', 'lte'];
 const EMPTY_OPERATORS = ['is_empty', 'not_empty'];
 
+/** The steps of transform_csv, which are operations of this family that give a table. */
+const STEPS = ['clean_cells', 'handle_duplicates', 'fill_or_drop_missing', 'sort_filter', 'merge_columns', 'split_column', 'change_delimiter', 'format_layout'];
+const MAX_STEPS = 20;
+const SAME_FOR_THE_TABLE = ['delimiter', 'has_header'];
+/** These notes are about the whole file, so they are written once, at the end. */
+const FILE_NOTES = ['Line breaks between records are LF', 'A file saved with output_path is UTF-8'];
+
+function isOfType(value: unknown, type: string): boolean {
+  if (type === 'array') return Array.isArray(value);
+  if (type === 'object') return typeof value === 'object' && value !== null && !Array.isArray(value);
+  if (type === 'integer') return Number.isInteger(value);
+  if (type === 'number') return typeof value === 'number' && Number.isFinite(value);
+  return typeof value === type;
+}
+
+/** The first thing wrong with a value, for the keywords that the fields of this family use. */
+function problemWith(value: unknown, field: Field, where: string): string | undefined {
+  const types = field.type === undefined ? [] : Array.isArray(field.type) ? field.type : [field.type];
+  if (types.length > 0 && !types.some((type) => isOfType(value, type))) return `${where} must be ${types.join(' or ')}`;
+  if (field.enum && !field.enum.includes(value as string)) return `${where} must be one of ${field.enum.join(', ')}`;
+  if (typeof value === 'string' && field.minLength !== undefined && value.length < field.minLength) return `${where} must have at least ${field.minLength} character(s)`;
+  if (typeof value === 'number') {
+    if (field.minimum !== undefined && value < field.minimum) return `${where} must be at least ${field.minimum}`;
+    if (field.maximum !== undefined && value > field.maximum) return `${where} must be at most ${field.maximum}`;
+  }
+  if (Array.isArray(value)) {
+    if (field.minItems !== undefined && value.length < field.minItems) return `${where} must have at least ${field.minItems} item(s)`;
+    if (field.maxItems !== undefined && value.length > field.maxItems) return `${where} must have at most ${field.maxItems} item(s)`;
+    if (field.items) {
+      for (const [index, item] of value.entries()) {
+        const problem = problemWith(item, field.items, `${where}[${index}]`);
+        if (problem) return problem;
+      }
+    }
+  }
+}
+
+/** Checks the fields of one step as the program checks the fields of a call. */
+function checkStepArgs(operation: Operation, args: Args): void {
+  const unknown = Object.keys(args).find((name) => !Object.hasOwn(operation.fields, name));
+  check(unknown === undefined, `unknown field "${unknown}"`, `Fields: ${Object.keys(operation.fields).filter((name) => !SAME_FOR_THE_TABLE.includes(name)).join(', ')}.`);
+  const missing = operation.required.find((name) => args[name] === undefined);
+  check(missing === undefined, `missing field "${missing}"`);
+  for (const [name, value] of Object.entries(args)) {
+    const problem = problemWith(value, operation.fields[name], name);
+    check(problem === undefined, problem ?? '');
+  }
+}
+
 const family: Family = {
   id: 'csv',
   title: 'CSV tables',
@@ -575,6 +624,104 @@ const family: Family = {
       }
     },
     {
+      name: 'transform_csv',
+      title: 'Run several steps on one CSV table, which is read once and written once: clean, sort, merge, split, and more',
+      ...FROM_TEXT,
+      fields: {
+        delimiter,
+        has_header: { ...has_header, description: 'Whether the first record holds the column names. Default true. Steps that name columns need it.' },
+        steps: {
+          type: 'array',
+          minItems: 1,
+          maxItems: MAX_STEPS,
+          items: {
+            type: 'object',
+            properties: { operation: { type: 'string', enum: STEPS }, args: { type: 'object' } },
+            required: ['operation'],
+            additionalProperties: false
+          },
+          card: '[{operation, args?}]',
+          description: `1 to ${MAX_STEPS} steps in order, each on the table that the one before gave. operation is one of ${STEPS.join(', ')}; args holds its fields, without delimiter and has_header.`
+        }
+      },
+      required: ['delimiter', 'steps'],
+      hint: 'steps: the fields of each operation, except delimiter and has_header',
+      example: {
+        text: 'name,city\n  Ada  ,Paris\nBob,Lyon\n  Ada  ,Paris',
+        delimiter: 'comma',
+        steps: [{ operation: 'clean_cells' }, { operation: 'handle_duplicates', args: { mode: 'remove' } }, { operation: 'sort_filter', args: { sort_column: 'name', sort_direction: 'asc', sort_type: 'text' } }]
+      },
+      async run(args, context, text) {
+        const steps: Array<{ operation: string; args?: Args }> = args.steps;
+        const operations = steps.map(({ operation }, index) => {
+          const found = family.operations.find(({ name }) => name === operation);
+          check(found !== undefined, `Step ${index + 1} (${operation}): this operation cannot be a step`, `Steps: ${STEPS.join(', ')}.`);
+          return found!;
+        });
+        check(/[^\s\uFEFF]/.test(text), 'The text is empty, so there is no table');
+        const csv = await engine();
+        const hasHeader: boolean = args.has_header ?? true;
+        const assumptions: string[] = [];
+        const warnings: string[] = [];
+        if (args.has_header === undefined) assumptions.push('The first record was read as the column names.');
+        // The delimiter is found once, so that every step gets the same one.
+        let current: string = args.delimiter;
+        if (current === 'auto') {
+          const found = csv.parseCsvData(text, { delimiter: 'auto', hasHeader });
+          const name = Object.keys(DELIMITERS).find((key) => DELIMITERS[key] === found.delimiter);
+          check(name !== undefined, `The delimiter found is ${JSON.stringify(found.delimiter)}, which a step cannot take`, 'State the delimiter.');
+          current = name!;
+          assumptions.push(`The delimiter was found automatically: ${current}.`);
+        }
+        const said = new Set<string>();
+        let table = text;
+        let aligned = false;
+        const counts: Array<{ step: number; operation: string; rows: number; columns: number }> = [];
+        for (const [index, operation] of operations.entries()) {
+          const label = `Step ${index + 1} (${operation.name})`;
+          try {
+            const own: Args = steps[index].args ?? {};
+            const shared = SAME_FOR_THE_TABLE.find((name) => own[name] !== undefined);
+            check(shared === undefined, `${shared} is given once for the table, not in a step`);
+            check(!aligned, 'There is nothing to do after the aligned text, which is not a table');
+            const takesHeader = Object.hasOwn(operation.fields, 'has_header');
+            check(hasHeader || takesHeader, `this step reads the first record as the column names, but has_header is false`);
+            const stepArgs: Args = { ...own, delimiter: current, ...(takesHeader && { has_header: hasHeader }) };
+            checkStepArgs(operation, stepArgs);
+            aligned = operation.name === 'format_layout' && stepArgs.mode === 'aligned_text';
+            check(!aligned || index === operations.length - 1, 'aligned_text gives text for reading, so it can only be the last step');
+            const outcome = await operation.run(stepArgs, context, table, '');
+            table = outcome.content ?? '';
+            // The same note or warning from a later step is not said again.
+            for (const note of outcome.assumptions ?? []) {
+              if (!FILE_NOTES.some((start) => note.startsWith(start)) && !/^(The delimiter was found automatically|The first record was read as the column names)/.test(note) && !said.has(note)) assumptions.push(`${label}: ${note}`);
+              said.add(note);
+            }
+            for (const warning of outcome.warnings ?? []) {
+              if (!said.has(warning)) warnings.push(`${label}: ${warning}`);
+              said.add(warning);
+            }
+            if (operation.name === 'change_delimiter') current = stepArgs.to_delimiter;
+            const { rows, columns } = aligned
+              ? (outcome.result as { rows: number; columns: number })
+              : (({ rowCount, colCount }) => ({ rows: rowCount, columns: colCount }))(csv.parseCsvData(table, { delimiter: DELIMITERS[current], hasHeader }));
+            counts.push({ step: index + 1, operation: operation.name, rows, columns });
+          } catch (error) {
+            if (error instanceof ToolError) throw new ToolError(error.code, `${label}: ${error.message}`, error.fix);
+            if (error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError || !(error instanceof Error)) throw error;
+            throw new ToolError('INVALID_INPUT', `${label}: ${error.message}`);
+          }
+        }
+        if (!aligned) {
+          if (text.includes('\r') && !/\r\n/.test(table)) assumptions.push('Line breaks between records are LF in the result; the input had others.');
+          if (/[^\x00-\x7f]/.test(table)) assumptions.push('A file saved with output_path is UTF-8 without BOM. In Excel, import it as "65001: Unicode (UTF-8)", or accents will be wrong.');
+        }
+        const { rows, columns } = counts[counts.length - 1];
+        assumptions.push('rows does not count the header. The steps run in order, and each one reads the table that the step before gave.');
+        return { result: { rows, columns, steps: counts }, content: table, assumptions, warnings };
+      }
+    },
+    {
       name: 'csv_to_json',
       title: 'Convert a CSV file to JSON, keeping the leading zeros of codes',
       ...FROM_TEXT,
@@ -625,9 +772,11 @@ const family: Family = {
       async run(args, _context, text) {
         const { flatten_nested = true } = args;
         onlyFor(args, ['key_separator', 'array_mode'], flatten_nested, 'flatten_nested true');
-        const { jsonToCsv, parseJsonNodes } = await engine();
-        parseJsonNodes(text); // says where an error is
+        const { jsonToCsv, scanDocument, scanJsonStrict } = await engine();
+        const scanned = scanDocument(text);
+        scanJsonStrict(text, scanned); // says where an error is
         const { output, headers, rows, warnings } = jsonToCsv(text, {
+          scanned,
           delimiter: DELIMITERS[args.to_delimiter],
           flattenNested: flatten_nested,
           flattenDelimiter: args.key_separator,
