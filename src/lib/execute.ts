@@ -31,21 +31,51 @@ export const operations = new Map(families.flatMap((family) => family.operations
 type SourceReviver = (key: string, value: unknown, context: { source?: string }) => unknown;
 const parseWithSource = JSON.parse as (text: string, reviver: SourceReviver) => unknown;
 
-/** A number that JavaScript cannot hold is an error, because it would change silently. */
-const checkNumberSource: SourceReviver = (_key, value, { source }) => {
+/** The same form for 1200, 1.2e3 and 1200.0. */
+function plainNumber(source: string): string {
+  const [mantissa, exponent = '0'] = source.toLowerCase().replace('-', '').split('e');
+  const [whole, fraction = ''] = mantissa.split('.');
+  const digits = (whole + fraction).replace(/^0+/, '');
+  const kept = digits.replace(/0+$/, '');
+  return kept && `${kept}e${Number(exponent) - fraction.length + digits.length - kept.length}`;
+}
+
+/** Half of a character outside the first 65,536: no encoding can write it. */
+const HALF_CHARACTER = /\p{Surrogate}/u;
+
+/** A value that JavaScript cannot hold is an error, because it would change silently. */
+const checkSource: SourceReviver = (_key, value, { source }) => {
+  if (typeof value === 'string' && HALF_CHARACTER.test(value)) throw new ToolError('INVALID_INPUT', 'A text holds half of a character (a lone \\ud800 to \\udfff), which no file can hold');
   if (typeof value !== 'number' || source === undefined) return value;
-  const digits = source.replace(/e.*$/i, '').replace(/[-.]/g, '').replace(/^0+/, '');
   const isCut = Number.isInteger(value) && !Number.isSafeInteger(value) && !/e/i.test(source);
-  if (!Number.isFinite(value) || isCut || digits.replace(/0+$/, '').length > 17) {
-    throw new ToolError('INVALID_INPUT', `The number ${source.slice(0, 60)} is too large or has too many digits for a JSON number`, 'If the field accepts text, give the number between quotes.');
+  if (source.length > 400 || isCut || plainNumber(String(value)) !== plainNumber(source)) {
+    throw new ToolError('INVALID_INPUT', `The number ${source.slice(0, 60)} is too large, too small or has too many digits for a JSON number`, 'If the field accepts text, give the number between quotes.');
   }
   return value;
 };
 
+/** JSON.parse keeps the last of two fields with the same name and drops the first without a word. */
+function checkNamesOnce(json: string): void {
+  const open: Array<Set<string> | undefined> = [];
+  for (const [token, name] of json.matchAll(/("[^"\\]*(?:\\.[^"\\]*)*")\s*:|"[^"\\]*(?:\\.[^"\\]*)*"|[{}[\]]/g)) {
+    if (token === '{') open.push(new Set());
+    else if (token === '[') open.push(undefined);
+    else if (token === '}' || token === ']') open.pop();
+    else if (name) {
+      const field: string = JSON.parse(name);
+      const names = open.at(-1)!;
+      if (names.has(field)) throw new ToolError('INVALID_INPUT', `The field "${field.slice(0, 80)}" is given twice`, 'Give each field once.');
+      names.add(field);
+    }
+  }
+}
+
 export function parseRequest(json: string): { operation: string; args: Args } {
+  if (!json.trim()) throw new ToolError('INVALID_INPUT', 'The request is missing', 'Send {"operation":"...","args":{...}} on standard input.');
   let request: unknown;
   try {
-    request = parseWithSource(json, checkNumberSource);
+    request = parseWithSource(json, checkSource);
+    checkNamesOnce(json);
   } catch (error) {
     if (error instanceof ToolError) throw error;
     throw new ToolError('INVALID_INPUT', `The request is not valid JSON: ${(error as Error).message}`, 'Send {"operation":"...","args":{...}}. In JSON, write \\\\ for a backslash, or use / in paths.');
@@ -102,14 +132,18 @@ export async function perform(name: string, args: Args, options: { cwd: string; 
   const { output_path: outputPath, ...withoutOutput } = args;
   const own = operation.savable ? withoutOutput : args;
   const target = operation.savable && outputPath !== undefined ? await context.checkOutput(outputPath) : undefined;
-  const text = operation.source ? await readText(context, args) : '';
-  const textB = operation.source === 'text2' ? await readText(context, args, '_b') : '';
+  const notes: string[] = [];
+  const text = operation.source ? await readText(context, args, '', notes) : '';
+  const textB = operation.source === 'text2' ? await readText(context, args, '_b', notes) : '';
 
-  const { result, content, data, files = [], assumptions = [], warnings = [] } = await operation.run(own, context, text, textB);
+  const { result, content, data, files = [], assumptions: conventions = [], warnings = [] } = await operation.run(own, context, text, textB);
+  if (content !== undefined && data !== undefined) throw new ToolError('INTERNAL', `${name} gave both content and data, and only one can be reported`);
+  const assumptions = [...notes, ...conventions];
   const toWrite = [...files];
   let untrusted = content ?? data;
   if (target !== undefined) {
     if (untrusted === undefined) throw new Error(`${name} gave nothing to save`);
+    if (content !== undefined && HALF_CHARACTER.test(content)) throw new ToolError('UNSUPPORTED', 'The result holds half of a character (a lone surrogate), which a file cannot hold', 'Leave output_path out.');
     toWrite.push({ path: target, bytes: new TextEncoder().encode(content ?? `${JSON.stringify(data, checkValue, 2)}\n`) });
     untrusted = undefined;
   }
@@ -131,7 +165,8 @@ export async function perform(name: string, args: Args, options: { cwd: string; 
 export function describeFailure(error: unknown, name?: string): Failure {
   const known = error instanceof ToolError ? error : undefined;
   const isBug = error instanceof TypeError || error instanceof ReferenceError;
-  const code = known?.code ?? (isBug ? 'INTERNAL' : 'INVALID_INPUT');
+  const isTooLarge = error instanceof RangeError && /call stack|string length|array (buffer )?(length|allocation)/i.test(error.message);
+  const code = known?.code ?? (isBug ? 'INTERNAL' : isTooLarge ? 'TOO_LARGE' : 'INVALID_INPUT');
   const operation = name === undefined ? undefined : operations.get(name);
   const fix = known?.fix ?? (code === 'INVALID_INPUT' && operation ? `Fields: ${card(operation)}` : undefined);
   const message = error instanceof Error ? error.message : String(error);

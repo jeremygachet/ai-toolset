@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { describeFailure, type Failure, parseRequest, perform, type Response } from '../../src/lib/execute';
 import { writeNewFiles } from '../../src/lib/files';
 
-/** A new empty folder. */
-export const tempFolder = () => realpathSync(mkdtempSync(join(tmpdir(), 'jellykit-test-')));
+/** A new empty folder, with its long name: Windows can give C:/Users/JRMYGA~1 for the folder of temporary files. */
+export const tempFolder = () => realpathSync.native(mkdtempSync(join(tmpdir(), 'jellykit-test-')));
 
 interface Options {
   cwd?: string;

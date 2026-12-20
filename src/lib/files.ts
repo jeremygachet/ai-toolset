@@ -5,8 +5,8 @@ import { type Args, type Context, type OutputFile, ToolError } from './operation
 export const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
 const SECRET_FILE =
-  /^(\.env(\..*)?|.*\.(pem|key|pfx|p12|ppk|kdbx|jks|keystore)|id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|(.*[-_.])?credentials(\..*)?|secrets?\.(json|ya?ml|toml|txt|env))$/i;
-const DEVICE = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3])(\..*)?$/i;
+  /^(.*\.(env|pem|key|pfx|p12|ppk|kdbx|jks|keystore)|id_(rsa|dsa|ecdsa|ed25519)(\..*)?|(.*[-_. ])?credentials?([-_. ].*)?|secrets?\.(json|ya?ml|toml|txt|env))$/i;
+const DEVICE = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3]) *(\..*)?$/i;
 
 /** Refuses paths that this program must never touch, whoever asks. */
 function checkShape(path: string): void {
@@ -16,14 +16,18 @@ function checkShape(path: string): void {
   if (!path || path.includes('\0')) refuse('Not a file path');
   if (/^[\\/]{2}/.test(path)) refuse('Network and device paths are refused');
   if (!isAbsolute(path) || (process.platform === 'win32' && !/^[a-z]:[\\/]/i.test(path))) {
-    throw new ToolError('INVALID_INPUT', `The path must be absolute: ${path}`, 'Give the whole path, such as C:/folder/file.csv.');
+    // Git Bash writes C:/folder as /c/folder, which Windows would look for in another place.
+    const [, drive, rest = ''] = /^\/([a-z])(\/.*)?$/i.exec(path) ?? [];
+    const example = drive && process.platform === 'win32' ? `${drive.toUpperCase()}:${rest || '/'}` : 'C:/folder/file.csv';
+    throw new ToolError('INVALID_INPUT', `The path must be absolute, with its drive letter: ${path}`, `Give the whole path, such as ${example}.`);
   }
   const parts = path.replace(/^[a-z]:/i, '').split(/[\\/]+/).filter((part) => part && part !== '.' && part !== '..');
   parts.forEach((part, i) => {
     if (part.includes(':')) refuse('A colon inside a path is refused');
+    if (process.platform === 'win32' && /[<>"|?*\x00-\x1f]/.test(part)) refuse('Windows does not allow < > " | ? * or a line break in a name');
     if (DEVICE.test(part)) refuse('Device names are refused');
     if (/[. ]$/.test(part)) refuse('A name that ends with a dot or a space is refused');
-    const isWorktreeFolder = part === '.claude' && parts[i + 1] === 'worktrees' && i + 3 < parts.length;
+    const isWorktreeFolder = part === '.claude' && parts[i + 1] === 'worktrees' && i + 2 < parts.length;
     if (SECRET_FILE.test(part) || (part.startsWith('.') && !isWorktreeFolder)) refuse('Hidden folders and files that may hold passwords or keys are refused');
   });
 }
@@ -110,8 +114,25 @@ export async function writeNewFiles(files: OutputFile[]): Promise<void> {
   }
 }
 
-/** Reads text strictly: a wrong encoding is an error, never replaced signs. */
-export async function readText(context: Context, args: Args, suffix = ''): Promise<string> {
+/** The encoding that the first bytes of a file announce. */
+function markedEncoding([a, b, c]: Uint8Array): string | undefined {
+  if (a === 0xef && b === 0xbb && c === 0xbf) return 'utf-8';
+  if (a === 0xff && b === 0xfe) return 'utf-16le';
+  if (a === 0xfe && b === 0xff) return 'utf-16be';
+}
+
+function decode(bytes: Uint8Array, encoding: string): string | undefined {
+  try {
+    const text = new TextDecoder(encoding, { fatal: true }).decode(bytes);
+    // The decoder accepts the five bytes that windows-1252 leaves without a meaning.
+    return encoding === 'windows-1252' && /[\x81\x8d\x8f\x90\x9d]/.test(text) ? undefined : text;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Reads text strictly: a wrong encoding is an error, never replaced or wrong signs. What was left out goes to notes. */
+export async function readText(context: Context, args: Args, suffix = '', notes: string[] = []): Promise<string> {
   const text: string | undefined = args[`text${suffix}`];
   const path: string | undefined = args[`path${suffix}`];
   const encoding: string | undefined = args[`encoding${suffix}`];
@@ -121,9 +142,17 @@ export async function readText(context: Context, args: Args, suffix = ''): Promi
     return text!;
   }
   const bytes = await context.readFile(path);
-  try {
-    return new TextDecoder(encoding ?? 'utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    throw new ToolError('INVALID_INPUT', `${path} is not valid ${encoding ?? 'utf-8'} text`, `State encoding${suffix}: utf-8, utf-16le, utf-16be or windows-1252.`);
+  const used = encoding ?? 'utf-8';
+  const marked = markedEncoding(bytes);
+  if (marked && marked !== used) throw new ToolError('INVALID_INPUT', `${path} is not ${used}: its first bytes say ${marked}`, `Give encoding${suffix}: ${marked}.`);
+  const decoded = decode(bytes, used);
+  if (decoded === undefined) throw new ToolError('INVALID_INPUT', `${path} is not valid ${used} text`, `State encoding${suffix}: utf-8, utf-16le, utf-16be or windows-1252.`);
+  if (decoded.includes('\0')) throw new ToolError('INVALID_INPUT', `${path} holds NUL signs: it is not a text file, or not ${used}`, `For a text file, state encoding${suffix}: utf-16le or utf-16be is likely.`);
+  if (!marked && used !== 'utf-8') {
+    // Bytes of another encoding are almost never valid UTF-8 by chance.
+    const asUtf8 = decode(bytes, 'utf-8');
+    if (asUtf8 !== undefined && asUtf8 !== decoded && !asUtf8.includes('\0')) throw new ToolError('INVALID_INPUT', `${path} is utf-8 text, not ${used}`, `Leave encoding${suffix} out.`);
   }
+  if (marked) notes.push(`The byte order mark at the start of path${suffix} is not part of the text.`);
+  return decoded;
 }

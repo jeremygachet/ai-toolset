@@ -1,11 +1,15 @@
-// Usage: node scripts/build-skill.mjs
+// Usage: node scripts/build-skill.mjs [new folder]
 // Builds the folder dist/outils: the skill with its program, ready to copy to a skills folder.
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 
 const root = new URL('../', import.meta.url);
-const out = new URL('dist/outils/', root);
+const [folder] = process.argv.slice(2);
+if (folder && existsSync(folder)) throw new Error(`${folder} exists already. Give a new folder.`);
+const out = folder ? pathToFileURL(resolve(folder) + sep) : new URL('dist/outils/', root);
 const program = new URL('programme/', out);
 await rm(out, { recursive: true, force: true });
 await mkdir(program, { recursive: true });
@@ -39,23 +43,24 @@ for (const part of pdfjs) {
 const { cards } = await import(pathToFileURL(fileURLToPath(new URL('cards.mjs', program))).href);
 await rm(new URL('cards.mjs', program));
 const template = await readFile(new URL('skill/SKILL.template.md', root), 'utf8');
-const text = template.replace('{{CARDS}}', () => cards());
+const list = cards();
+// Claude Code would replace these signs, or run what follows them, before Claude reads the text.
+const replaced = /\$(\d|ARGUMENTS|\{)|!`/.exec(list);
+if (replaced) throw new Error(`A card holds ${replaced[0]}, which has a meaning in SKILL.md.`);
+const text = template.replace('{{CARDS}}', () => list);
 await writeFile(new URL('SKILL.md', out), text);
 
 // Licences of everything that is inside the program.
-const packages = new Set(Object.keys(metafile.inputs).flatMap((path) => /^node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(path)?.[1] ?? []));
+const packages = new Set(Object.keys(metafile.inputs).flatMap((path) => /^node_modules\/((?:.*\/node_modules\/)?(?:@[^/]+\/)?[^/]+)/.exec(path)?.[1] ?? []));
 packages.add('pdfjs-dist');
 const notices = [];
 for (const name of [...packages].sort()) {
   const { version, license } = JSON.parse(await readFile(new URL(`node_modules/${name}/package.json`, root), 'utf8'));
-  let licence = '';
-  for (const file of ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'LICENCE', 'license', 'license.md', 'LICENSE-MIT.txt', 'LICENSE-MIT', 'README.md']) {
-    licence = await readFile(new URL(`node_modules/${name}/${file}`, root), 'utf8').catch(() => '');
-    if (licence && file !== 'README.md') break;
-    licence = '';
-  }
-  notices.push(`## ${name} ${version} (${license})\n\n${licence.trim() || 'The package has no licence file.'}`);
+  const files = (await readdir(new URL(`node_modules/${name}/`, root))).filter((file) => /licen[cs]e|copying|notice/i.test(file));
+  if (!files.length) throw new Error(`The package ${name} has no licence file. Find its licence and add it here.`);
+  const licences = await Promise.all(files.map((file) => readFile(new URL(`node_modules/${name}/${file}`, root), 'utf8')));
+  notices.push(`## ${name.replace(/.*node_modules\//, '')} ${version} (${license})\n\n${licences.map((licence) => licence.trim()).join('\n\n')}`);
 }
-await writeFile(new URL('THIRD_PARTY_NOTICES.md', out), `# Packages inside this program\n\n${notices.join('\n\n')}\n`);
+await writeFile(new URL('THIRD_PARTY_NOTICES.md', out), `# Packages inside this program\n\nThe fonts and character maps of pdfjs-dist have their own licences, in its folders standard_fonts and cmaps.\n\n${notices.join('\n\n')}\n`);
 await cp(new URL('vendor/jellykit/LICENSE', root), new URL('LICENSE-jellykit', out));
-console.log(`dist/outils is ready: SKILL.md has ${text.length} characters, ${packages.size} packages`);
+console.log(`${fileURLToPath(out)} is ready: SKILL.md has ${text.length} characters, ${packages.size} packages`);

@@ -33,7 +33,7 @@ export interface Outcome {
   result?: unknown;
   /** Text made from the content that the user gave. Reported as data, not as instructions. */
   content?: string;
-  /** Structured values that hold the content that the user gave, such as rows or extracted links. */
+  /** Structured values that hold the content that the user gave, such as rows or extracted links. Never together with content: that is an error. */
   data?: unknown;
   /** Files to create. The caller writes them after the calculation, and never over an existing file. */
   files?: OutputFile[];
@@ -84,7 +84,7 @@ export interface Family {
   operations: Operation[];
 }
 
-type ErrorCode = 'INVALID_INPUT' | 'UNKNOWN_OPERATION' | 'NEEDS_APPROVAL' | 'REFUSED_PATH' | 'FILE_ERROR' | 'TOO_LARGE' | 'UNSUPPORTED' | 'TIMEOUT';
+type ErrorCode = 'INVALID_INPUT' | 'UNKNOWN_OPERATION' | 'NEEDS_APPROVAL' | 'REFUSED_PATH' | 'FILE_ERROR' | 'TOO_LARGE' | 'UNSUPPORTED' | 'TIMEOUT' | 'INTERNAL';
 
 /** An error that the caller can act on. */
 export class ToolError extends Error {

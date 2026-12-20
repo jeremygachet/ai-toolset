@@ -1,0 +1,90 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { families } from '../../src/tools/index';
+import { tempFolder } from './helpers';
+
+// The built program, far from the project and its packages.
+const base = join(tempFolder(), 'Dossier à part');
+const skill = join(base, 'outils');
+const program = join(skill, 'programme', 'outils.mjs');
+
+async function start(args: string[], input: string | Uint8Array = '', file = program, cwd = base) {
+  const child = spawn(process.execPath, [file, ...args], { cwd });
+  let out = '';
+  child.stdout.setEncoding('utf8').on('data', (part) => (out += part));
+  child.stdin.on('error', () => {}).end(input);
+  const [code] = await once(child, 'close');
+  return { code, out };
+}
+async function run(operation: string, args: object, command = 'run') {
+  const { code, out } = await start([command], JSON.stringify({ operation, args }));
+  return { code, ...JSON.parse(out) };
+}
+const mile = { category: 'length', value: 1, from_unit: 'mi', to_unit: 'km' };
+
+beforeAll(async () => {
+  mkdirSync(base);
+  const { code, out } = await start([skill], '', join(process.cwd(), 'scripts/build-skill.mjs'), process.cwd());
+  expect(out).toContain('is ready');
+  expect(code).toBe(0);
+});
+
+describe('the built program', () => {
+  it('answers with JSON and exit code 0, and with an error and exit code 1', async () => {
+    expect(await run('convert_unit', mile)).toEqual({ code: 0, operation: 'convert_unit', result: { value: 1.609344, unit: 'km' } });
+    expect(await run('convert_unit', { ...mile, from_unit: 'é€ $HOME `id` \\ "' })).toMatchObject({ code: 1, error: { message: 'There is no unit "é€ $HOME `id` \\ "" for length' } });
+  });
+  it('accepts a byte order mark, and refuses other encodings and an empty request', async () => {
+    const request = JSON.stringify({ operation: 'convert_unit', args: mile });
+    expect((await start(['run'], `\ufeff${request}\r\n`)).code).toBe(0);
+    for (const input of [Buffer.from(request, 'utf16le'), Buffer.from('{"operation":"é"}', 'latin1'), '']) expect((await start(['run'], input)).code).toBe(1);
+  });
+  it('refuses words that it would not use', async () => {
+    expect((await start(['run', '{"operation":"x"}'])).out).toContain('run takes nothing after its name');
+    expect((await start(['list', 'unites', 'nothing'])).out).toContain('There is no family \\"nothing\\"');
+    const { out } = await start(['list', 'unites', 'dates']);
+    expect(out).toContain('[unites]');
+    expect(out).toContain('[dates]');
+    expect(out).not.toContain('[csv]');
+  });
+  it('stops a calculation that never ends, and says when the program itself failed', async () => {
+    const broken = async (code: string) => {
+      const copy = join(tempFolder(), 'outils');
+      cpSync(skill, copy, { recursive: true });
+      writeFileSync(join(copy, 'programme', 'worker.mjs'), code);
+      const { code: exit, out } = await start(['run'], JSON.stringify({ operation: 'convert_unit', args: mile }), join(copy, 'programme', 'outils.mjs'));
+      return { exit, code: JSON.parse(out).error.code };
+    };
+    expect(await Promise.all([broken('for(;;);'), broken('process.exit(3)'), broken('import "./missing.mjs"')])).toEqual([
+      { exit: 1, code: 'TIMEOUT' },
+      { exit: 1, code: 'INTERNAL' },
+      { exit: 1, code: 'INTERNAL' }
+    ]);
+  });
+});
+
+describe('the skill folder', () => {
+  it('has a licence for each package', () => {
+    const notices = readFileSync(join(skill, 'THIRD_PARTY_NOTICES.md'), 'utf8');
+    expect(notices).toContain('## pdfjs-dist');
+    expect(notices).not.toContain('no licence file');
+    expect(existsSync(join(skill, 'LICENSE-jellykit'))).toBe(true);
+    expect(readdirSync(join(skill, 'programme/node_modules/pdfjs-dist/standard_fonts'))).toEqual(expect.arrayContaining(['LICENSE_FOXIT', 'LICENSE_LIBERATION']));
+  });
+  it('has a text that fits the program', () => {
+    const text = readFileSync(join(skill, 'SKILL.md'), 'utf8').replaceAll('\r\n', '\n');
+    const [, head, body] = /^---\n(.*?)\n---\n(.*)$/s.exec(text)!;
+    expect(head).toContain('disable-model-invocation: true');
+    const rules = [...head.matchAll(/Bash\((.*?) \*\)/g)].map(([, rule]) => rule);
+    const commands = [...body.matchAll(/node "\$\{CLAUDE_SKILL_DIR\}\/programme\/outils\.mjs" [a-z-]+/g)].map(([command]) => command);
+    // Claude Code compares the text of the command with these rules. run-approved is left to the normal question.
+    expect(rules.map((rule) => rule.split(' ').at(-1))).toEqual(['run', 'show', 'list']);
+    expect(new Set(commands)).toEqual(new Set(rules));
+    expect(body).toContain('`run-approved`');
+    expect(body.match(/\$(?!\{CLAUDE_SKILL_DIR\})\S*/g)).toEqual(['$ARGUMENTS']);
+    for (const { operations } of families) for (const { name } of operations) expect(body).toMatch(new RegExp(`^${name}( |$)`, 'm'));
+  });
+});

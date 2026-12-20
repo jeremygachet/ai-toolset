@@ -5,7 +5,7 @@ import { allFields, card, ToolError } from './lib/operation';
 import { families } from './tools/index';
 
 const USAGE = `Usage:
-  list [family]                the tools, in French
+  list [family ...]            the tools, in French
   show <operation> [...]       fields and an example
   run < request.json           {"operation":"...","args":{...}}; reads only in the current folder, creates no file
   run-approved < request.json  the same, also for files elsewhere and for new files`;
@@ -29,8 +29,10 @@ async function runInWorker(operation: string, args: object, approved: boolean, s
     return await new Promise((resolve, reject) => {
       timer = setTimeout(() => reject(new ToolError('TIMEOUT', `Stopped after ${seconds} s without a result`, 'Try a smaller input.')), seconds * 1000);
       worker.once('message', resolve);
-      worker.once('error', reject);
-      worker.once('exit', (code) => reject(new Error(`The calculation stopped without a result (exit ${code})`)));
+      // Errors of a tool come as a message. These two mean that the program itself failed.
+      worker.once('error', (error: NodeJS.ErrnoException) =>
+        reject(error.code === 'ERR_WORKER_OUT_OF_MEMORY' ? new ToolError('TOO_LARGE', 'The calculation needs too much memory', 'Try a smaller input.') : new ToolError('INTERNAL', `The calculation failed: ${error.message}`)));
+      worker.once('exit', (code) => reject(new ToolError('INTERNAL', `The calculation stopped without a result (exit ${code})`)));
     });
   } finally {
     clearTimeout(timer);
@@ -52,9 +54,10 @@ async function run(approved: boolean): Promise<Response | Failure> {
   }
 }
 
-function list(wanted?: string): string {
-  const chosen = wanted ? families.filter(({ id }) => id === wanted) : families;
-  if (!chosen.length) throw new ToolError('INVALID_INPUT', `There is no family "${wanted}"`, `Families: ${families.map(({ id }) => id).join(', ')}.`);
+function list(wanted: string[]): string {
+  const chosen = wanted.length ? families.filter(({ id }) => wanted.includes(id)) : families;
+  const unknown = wanted.find((name) => !families.some(({ id }) => id === name));
+  if (unknown !== undefined) throw new ToolError('INVALID_INPUT', `There is no family "${unknown}"`, `Families: ${families.map(({ id }) => id).join(', ')}.`);
   return chosen.map(({ id, title, operations }) => `${title} [${id}]\n${operations.map((operation) => `  ${operation.name}: ${operation.title}`).join('\n')}`).join('\n\n');
 }
 
@@ -72,9 +75,10 @@ function show(names: string[]): string {
 const [command, ...rest] = process.argv.slice(2);
 let output: string;
 try {
-  if (command === 'list') output = list(rest[0]);
+  if (command === 'list') output = list(rest);
   else if (command === 'show') output = show(rest);
   else if (command === 'run' || command === 'run-approved') {
+    if (rest.length) throw new ToolError('INVALID_INPUT', `${command} takes nothing after its name`, 'Send the JSON on standard input.');
     const answer = await run(command === 'run-approved');
     output = JSON.stringify(answer);
     if ('error' in answer) process.exitCode = 1;
