@@ -1,0 +1,589 @@
+{
+  "evaluate_expression": {
+    "slug": "calculer-formule-mathematique",
+    "titre": "Calculer une formule : puissances, racines, sinus, logarithmes",
+    "meta": "Écris une formule avec parenthèses, puissances, racines ou fonctions trigonométriques : un programme local la calcule et précise les conventions appliquées.",
+    "reponse": "`evaluate_expression` calcule une formule écrite sur une ligne : les quatre opérations, les puissances, les parenthèses, les racines, les logarithmes et la trigonométrie. Par exemple, 2 + 3 × 4² donne 50, car la puissance passe avant la multiplication, puis l'addition vient en dernier. L'outil signale les conventions qui changent le résultat, comme l'unité des angles.",
+    "usages": [
+      "Vérifier un calcul à plusieurs étapes avant de le mettre dans un devis ou un rapport.",
+      "Calculer une longueur ou un angle avec `sqrt`, `sin`, `cos` ou `tan`.",
+      "Compter des combinaisons : `ncr(49, 5)` donne 1 906 884 tirages de 5 numéros parmi 49."
+    ],
+    "demandes": ["calcule (1250 + 340) * 1,2 / 12", "combien fait la racine carrée de 3² + 4² ?", "calcule sin(30) + log(1000) avec un angle en degrés"],
+    "direct": "evaluate_expression 2 + 3 * 4^2",
+    "parametres": {
+      "expression": "La formule, de 500 caractères au plus. Les décimales s'écrivent avec un point et les milliers sans séparateur. Signes : `+ - * / ^`, `!` pour la factorielle et `%` pour le reste d'une division. Fonctions : `sqrt`, `cbrt`, `root(x, n)`, `ln`, `log`, `log2`, `exp`, `abs`, `round`, `min`, `max`, `ncr`, `npr`, `sin`, `cos`, `tan` et leurs inverses. Constantes : `pi`, `e`, `tau`, `phi`.",
+      "angle_mode": "L'unité des angles : `degrees` pour des degrés, `radians` pour des radians. Elle est nécessaire dès que la formule contient `sin`, `cos`, `tan` ou leurs inverses."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Calcule sin(30) + log(1000), avec un angle en degrés. »",
+      "args": { "expression": "sin(30) + log(1000)", "angle_mode": "degrees" },
+      "explication": "Le sinus de 30 degrés vaut 0,5 et le logarithme décimal de 1 000 vaut 3 : la somme est 3,5. La réponse rappelle que l'angle est en degrés et que `log` est en base 10."
+    },
+    "limites": [
+      "`%` est le reste d'une division, pas un pourcentage : 17 % 5 donne 2. Pour 10 %, la formule contient `10/100`.",
+      "`1.250` est lu comme un et un quart, jamais comme mille deux cent cinquante.",
+      "Les puissances en chaîne se lisent de droite à gauche : `2^3^2` vaut 512."
+    ],
+    "faq": [
+      { "q": "Pourquoi -2^2 donne-t-il -4 et pas 4 ?", "r": "Parce que la puissance est calculée avant le signe moins : -2^2 se lit -(2^2), donc -4. Pour élever -2 au carré, écris (-2)^2, qui donne 4. Excel lit -2^2 autrement et donne 4 : l'outil te le signale." },
+      { "q": "Comment ajouter 20 % à un prix dans une formule ?", "r": "Multiplie le prix par (1 + 20/100). Pour 80 €, `80 * (1 + 20/100)` donne 96. N'écris pas `80 + 20%` : l'outil refuse ce signe comme pourcentage." },
+      { "q": "Pourquoi sin(30) donne-t-il parfois un résultat négatif ?", "r": "Parce que la calculatrice lit 30 en radians : le résultat est alors environ -0,988. En degrés, sin(30) vaut 0,5. `evaluate_expression` refuse de choisir et demande l'unité de l'angle." }
+    ],
+    "voir_aussi": ["power", "logarithm", "percentage"]
+  },
+  "percentage": {
+    "slug": "calculer-pourcentage-montant-total",
+    "titre": "Calculer un pourcentage, une part ou le total d'origine",
+    "meta": "Trouve 15 % d'un montant, le pourcentage que représente une part ou le total de départ. Donne deux valeurs, l'outil calcule la troisième.",
+    "reponse": "`percentage` relie trois valeurs : un pourcentage, une part et un total. Donne-lui deux valeurs et il calcule la troisième. Par exemple, 15 % de 240 font 36, 36 sur 240 représentent 15 %, et 36 est 15 % de 240. La réponse contient aussi le total augmenté de la part (276) et diminué de la part (204).",
+    "usages": [
+      "Calculer une commission, un acompte ou une retenue sur un montant.",
+      "Dire quelle part du budget ou des ventes représente un poste.",
+      "Retrouver un total à partir d'une part connue, par exemple un prix avant remise."
+    ],
+    "demandes": ["15 % de 240, ça fait combien ?", "45 sur 180, c'est quel pourcentage ?", "50 € représentent 20 % de quel montant ?"],
+    "direct": "percentage percent 15 whole 240",
+    "parametres": {
+      "percent": "Le pourcentage : 15 veut dire 15 %.",
+      "part": "La part, c'est-à-dire le montant qui correspond au pourcentage.",
+      "whole": "Le total sur lequel porte le pourcentage. Il ne peut pas être 0 quand tu cherches le pourcentage."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « 45 clients sur 180 ont répondu, quel pourcentage est-ce ? »",
+      "args": { "part": 45, "whole": 180 },
+      "explication": "45 clients sur 180 font 25 %. Les deux dernières valeurs sont le total plus la part (225) et le total moins la part (135) ; elles servent surtout pour des prix."
+    },
+    "limites": [
+      "Il faut exactement deux valeurs sur trois. Avec une seule ou avec les trois, l'outil refuse le calcul.",
+      "L'outil ne compare pas un avant et un après : pour une évolution, utilise `percentage_change`."
+    ],
+    "faq": [
+      { "q": "Comment enlever 15 % d'un montant ?", "r": "Calcule 15 % du montant, puis soustrais-les. Pour 240, la part est 36 et il reste 204. L'outil donne directement cette valeur dans `whole_minus_part`." },
+      { "q": "Comment retrouver le prix d'origine après une remise ?", "r": "Divise le prix payé par la part qui reste. Après 15 % de remise, il reste 85 % du prix : 68 € payés correspondent à 80 € au départ. Demande « 68 représente 85 % de quel montant ? »." }
+    ],
+    "voir_aussi": ["percentage_change", "discount", "vat"]
+  },
+  "percentage_change": {
+    "slug": "taux-evolution-hausse-baisse",
+    "titre": "Calculer un taux d'évolution : hausse ou baisse en pourcentage",
+    "meta": "Compare une valeur de départ et une valeur d'arrivée : évolution en pourcentage, écart et coefficient multiplicateur. Exemple : de 80 à 100, +25 %.",
+    "reponse": "`percentage_change` mesure l'évolution entre une valeur de départ et une valeur d'arrivée. Il donne la hausse ou la baisse en pourcentage, l'écart et le coefficient multiplicateur. Par exemple, passer de 80 à 100 est une hausse de 25 %, soit 20 de plus et un coefficient de 1,25. Une baisse porte un signe moins.",
+    "usages": [
+      "Comparer le chiffre d'affaires d'un mois ou d'une année à l'autre.",
+      "Mesurer une hausse de loyer, de tarif ou de salaire.",
+      "Suivre un indicateur technique, comme le temps de réponse avant et après une modification."
+    ],
+    "demandes": ["de 48 000 à 54 000, quelle évolution en pourcentage ?", "un prix passe de 850 à 680 €, quelle baisse en % ?"],
+    "direct": "percentage_change 80 100",
+    "parametres": {
+      "from": "La valeur de départ, celle à laquelle on compare. Elle ne peut pas être 0.",
+      "to": "La valeur d'arrivée."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Mes ventes passent de 48 000 à 54 000 €, quelle est l'évolution ? »",
+      "args": { "from": 48000, "to": 54000 },
+      "explication": "Les ventes augmentent de 12,5 %, soit 6 000 € de plus. Multiplier 48 000 par 1,125 donne bien 54 000."
+    },
+    "limites": [
+      "Depuis 0, aucune évolution en pourcentage n'existe : l'outil refuse le calcul.",
+      "Si la valeur de départ est négative, le pourcentage est calculé sur sa valeur absolue, et l'outil avertit.",
+      "Le résultat couvre toute la période. Pour un taux moyen par an, utilise `cagr`."
+    ],
+    "faq": [
+      { "q": "Pourquoi une hausse de 20 % puis une baisse de 20 % ne ramènent-elles pas au départ ?", "r": "Parce que les deux pourcentages ne portent pas sur la même valeur. 100 augmenté de 20 % donne 120, et 20 % de 120 font 24 : il reste 96. Pour revenir de 120 à 100, la baisse est d'environ 16,7 %." },
+      { "q": "Quelle est la différence entre pourcentage et points de pourcentage ?", "r": "Les points mesurent l'écart entre deux taux, le pourcentage mesure leur évolution. Un taux qui passe de 5 % à 7 % gagne 2 points, mais il augmente de 40 %. L'outil donne les deux : 40 dans `change_percent` et 2 dans `absolute_change`." }
+    ],
+    "voir_aussi": ["percentage", "cagr", "inflation"]
+  },
+  "aspect_ratio": {
+    "slug": "format-image-ecran-redimensionner",
+    "titre": "Trouver le format d'une image (16:9, 4:3) et la redimensionner",
+    "meta": "Calcule le rapport largeur sur hauteur d'une image, d'une vidéo ou d'un écran, puis la dimension qui manque pour changer de taille sans déformer.",
+    "reponse": "`aspect_ratio` trouve le format d'une image, d'une vidéo ou d'un écran à partir de sa largeur et de sa hauteur. Par exemple, 1920 × 1080 est au format 16:9. Si tu donnes une nouvelle largeur, l'outil calcule la hauteur qui garde les proportions : pour 1280 pixels de large, c'est 720 pixels.",
+    "usages": [
+      "Préparer une image pour un site ou une présentation sans la déformer.",
+      "Vérifier qu'une vidéo est bien en 16:9 ou en 9:16 avant de la publier.",
+      "Écrire une règle de mise en page qui garde la place d'une image."
+    ],
+    "demandes": ["quel est le format d'une image de 4000 x 3000 ?", "redimensionne 1920 x 1080 pour une largeur de 1280, quelle hauteur ?"],
+    "direct": "aspect_ratio 1920 1080 1280",
+    "parametres": {
+      "width": "La largeur de départ, en pixels ou dans une autre unité.",
+      "height": "La hauteur de départ, dans la même unité que la largeur.",
+      "target_width": "La nouvelle largeur voulue. L'outil calcule la hauteur. Ne la donne pas en même temps que `target_height`.",
+      "target_height": "La nouvelle hauteur voulue. L'outil calcule la largeur. Ne la donne pas en même temps que `target_width`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Ma photo fait 4000 × 3000 pixels, quelle hauteur pour une largeur de 1200 ? »",
+      "args": { "width": 4000, "height": 3000, "target_width": 1200 },
+      "explication": "La photo est au format 4:3, en mode paysage. Avec 1200 pixels de large, elle doit avoir 900 pixels de haut."
+    },
+    "limites": [
+      "L'outil fait le calcul, il ne modifie pas le fichier de l'image.",
+      "La nouvelle taille n'est pas arrondie au pixel. L'outil le signale quand elle a des décimales.",
+      "Les dimensions de départ ont au plus 3 décimales."
+    ],
+    "faq": [
+      { "q": "Quelle hauteur pour une image 16:9 de 1080 pixels de large ?", "r": "607,5 pixels, donc 607 ou 608 une fois arrondis. Pour une vidéo verticale en 9:16, 1080 pixels de large donnent 1920 pixels de haut." },
+      { "q": "Un écran de 1366 × 768 est-il en 16:9 ?", "r": "Presque. Son rapport exact est 683:384, soit environ 1,779, alors que 16:9 vaut environ 1,778. L'outil indique donc « 16:9 Widescreen (approximate) »." }
+    ],
+    "voir_aussi": ["screen_ppi", "image_print_size", "solve_proportion"]
+  },
+  "simplify_or_split_ratio": {
+    "slug": "simplifier-rapport-partager-total",
+    "titre": "Simplifier un rapport et partager un montant selon ce rapport",
+    "meta": "Réduis un rapport comme 12:18 à 2:3, puis partage une somme, un volume ou un temps en deux parts qui respectent ces proportions.",
+    "reponse": "`simplify_or_split_ratio` simplifie un rapport entre deux nombres et peut partager un total dans ces proportions. Par exemple, 4:6 se simplifie en 2:3, soit 40 % et 60 %. Avec un total de 100, les deux parts sont 40 et 60. L'outil accepte les décimales : 1,5:2 devient 3:4.",
+    "usages": [
+      "Répartir une dépense entre deux personnes selon leurs revenus.",
+      "Préparer un mélange, par exemple un produit concentré à diluer.",
+      "Exprimer clairement un rapport entre deux quantités, comme 150 ventes pour 100 retours."
+    ],
+    "demandes": ["simplifie le rapport 12:18", "partage 1 500 € selon un rapport 2:3"],
+    "direct": "simplify_or_split_ratio 4 6 100",
+    "parametres": {
+      "a": "Le premier nombre du rapport, plus grand que 0.",
+      "b": "Le second nombre du rapport, plus grand que 0.",
+      "total_to_split": "Le total à partager selon le rapport. Sans lui, l'outil simplifie seulement."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Partage 1 500 € entre deux associés selon un rapport 2:3. »",
+      "args": { "a": 2, "b": 3, "total_to_split": 1500 },
+      "explication": "Le premier associé reçoit 600 € (40 %) et le second 900 € (60 %)."
+    },
+    "limites": [
+      "Le partage se fait en deux parts seulement.",
+      "Les parts ne sont pas arrondies : 100 partagé en 1:2 donne 33,3333333333333 et 66,6666666666667. Arrondis toi-même aux centimes."
+    ],
+    "faq": [
+      { "q": "Comment préparer une dilution 1:4 ?", "r": "Mélange 1 part de produit et 4 parts d'eau, soit 5 parts en tout. Pour 5 litres de mélange, il faut 1 litre de produit et 4 litres d'eau. Vérifie l'étiquette : certaines notices écrivent 1:4 pour 1 part sur un total de 4." },
+      { "q": "Le rapport 2:3 veut-il dire deux tiers ?", "r": "Non, pas du total. Dans un rapport 2:3, la première part est deux cinquièmes du total, soit 40 %. Deux tiers est la taille de la première part par rapport à la seconde." }
+    ],
+    "voir_aussi": ["solve_proportion", "percentage", "split_bill"]
+  },
+  "solve_proportion": {
+    "slug": "regle-de-trois",
+    "titre": "Faire une règle de trois : trouver la valeur qui manque",
+    "meta": "Résous une règle de trois a/b = c/d : recette pour 6 personnes, prix proportionnel ou échelle d'un plan. Donne trois valeurs, l'outil trouve la quatrième.",
+    "reponse": "`solve_proportion` fait une règle de trois : il trouve la valeur qui manque dans l'égalité a/b = c/d à partir des trois autres. Par exemple, si une recette pour 4 personnes demande 300 g de farine, il en faut 450 g pour 6 personnes. La réponse montre l'égalité complète, ce qui permet de vérifier l'ordre des valeurs.",
+    "usages": [
+      "Adapter les quantités d'une recette ou d'une commande.",
+      "Calculer un prix proportionnel à une quantité, un poids ou une durée.",
+      "Passer d'une distance mesurée sur un plan à la distance réelle."
+    ],
+    "demandes": ["300 g de farine pour 4 personnes, combien pour 6 ?", "3 mètres de tissu coûtent 7,50 €, combien coûtent 5 mètres ?"],
+    "direct": "solve_proportion d 4 300 6",
+    "parametres": {
+      "solve_for": "La valeur à trouver : `a`, `b`, `c` ou `d`. Ne donne pas cette valeur, donne les trois autres.",
+      "a": "Le haut de la première fraction, par exemple 4 personnes.",
+      "b": "Le bas de la première fraction, par exemple 300 g.",
+      "c": "Le haut de la seconde fraction, dans la même unité que `a`.",
+      "d": "Le bas de la seconde fraction, dans la même unité que `b`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Il faut 300 g de farine pour 4 personnes, combien pour 6 ? »",
+      "args": { "solve_for": "d", "a": 4, "b": 300, "c": 6 },
+      "explication": "Il faut 450 g de farine pour 6 personnes. L'égalité se lit : 4 personnes pour 300 g, comme 6 personnes pour 450 g."
+    },
+    "limites": [
+      "Le calcul vaut seulement si les deux grandeurs sont proportionnelles : le double de l'une donne le double de l'autre.",
+      "Garde la même unité des deux côtés : des grammes avec des grammes, des euros avec des euros.",
+      "Aucune valeur placée en bas d'une fraction ne peut être 0."
+    ],
+    "faq": [
+      { "q": "Quelle est la formule de la règle de trois ?", "r": "Multiplie en croix, puis divise : si a/b = c/d, alors d = b × c / a. Pour la farine, 300 × 6 / 4 = 450." },
+      { "q": "Comment calculer une distance réelle avec l'échelle d'une carte ?", "r": "Multiplie la distance sur la carte par l'échelle. Au 1/25 000, 8 cm sur la carte font 200 000 cm, soit 2 km sur le terrain." },
+      { "q": "La règle de trois marche-t-elle si plus de personnes finissent plus vite ?", "r": "Non, car c'est une proportion inverse. Si 4 personnes mettent 6 jours, calcule d'abord le travail total, 24 jours, puis divise : 3 personnes mettent 8 jours." }
+    ],
+    "voir_aussi": ["simplify_or_split_ratio", "percentage", "compare_unit_prices"]
+  },
+  "power": {
+    "slug": "calculer-puissance-exposant",
+    "titre": "Calculer une puissance exacte, comme 2 puissance 64",
+    "meta": "Élève un nombre à une puissance positive, négative ou décimale et garde tous les chiffres quand c'est possible : 2^64 donne 18446744073709551616.",
+    "reponse": "`power` élève un nombre à une puissance. Il garde tous les chiffres du résultat quand c'est possible : 2 puissance 64 donne 18 446 744 073 709 551 616, sans arrondi. L'exposant peut être négatif ou décimal : 2 puissance -3 donne 0,125, et 9 puissance 0,5 donne 3, la racine carrée de 9.",
+    "usages": [
+      "Connaître le nombre de valeurs possibles d'une clé ou d'un identifiant de n bits.",
+      "Calculer un coefficient sur plusieurs périodes, comme 1,05 puissance 10.",
+      "Vérifier un exercice sur les exposants négatifs ou décimaux."
+    ],
+    "demandes": ["combien fait 2 puissance 64 ?", "calcule 1,5 puissance 3", "combien fait 10 puissance -3 ?"],
+    "direct": "power 2 10",
+    "parametres": {
+      "base": "Le nombre à élever à une puissance.",
+      "exponent": "L'exposant : entier, négatif ou décimal. Un exposant de 0,5 donne la racine carrée."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Combien de valeurs différentes avec 64 bits ? »",
+      "args": { "base": 2, "exponent": 64 },
+      "explication": "64 bits permettent 18 446 744 073 709 551 616 valeurs. Le nombre est entre guillemets pour garder tous ses chiffres."
+    },
+    "limites": [
+      "Un nombre négatif avec un exposant décimal est refusé. Pour une racine cubique, `evaluate_expression` accepte `cbrt(-8)`, qui donne -2.",
+      "Au-delà d'environ 1,8 × 10^308, l'outil refuse le calcul au lieu de donner un résultat infini.",
+      "Une racine qui ne tombe pas juste est arrondie à 15 chiffres."
+    ],
+    "faq": [
+      { "q": "Que vaut un nombre à la puissance 0 ?", "r": "1 : par exemple, 5 puissance 0 donne 1. Pour 0 puissance 0, l'outil donne aussi 1, une convention courante que tous les cours ne suivent pas." },
+      { "q": "Que veut dire une puissance négative ?", "r": "C'est l'inverse de la puissance positive. 2 puissance -3 vaut 1 divisé par 2 puissance 3, soit 1/8 ou 0,125." }
+    ],
+    "voir_aussi": ["logarithm", "evaluate_expression", "compound_interest"]
+  },
+  "factorial": {
+    "slug": "nombre-ordres-possibles",
+    "titre": "Calculer une factorielle exacte (n!), jusqu'à 1000!",
+    "meta": "Calcule la factorielle d'un nombre entier de 0 à 1000 avec tous ses chiffres, le nombre de chiffres et le nombre de zéros à la fin.",
+    "reponse": "`factorial` calcule la factorielle d'un nombre entier, c'est-à-dire le produit de tous les entiers de 1 à ce nombre. Par exemple, 5! = 5 × 4 × 3 × 2 × 1 = 120. C'est le nombre de façons de ranger 5 objets. L'outil donne tous les chiffres, de 0! à 1000!, sans arrondi.",
+    "usages": [
+      "Compter les ordres possibles d'une liste de personnes, de tâches ou de produits.",
+      "Estimer si un programme peut essayer toutes les permutations d'un problème.",
+      "Vérifier un exercice de probabilités ou de dénombrement."
+    ],
+    "demandes": ["calcule la factorielle de 25", "de combien de façons peut-on ranger 10 livres ?"],
+    "direct": "factorial 20",
+    "parametres": {
+      "n": "Le nombre entier, de 0 à 1000."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Calcule 25 factorielle. »",
+      "args": { "n": 25 },
+      "explication": "25! a 26 chiffres et se termine par 6 zéros. Pour les grands résultats, l'outil ajoute une écriture courte : environ 1,55 × 10^25."
+    },
+    "limites": [
+      "Les nombres négatifs, décimaux ou plus grands que 1000 sont refusés.",
+      "La factorielle compte les ordres de tous les objets. Pour choisir seulement quelques objets, utilise `ncr(n, r)` ou `npr(n, r)` dans `evaluate_expression`."
+    ],
+    "faq": [
+      { "q": "Pourquoi 0! est-il égal à 1 ?", "r": "Parce qu'il n'y a qu'une façon de ranger zéro objet : ne rien faire. Cette valeur garde aussi la règle n! = n × (n - 1)! vraie pour n = 1." },
+      { "q": "Combien d'ordres possibles pour un jeu de 52 cartes ?", "r": "52!, soit environ 8,07 × 10^67, un nombre de 68 chiffres." },
+      { "q": "Combien de zéros y a-t-il à la fin de 100! ?", "r": "24. L'outil donne ce nombre dans `trailing_zeros`, sans qu'il faille compter à la main." }
+    ],
+    "voir_aussi": ["evaluate_expression", "power", "check_prime_and_factor"]
+  },
+  "fraction_arithmetic": {
+    "slug": "additionner-diviser-fractions",
+    "titre": "Additionner, soustraire, multiplier et diviser des fractions",
+    "meta": "Calcule avec deux fractions, nombres mixtes ou décimaux : résultat simplifié, nombre mixte et valeur décimale. Exemple : 1/2 + 1/3 = 5/6.",
+    "reponse": "`fraction_arithmetic` additionne, soustrait, multiplie ou divise deux fractions et simplifie le résultat. Par exemple, 1/2 + 1/3 = 5/6, soit environ 0,833. L'outil accepte aussi les nombres mixtes, comme 1 1/2, et les décimaux, comme 0.75. Quand le résultat dépasse 1, il le donne aussi en nombre mixte.",
+    "usages": [
+      "Vérifier un exercice de fractions et la simplification du résultat.",
+      "Additionner des mesures en fractions de pouce, comme 2 1/4 et 2/3.",
+      "Transformer un nombre décimal en fraction simplifiée."
+    ],
+    "demandes": ["combien font 3/4 + 2/3 ?", "divise 3/4 par 1/8", "combien font 2 1/4 - 2/3 ?"],
+    "direct": "fraction_arithmetic 1/2 + 1/3",
+    "parametres": {
+      "left": "Le premier nombre : une fraction (`1/2`), un nombre mixte avec une espace (`1 1/2`) ou un décimal avec un point (`0.75`).",
+      "operator": "L'opération : `+` additionne, `-` soustrait, `*` multiplie, `/` divise.",
+      "right": "Le second nombre, écrit comme le premier. Il ne peut pas être 0 dans une division."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Combien font 3/4 + 2/3 ? »",
+      "args": { "left": "3/4", "operator": "+", "right": "2/3" },
+      "explication": "La somme est 17/12, c'est-à-dire 1 unité et 5/12, soit environ 1,417."
+    },
+    "limites": [
+      "Un calcul porte sur deux nombres. Pour une suite d'opérations, Claude appelle l'outil plusieurs fois.",
+      "La fraction est exacte. La valeur décimale est arrondie à 15 chiffres quand elle ne se termine pas, comme 5/6."
+    ],
+    "faq": [
+      { "q": "Comment diviser par une fraction ?", "r": "Multiplie par la fraction retournée. 3/4 ÷ 1/8 devient 3/4 × 8/1, soit 6 : il y a six huitièmes dans trois quarts." },
+      { "q": "Comment écrire 0,375 en fraction ?", "r": "0,375 vaut 375/1000, que l'on simplifie en 3/8. Avec l'outil, ajoute 0 à 0,375 : le résultat est donné en fraction simplifiée." }
+    ],
+    "voir_aussi": ["gcd_lcm", "evaluate_expression", "solve_proportion"]
+  },
+  "gcd_lcm": {
+    "slug": "calculer-pgcd-ppcm",
+    "titre": "Calculer le PGCD et le PPCM de deux nombres ou plus",
+    "meta": "Trouve le plus grand diviseur commun et le plus petit multiple commun de 2 à 100 nombres entiers, et sache s'ils sont premiers entre eux.",
+    "reponse": "`gcd_lcm` calcule le PGCD, le plus grand diviseur commun, et le PPCM, le plus petit multiple commun, d'une liste de nombres entiers. Par exemple, pour 48 et 180, le PGCD est 12 et le PPCM est 720. L'outil dit aussi si les nombres sont premiers entre eux, donc si leur PGCD est 1.",
+    "usages": [
+      "Découper une surface en carrés égaux, les plus grands possible et sans chute.",
+      "Savoir quand deux tâches régulières tombent le même jour.",
+      "Simplifier une fraction ou trouver un dénominateur commun."
+    ],
+    "demandes": ["quel est le PGCD et le PPCM de 126 et 90 ?", "trouve le PPCM de 8, 12 et 20"],
+    "direct": "gcd_lcm 48 180",
+    "parametres": {
+      "integers": "La liste des nombres entiers, de 2 à 100 nombres. Un nombre plus grand que 2^53 (environ 9 millions de milliards) s'écrit entre guillemets pour garder tous ses chiffres."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Quel est le PGCD et le PPCM de 126 et 90 ? »",
+      "args": { "integers": [126, 90] },
+      "explication": "Le plus grand nombre qui divise 126 et 90 est 18. Le plus petit nombre que l'on trouve dans les deux tables est 630. Ils ne sont pas premiers entre eux."
+    },
+    "limites": [
+      "Les nombres décimaux sont refusés. Pour 3,60 m et 2,40 m, compte en centimètres.",
+      "Le signe moins est ignoré. Si la liste contient 0, le PPCM est 0."
+    ],
+    "faq": [
+      { "q": "Quel est le plus grand carreau carré pour une pièce de 360 cm sur 240 cm ?", "r": "Un carreau de 120 cm de côté, car 120 est le PGCD de 360 et 240. Il en faut 3 dans la longueur et 2 dans la largeur, sans coupe. Les joints ne sont pas comptés." },
+      { "q": "Deux tâches reviennent tous les 12 et 18 jours : quand tombent-elles ensemble ?", "r": "Tous les 36 jours, car 36 est le PPCM de 12 et 18, si elles ont commencé le même jour." },
+      { "q": "Que veut dire « premiers entre eux » ?", "r": "Deux nombres sont premiers entre eux quand leur seul diviseur commun est 1. C'est le cas de 9 et 16, même si aucun des deux n'est un nombre premier." }
+    ],
+    "voir_aussi": ["check_prime_and_factor", "fraction_arithmetic", "modulo"]
+  },
+  "logarithm": {
+    "slug": "calculer-log-ln-log2",
+    "titre": "Calculer un logarithme : log, ln ou base 2",
+    "meta": "Calcule le logarithme d'un nombre positif en base 10, en base 2, en base e ou dans une autre base. Exemple : log de 1000 en base 10 = 3.",
+    "reponse": "`logarithm` calcule le logarithme d'un nombre dans la base de ton choix : 10, 2, e ou une autre. Le logarithme est l'exposant à donner à la base pour obtenir le nombre. Par exemple, le logarithme de 1 000 en base 10 est 3, car 10³ = 1 000. La base « e » donne le logarithme népérien, noté ln.",
+    "usages": [
+      "Trouver le nombre de bits nécessaires pour numéroter des éléments.",
+      "Savoir combien de fois il faut doubler une quantité pour atteindre une valeur.",
+      "Vérifier un calcul en décibels, en pH ou en croissance exponentielle."
+    ],
+    "demandes": ["log de 1000 en base 10", "quel est le logarithme de 1024 en base 2 ?", "calcule ln(10)"],
+    "direct": "logarithm 1000 10",
+    "parametres": {
+      "value": "Le nombre dont on cherche le logarithme, plus grand que 0.",
+      "base": "La base : un nombre plus grand que 0 et différent de 1, ou `\"e\"` pour le logarithme népérien."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Combien de fois faut-il doubler 1 pour arriver à 1024 ? »",
+      "args": { "value": 1024, "base": 2 },
+      "explication": "Il faut doubler 10 fois : 2 puissance 10 donne 1 024."
+    },
+    "limites": [
+      "La base est toujours à préciser : selon les cours et les logiciels, « log » veut dire base 10 ou base e.",
+      "Le résultat est donné avec 15 chiffres au plus."
+    ],
+    "faq": [
+      { "q": "Quelle est la différence entre log et ln ?", "r": "La base. ln est en base e, environ 2,718 ; log est le plus souvent en base 10. Pour 10, log donne 1 et ln donne environ 2,303." },
+      { "q": "Pourquoi ne peut-on pas calculer le logarithme de 0 ?", "r": "Parce qu'aucun exposant ne donne 0 : 10 puissance un nombre reste toujours plus grand que 0. Les nombres négatifs posent le même problème. L'outil refuse ces valeurs." },
+      { "q": "Combien de bits faut-il pour numéroter 1 000 000 d'éléments ?", "r": "20 bits. Le logarithme de 1 000 000 en base 2 est environ 19,93, que l'on arrondit au-dessus." }
+    ],
+    "voir_aussi": ["power", "evaluate_expression", "doubling_time"]
+  },
+  "modulo": {
+    "slug": "reste-division-euclidienne",
+    "titre": "Calculer un modulo : quotient et reste d'une division",
+    "meta": "Donne le quotient et le reste d'une division, même avec des décimales ou des nombres négatifs, selon les conventions d'Excel, Python, JavaScript et C.",
+    "reponse": "`modulo` fait une division et donne son quotient entier et son reste. Par exemple, 17 divisé par 5 donne 3, reste 2. L'outil dit aussi si la division tombe juste. Avec un nombre négatif, le reste dépend de la convention : pour -7 et 3, Python et Excel donnent 2, JavaScript et C donnent -1.",
+    "usages": [
+      "Répartir des objets dans des cartons et connaître ce qui reste.",
+      "Savoir si un nombre est divisible par un autre.",
+      "Comprendre pourquoi deux langages donnent un reste différent avec un nombre négatif."
+    ],
+    "demandes": ["250 bouteilles par cartons de 12, combien en reste-t-il ?", "quel est le reste de 1000 divisé par 7 ?", "calcule -7 modulo 3"],
+    "direct": "modulo 17 5",
+    "parametres": {
+      "dividend": "Le nombre à diviser. Au-delà de 2^53 (environ 9 millions de milliards), il s'écrit entre guillemets.",
+      "divisor": "Le nombre par lequel on divise. Il ne peut pas être 0."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « J'ai 250 bouteilles à mettre dans des cartons de 12, combien en reste-t-il ? »",
+      "args": { "dividend": 250, "divisor": 12 },
+      "explication": "Tu remplis 20 cartons et il reste 10 bouteilles. La division ne tombe pas juste."
+    },
+    "limites": [
+      "Quand les conventions donnent des restes différents, la réponse les contient toutes : `truncated` pour JavaScript et C, `floored` pour Excel et Python, et un reste euclidien jamais négatif.",
+      "Le quotient est toujours entier : 7,5 divisé par 2 donne 3, reste 1,5."
+    ],
+    "faq": [
+      { "q": "Combien font -7 modulo 3 ?", "r": "2 en Python et dans Excel, -1 en JavaScript et en C. Les deux sont justes : -7 = -3 × 3 + 2, et -7 = -2 × 3 - 1. Seule la façon d'arrondir le quotient change." },
+      { "q": "Comment convertir 130 minutes en heures et minutes ?", "r": "Divise par 60 : le quotient donne les heures et le reste donne les minutes. 130 minutes font 2 heures et 10 minutes." },
+      { "q": "Comment savoir si un nombre est divisible par un autre ?", "r": "Il est divisible si le reste est 0. Par exemple, 144 est divisible par 12. L'outil l'indique par `true` ou `false` dans `divisible`." }
+    ],
+    "voir_aussi": ["gcd_lcm", "check_prime_and_factor", "add_subtract_durations"]
+  },
+  "check_prime_and_factor": {
+    "slug": "nombre-premier-decomposition-facteurs",
+    "titre": "Nombre premier ou non ? Décomposer en facteurs premiers",
+    "meta": "Vérifie si un nombre entier est premier, jusqu'à 24 chiffres, et décompose-le en facteurs premiers, avec ses diviseurs et les nombres premiers voisins.",
+    "reponse": "`check_prime_and_factor` dit si un nombre entier est premier et, s'il ne l'est pas, le décompose en facteurs premiers. Par exemple, 84 = 2² × 3 × 7, donc 84 n'est pas premier. L'outil donne aussi le nombre de diviseurs et les nombres premiers juste avant et juste après, pour un nombre de 24 chiffres au plus.",
+    "usages": [
+      "Vérifier un exercice d'arithmétique sur les facteurs premiers.",
+      "Trouver toutes les façons de répartir un groupe en équipes égales, grâce à la liste des diviseurs.",
+      "Choisir un nombre premier proche d'une taille donnée pour un programme."
+    ],
+    "demandes": ["est-ce que 97 est un nombre premier ?", "décompose 360 en facteurs premiers", "quel est le premier nombre premier après 1 000 000 006 ?"],
+    "direct": "check_prime_and_factor 84",
+    "parametres": {
+      "integer": "Le nombre entier à étudier, de 24 chiffres au plus. Au-delà de 2^53 (environ 9 millions de milliards), il s'écrit entre guillemets."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Est-ce que 91 est un nombre premier ? »",
+      "args": { "integer": 91 },
+      "explication": "Non : 91 = 7 × 13. Il a quatre diviseurs. Les nombres premiers les plus proches sont 89 et 97."
+    },
+    "limites": [
+      "La liste complète des diviseurs est donnée jusqu'à 10 000 000 et pour 128 diviseurs au plus. Au-delà, l'outil donne seulement leur nombre.",
+      "La décomposition d'un très grand nombre peut prendre du temps, surtout s'il a deux grands facteurs.",
+      "N'utilise pas ces nombres pour fabriquer une clé de chiffrement : ils sont beaucoup trop petits."
+    ],
+    "faq": [
+      { "q": "Est-ce que 1 est un nombre premier ?", "r": "Non. Un nombre premier a exactement deux diviseurs, 1 et lui-même, alors que 1 n'en a qu'un. Le plus petit nombre premier est 2, et c'est le seul qui soit pair." },
+      { "q": "Comment trouver le nombre de diviseurs d'un nombre ?", "r": "Ajoute 1 à chaque exposant de sa décomposition, puis multiplie. Pour 360 = 2³ × 3² × 5, cela donne 4 × 3 × 2 = 24 diviseurs." }
+    ],
+    "voir_aussi": ["gcd_lcm", "modulo", "factorial"]
+  },
+  "solve_quadratic": {
+    "slug": "equation-second-degre-discriminant",
+    "titre": "Résoudre une équation du second degré avec le discriminant",
+    "meta": "Résous ax² + bx + c = 0 : discriminant, racines réelles ou complexes et sommet de la parabole. Exemple : x² - 3x + 2 = 0 a pour solutions 1 et 2.",
+    "reponse": "`solve_quadratic` résout une équation du second degré de la forme ax² + bx + c = 0. Il donne le discriminant, les solutions et le sommet de la parabole. Par exemple, x² - 3x + 2 = 0 a deux solutions, 2 et 1, et son discriminant vaut 1. S'il n'y a pas de solution réelle, l'outil donne les solutions complexes.",
+    "usages": [
+      "Vérifier les solutions d'un exercice de mathématiques.",
+      "Trouver le sommet d'une parabole, donc le maximum ou le minimum d'une fonction.",
+      "Calculer à quel moment une trajectoire ou un coût atteint une valeur."
+    ],
+    "demandes": ["résous 2x² - 4x - 6 = 0", "quelles sont les solutions de x² + 2x + 5 = 0 ?"],
+    "direct": "solve_quadratic 1 -3 2",
+    "parametres": {
+      "a": "Le nombre devant x². S'il vaut 0, l'outil résout l'équation du premier degré bx + c = 0.",
+      "b": "Le nombre devant x, avec son signe.",
+      "c": "Le nombre seul, avec son signe."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Résous 2x² - 4x - 6 = 0. »",
+      "args": { "a": 2, "b": -4, "c": -6 },
+      "explication": "L'équation a deux solutions : 3 et -1. La parabole est au plus bas en x = 1, où elle vaut -8."
+    },
+    "limites": [
+      "Mets d'abord tout du même côté : 2x² = 4x + 6 devient 2x² - 4x - 6 = 0.",
+      "Les solutions sont des nombres décimaux : la racine de 2 s'affiche 1,4142135623731, pas √2."
+    ],
+    "faq": [
+      { "q": "Que veut dire un discriminant négatif ?", "r": "L'équation n'a pas de solution réelle : la parabole ne coupe pas l'axe des x. Pour x² + 2x + 5 = 0, le discriminant est -16 et les deux solutions complexes sont -1 + 2i et -1 - 2i." },
+      { "q": "Quelle est la formule du discriminant ?", "r": "Δ = b² - 4ac. S'il est positif, il y a deux solutions, (-b + √Δ) / 2a et (-b - √Δ) / 2a. S'il est nul, il y en a une seule, -b / 2a : c'est le cas de x² - 6x + 9 = 0, dont la solution est 3." }
+    ],
+    "voir_aussi": ["evaluate_expression", "power", "solve_proportion"]
+  },
+  "roman_numeral": {
+    "slug": "convertir-chiffres-romains",
+    "titre": "Convertir des chiffres romains en nombre, et l'inverse",
+    "meta": "Lis une date en chiffres romains ou écris un nombre en chiffres romains, de 1 à 3 999 999. Exemple : MCMXCIV = 1994 et 2026 = MMXXVI.",
+    "reponse": "`roman_numeral` convertit des chiffres romains en nombre, ou un nombre en chiffres romains. L'outil reconnaît le sens tout seul : MCMXCIV donne 1994 et 2026 donne MMXXVI. Il accepte les nombres de 1 à 3 999 999 et refuse les écritures incorrectes, comme IC pour 99, en donnant la bonne forme.",
+    "usages": [
+      "Lire une date gravée sur un bâtiment ou affichée à la fin d'un film.",
+      "Numéroter un siècle, un chapitre ou une annexe.",
+      "Contrôler une écriture romaine avant de l'imprimer ou de la graver."
+    ],
+    "demandes": ["écris 2026 en chiffres romains", "que veut dire MDCCLXXXIX ?"],
+    "direct": "roman_numeral MCMXCIV",
+    "parametres": {
+      "value": "Un nombre entier, comme `1994`, ou des chiffres romains, comme `MCMXCIV`. Les minuscules sont acceptées."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Comment écrire 2026 en chiffres romains ? »",
+      "args": { "value": 2026 },
+      "explication": "2026 s'écrit MMXXVI : deux fois mille, deux fois dix, puis cinq et un."
+    },
+    "limites": [
+      "À partir de 4 000, les milliers sont entre parenthèses : 5 000 s'écrit (V). À l'impression, on trace plutôt un trait au-dessus du V.",
+      "Le zéro et les nombres négatifs n'existent pas en chiffres romains et sont refusés."
+    ],
+    "faq": [
+      { "q": "Faut-il écrire IIII ou IV pour 4 ?", "r": "IV est la forme standard, et c'est la seule que l'outil accepte. On trouve souvent IIII sur les cadrans d'horloge, mais c'est un usage à part." },
+      { "q": "Quelle année est MDCCLXXXIX ?", "r": "1789. M vaut 1000, DCC vaut 700, LXXX vaut 80 et IX vaut 9." },
+      { "q": "Comment écrire 49 en chiffres romains ?", "r": "XLIX : XL pour 40, puis IX pour 9. L'écriture IL est incorrecte, car I se place seulement devant V ou X." }
+    ],
+    "voir_aussi": ["convert_number_base", "format_datetime", "evaluate_expression"]
+  },
+  "statistics": {
+    "slug": "moyenne-mediane-ecart-type",
+    "titre": "Calculer moyenne, médiane, écart-type et quartiles d'une série",
+    "meta": "Décris une série de nombres en un appel : moyenne, médiane, mode, écart-type, variance, quartiles et valeurs atypiques, avec les conventions d'Excel précisées.",
+    "reponse": "`statistics` résume une série de nombres : somme, moyenne, médiane, modes, minimum, maximum, écart-type, variance, quartiles et valeurs atypiques. Par exemple, pour 2, 4, 4, 4, 5, 5, 7 et 9, la moyenne est 5, la médiane 4,5 et l'écart-type de population 2. L'outil précise la méthode de calcul utilisée.",
+    "usages": [
+      "Résumer des délais, des notes ou des montants dans un rapport.",
+      "Repérer une valeur anormale dans une série de mesures.",
+      "Comparer la moyenne et la médiane quand quelques valeurs sont très grandes."
+    ],
+    "demandes": ["moyenne, médiane et écart-type de 12, 15, 11, 14, 13 et 42", "y a-t-il une valeur atypique dans 1800, 1950, 2100, 2200, 9500 ?"],
+    "direct": "statistics 2 4 4 4 5 5 7 9",
+    "parametres": {
+      "values": "La liste des nombres à décrire, avec au moins une valeur."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Décris cette série de délais en jours : 12, 15, 11, 14, 13, 42. »",
+      "args": { "values": [12, 15, 11, 14, 13, 42] },
+      "explication": "Le délai moyen est d'environ 17,8 jours, mais la médiane est de 13,5 jours. La valeur 42 est signalée comme atypique et tire la moyenne vers le haut."
+    },
+    "limites": [
+      "L'outil donne deux écarts-types : `sample_std_dev` pour un échantillon (ECARTYPE.STANDARD dans Excel) et `population_std_dev` pour une population entière (ECARTYPE.PEARSON).",
+      "La liste `modes` est vide si aucune valeur ne se répète.",
+      "Les moyennes géométrique et harmonique manquent si une valeur est nulle ou négative.",
+      "Pour une colonne d'un fichier CSV, utilise `analyze_columns`."
+    ],
+    "faq": [
+      { "q": "Faut-il utiliser la moyenne ou la médiane ?", "r": "La médiane, si quelques valeurs sont très éloignées des autres. Pour les salaires 1 800, 1 950, 2 100, 2 200 et 9 500 €, la moyenne est de 3 510 € alors que quatre personnes sur cinq gagnent moins. La médiane, 2 100 €, décrit mieux le groupe." },
+      { "q": "Quel écart-type choisir, échantillon ou population ?", "r": "Échantillon, si tes valeurs sont une partie d'un ensemble plus grand, comme un sondage. Population, si tu as toutes les valeurs, comme les notes de toute une classe." },
+      { "q": "Comment sait-on qu'une valeur est atypique ?", "r": "L'outil applique une règle courante : une valeur est atypique si elle s'éloigne des quartiles de plus de 1,5 fois l'écart entre eux. Ce n'est pas la preuve d'une erreur, seulement une valeur à vérifier." }
+    ],
+    "voir_aussi": ["percentile", "weighted_average", "analyze_columns"]
+  },
+  "percentile": {
+    "slug": "centile-rang-serie",
+    "titre": "Calculer un percentile (P90, P95) ou le rang d'une valeur",
+    "meta": "Trouve la valeur du 90e ou du 95e centile d'une série, ou la place d'un résultat parmi les autres. Méthode d'Excel CENTILE.INCLURE par défaut.",
+    "reponse": "`percentile` travaille dans deux sens. Il trouve la valeur sous laquelle se situe un pourcentage donné d'une série, ou le rang d'une valeur dans cette série. Par exemple, le 40e percentile de 15, 20, 35, 40 et 50 est 29 avec l'interpolation linéaire, la méthode d'Excel CENTILE.INCLURE.",
+    "usages": [
+      "Suivre le temps de réponse P95 d'un service informatique.",
+      "Situer une note, un salaire ou un délai parmi les autres.",
+      "Fixer un seuil qui couvre 90 % des cas observés."
+    ],
+    "demandes": ["40e percentile de 15, 20, 35, 40, 50", "quel est le rang de 14 parmi 8, 10, 11, 12, 12, 14, 15, 17 ?"],
+    "direct": "percentile 15 20 35 40 50 percentile 40",
+    "parametres": {
+      "values": "La liste des nombres de la série. L'ordre n'a pas d'importance.",
+      "percentile": "Le percentile cherché, de 0 à 100 : 95 pour le P95. Ne le donne pas avec `score`.",
+      "score": "Une valeur dont tu veux le rang dans la série. Ne la donne pas avec `percentile`.",
+      "method": "Que faire si le percentile tombe entre deux valeurs, seulement avec `percentile`. `linear` calcule une valeur intermédiaire, `nearest_position` prend la plus proche, `lower` celle du dessous, `higher` celle du dessus et `midpoint` leur milieu. Par défaut : `linear`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Voici dix temps de réponse en millisecondes, quel est le P90 ? »",
+      "args": { "values": [120, 135, 150, 180, 240, 310, 400, 520, 800, 1500], "percentile": 90 },
+      "explication": "Le P90 est de 870 ms : neuf réponses sur dix sont plus rapides. La valeur n'est pas dans la liste, car elle est calculée entre 800 et 1 500."
+    },
+    "limites": [
+      "Avec peu de valeurs, un percentile élevé dépend beaucoup de la méthode et de la plus grande valeur.",
+      "Le rang compte pour moitié les valeurs égales à la tienne. La fonction RANG.POURCENTAGE d'Excel compte autrement."
+    ],
+    "faq": [
+      { "q": "Que veut dire P95 pour un temps de réponse ?", "r": "Le P95 est la durée que 95 % des réponses ne dépassent pas. Les 5 % restantes sont plus lentes. Cette mesure montre les lenteurs que la moyenne cache." },
+      { "q": "Le 50e percentile est-il la médiane ?", "r": "Oui. Avec la méthode linéaire, les deux calculs donnent le même résultat : 275 pour les dix temps de réponse de l'exemple." },
+      { "q": "Pourquoi deux logiciels donnent-ils des percentiles différents ?", "r": "Parce qu'il existe plusieurs méthodes quand le percentile tombe entre deux valeurs. Pour 15, 20, 35, 40 et 50, le 40e percentile vaut 29, 20, 35 ou 27,5 selon la méthode. L'outil indique celle qu'il a suivie." }
+    ],
+    "voir_aussi": ["statistics", "analyze_columns", "percentage"]
+  },
+  "weighted_average": {
+    "slug": "moyenne-ponderee-notes-coefficients",
+    "titre": "Calculer une moyenne pondérée avec des coefficients",
+    "meta": "Calcule ta moyenne avec des notes et des coefficients, ou un prix moyen selon les quantités. Le poids de chaque ligne est détaillé si tu la nommes.",
+    "reponse": "`weighted_average` calcule une moyenne où chaque valeur compte selon son coefficient. Par exemple, 14 coefficient 4 et 11 coefficient 2 donnent une moyenne de 13, alors que la moyenne simple est 12,5. Si tu nommes les lignes, l'outil montre aussi la part de chacune dans le résultat.",
+    "usages": [
+      "Calculer une moyenne de trimestre, de concours ou d'examen.",
+      "Trouver un prix moyen quand les quantités achetées sont différentes.",
+      "Noter des fournisseurs ou des candidats avec des critères plus ou moins importants."
+    ],
+    "demandes": ["moyenne de 14 coefficient 4 et 11 coefficient 2", "ma moyenne : maths 14 coef 4, français 11 coef 3, anglais 16 coef 2"],
+    "direct": "weighted_average 14 coef 4, 11 coef 2",
+    "parametres": {
+      "items": "La liste des lignes. Pour chacune, `value` est la valeur ou la note, `weight` son coefficient (0 ou plus) et `label` un nom facultatif, qui ajoute le détail ligne par ligne."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Ma moyenne avec maths 14 coefficient 4, français 11 coefficient 3 et anglais 16 coefficient 2 ? »",
+      "args": {
+        "items": [
+          { "value": 14, "weight": 4, "label": "Maths" },
+          { "value": 11, "weight": 3, "label": "Français" },
+          { "value": 16, "weight": 2, "label": "Anglais" }
+        ]
+      },
+      "explication": "La moyenne est d'environ 13,44. Les maths comptent pour 44,4 % du résultat et apportent 6,22 points."
+    },
+    "limites": [
+      "La moyenne n'est pas arrondie : ton école ou ton concours peut suivre sa propre règle d'arrondi.",
+      "Toutes les valeurs doivent être sur la même échelle. Convertis une note sur 10 avant de la mélanger à des notes sur 20.",
+      "Le détail est donné pour 100 lignes au plus."
+    ],
+    "faq": [
+      { "q": "La somme des coefficients doit-elle faire 100 ?", "r": "Non, seules les proportions comptent. Des coefficients 4 et 2 donnent le même résultat que 40 et 20." },
+      { "q": "Comment calculer un prix moyen avec des quantités différentes ?", "r": "Prends les quantités comme coefficients. Pour 100 pièces à 10 € et 300 pièces à 12 €, le prix moyen est de 11,50 €, et non 11 €." }
+    ],
+    "voir_aussi": ["statistics", "percentage", "compare_unit_prices"]
+  }
+}

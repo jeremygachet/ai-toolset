@@ -1,0 +1,224 @@
+{
+  "convert_encoding": {
+    "slug": "encoder-decoder-base64-url-html",
+    "titre": "Encoder et décoder en Base64, URL, HTML, hexa ou Morse",
+    "meta": "Encode ou décode un texte dans 13 formats : Base64, Base32, URL, entités HTML, hexadécimal, binaire, Unicode, Morse, ROT13. Les accents sont conservés.",
+    "reponse": "`convert_encoding` encode ou décode un texte en Base64, Base32, URL, entités HTML, hexadécimal, binaire, octal, ASCII, Unicode, Morse, ROT13 ou ROT47. Par exemple, « café & thé » devient caf%C3%A9%20%26%20th%C3%A9 dans une adresse web. L'outil travaille en UTF-8 et refuse une entrée abîmée au lieu de deviner.",
+    "usages": [
+      "Placer un texte avec espaces et accents dans un lien.",
+      "Lire une valeur Base64 trouvée dans un fichier, un e-mail ou une réponse d'API.",
+      "Afficher du code HTML dans une page sans qu'il soit interprété.",
+      "Examiner les octets d'un texte en hexadécimal ou en binaire."
+    ],
+    "demandes": [
+      "encode « café & thé » pour un paramètre d'URL",
+      "décode ce Base64 : UsOpdW5pb24gw6AgMTRo",
+      "écris SOS en Morse"
+    ],
+    "direct": "convert_encoding \"café & thé\" url encode component",
+    "parametres": {
+      "format": "Le format : `base64`, `base32`, `hex` (hexadécimal), `binary` (binaire), `octal`, `ascii`, `code_points` (numéros Unicode comme U+00E9), `unicode_escapes` (séquences comme `\\u00E9`), `html_entities`, `url`, `morse`, `rot13` ou `rot47`.",
+      "direction": "`encode` pour passer du texte au format, `decode` pour retrouver le texte.",
+      "url_mode": "Pour `url`, obligatoire à l'encodage : `component` pour une valeur à l'intérieur d'un lien, `full` pour un lien entier. Au décodage, `component` par défaut.",
+      "plus_as_space": "Pour `url` : `true` si le signe + représente un espace, comme dans les formulaires web. Par défaut : `false`.",
+      "number_base": "La base des nombres. Obligatoire pour `ascii`. Pour `code_points`, `hex` (par défaut) ou `decimal`.",
+      "separator": "Pour encoder en `hex` : `space` (espace), `none` (rien), `colon` (deux-points) ou `prefix` (0x devant chaque octet). Pour `binary` : `space` ou `none`. Par défaut : `space`.",
+      "uppercase": "Pour encoder en `hex` : `true` pour des lettres majuscules. Par défaut : `false`.",
+      "lowercase": "Pour encoder en `base32` : `true` pour des lettres minuscules. Par défaut : `false`.",
+      "padding": "Pour encoder en `base64` ou `base32` : `false` pour retirer les signes = de la fin. Par défaut : `true`.",
+      "url_safe": "Pour encoder en `base64` : `true` pour écrire - et _ à la place de + et /. Par défaut : `false`.",
+      "html_mode": "Pour encoder en `html_entities` : `minimal` ne touche qu'à `&`, `<`, `>` et aux guillemets ; `named_and_non_ascii` code aussi les lettres accentuées ; `numeric_dec` et `numeric_hex` écrivent des codes décimaux ou hexadécimaux. Par défaut : `named_and_non_ascii`.",
+      "escape_style": "Pour encoder en `unicode_escapes` : `js_es6` ou `js_utf16` pour JavaScript, `css` pour une feuille de style. Par défaut : `js_es6`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Encode “café & thé” pour un paramètre d'URL »",
+      "args": {
+        "text": "café & thé",
+        "format": "url",
+        "direction": "encode",
+        "url_mode": "component"
+      },
+      "explication": "Les espaces, le signe & et les lettres accentuées deviennent des codes. Le texte peut alors être placé dans un lien sans le casser."
+    },
+    "limites": [
+      "Encoder n'est pas chiffrer : toute personne qui a le texte encodé peut le relire.",
+      "Le décodage attend du texte UTF-8. Un fichier PDF ou une image en Base64 est refusé.",
+      "Le Morse n'accepte pas les lettres accentuées : écris ETE au lieu de ÉTÉ.",
+      "Une option sans effet pour le format choisi est refusée, pour éviter une fausse impression de réglage."
+    ],
+    "faq": [
+      {
+        "q": "Le Base64 protège-t-il un mot de passe ?",
+        "r": "Non. Le Base64 est une écriture, pas un chiffrement : n'importe qui peut la décoder sans clé. Il sert à faire passer des données dans un format qui n'accepte que du texte, au prix d'une taille environ un tiers plus grande."
+      },
+      {
+        "q": "Faut-il encoder toute l'URL ou seulement le paramètre ?",
+        "r": "Encode seulement la valeur du paramètre avec `component` : les signes ?, & et = y deviennent des codes. Utilise `full` pour un lien complet déjà bien construit, car ces signes y gardent leur rôle."
+      },
+      {
+        "q": "Pourquoi é devient-il %C3%A9 dans une adresse ?",
+        "r": "Parce que la lettre é occupe deux octets en UTF-8, C3 et A9. Dans une URL, chaque octet qui n'est pas un caractère simple s'écrit avec le signe % suivi de deux chiffres hexadécimaux."
+      }
+    ],
+    "voir_aussi": [
+      "inspect_unicode",
+      "convert_number_base",
+      "escape_string"
+    ]
+  },
+  "hash_text": {
+    "slug": "empreinte-sha256-md5-texte",
+    "titre": "Calculer l'empreinte SHA-256 ou MD5 d'un texte",
+    "meta": "Calcule l'empreinte exacte d'un texte en SHA-256, SHA-384, SHA-512, SHA-1 ou MD5, en hexadécimal ou en Base64, et signale un espace oublié.",
+    "reponse": "`hash_text` calcule l'empreinte d'un texte, aussi appelée hash ou condensat, avec SHA-256, SHA-384, SHA-512, SHA-1 ou MD5. Le même texte donne toujours la même empreinte, et une seule lettre changée la transforme. MD5 et SHA-1 ne conviennent pas à la sécurité : garde-les pour repérer une modification accidentelle.",
+    "usages": [
+      "Comparer deux textes sans les relire : des empreintes SHA-256 différentes prouvent qu'ils diffèrent.",
+      "Vérifier la valeur attendue par une API, un cache ou un test.",
+      "Reproduire une empreinte MD5 demandée par un ancien système, sans lui confier de rôle de sécurité."
+    ],
+    "demandes": [
+      "calcule le SHA-256 du texte « Bonjour »",
+      "donne l'empreinte MD5 de « Bonjour » pour un ancien système"
+    ],
+    "direct": "hash_text Bonjour sha256",
+    "parametres": {
+      "text": "Le texte exact, lu en UTF-8. Chaque espace et chaque majuscule comptent.",
+      "algorithm": "La méthode : `sha256`, `sha384` ou `sha512`. `sha1` et `md5` existent pour d'anciens systèmes et ne sont pas sûrs.",
+      "digest_format": "L'écriture du résultat : `hex` (hexadécimal) ou `base64`. Par défaut : `hex`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Calcule le SHA-256 du texte “Bonjour” »",
+      "args": {
+        "text": "Bonjour",
+        "algorithm": "sha256"
+      },
+      "explication": "L'empreinte de « Bonjour » a 64 caractères hexadécimaux. Avec « bonjour » en minuscules, elle serait entièrement différente."
+    },
+    "limites": [
+      "MD5 et SHA-1 sont cassés pour la sécurité : on sait fabriquer deux contenus différents avec la même empreinte. N'en fais ni une signature ni une protection.",
+      "Pour enregistrer des mots de passe, même SHA-256 seul ne suffit pas. Utilise une méthode prévue pour cela, comme Argon2 ou bcrypt.",
+      "Le texte que tu écris reste visible dans ta conversation. N'y mets pas de vrai mot de passe.",
+      "Pour un fichier, utilise `checksum_file`, qui lit ses octets exacts."
+    ],
+    "faq": [
+      {
+        "q": "MD5 est-il encore sûr ?",
+        "r": "Non, MD5 n'est plus sûr, et SHA-1 non plus. On peut créer volontairement deux contenus qui ont la même empreinte. Ils restent utilisables pour détecter une erreur de copie, mais choisis SHA-256 dès qu'une personne malveillante pourrait intervenir."
+      },
+      {
+        "q": "Peut-on retrouver un texte à partir de son empreinte SHA-256 ?",
+        "r": "Pas par un calcul inverse. En revanche, un texte court ou courant peut être deviné en essayant beaucoup de possibilités. Une empreinte ne suffit donc pas à cacher un prénom, une date ou un mot de passe faible."
+      },
+      {
+        "q": "Pourquoi mon empreinte est-elle différente de celle d'un autre outil ?",
+        "r": "Le plus souvent, un caractère invisible change tout : un retour à la ligne à la fin, un espace ou un autre encodage. `hash_text` n'ajoute rien au texte et avertit s'il commence ou finit par un espace ou un retour à la ligne."
+      }
+    ],
+    "voir_aussi": [
+      "checksum_file",
+      "convert_encoding",
+      "show_whitespace"
+    ]
+  },
+  "decode_jwt": {
+    "slug": "lire-jeton-json-web-token",
+    "titre": "Décoder un JWT : lire l'en-tête, le contenu et les dates",
+    "meta": "Affiche l'en-tête et le contenu d'un jeton JWT, avec ses dates de création et d'expiration lisibles. La signature n'est pas vérifiée, et l'outil le rappelle.",
+    "reponse": "`decode_jwt` lit un jeton JWT et affiche son en-tête, son contenu et ses dates sous une forme lisible. Par exemple, la valeur `iat` 1764576000 devient le 1er décembre 2025 à 8 h UTC. L'outil ne vérifie pas la signature : il montre ce que le jeton déclare, sans prouver que c'est vrai.",
+    "usages": [
+      "Comprendre pourquoi une API refuse un jeton : date dépassée, mauvais destinataire ou droit absent.",
+      "Contrôler les informations que ton application place dans ses jetons de test.",
+      "Lire l'algorithme de signature annoncé dans l'en-tête."
+    ],
+    "demandes": [
+      "décode ce JWT de test : eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI0MiJ9.c2ln",
+      "quel algorithme de signature annonce ce JWT de test ? eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI0MiJ9.c2ln"
+    ],
+    "direct": "decode_jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI0MiJ9.c2ln",
+    "parametres": {
+      "token": "Le jeton entier, avec ses trois parties séparées par des points."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Que contient ce jeton JWT de test ? »",
+      "args": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiIsIm5hbWUiOiJNYXJpZSBMZXJveSIsImlhdCI6MTc2NDU3NjAwMH0.c2lnbmF0dXJl"
+      },
+      "explication": "Ce jeton fictif concerne l'utilisateur 42, Marie Leroy. Il déclare avoir été créé le 1er décembre 2025 à 8 h UTC. Sa signature n'a pas été contrôlée."
+    },
+    "limites": [
+      "Ne te fie pas au contenu pour accorder un accès : sans contrôle de la signature, n'importe qui peut écrire un jeton semblable.",
+      "Un jeton valide ouvre un accès. Évite de coller un jeton de production encore actif dans une conversation.",
+      "Les dates sont données en UTC."
+    ],
+    "faq": [
+      {
+        "q": "Le contenu d'un JWT est-il chiffré ?",
+        "r": "Non, pas dans un JWT signé ordinaire. Son contenu est seulement encodé en Base64 et se lit sans clé. N'y place donc ni mot de passe ni donnée confidentielle."
+      },
+      {
+        "q": "Que veulent dire iat, nbf et exp dans un JWT ?",
+        "r": "`iat` est la date de création, `nbf` la date avant laquelle le jeton n'est pas valable, et `exp` sa date d'expiration. Ce sont des heures Unix en secondes. L'outil les traduit dans `issued_at`, `valid_from` et `expires_at`."
+      },
+      {
+        "q": "Comment vérifier la signature d'un JWT ?",
+        "r": "Utilise la bibliothèque JWT de ton serveur, avec la clé attendue et l'algorithme que tu as choisi. `decode_jwt` ne demande aucune clé et renvoie toujours `signature_verified` à `false`."
+      }
+    ],
+    "voir_aussi": [
+      "unix_timestamp_to_date",
+      "convert_encoding",
+      "format_json"
+    ]
+  },
+  "inspect_unicode": {
+    "slug": "caracteres-invisibles-code-point",
+    "titre": "Identifier un caractère Unicode, même invisible",
+    "meta": "Donne pour chaque caractère d'un texte court son numéro Unicode, ses octets UTF-8 et son entité HTML. Utile pour repérer un espace insécable.",
+    "reponse": "`inspect_unicode` détaille un par un les caractères d'un texte de 120 caractères au plus : numéro Unicode, octets UTF-8, entité HTML et bloc. Il montre par exemple que l'espace entre 5 et € est un espace insécable, U+00A0, et non un espace ordinaire, U+0020. Les caractères invisibles apparaissent aussi.",
+    "usages": [
+      "Comprendre pourquoi deux mots qui semblent identiques sont jugés différents.",
+      "Trouver le code d'un symbole pour l'écrire en HTML ou dans un programme.",
+      "Voir de quoi se compose un émoji ou une lettre accentuée."
+    ],
+    "demandes": [
+      "quel est le code Unicode du signe € ?",
+      "détaille les caractères de « l’été », je soupçonne une apostrophe différente"
+    ],
+    "direct": "inspect_unicode €",
+    "parametres": {
+      "text": "Le texte à examiner, de 1 à 120 caractères."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Y a-t-il un espace insécable dans “5 €” ? »",
+      "args": {
+        "text": "5 €"
+      },
+      "explication": "Oui. Le deuxième caractère porte le code U+00A0 : c'est un espace insécable, qui garde le nombre et le symbole sur la même ligne."
+    },
+    "limites": [
+      "La numérotation de `index` commence à 0 et compte les éléments Unicode. Un seul signe visible peut en contenir plusieurs.",
+      "Un caractère de contrôle, qui n'a pas de dessin, est indiqué par `null`.",
+      "Le nom du bloc est en anglais et approximatif. Le nom officiel de chaque caractère n'est pas donné.",
+      "Pour un texte plus long, `show_whitespace` montre les espaces et les caractères invisibles."
+    ],
+    "faq": [
+      {
+        "q": "Comment savoir si un espace est insécable ?",
+        "r": "Regarde son code : U+00A0 est un espace insécable, U+202F un espace fin insécable et U+0020 un espace ordinaire. `inspect_unicode` affiche ce code pour chaque caractère."
+      },
+      {
+        "q": "Pourquoi un émoji compte-t-il pour plusieurs caractères ?",
+        "r": "Parce que certains émojis sont assemblés. La famille formée d'un homme, d'une femme et d'une fille contient 5 éléments Unicode : trois personnes et deux caractères de liaison invisibles, U+200D."
+      },
+      {
+        "q": "Pourquoi é peut-il s'écrire de deux façons en Unicode ?",
+        "r": "La lettre é existe en un seul caractère, U+00E9, ou en deux : e suivi d'un accent, U+0301. Elles se ressemblent à l'écran, mais une comparaison simple les juge différentes."
+      }
+    ],
+    "voir_aussi": [
+      "show_whitespace",
+      "convert_encoding",
+      "count_text"
+    ]
+  }
+}

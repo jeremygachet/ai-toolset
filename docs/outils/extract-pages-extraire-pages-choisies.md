@@ -1,0 +1,102 @@
+---
+title: "Extraire des pages d'un PDF dans un nouveau fichier"
+description: "Garde seulement les pages utiles d'un PDF, comme 3-4, les paires ou les impaires, dans l'ordre que tu donnes. Le document d'origine ne change pas."
+lang: fr
+---
+
+# Extraire des pages d'un PDF dans un nouveau fichier
+
+`extract_pages` copie les pages choisies d'un PDF dans un nouveau fichier. Tu donnes des numéros, des plages, ou les pages paires ou impaires, et l'outil suit ton ordre. Par exemple, « 3-4 » dans un contrat de 6 pages donne un PDF de 2 pages, et le contrat reste intact.
+
+Outil `extract_pages` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+
+## Quand utiliser `extract_pages` ?
+
+- Envoyer à un client les deux pages qui le concernent, pas le document entier.
+- Récupérer les pages impaires d'un document numérisé en recto verso.
+- Sortir une annexe ou un tableau d'un long rapport.
+
+## Comment lancer `extract_pages` dans Claude Code ?
+
+Décris ce que tu veux, et Claude choisit l'outil :
+
+```text
+/toolset extrais les pages 3 et 4 de C:/Documents/contrat.pdf dans C:/Documents/prix.pdf
+/toolset garde les pages impaires de C:/Documents/contrat.pdf dans C:/Documents/impaires.pdf
+```
+
+Ou appelle cet outil directement par son nom :
+
+```text
+/toolset extract_pages C:/Documents/contrat.pdf 3-4 C:/Documents/prix.pdf
+```
+
+## Quels paramètres donner à `extract_pages` ?
+
+| Paramètre | Valeur | Obligatoire | Description |
+|---|---|---|---|
+| `path` | texte | Oui | Le chemin complet du PDF de départ. |
+| `pages` | texte | Oui | Les pages à garder : `"1-3,5,8-last"`, `all`, `odd` (impaires) ou `even` (paires). La première page porte le numéro 1. L'ordre et les répétitions sont gardés, et `5-3` va à l'envers. |
+| `output_path` | texte | Oui | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. |
+
+Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+
+## Exemple avec `extract_pages`
+
+Tu demandes : « Extrais les pages 3 et 4 du contrat. »
+
+Paramètres envoyés :
+
+```json
+{
+  "path": "C:/Documents/contrat.pdf",
+  "pages": "3-4",
+  "output_path": "C:/Documents/prix-et-preavis.pdf"
+}
+```
+
+Réponse de l'outil :
+
+```json
+{
+  "operation": "extract_pages",
+  "result": {
+    "page_count": 2,
+    "original_pages": "3-4"
+  },
+  "outputs": [
+    "C:/Documents/prix-et-preavis.pdf"
+  ],
+  "warnings": [
+    "The new file does not keep bookmarks, attached files, links between pages, or properties such as title and author. Form fields keep their look but can no longer be filled in. Signatures are no longer valid. \"contrat.pdf\" has a title or author."
+  ]
+}
+```
+
+Le nouveau PDF a 2 pages : les pages 3 et 4 du contrat, qui parlent du prix et du préavis.
+
+## À savoir
+
+- Les numéros sont ceux de la position dans le fichier, pas ceux imprimés en bas des pages.
+- Le nouveau fichier perd les signets, les pièces jointes, les liens entre pages et les propriétés comme l'auteur.
+- Un champ de formulaire garde son aspect, mais n'est plus modifiable. Une signature électronique n'est plus valide.
+
+## Questions fréquentes
+
+### Comment extraire une seule page d'un PDF ?
+
+Donne son numéro, par exemple « extrais la page 5 ». Le mot `last` désigne la dernière page, ce qui évite de compter les pages.
+
+### Que se passe-t-il si je demande une page qui n'existe pas ?
+
+L'outil refuse et rappelle le nombre de pages du document. Il ne crée pas de fichier incomplet.
+
+## Outils proches
+
+- [Supprimer des pages d'un PDF sans toucher à l'original](delete-pages-supprimer-pages-inutiles.md) : `delete_pages`
+- [Diviser un PDF en plusieurs fichiers, par page ou par plage](split-pdf-couper-fichier-plusieurs.md) : `split_pdf`
+- [Extraire le texte d'un PDF, en entier ou page par page](extract-text-extraire-texte-pages.md) : `extract_text`
+
+---
+
+Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-118-outils)

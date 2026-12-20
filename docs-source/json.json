@@ -1,0 +1,392 @@
+{
+  "format_json": {
+    "slug": "formater-minifier-trier-cles",
+    "titre": "Formater ou minifier un JSON et trier ses clés",
+    "meta": "Indente un JSON pour le lire, compacte-le sur une ligne ou trie ses clés. Les valeurs restent écrites à l'identique, même les très grands nombres.",
+    "reponse": "`format_json` réécrit un JSON avec une indentation lisible, ou sur une seule ligne pour le rendre plus court. Il peut aussi trier les clés par ordre croissant ou décroissant. Les valeurs ne changent pas : `2.50` reste `2.50`, et un identifiant de 20 chiffres garde tous ses chiffres.",
+    "usages": [
+      "Rendre lisible la réponse d'une API reçue sur une seule ligne.",
+      "Compacter un JSON avant de le placer dans une requête ou une variable d'environnement.",
+      "Trier les clés de deux fichiers de configuration pour les relire côte à côte."
+    ],
+    "demandes": [
+      "formate C:/Documents/produit-ancien.json avec 2 espaces",
+      "mets C:/Documents/commandes.json sur une seule ligne",
+      "trie les clés de C:/Documents/produit-ancien.json par ordre alphabétique, avec 4 espaces"
+    ],
+    "direct": "format_json C:/Documents/produit-ancien.json 2",
+    "parametres": {
+      "indent": "Le décalage de chaque niveau : `2` ou `4` espaces, `tab` pour une tabulation, `none` pour un JSON compact sur une ligne.",
+      "sort_keys": "Trie les clés : `asc` pour l'ordre croissant, `desc` pour l'ordre décroissant. Par défaut, l'ordre d'origine est conservé.",
+      "sort_depth": "Seulement avec `sort_keys` : `all` trie tous les niveaux, `top` seulement le premier. Par défaut : `all`.",
+      "trailing_newline": "`true` pour finir par un retour à la ligne, comme le demandent certains projets de code. Par défaut : `false`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Formate C:/Documents/produit-ancien.json avec 2 espaces et trie les clés. »",
+      "args": { "path": "C:/Documents/produit-ancien.json", "indent": "2", "sort_keys": "asc" },
+      "explication": "Le JSON tient maintenant sur plusieurs lignes et ses clés suivent l'ordre alphabétique : actif, nom, prix, stock. Dans la réponse brute, `\\n` marque chaque retour à la ligne."
+    },
+    "limites": [
+      "Le JSON doit être correct : l'outil ne répare pas une virgule en trop, un commentaire ou une clé répétée. Il s'arrête et donne la ligne et la colonne.",
+      "Le tri suit le code des caractères : les majuscules passent avant les minuscules, et les lettres accentuées après le z.",
+      "Seules les clés sont triées. L'ordre des éléments d'une liste ne change jamais."
+    ],
+    "faq": [
+      { "q": "Quelle est la différence entre un JSON formaté et un JSON minifié ?", "r": "Seule la présentation change : le JSON minifié n'a ni espaces ni retours à la ligne entre les valeurs. Les programmes lisent les deux de la même façon. Le premier est fait pour être lu, le second pour prendre moins de place." },
+      { "q": "Pourquoi certains outils changent-ils la fin de mes grands identifiants JSON ?", "r": "Parce qu'ils lisent les nombres avec une précision limitée. En JavaScript, les entiers ne sont plus tous exacts au-delà de 9 007 199 254 740 991. `format_json` recopie chaque nombre tel qu'il est écrit." }
+    ],
+    "voir_aussi": ["validate_syntax", "compare_json", "format_layout"]
+  },
+  "validate_syntax": {
+    "slug": "valider-json-trouver-erreur",
+    "titre": "Valider un JSON et trouver l'erreur de syntaxe",
+    "meta": "Vérifie si un JSON est correct et donne la ligne et la colonne de la première erreur. Signale aussi les clés répétées, que beaucoup de programmes ignorent.",
+    "reponse": "`validate_syntax` dit si un texte est un JSON correct. Sinon, il donne la ligne et la colonne de la première erreur, avec le passage concerné. Par exemple, `\"prix\": 12,5` est refusé, car JSON écrit les décimales avec un point : 12.5. Si le JSON est correct, il compte les clés et les niveaux, et repère les clés en double.",
+    "usages": [
+      "Comprendre pourquoi une application refuse un fichier de configuration.",
+      "Contrôler un JSON modifié à la main avant de l'envoyer à une API.",
+      "Repérer une clé écrite deux fois, dont une valeur serait perdue sans avertissement."
+    ],
+    "demandes": [
+      "vérifie que C:/Documents/commandes.json est un JSON correct",
+      "où est l'erreur dans ce JSON : {\"nom\":\"Café\",\"prix\":12,5}",
+      "vérifie C:/Documents/produit-ancien.json en acceptant les commentaires"
+    ],
+    "direct": "validate_syntax C:/Documents/commandes.json",
+    "parametres": {
+      "allow_comments": "`true` pour accepter les commentaires `//` et `/* */`, que certains fichiers de configuration utilisent. Par défaut : `false`.",
+      "allow_trailing_commas": "`true` pour accepter une virgule après le dernier élément d'une liste ou d'un objet. Par défaut : `false`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Où est l'erreur dans ce JSON ? » suivi du texte collé.",
+      "args": { "text": "{\n  \"nom\": \"Café\",\n  \"prix\": 12,5\n}" },
+      "explication": "L'erreur est à la ligne 3, colonne 14, sur le 5 qui suit la virgule. Le prix doit s'écrire 12.5, avec un point."
+    },
+    "limites": [
+      "L'outil donne la première erreur seulement. Corrige-la, puis relance le contrôle.",
+      "La position est l'endroit où la lecture échoue. La cause peut se trouver juste avant, comme une virgule ou un guillemet oublié.",
+      "Il contrôle l'écriture, pas le sens. Pour vérifier les champs obligatoires et leurs types, utilise `validate_schema`."
+    ],
+    "faq": [
+      { "q": "Quelles sont les erreurs les plus courantes dans un JSON ?", "r": "Une virgule après le dernier élément, des guillemets simples au lieu de doubles, une clé sans guillemets, un commentaire et une décimale à virgule. Le format JSON standard refuse tous ces cas." },
+      { "q": "Peut-on mettre des commentaires dans un fichier JSON ?", "r": "Non, le format standard les interdit. Certains logiciels acceptent une variante avec commentaires, souvent appelée JSONC. Avec `allow_comments`, l'outil contrôle ce type de fichier." },
+      { "q": "Un JSON avec deux fois la même clé est-il valide ?", "r": "Oui pour la syntaxe, mais c'est risqué : la plupart des programmes gardent seulement la dernière valeur. L'outil répond donc que le JSON est valide, et donne la ligne et la colonne de chaque répétition." }
+    ],
+    "voir_aussi": ["format_json", "validate_schema", "validate_csv"]
+  },
+  "query_path": {
+    "slug": "extraire-donnees-jsonpath",
+    "titre": "Extraire des données d'un JSON avec JSONPath",
+    "meta": "Récupère des valeurs précises dans un JSON avec une expression JSONPath : un champ, tous les éléments d'une liste ou ceux qui remplissent une condition.",
+    "reponse": "`query_path` extrait des valeurs d'un JSON à l'aide d'une expression JSONPath, un langage de chemins normalisé par la RFC 9535. Par exemple, `$[?(@.total > 10)].client.nom` renvoie le nom des clients dont la commande dépasse 10. Le résultat est une liste JSON, avec le nombre de valeurs trouvées.",
+    "usages": [
+      "Sortir quelques champs d'une longue réponse d'API sans la lire en entier.",
+      "Lister toutes les valeurs d'un même champ, quel que soit son niveau.",
+      "Mettre au point une expression JSONPath avant de l'utiliser dans un outil d'automatisation."
+    ],
+    "demandes": [
+      "liste les villes présentes dans C:/Documents/commandes.json",
+      "quels clients ont un total supérieur à 10 dans C:/Documents/commandes.json ?",
+      "applique le JSONPath $[0].articles à C:/Documents/commandes.json"
+    ],
+    "direct": "query_path C:/Documents/commandes.json $..ville",
+    "parametres": {
+      "json_path": "L'expression JSONPath. `$` est la racine, `.nom` un champ, `[0]` un élément de liste, `[*]` tous les éléments, `..nom` un champ à tous les niveaux et `[?(@.prix < 30)]` un filtre.",
+      "indent": "La présentation du résultat : `2` ou `4` espaces, `tab` ou `none` pour une seule ligne. Par défaut : `2`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Quels clients ont un total supérieur à 10 dans C:/Documents/commandes.json ? »",
+      "args": { "path": "C:/Documents/commandes.json", "json_path": "$[?(@.total > 10)].client.nom" },
+      "explication": "Une seule commande dépasse 10 : celle de Durand, à 12,5."
+    },
+    "limites": [
+      "Un texte n'est jamais égal à un nombre : le filtre `@.total > 10` ne trouve pas `\"12\"` écrit entre guillemets.",
+      "Les fonctions comme `length()` ne sont pas acceptées.",
+      "Majuscules et accents comptent dans les noms. Si rien ne correspond, la réponse est une liste vide avec un avertissement.",
+      "Un JSON qui contient un nombre trop grand pour être gardé exactement est refusé, pour ne pas renvoyer une valeur arrondie."
+    ],
+    "faq": [
+      { "q": "Quelle est la différence entre un point et deux points en JSONPath ?", "r": "`$.ville` cherche le champ ville à la racine seulement. `$..ville` le cherche à tous les niveaux du document." },
+      { "q": "Comment écrire un nom de champ avec un espace en JSONPath ?", "r": "Mets-le entre crochets et guillemets simples : `$['prix total']`. Cette écriture convient aussi aux noms qui contiennent un point." },
+      { "q": "Comment filtrer sur deux conditions en JSONPath ?", "r": "Relie-les par `&&` (et) ou `||` (ou) dans le filtre. Par exemple, `$[?(@.client.nom == 'Durand' && @.total > 10)].id` donne l'identifiant des commandes de Durand de plus de 10." }
+    ],
+    "voir_aussi": ["flatten_json", "json_to_csv", "sort_filter"]
+  },
+  "flatten_json": {
+    "slug": "aplatir-objet-imbrique",
+    "titre": "Aplatir un JSON imbriqué en clés séparées par des points",
+    "meta": "Transforme un JSON à plusieurs niveaux en un objet plat, avec des clés comme client.adresse.ville. Les listes sont numérotées et le séparateur se change.",
+    "reponse": "`flatten_json` ramène un JSON à plusieurs niveaux à un seul objet, dont chaque clé contient le chemin complet de la valeur. Par exemple, `{\"client\":{\"nom\":\"Durand\"}}` devient `{\"client.nom\":\"Durand\"}`. Les éléments d'une liste sont numérotés à partir de 0 : `articles.0`, `articles.1`.",
+    "usages": [
+      "Préparer des traductions ou des réglages pour un outil qui veut des clés à un seul niveau.",
+      "Voir d'un coup d'œil tous les champs d'un document et leur chemin.",
+      "Chercher une valeur dans un JSON profond avec une simple recherche de texte."
+    ],
+    "demandes": [
+      "aplatis C:/Documents/commandes.json",
+      "aplatis C:/Documents/commandes.json avec / entre les noms de clés"
+    ],
+    "direct": "flatten_json C:/Documents/commandes.json",
+    "parametres": {
+      "key_separator": "Le texte placé entre les noms d'un chemin. Change-le si des clés contiennent déjà un point. Par défaut : `.`.",
+      "indent": "Le décalage des lignes du résultat : `2`, `4`, `tab` ou `none` pour une seule ligne. Par défaut : `2`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Aplatis ce JSON : » suivi du texte collé.",
+      "args": { "text": "{\"client\":{\"nom\":\"Durand\",\"adresse\":{\"ville\":\"Lyon\"}},\"articles\":[\"stylo\",\"cahier\"]}" },
+      "explication": "Les trois niveaux deviennent quatre clés simples. La ville se trouve sous `client.adresse.ville`, et les articles portent les numéros 0 et 1."
+    },
+    "limites": [
+      "Si une clé qui contient d'autres champs comporte déjà le séparateur, l'outil s'arrête, car le résultat serait ambigu. Choisis alors un autre séparateur, comme `/`.",
+      "Les objets et les listes vides sont conservés tels quels : `{}` et `[]`.",
+      "Le document doit être un objet ou une liste, pas une valeur seule."
+    ],
+    "faq": [
+      { "q": "À quoi sert un JSON aplati ?", "r": "À travailler avec des outils qui ne connaissent qu'une liste de clés et de valeurs, comme certains fichiers de traduction ou de configuration. Chaque valeur garde son chemin complet, donc on peut reconstruire le document." },
+      { "q": "Faut-il aplatir un JSON avant de le convertir en CSV ?", "r": "Non. `json_to_csv` aplatit lui-même les objets imbriqués et crée une ligne par élément. Aplatir d'abord toute une liste donnerait un seul objet, donc une seule ligne." }
+    ],
+    "voir_aussi": ["unflatten_json", "query_path", "json_to_csv"]
+  },
+  "unflatten_json": {
+    "slug": "reconstruire-json-imbrique",
+    "titre": "Reconstruire un JSON imbriqué à partir de clés à points",
+    "meta": "Transforme des clés plates comme client.nom et articles.0 en objets et en listes imbriqués. C'est l'opération inverse de l'aplatissement d'un JSON.",
+    "reponse": "`unflatten_json` reconstruit un JSON à plusieurs niveaux à partir d'un objet dont les clés sont des chemins. Par exemple, `{\"client.nom\":\"Durand\"}` redevient `{\"client\":{\"nom\":\"Durand\"}}`. Quand les clés sont numérotées 0, 1, 2 sans trou, elles redeviennent une liste. C'est l'inverse de `flatten_json`.",
+    "usages": [
+      "Retrouver la structure d'un fichier de traduction enregistré avec des clés à points.",
+      "Construire le corps d'une requête d'API à partir d'un tableau de champs et de valeurs.",
+      "Revenir au document d'origine après avoir modifié sa version aplatie."
+    ],
+    "demandes": [
+      "rétablis la structure de {\"client.nom\":\"Durand\",\"client.ville\":\"Lyon\"}",
+      "reconstruis le JSON imbriqué de {\"a/b\":1,\"a/c\":2}, avec / comme séparateur"
+    ],
+    "direct": "unflatten_json {\"client.nom\":\"Durand\",\"client.ville\":\"Lyon\"}",
+    "parametres": {
+      "key_separator": "Le texte qui sépare les niveaux dans les clés. Il doit être celui qui a servi à aplatir le document. Par défaut : `.`.",
+      "indent": "Le décalage des lignes du résultat : `2`, `4`, `tab` ou `none`. Par défaut : `2`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Rétablis la structure imbriquée de ce JSON : » suivi des clés à points.",
+      "args": { "text": "{\"client.nom\":\"Durand\",\"client.adresse.ville\":\"Lyon\",\"articles.0\":\"stylo\",\"articles.1\":\"cahier\"}" },
+      "explication": "Le client retrouve son nom et son adresse dans des objets imbriqués. Les clés `articles.0` et `articles.1` forment de nouveau une liste."
+    },
+    "limites": [
+      "Des clés numérotées qui ne commencent pas à 0 forment un objet, pas une liste : `ventes.2026` donne `{\"ventes\":{\"2026\":…}}`, avec un avertissement.",
+      "Une liste avec un trou, comme `a.0` puis `a.2`, est refusée. L'outil indique la position qui manque.",
+      "Une clé ne peut pas être à la fois une valeur et un parent : `a` et `a.b` ensemble provoquent une erreur."
+    ],
+    "faq": [
+      { "q": "Retrouve-t-on toujours le JSON d'origine après l'avoir aplati ?", "r": "Presque toujours, si le séparateur est le même. L'exception est un objet dont les clés étaient 0, 1, 2, etc. : il revient sous forme de liste. L'outil nomme les listes qu'il a créées, pour que tu puisses le vérifier." },
+      { "q": "Que faire si mes clés contiennent un point qui n'est pas un niveau ?", "r": "Utilise un autre séparateur pour les niveaux, par exemple `/`, et indique-le dans ta demande. Le point reste alors une partie ordinaire du nom." }
+    ],
+    "voir_aussi": ["flatten_json", "format_json", "validate_syntax"]
+  },
+  "escape_string": {
+    "slug": "echapper-texte-guillemets",
+    "titre": "Échapper un texte pour JSON : guillemets, retours à la ligne",
+    "meta": "Prépare un texte pour le placer dans une chaîne JSON : guillemets, barres obliques inverses, tabulations et retours à la ligne sont échappés.",
+    "reponse": "`escape_string` transforme un texte ordinaire pour qu'il puisse être placé dans une chaîne JSON sans la casser. Un guillemet devient `\\\"`, une barre oblique inverse devient `\\\\` et un retour à la ligne devient `\\n`. Par exemple, le chemin `C:\\Temp` s'écrit `C:\\\\Temp` dans un JSON.",
+    "usages": [
+      "Placer un message de plusieurs lignes dans le corps d'une requête d'API.",
+      "Écrire un chemin Windows dans un fichier de configuration JSON.",
+      "Insérer du HTML, du SQL ou du code dans une valeur JSON."
+    ],
+    "demandes": [
+      "échappe ce texte pour JSON : Il a dit \"oui\"",
+      "échappe C:/Documents/compte-rendu.txt pour JSON, avec les guillemets autour"
+    ],
+    "direct": "escape_string C:/Documents/compte-rendu.txt",
+    "parametres": {
+      "wrap_quotes": "`true` pour ajouter les guillemets au début et à la fin, et obtenir une valeur JSON complète. Par défaut : `false`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Échappe ce texte pour JSON, avec les guillemets autour : » suivi de deux lignes de texte.",
+      "args": { "text": "Il dit : \"Oui\"\nDossier : C:\\Temp", "wrap_quotes": true },
+      "explication": "Le résultat est une valeur JSON prête à coller. La réponse brute est elle-même en JSON, donc les signes `\\` y apparaissent deux fois ; Claude te montre le texte simple."
+    },
+    "limites": [
+      "Les accents, le signe € et les émojis ne changent pas : JSON les accepte tels quels en UTF-8.",
+      "N'échappe pas un texte déjà échappé, sinon chaque `\\` sera doublé.",
+      "Un retour à la ligne à la fin du fichier est échappé aussi, et l'outil le signale."
+    ],
+    "faq": [
+      { "q": "Quels caractères faut-il échapper dans une chaîne JSON ?", "r": "Le guillemet double, la barre oblique inverse et les caractères de contrôle, comme la tabulation et le retour à la ligne. La barre oblique `/` et l'apostrophe n'ont pas besoin d'être échappées." },
+      { "q": "Comment écrire un retour à la ligne dans un JSON ?", "r": "Avec les deux caractères `\\n` à l'intérieur de la chaîne. Un vrai retour à la ligne entre les guillemets rend le JSON incorrect." }
+    ],
+    "voir_aussi": ["unescape_string", "convert_encoding", "validate_syntax"]
+  },
+  "unescape_string": {
+    "slug": "decoder-chaine-echappee",
+    "titre": "Décoder une chaîne JSON échappée en texte lisible",
+    "meta": "Rends lisible un texte rempli de \\n, de guillemets échappés et de codes comme \\u00e9, copié d'un journal, d'une API ou d'un fichier JSON.",
+    "reponse": "`unescape_string` retrouve le texte normal d'une chaîne JSON échappée. Les `\\n` redeviennent des retours à la ligne, les `\\\"` des guillemets et les codes Unicode des lettres : `caf\\u00e9` donne « café ». Les guillemets placés autour du texte, s'il y en a, sont retirés.",
+    "usages": [
+      "Lire un message d'erreur copié d'un journal, écrit sur une seule ligne avec des `\\n`.",
+      "Récupérer un texte long stocké dans un champ JSON.",
+      "Comprendre des codes comme `\\u00e9` ou `\\u20ac` dans un export."
+    ],
+    "demandes": [
+      "décode cette chaîne JSON : Bonjour\\nvoici le caf\\u00e9",
+      "rends lisible ce message : \"Erreur \\\"disque plein\\\"\\nFichier C:\\\\Temp\\\\a.log\""
+    ],
+    "direct": "unescape_string \"caf\\u00e9 \\u00e0 3 \\u20ac\"",
+    "parametres": {},
+    "exemple": {
+      "phrase": "Tu demandes : « Décode cette chaîne JSON : » suivi de `Ligne 1\\nLigne 2 : \\\"caf\\u00e9\\\"`",
+      "args": { "text": "Ligne 1\\nLigne 2 : \\\"caf\\u00e9\\\"" },
+      "explication": "Le texte a deux lignes, et la seconde contient le mot « café » entre guillemets. Dans les blocs ci-dessus, qui sont en JSON, chaque `\\` du texte d'origine est écrit deux fois."
+    },
+    "limites": [
+      "L'outil décode une chaîne, pas un document JSON entier. Pour extraire un champ d'un document, utilise `query_path`.",
+      "Une séquence inconnue de JSON, comme `\\q`, ou un guillemet non échappé au milieu du texte provoque une erreur avec sa position.",
+      "Un seul niveau est décodé à chaque appel. Un texte échappé deux fois demande deux passages."
+    ],
+    "faq": [
+      { "q": "Que veut dire \\u00e9 dans un texte ?", "r": "C'est le code Unicode de la lettre « é », écrit avec des caractères simples. De même, `\\u00e0` est « à » et `\\u20ac` est le signe « € »." },
+      { "q": "Pourquoi vois-je des doubles barres obliques inverses dans un JSON ?", "r": "Parce que la barre oblique inverse annonce un caractère spécial et doit donc être doublée pour être lue telle quelle. `C:\\\\Temp` dans un JSON représente le chemin `C:\\Temp`." }
+    ],
+    "voir_aussi": ["escape_string", "convert_encoding", "inspect_unicode"]
+  },
+  "infer_typescript": {
+    "slug": "generer-interfaces-types",
+    "titre": "Générer des interfaces TypeScript à partir d'un JSON",
+    "meta": "Crée les interfaces ou les types TypeScript d'un exemple JSON : objets imbriqués, listes, champs facultatifs et valeurs null sont pris en compte.",
+    "reponse": "`infer_typescript` écrit les types TypeScript qui correspondent à un exemple JSON. Chaque objet imbriqué reçoit sa propre interface. Par exemple, `{\"id\":1,\"tags\":[\"dev\"]}` donne une interface avec `id: number` et `tags: string[]`. Dans une liste d'objets, un champ absent de certains éléments devient facultatif, avec un `?`.",
+    "usages": [
+      "Typer la réponse d'une API dont la documentation ne fournit pas de types.",
+      "Démarrer un projet TypeScript à partir d'un fichier de données existant.",
+      "Voir la structure d'un JSON inconnu sous une forme courte."
+    ],
+    "demandes": [
+      "crée les interfaces TypeScript de C:/Documents/commandes.json",
+      "génère un type TypeScript nommé Produit à partir de C:/Documents/produit-ancien.json"
+    ],
+    "direct": "infer_typescript C:/Documents/commandes.json Commandes",
+    "parametres": {
+      "root_name": "Le nom du type principal, sans espace ni tiret. Les types imbriqués en dérivent. Par défaut : `Root`.",
+      "declaration_style": "`interface` ou `type`, selon les habitudes de ton projet. Par défaut : `interface`.",
+      "optional_nullables": "`true` pour ajouter aussi un `?` aux champs qui peuvent valoir `null`. Par défaut : `false`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Crée les interfaces TypeScript de C:/Documents/commandes.json, avec Commandes comme nom principal. »",
+      "args": { "path": "C:/Documents/commandes.json", "root_name": "Commandes" },
+      "explication": "L'outil crée une interface pour un élément de la liste, une autre pour son client, et le type `Commandes` pour la liste entière."
+    },
+    "limites": [
+      "Les types viennent de cet exemple seulement. Un champ facultatif absent de l'exemple n'apparaît pas : donne un échantillon varié.",
+      "Une date reste une `string`, car JSON n'a pas de type date. Une liste vide donne `unknown[]`.",
+      "Un champ toujours `null` dans l'exemple reçoit le type `null`, à compléter à la main."
+    ],
+    "faq": [
+      { "q": "Faut-il choisir interface ou type en TypeScript ?", "r": "Pour décrire un objet simple, les deux conviennent. `interface` peut être étendue par plusieurs déclarations ; `type` permet aussi de nommer des unions. Suis la convention de ton projet." },
+      { "q": "Les types TypeScript vérifient-ils les données reçues d'une API ?", "r": "Non. Ils disparaissent à la compilation et ne contrôlent rien pendant l'exécution. Pour vérifier des données réelles, crée un schéma avec `infer_schema`, puis utilise `validate_schema`." }
+    ],
+    "voir_aussi": ["infer_schema", "validate_schema", "format_json"]
+  },
+  "compare_json": {
+    "slug": "comparer-deux-json-differences",
+    "titre": "Comparer deux fichiers JSON et voir les différences",
+    "meta": "Liste les champs ajoutés, supprimés ou modifiés entre deux JSON, avec leur chemin, l'ancienne valeur et la nouvelle, sans tenir compte de l'ordre des clés.",
+    "reponse": "`compare_json` compare deux documents JSON et liste les valeurs ajoutées, supprimées ou modifiées, avec leur chemin exact. Il compare les données, pas le texte : l'ordre des clés, les espaces et l'écriture `1.0` ou `1` ne comptent pas. Par exemple, il indique que `$.prix` est passé de 12.5 à 13.",
+    "usages": [
+      "Voir ce qui a changé entre deux versions d'un fichier de configuration.",
+      "Comparer la réponse d'une API avant et après une mise à jour.",
+      "Vérifier qu'un export et un import contiennent les mêmes données."
+    ],
+    "demandes": [
+      "compare C:/Documents/produit-ancien.json et C:/Documents/produit-nouveau.json",
+      "{\"a\":[1,2]} et {\"a\":[2,1]} sont-ils égaux si on ignore l'ordre des listes ?"
+    ],
+    "direct": "compare_json C:/Documents/produit-ancien.json C:/Documents/produit-nouveau.json",
+    "parametres": {
+      "ignore_array_order": "`true` pour que deux listes aux mêmes éléments dans un ordre différent soient égales. Par défaut : `false`, les listes sont comparées position par position."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Qu'est-ce qui a changé entre C:/Documents/produit-ancien.json et C:/Documents/produit-nouveau.json ? »",
+      "args": { "path": "C:/Documents/produit-ancien.json", "path_b": "C:/Documents/produit-nouveau.json" },
+      "explication": "Il y a trois différences : le champ `actif` a disparu, le prix passe de 12,5 à 13 et une troisième valeur, 3, s'ajoute à la liste `stock`."
+    },
+    "limites": [
+      "Le premier document est l'ancien, le second le nouveau. Si tu les inverses, les ajouts deviennent des suppressions.",
+      "Un élément inséré au début d'une liste décale tous les suivants : l'outil peut alors signaler beaucoup de changements pour un seul ajout.",
+      "Avec `ignore_array_order`, les positions affichées sont celles des listes triées, pas celles de tes fichiers."
+    ],
+    "faq": [
+      { "q": "L'ordre des clés compte-t-il quand on compare deux JSON ?", "r": "Non. Un objet JSON est un ensemble de clés sans ordre, donc `{\"a\":1,\"b\":2}` et `{\"b\":2,\"a\":1}` sont identiques. L'ordre d'une liste, lui, compte par défaut." },
+      { "q": "Un champ null est-il égal à un champ absent ?", "r": "Non. Si le champ vaut `null` d'un côté et n'existe pas de l'autre, l'outil le signale comme ajouté ou supprimé." },
+      { "q": "Le nombre 1 et le texte \"1\" sont-ils considérés comme identiques ?", "r": "Non. L'outil signale un changement de type (`type_changed`), avec les deux valeurs. C'est utile quand une API commence à renvoyer un nombre sous forme de texte." }
+    ],
+    "voir_aussi": ["format_json", "validate_schema", "compare_text"]
+  },
+  "validate_schema": {
+    "slug": "verifier-donnees-schema",
+    "titre": "Valider un JSON avec un schéma JSON Schema",
+    "meta": "Contrôle des données JSON avec un schéma draft-07 ou 2020-12 : champs obligatoires, types, valeurs permises et formats, avec le chemin de chaque erreur.",
+    "reponse": "`validate_schema` vérifie que des données JSON respectent un schéma JSON Schema, dans la version draft-07 ou 2020-12. Il liste chaque erreur avec son chemin et la règle concernée. Par exemple, si le schéma exige le champ `actif` et que le document ne l'a pas, l'outil répond que les données ne sont pas valides et nomme ce champ.",
+    "usages": [
+      "Contrôler un fichier avant de l'envoyer à une API qui publie son schéma.",
+      "Tester un schéma que tu écris, avec un exemple correct et un exemple faux.",
+      "Vérifier des fichiers de configuration produits par plusieurs personnes."
+    ],
+    "demandes": [
+      "valide C:/Documents/produit-nouveau.json avec C:/Documents/produit-schema.json",
+      "vérifie {\"age\":\"x\"} avec le schéma 2020-12 {\"properties\":{\"age\":{\"type\":\"integer\"}}}"
+    ],
+    "direct": "validate_schema C:/Documents/produit-nouveau.json C:/Documents/produit-schema.json",
+    "parametres": {
+      "draft": "La version de JSON Schema. Obligatoire si le schéma ne la nomme pas dans `$schema`. Si les deux sont donnés, ils doivent être d'accord."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Vérifie C:/Documents/produit-nouveau.json avec le schéma C:/Documents/produit-schema.json. »",
+      "args": { "path": "C:/Documents/produit-nouveau.json", "path_b": "C:/Documents/produit-schema.json" },
+      "explication": "Les données ont une erreur : le champ obligatoire `actif` manque à la racine du document. Le nom et le prix respectent le schéma."
+    },
+    "limites": [
+      "Les données viennent en premier, le schéma en second.",
+      "Un schéma qui renvoie à une adresse web avec `$ref` est refusé, car l'outil ne télécharge rien.",
+      "Une règle inconnue, comme `typ` au lieu de `type`, arrête le contrôle : l'outil ne répond pas « valide » si le schéma n'a pas été appliqué en entier.",
+      "Les formats comme `email` et `date` sont vraiment contrôlés, alors que d'autres programmes peuvent les ignorer."
+    ],
+    "faq": [
+      { "q": "Quelle est la différence entre draft-07 et 2020-12 ?", "r": "Ce sont deux versions de la norme JSON Schema. Dans 2020-12, les définitions réutilisables se placent dans `$defs` au lieu de `definitions`, et les listes à positions fixes utilisent `prefixItems`. Prends la version que cite le champ `$schema` de ton schéma." },
+      { "q": "Pourquoi un champ en trop n'est-il pas signalé comme une erreur ?", "r": "Parce qu'un schéma autorise les champs supplémentaires par défaut. Pour les interdire, ajoute `\"additionalProperties\": false` à l'objet concerné." }
+    ],
+    "voir_aussi": ["infer_schema", "validate_syntax", "compare_json"]
+  },
+  "infer_schema": {
+    "slug": "generer-schema-depuis-exemple",
+    "titre": "Générer un schéma JSON Schema à partir d'un exemple",
+    "meta": "Crée un schéma JSON Schema draft-07 ou 2020-12 à partir d'un exemple de données : types, champs obligatoires et formats e-mail, date, URL ou UUID.",
+    "reponse": "`infer_schema` écrit un schéma JSON Schema à partir d'un exemple de données JSON. Il note le type de chaque champ, rend obligatoires ceux qui sont toujours présents et reconnaît les formats e-mail, adresse web, UUID et date. Par exemple, `{\"id\":1}` donne un objet dont le champ `id` est un entier obligatoire.",
+    "usages": [
+      "Obtenir une première version de schéma au lieu de l'écrire à la main.",
+      "Documenter le format d'un fichier échangé avec un partenaire.",
+      "Contrôler ensuite de nouveaux fichiers, avec `validate_schema`, par rapport à un exemple correct."
+    ],
+    "demandes": [
+      "crée un schéma JSON Schema 2020-12 à partir de C:/Documents/commandes.json",
+      "génère un schéma draft-07 pour {\"id\":1,\"email\":\"ada@exemple.fr\"}"
+    ],
+    "direct": "infer_schema C:/Documents/commandes.json 2020-12",
+    "parametres": {
+      "draft": "La version de JSON Schema à produire : `2020-12` pour un nouveau projet, `draft-07` si ton logiciel ne lit que cette version plus ancienne."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Crée un schéma 2020-12 à partir de cet exemple : » suivi d'une fiche client.",
+      "args": { "text": "{\"id\":1,\"email\":\"contact@exemple.fr\",\"inscrit\":\"2026-12-03\"}", "draft": "2020-12" },
+      "explication": "Le schéma décrit trois champs obligatoires : un entier, un texte au format e-mail et un texte au format date."
+    },
+    "limites": [
+      "Un seul exemple ne dit pas ce qui est facultatif. Donne une liste de plusieurs éléments : un champ absent d'un élément ne sera pas obligatoire.",
+      "L'outil ne devine ni les valeurs minimales, ni les longueurs, ni les listes de valeurs permises. Ajoute-les toi-même.",
+      "Une date JJ/MM/AAAA est décrite comme un simple texte. Le format `date` attend AAAA-MM-JJ.",
+      "Les champs en plus restent autorisés dans le schéma créé."
+    ],
+    "faq": [
+      { "q": "À quoi sert un schéma JSON ?", "r": "À décrire la forme attendue de données JSON : champs, types et règles. Un programme peut alors refuser automatiquement des données incorrectes, et une équipe dispose d'une description précise du format." },
+      { "q": "Comment rendre un champ facultatif dans un schéma JSON Schema ?", "r": "Retire son nom de la liste `required` de l'objet. Le champ reste décrit dans `properties` : s'il est présent, son type est contrôlé." }
+    ],
+    "voir_aussi": ["validate_schema", "infer_typescript", "csv_to_json"]
+  }
+}

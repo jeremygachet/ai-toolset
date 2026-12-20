@@ -1,0 +1,71 @@
+# Toolset : 118 outils locaux pour Claude Code
+
+Toolset est un skill pour Claude Code. Il donne à Claude 118 outils exacts pour calculer, compter des jours, convertir des unités, nettoyer un CSV, contrôler du JSON ou découper un PDF. Les calculs se font sur ton ordinateur, et seulement quand tu tapes `/toolset`.
+
+```text
+/toolset combien de jours ouvrés du 4 janvier au 26 mars 2027, les deux jours compris, sans jour férié ?
+/toolset trie C:/Documents/ventes.csv par montant décroissant
+/toolset vat 1200 20 add
+```
+
+**[Lire le guide : installation, utilisation et liste complète](docs/toolset.md)**
+
+## Installer Toolset en trois commandes
+
+Il faut Claude Code et Node.js 24 ou plus récent. Dans le dossier du projet :
+
+```powershell
+npm ci --ignore-scripts
+```
+
+```powershell
+node scripts/build-skill.mjs "$HOME/.claude/skills/toolset"
+```
+
+Puis, dans Claude Code :
+
+```text
+/toolset liste
+```
+
+## Que sait faire Toolset ?
+
+| Famille | Outils | Par exemple |
+|---|---|---|
+| [Calculs et statistiques](docs/toolset.md#calculs-et-statistiques) | 18 | `evaluate_expression`, `percentage`, `percentage_change`, `aspect_ratio`… |
+| [Argent, prêts et épargne](docs/toolset.md#argent-prêts-et-épargne) | 16 | `loan`, `mortgage`, `compound_interest`, `simple_interest`… |
+| [Unités et écrans](docs/toolset.md#unités-et-écrans) | 4 | `convert_unit`, `convert_number_base`, `screen_ppi`, `image_print_size` |
+| [Dates, durées et fuseaux horaires](docs/toolset.md#dates-durées-et-fuseaux-horaires) | 12 | `add_to_date`, `calculate_age`, `date_difference`, `count_working_days`… |
+| [Tirages et identifiants](docs/toolset.md#tirages-et-identifiants) | 7 | `random_numbers`, `roll_dice`, `pick_items`, `random_names`… |
+| [Empreintes et encodages de texte](docs/toolset.md#empreintes-et-encodages-de-texte) | 4 | `convert_encoding`, `hash_text`, `decode_jwt`, `inspect_unicode` |
+| [Compter et analyser un texte](docs/toolset.md#compter-et-analyser-un-texte) | 7 | `count_text`, `estimate_reading_time`, `analyze_text`, `find_duplicate_words`… |
+| [Tableaux CSV](docs/toolset.md#tableaux-csv) | 12 | `analyze_columns`, `validate_csv`, `clean_cells`, `change_delimiter`… |
+| [JSON](docs/toolset.md#json) | 11 | `format_json`, `validate_syntax`, `query_path`, `flatten_json`… |
+| [Pages de PDF](docs/toolset.md#pages-de-pdf) | 15 | `merge_pdfs`, `split_pdf`, `extract_pages`, `delete_pages`… |
+| [Lire un PDF](docs/toolset.md#lire-un-pdf) | 10 | `extract_text`, `count_words`, `compare_text`, `page_sizes`… |
+| [Empreintes et doublons de fichiers](docs/toolset.md#empreintes-et-doublons-de-fichiers) | 2 | `checksum_file`, `find_duplicate_files` |
+
+Chaque outil a [sa fiche](docs/toolset.md#liste-complète-des-118-outils), avec ses paramètres, un exemple et ses limites.
+
+## Ce qui distingue Toolset
+
+- **À la demande.** Claude ne le lance jamais de lui-même.
+- **Pas de résultat faux en silence.** Une valeur douteuse donne une erreur qui explique quoi corriger. Une convention qui change le résultat est indiquée.
+- **Tes fichiers restent intacts.** Un fichier existant n'est jamais remplacé.
+
+## Développer
+
+| Commande | Effet |
+|---|---|
+| `npm test` | Lance tous les tests |
+| `npm run typecheck` | Vérifie les types |
+| `npm run build` | Construit le skill dans `dist/toolset` |
+| `npm run docs` | Réécrit ce fichier, le guide, les fiches et `llms.txt` |
+
+- `src/tools` contient les définitions des outils, `src/lib` la lecture des demandes et la sécurité des fichiers, `vendor/jellykit` les moteurs.
+- `docs-source` contient les textes de la documentation. Ne modifie pas directement les pages produites : un test échoue quand elles sont périmées.
+- Historique : [conception](docs/superpowers/specs/2026-12-18-jellykit-plugin-design.md), [étude de connexion](docs/superpowers/specs/2026-12-20-connection-study.md), [écarts avec JellyKit](docs/fix-ledger/upstream-differences.md).
+
+## Licence et origine
+
+Les moteurs viennent de [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), sous [licence MIT](vendor/jellykit/LICENSE), © 2026 Vishal Arora, avec des corrections. Toolset n'est affilié ni à JellyKit ni à Anthropic.

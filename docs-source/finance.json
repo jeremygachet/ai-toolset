@@ -1,0 +1,580 @@
+{
+  "loan": {
+    "slug": "mensualite-pret-tableau-amortissement",
+    "titre": "Calculer la mensualité d'un prêt et son tableau d'amortissement",
+    "meta": "Calcule la mensualité, les intérêts et le coût total d'un prêt à taux fixe, avec un tableau par année ou par échéance et l'effet d'un versement en plus.",
+    "reponse": "`loan` calcule la mensualité d'un prêt à taux fixe, le total des intérêts et le coût total. Par exemple, 10 000 € empruntés à 5 % sur 60 mois donnent une mensualité de 188,71 € et 1 322,74 € d'intérêts, hors assurance. L'outil peut ajouter le tableau d'amortissement, par année ou par échéance.",
+    "usages": [
+      "Estimer la mensualité d'un prêt auto, travaux ou personnel avant un rendez-vous.",
+      "Comparer deux durées pour le même montant.",
+      "Mesurer l'effet d'un versement supplémentaire à chaque échéance."
+    ],
+    "demandes": ["quelle mensualité pour 15 000 € à 4,5 % sur 48 mois ?", "tableau d'amortissement par année pour 15 000 € à 4,5 % sur 48 mois", "10 000 € à 5 % sur 60 mois avec 50 € de plus par mois"],
+    "direct": "loan 10000 5 60",
+    "parametres": {
+      "principal": "Le montant emprunté.",
+      "annual_rate_percent": "Le taux nominal par an : 5 veut dire 5 %. L'outil accepte de 0 à 200 %.",
+      "term_months": "La durée en mois, de 1 à 1200 : 60 pour 5 ans.",
+      "extra_payment_per_period": "Un montant versé en plus à chaque échéance. Le prêt se termine alors plus tôt.",
+      "payment_frequency": "Le rythme des paiements : `monthly` chaque mois, `biweekly` toutes les deux semaines (durée multiple de 6 mois), `weekly` chaque semaine (durée multiple de 3 mois). Par défaut : `monthly`.",
+      "origination_fee": "Les frais de dossier, en montant. Ils s'ajoutent au coût total, pas au capital emprunté.",
+      "schedule": "Le tableau d'amortissement : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par échéance. Un tableau trop long est refusé : choisis alors `yearly`. Par défaut : `none`.",
+      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Quelle mensualité pour 15 000 € à 4,5 % sur 48 mois, avec le tableau par année ? »",
+      "args": { "principal": 15000, "annual_rate_percent": 4.5, "term_months": 48, "schedule": "yearly" },
+      "explication": "La mensualité est de 342,05 € et les intérêts font 1 418,51 € en tout. Chaque ligne du tableau donne l'année, le total payé, les intérêts, le capital remboursé et le capital restant dû."
+    },
+    "limites": [
+      "Le taux est nominal : il est divisé par 12 pour des mensualités. Ce n'est pas le TAEG.",
+      "L'assurance emprunteur n'est pas comprise.",
+      "Les totaux utilisent la mensualité non arrondie : ceux d'une banque peuvent différer de quelques centimes.",
+      "Le résultat est un calcul, pas une offre de prêt ni un conseil."
+    ],
+    "faq": [
+      { "q": "Combien coûte un prêt plus long ?", "r": "La mensualité baisse, mais les intérêts augmentent. Pour 10 000 € à 5 %, 36 mois donnent 299,71 € par mois et 789,52 € d'intérêts ; 60 mois donnent 188,71 € par mois et 1 322,74 € d'intérêts." },
+      { "q": "Que change un versement supplémentaire chaque mois ?", "r": "Il raccourcit le prêt et réduit les intérêts. Avec 50 € de plus par mois sur 10 000 € à 5 % et 60 mois, le prêt se termine 13 mois plus tôt et les intérêts baissent de 310,04 €. Les frais de remboursement anticipé éventuels ne sont pas comptés." },
+      { "q": "Quelle est la différence entre taux nominal et TAEG ?", "r": "Le taux nominal sert à calculer les intérêts. Le TAEG ajoute les frais obligatoires, comme les frais de dossier et l'assurance si elle est exigée. C'est le taux nominal qu'il faut donner à `loan`." }
+    ],
+    "voir_aussi": ["mortgage", "compound_interest", "simple_interest"]
+  },
+  "mortgage": {
+    "slug": "simulation-pret-immobilier-mensualite",
+    "titre": "Calculer la mensualité d'un prêt immobilier avec apport",
+    "meta": "Simule un achat immobilier : montant emprunté, mensualité, intérêts, et total par mois avec taxe foncière, assurance et charges si tu les donnes.",
+    "reponse": "`mortgage` calcule la mensualité d'un prêt immobilier à partir du prix, de l'apport, du taux et de la durée. Par exemple, un bien à 250 000 € avec 50 000 € d'apport, à 3,5 % sur 20 ans, donne 1 159,92 € par mois, hors assurance. L'outil peut ajouter la taxe foncière, l'assurance et les charges.",
+    "usages": [
+      "Estimer le budget mensuel d'un achat, avec la taxe foncière et les charges de copropriété.",
+      "Comparer plusieurs apports ou plusieurs durées.",
+      "Connaître la part du prix qui est financée par le prêt."
+    ],
+    "demandes": ["mensualité pour un bien à 250 000 €, 50 000 € d'apport, 3,5 % sur 20 ans", "le même prêt avec 1 200 € de taxe foncière et 90 € de charges par mois : 250 000 €, 50 000 € d'apport, 3,5 %, 20 ans"],
+    "direct": "mortgage 250000 50000 3.5 20",
+    "parametres": {
+      "home_price": "Le prix du bien, sans les frais de notaire.",
+      "down_payment_amount": "L'apport, en montant et non en pourcentage. Mets 0 s'il n'y en a pas.",
+      "annual_rate_percent": "Le taux nominal par an, hors assurance : 3.5 veut dire 3,5 %.",
+      "term_years": "La durée en années, 50 au plus. Elle doit tomber sur un nombre entier de mois : 20.5 fait 246 mois.",
+      "annual_property_tax": "La taxe foncière, en montant par an.",
+      "annual_insurance": "L'assurance du prêt ou du logement, en montant par an.",
+      "monthly_hoa": "Les charges de copropriété, en montant par mois.",
+      "pmi_rate_percent": "Une assurance propre aux prêts américains, en pourcentage du prêt par an. Elle compte seulement si le prêt dépasse 80 % du prix. Laisse ce champ vide pour un prêt français.",
+      "extra_monthly_payment": "Un montant remboursé en plus chaque mois. Le prêt se termine alors plus tôt.",
+      "schedule": "Le tableau d'amortissement : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par mois. Par défaut : `none`.",
+      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « J'achète un bien à 250 000 € avec 50 000 € d'apport, à 3,5 % sur 20 ans. Compte 1 200 € de taxe foncière et 480 € d'assurance par an, et 90 € de charges par mois. »",
+      "args": { "home_price": 250000, "down_payment_amount": 50000, "annual_rate_percent": 3.5, "term_years": 20, "annual_property_tax": 1200, "annual_insurance": 480, "monthly_hoa": 90 },
+      "explication": "Tu empruntes 200 000 €, remboursés 1 159,92 € par mois. Avec la taxe, l'assurance et les charges, le budget est de 1 389,92 € par mois. Les intérêts font 78 380,66 € sur 20 ans."
+    },
+    "limites": [
+      "`monthly_payment` contient seulement le capital et les intérêts. `total_monthly_payment` y ajoute ce que tu as donné en plus.",
+      "Les frais de notaire, de garantie et de dossier ne sont pas compris.",
+      "Le taux est nominal : il est divisé par 12. Les totaux d'une banque peuvent différer de quelques centimes.",
+      "L'outil ne dit pas si une banque accepterait le prêt."
+    ],
+    "faq": [
+      { "q": "Vaut-il mieux emprunter sur 20 ou 25 ans ?", "r": "Cela dépend de ton budget, l'outil montre seulement l'écart. Pour 200 000 € à 3,5 %, 20 ans donnent 1 159,92 € par mois et 78 380,66 € d'intérêts ; 25 ans donnent 1 001,25 € par mois et 100 374,14 € d'intérêts. En pratique, le taux change souvent avec la durée." },
+      { "q": "Comment ajouter l'assurance emprunteur à la mensualité ?", "r": "Convertis-la en montant par an. Une assurance de 0,30 % du capital emprunté sur 200 000 € coûte 600 € par an, soit 50 € par mois : le total passe de 1 159,92 € à 1 209,92 €." },
+      { "q": "L'apport doit-il couvrir les frais de notaire ?", "r": "L'outil ne les compte pas. Donne dans `down_payment_amount` seulement la partie de ton apport qui paie le bien, une fois ces frais déduits." }
+    ],
+    "voir_aussi": ["loan", "savings_goal", "percentage"]
+  },
+  "compound_interest": {
+    "slug": "calculer-interets-composes-epargne",
+    "titre": "Calculer des intérêts composés, avec ou sans versement mensuel",
+    "meta": "Calcule le capital final d'une épargne à intérêts composés : capitalisation annuelle, mensuelle ou quotidienne, versements de fin de mois et tableau par année.",
+    "reponse": "`compound_interest` calcule ce que devient un capital quand les intérêts produisent eux-mêmes des intérêts. Par exemple, 1 000 € à 5 % par an donnent 1 628,89 € après 10 ans, dont 628,89 € d'intérêts. Tu peux ajouter un versement à la fin de chaque mois et choisir à quel rythme les intérêts s'ajoutent.",
+    "usages": [
+      "Projeter la valeur d'une épargne à taux fixe dans plusieurs années.",
+      "Comparer une capitalisation annuelle et une capitalisation mensuelle au même taux.",
+      "Montrer l'évolution d'un capital année par année dans un support de formation."
+    ],
+    "demandes": ["1 000 € à 5 % par an pendant 10 ans, intérêts ajoutés chaque année", "5 000 € à 3 % sur 5 ans, intérêts annuels, avec 100 € versés chaque fin de mois"],
+    "direct": "compound_interest 1000 5 10 annually",
+    "parametres": {
+      "principal": "Le capital de départ. Il peut être 0 si tu donnes `monthly_contribution`.",
+      "annual_rate_percent": "Le taux nominal par an : 5 veut dire 5 %. L'outil accepte de 0 à 200 %.",
+      "years": "La durée en années, 100 au plus. Elle doit tomber sur un nombre entier de mois : 1.5 fait 18 mois.",
+      "compounding": "Le rythme d'ajout des intérêts : `annually` chaque année, `semi_annually` chaque semestre, `quarterly` chaque trimestre, `monthly` chaque mois, `daily` chaque jour, `continuous` en continu.",
+      "monthly_contribution": "Un versement à la fin de chaque mois. Pour un versement au début du mois, utilise `recurring_investment`.",
+      "schedule": "Le tableau d'évolution : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par mois. Par défaut : `none`.",
+      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Que deviennent 5 000 € à 3 % par an pendant 5 ans ? Montre chaque année. »",
+      "args": { "principal": 5000, "annual_rate_percent": 3, "years": 5, "compounding": "annually", "schedule": "yearly" },
+      "explication": "Le capital atteint 5 796,37 €, dont 796,37 € d'intérêts. Les intérêts passent de 150 € la première année à 168,83 € la cinquième, car ils s'ajoutent au capital."
+    },
+    "limites": [
+      "Le taux est nominal : avec une capitalisation mensuelle, il est divisé par 12. La réponse donne aussi le taux effectif sur un an.",
+      "Entre deux ajouts d'intérêts, par exemple pour un versement fait en cours d'année, l'argent progresse au taux mensuel équivalent.",
+      "Le taux reste le même pendant toute la durée. Les impôts et les frais ne sont pas comptés.",
+      "C'est un calcul sur tes hypothèses, pas une prévision ni un conseil de placement."
+    ],
+    "faq": [
+      { "q": "Quelle est la formule des intérêts composés ?", "r": "Capital final = capital × (1 + taux)^nombre d'années, quand les intérêts s'ajoutent une fois par an. Pour 1 000 € à 5 % sur 10 ans : 1 000 × 1,05^10 = 1 628,89 €." },
+      { "q": "La capitalisation mensuelle rapporte-t-elle plus que l'annuelle ?", "r": "Oui, un peu, à taux nominal égal. 1 000 € à 5 % pendant 10 ans donnent 1 647,01 € avec des intérêts mensuels, contre 1 628,89 € avec des intérêts annuels. Le taux effectif est alors de 5,116 % par an." }
+    ],
+    "voir_aussi": ["simple_interest", "recurring_investment", "doubling_time"]
+  },
+  "simple_interest": {
+    "slug": "calculer-interets-simples",
+    "titre": "Calculer des intérêts simples : formule, total et par an",
+    "meta": "Calcule des intérêts simples sur un capital, sans intérêts sur les intérêts : montant dû, total et intérêts par an, pour des années ou quelques mois.",
+    "reponse": "`simple_interest` calcule des intérêts simples : ils portent toujours sur le capital de départ et ne produisent pas eux-mêmes d'intérêts. Par exemple, 1 000 € à 5 % pendant 3 ans rapportent 150 €, soit 50 € par an, pour un total de 1 150 €. La durée peut être une fraction d'année.",
+    "usages": [
+      "Calculer les intérêts d'un prêt entre proches remboursé en une fois.",
+      "Estimer des intérêts sur quelques mois ou quelques jours.",
+      "Comparer intérêts simples et intérêts composés dans un cours."
+    ],
+    "demandes": ["intérêts simples sur 2 000 € à 4 % pendant 1 an et demi", "combien d'intérêts simples pour 10 000 € à 3 % pendant 3 mois ?"],
+    "direct": "simple_interest 1000 5 3",
+    "parametres": {
+      "principal": "Le capital de départ, plus grand que 0.",
+      "annual_rate_percent": "Le taux par an : 5 veut dire 5 %. L'outil accepte de 0 à 500 %.",
+      "years": "La durée en années, 100 au plus. Une fraction est permise : 0.5 pour six mois, 0.25 pour trois mois.",
+      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Quels intérêts simples pour 2 000 € prêtés à 4 % pendant 18 mois ? »",
+      "args": { "principal": 2000, "annual_rate_percent": 4, "years": 1.5 },
+      "explication": "Les intérêts sont de 120 € et la somme à rendre est de 2 120 €. Une année complète représente 80 €."
+    },
+    "limites": [
+      "Le capital est supposé rester entier jusqu'à la fin. Pour un prêt remboursé peu à peu, utilise `loan`.",
+      "Pour une durée en jours, la base de calcul compte : divise par 365 ou par 360 selon ton contrat."
+    ],
+    "faq": [
+      { "q": "Comment calculer des intérêts simples à la main ?", "r": "Multiplie le capital par le taux, puis par la durée en années. Pour 2 000 € à 4 % pendant un an et demi : 2 000 × 0,04 × 1,5 = 120 €." },
+      { "q": "Quelle différence entre intérêts simples et composés ?", "r": "Les intérêts simples sont les mêmes chaque année, les intérêts composés grandissent. 1 000 € à 5 % pendant 10 ans donnent 1 500 € en intérêts simples et 1 628,89 € en intérêts composés annuels." },
+      { "q": "Comment calculer les intérêts sur 90 jours ?", "r": "Remplace la durée par 90/365 d'année. 10 000 € à 3 % pendant 90 jours rapportent 73,97 €. Sur une base de 360 jours, 90 jours font un quart d'année et rapportent 75 €." }
+    ],
+    "voir_aussi": ["compound_interest", "loan", "date_difference"]
+  },
+  "recurring_investment": {
+    "slug": "versement-mensuel-programme",
+    "titre": "Calculer la valeur future d'un versement mensuel programmé",
+    "meta": "Simule un versement fixe au début de chaque mois à un rendement supposé constant : valeur finale, total versé, gain et hausse annuelle possible du versement.",
+    "reponse": "`recurring_investment` calcule ce que devient un versement fixe fait au début de chaque mois, avec un rendement supposé constant. Par exemple, 100 € par mois pendant 10 ans à 5 % par an donnent 15 592,93 €, pour 12 000 € versés. L'outil peut aussi augmenter le versement chaque année d'un pourcentage donné.",
+    "usages": [
+      "Estimer le résultat d'un effort d'épargne régulier selon plusieurs hypothèses de taux.",
+      "Comparer un versement fixe et un versement qui augmente chaque année.",
+      "Séparer, dans une projection, ce qui est versé et ce qui vient des gains."
+    ],
+    "demandes": ["100 € versés chaque début de mois pendant 10 ans à 5 % par an", "100 € par mois à 5 % sur 10 ans, en augmentant le versement de 2 % par an"],
+    "direct": "recurring_investment 100 5 10",
+    "parametres": {
+      "monthly_investment": "Le montant versé au début de chaque mois.",
+      "annual_return_percent": "Le rendement supposé par an : 5 veut dire 5 %. L'outil accepte de 0 à 100 %.",
+      "years": "La durée en années, 60 au plus. Elle doit tomber sur un nombre entier de mois : 1.5 fait 18 mois.",
+      "annual_step_up_percent": "La hausse du versement chaque année, en pourcentage. Par défaut : 0.",
+      "schedule": "Le tableau d'évolution : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par mois. Par défaut : `none`.",
+      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Combien donnent 200 € versés chaque début de mois pendant 15 ans, à 4 % par an ? »",
+      "args": { "monthly_investment": 200, "annual_return_percent": 4, "years": 15 },
+      "explication": "Tu verses 36 000 € en tout et la valeur finale est de 49 382,16 €. Le gain de 13 382,16 € suppose 4 % chaque année, sans baisse."
+    },
+    "limites": [
+      "Le rendement est une hypothèse que tu choisis. Un placement réel varie et peut perdre de la valeur.",
+      "Le taux annuel est divisé par 12. Les frais, les impôts et l'inflation ne sont pas comptés.",
+      "L'outil ne prend pas de capital de départ : dans ce cas, utilise `compound_interest`.",
+      "Le résultat n'est ni une promesse ni un conseil d'investissement."
+    ],
+    "faq": [
+      { "q": "Verser en début ou en fin de mois change-t-il beaucoup le résultat ?", "r": "Non, l'écart est faible. Pour 100 € par mois à 5 % pendant 10 ans, un versement en début de mois donne 15 592,93 € et un versement en fin de mois 15 528,23 €, soit 64,70 € de différence." },
+      { "q": "Que donne un versement qui augmente chaque année ?", "r": "Il augmente le total versé et la valeur finale. Avec 100 € par mois au départ et 2 % de plus chaque année, à 5 % pendant 10 ans, tu verses 13 139,67 € et tu obtiens 16 935,53 €. Le dernier versement est de 119,51 €." }
+    ],
+    "voir_aussi": ["savings_goal", "compound_interest", "inflation"]
+  },
+  "savings_goal": {
+    "slug": "combien-epargner-par-mois",
+    "titre": "Combien épargner par mois pour atteindre une somme ?",
+    "meta": "Trouve le versement mensuel nécessaire pour atteindre un objectif d'épargne à une date donnée, avec l'épargne déjà disponible et un taux d'intérêt facultatif.",
+    "reponse": "`savings_goal` calcule combien mettre de côté chaque mois pour atteindre une somme dans un délai donné. Par exemple, pour réunir 12 000 € en 12 mois sans intérêts, il faut 1 000 € par mois. L'outil tient compte de l'épargne que tu as déjà et d'un taux annuel. Il arrondit le versement au centime supérieur.",
+    "usages": [
+      "Préparer un apport, un voyage ou l'achat d'un équipement.",
+      "Vérifier si un objectif est réaliste avec ton budget mensuel.",
+      "Constituer une réserve dans une association ou une petite entreprise."
+    ],
+    "demandes": ["combien épargner par mois pour avoir 5 000 € dans 24 mois à 0 % ?", "objectif 10 000 € en 36 mois à 2 %, avec 1 500 € déjà épargnés"],
+    "direct": "savings_goal 12000 0 12",
+    "parametres": {
+      "target_amount": "La somme à atteindre.",
+      "annual_return_percent": "Le taux d'intérêt par an : 2 veut dire 2 %. Mets 0 pour une épargne sans intérêts. Maximum : 100 %.",
+      "months": "Le délai en mois, de 1 à 1200.",
+      "current_savings": "L'épargne déjà disponible. Par défaut : 0.",
+      "schedule": "Le tableau d'évolution : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par mois. Par défaut : `none`.",
+      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « J'ai 1 500 € et je veux 10 000 € dans 3 ans, avec un livret à 2 %. Combien par mois ? »",
+      "args": { "target_amount": 10000, "annual_return_percent": 2, "months": 36, "current_savings": 1500 },
+      "explication": "Il faut verser 226,80 € à la fin de chaque mois. Sur les 10 000,18 € obtenus, 9 664,80 € viennent de toi, épargne de départ comprise, et 335,38 € viennent des intérêts."
+    },
+    "limites": [
+      "Les versements se font à la fin de chaque mois et le taux annuel est divisé par 12. Un livret réel peut compter les intérêts autrement.",
+      "Le taux est supposé constant. Les impôts et l'inflation ne sont pas comptés."
+    ],
+    "faq": [
+      { "q": "Pourquoi le total obtenu dépasse-t-il un peu l'objectif ?", "r": "Parce que le versement est arrondi au centime supérieur, pour que la somme soit bien atteinte. Pour 3 000 € en 18 mois sans intérêts, l'outil donne 166,67 € par mois, soit 3 000,06 € au total." },
+      { "q": "Que répond l'outil si j'ai déjà assez d'épargne ?", "r": "Il donne un versement de 0 et ajoute `reached_without_deposits`. C'est aussi le cas quand les seuls intérêts de ton épargne suffisent pour atteindre la somme à temps." }
+    ],
+    "voir_aussi": ["recurring_investment", "compound_interest", "mortgage"]
+  },
+  "cagr": {
+    "slug": "taux-croissance-annuel-moyen-tcam",
+    "titre": "Calculer un taux de croissance annuel moyen (TCAM)",
+    "meta": "Calcule le TCAM entre une valeur de départ et une valeur d'arrivée : taux moyen par an, croissance totale, gain et nombre d'années pour doubler.",
+    "reponse": "`cagr` calcule le taux de croissance annuel moyen, ou TCAM, entre deux valeurs. C'est le taux constant qui mène de la première à la seconde en un nombre d'années donné. Par exemple, passer de 1 000 à 2 000 en 10 ans correspond à 7,177 % par an, pas à 10 %.",
+    "usages": [
+      "Résumer la croissance d'un chiffre d'affaires sur plusieurs années.",
+      "Comparer deux évolutions mesurées sur des durées différentes.",
+      "Vérifier un taux annoncé dans une étude de marché ou un plan d'activité."
+    ],
+    "demandes": ["de 50 000 à 80 000 € en 4 ans, quel taux de croissance annuel moyen ?", "TCAM entre 120 000 et 180 000 clients sur 5 ans"],
+    "direct": "cagr 1000 2000 10",
+    "parametres": {
+      "start_value": "La valeur de départ, plus grande que 0.",
+      "end_value": "La valeur d'arrivée, plus grande que 0.",
+      "years": "Le nombre d'années entre les deux valeurs, 200 au plus. De fin 2022 à fin 2026, il y a 4 ans, même si cela fait cinq bilans.",
+      "decimals": "Le nombre de décimales du gain, de 0 à 6. Par défaut : 2."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Mon chiffre d'affaires est passé de 50 000 à 80 000 € en 4 ans, quel est le taux annuel moyen ? »",
+      "args": { "start_value": 50000, "end_value": 80000, "years": 4 },
+      "explication": "La croissance totale est de 60 %, soit 12,468 % par an en moyenne. À ce rythme, le chiffre d'affaires double en 5,9 ans."
+    },
+    "limites": [
+      "Seules la première et la dernière valeur comptent : les hausses et les baisses entre les deux n'apparaissent pas.",
+      "Les versements et les retraits faits pendant la période faussent le taux, car l'outil ne les connaît pas.",
+      "Un taux passé ne dit pas ce que sera la suite."
+    ],
+    "faq": [
+      { "q": "Pourquoi ne pas diviser la croissance totale par le nombre d'années ?", "r": "Parce que la croissance de chaque année s'ajoute à celle des années d'avant. 60 % en 4 ans ne font pas 15 % par an : à 15 %, 50 000 € deviendraient 87 450 € et non 80 000 €. Le bon taux est 12,468 %." },
+      { "q": "Le TCAM peut-il être négatif ?", "r": "Oui, si la valeur baisse. Passer de 2 000 à 1 000 en 10 ans donne -6,697 % par an. Dans ce cas, l'outil ne donne pas de durée pour doubler." }
+    ],
+    "voir_aussi": ["percentage_change", "doubling_time", "compound_interest"]
+  },
+  "inflation": {
+    "slug": "pouvoir-achat-prix-futur",
+    "titre": "Calculer l'effet de l'inflation sur un prix et une somme",
+    "meta": "Estime un prix futur et la perte de pouvoir d'achat d'une somme avec un taux d'inflation annuel que tu choisis. Exemple : 1 000 €, 3 %, 10 ans.",
+    "reponse": "`inflation` calcule deux choses à partir d'un taux annuel supposé : ce que coûteront plus tard les mêmes achats, et ce que vaudra une somme gardée sans intérêts. Par exemple, avec 3 % d'inflation pendant 10 ans, ce qui coûte 1 000 € coûtera 1 343,92 €, et 1 000 € gardés achèteront l'équivalent de 744,09 € d'aujourd'hui.",
+    "usages": [
+      "Prévoir le coût d'un achat ou d'un contrat dans plusieurs années.",
+      "Montrer ce que perd une somme laissée sans intérêts.",
+      "Ajouter une hypothèse de hausse des prix à un budget sur plusieurs années."
+    ],
+    "demandes": ["que coûtera dans 10 ans un achat de 1 000 € avec 3 % d'inflation ?", "que vaudront 1 000 € dans 20 ans avec 2 % d'inflation par an ?"],
+    "direct": "inflation 1000 3 10",
+    "parametres": {
+      "amount": "Le prix ou la somme d'aujourd'hui.",
+      "annual_inflation_percent": "Le taux d'inflation supposé par an : 3 veut dire 3 %. De -50 à 200 ; une valeur négative est une baisse des prix.",
+      "years": "Le nombre d'années, 150 au plus.",
+      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Avec 2 % d'inflation par an, que deviennent 1 000 € en 20 ans ? »",
+      "args": { "amount": 1000, "annual_inflation_percent": 2, "years": 20 },
+      "explication": "Un panier à 1 000 € coûtera 1 485,95 €. Une somme de 1 000 € gardée telle quelle n'achètera plus que l'équivalent de 672,97 € d'aujourd'hui."
+    },
+    "limites": [
+      "Le taux est une hypothèse que tu donnes : l'outil ne contient aucune statistique officielle et ne prévoit pas l'inflation.",
+      "Le taux est le même chaque année. Pour comparer deux années passées, utilise les indices de l'Insee."
+    ],
+    "faq": [
+      { "q": "Pourquoi 3 % d'inflation pendant 10 ans font-ils plus de 30 % ?", "r": "Parce que chaque hausse s'applique à un prix déjà augmenté. Au bout de 10 ans, la hausse cumulée est de 34,39 %." },
+      { "q": "Quelle différence entre le prix futur et le pouvoir d'achat ?", "r": "Le prix futur part d'un achat et dit combien il coûtera. Le pouvoir d'achat part d'une somme et dit ce qu'elle permettra encore d'acheter. Avec 2 % pendant 10 ans, un achat de 100 € coûte 121,90 €, et 100 € gardés valent 82,03 € d'aujourd'hui." }
+    ],
+    "voir_aussi": ["compound_interest", "cagr", "percentage_change"]
+  },
+  "doubling_time": {
+    "slug": "regle-de-72-doubler-capital",
+    "titre": "Règle de 72 : en combien d'années un capital double",
+    "meta": "Trouve le temps exact pour doubler une somme à un taux donné, ou le taux pour la doubler en un nombre d'années, à côté de l'estimation de la règle de 72.",
+    "reponse": "`doubling_time` calcule en combien d'années une somme double à un taux annuel donné, ou quel taux il faut pour la doubler dans un délai. Par exemple, à 8 % par an, une somme double en 9,01 ans. La règle de 72, qui divise 72 par le taux, donne 9 ans : l'outil affiche les deux résultats.",
+    "usages": [
+      "Donner un ordre de grandeur à un taux annuel dans une présentation.",
+      "Vérifier une estimation faite de tête avec la règle de 72.",
+      "Savoir au bout de combien de temps une population, un volume de données ou un prix double."
+    ],
+    "demandes": ["en combien d'années une somme double à 4 % par an ?", "quel taux annuel pour doubler une somme en 10 ans ?"],
+    "direct": "doubling_time 8",
+    "parametres": {
+      "annual_rate_percent": "Le taux par an, plus grand que 0 et 200 au plus : 8 veut dire 8 %. Donne-le pour trouver la durée, sans `target_years`.",
+      "target_years": "Le nombre d'années voulu, 200 au plus. Donne-le pour trouver le taux, sans `annual_rate_percent`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Quel taux faut-il pour doubler une somme en 10 ans ? »",
+      "args": { "target_years": 10 },
+      "explication": "Il faut 7,177 % par an. La règle de 72 donne une valeur proche, 7,2 %."
+    },
+    "limites": [
+      "Les intérêts s'ajoutent une fois par an et restent placés.",
+      "Le taux est supposé constant, sans frais ni impôts. Le calcul ne dit pas si un placement offre vraiment ce taux."
+    ],
+    "faq": [
+      { "q": "Comment utiliser la règle de 72 de tête ?", "r": "Divise 72 par le taux annuel. À 6 %, 72 / 6 = 12 ans, pour une durée exacte de 11,9 ans. À 3 %, la règle donne 24 ans, pour 23,45 ans." },
+      { "q": "La règle de 72 est-elle toujours fiable ?", "r": "Non, elle s'éloigne du résultat exact quand le taux est élevé. À 50 % par an, elle annonce 1,44 an alors que la durée exacte est de 1,71 an. Entre 4 et 12 %, l'écart reste faible." }
+    ],
+    "voir_aussi": ["compound_interest", "cagr", "logarithm"]
+  },
+  "discount": {
+    "slug": "calculer-remise-prix-solde",
+    "titre": "Calculer un prix après remise, même avec deux remises",
+    "meta": "Calcule un prix soldé et l'économie faite, avec une seconde remise sur le prix déjà réduit et une taxe en plus si le prix de départ est hors taxes.",
+    "reponse": "`discount` calcule le prix après une remise et le montant économisé. Par exemple, un article à 80 € avec 25 % de remise coûte 60 €, soit 20 € d'économie. L'outil accepte une seconde remise, appliquée au prix déjà réduit, et peut ajouter une taxe à un prix hors taxes.",
+    "usages": [
+      "Vérifier un prix soldé ou l'effet d'un code promo ajouté à une remise.",
+      "Calculer le prix d'une ligne de devis avec une remise commerciale.",
+      "Comparer deux promotions présentées de façon différente."
+    ],
+    "demandes": ["80 € avec 25 % de remise, quel prix ?", "120 € moins 30 %, puis encore 10 % en caisse", "100 € HT avec 20 % de remise et 20 % de TVA"],
+    "direct": "discount 80 25",
+    "parametres": {
+      "original_price": "Le prix avant remise.",
+      "discount_percent": "La remise, de 0 à 100 : 25 veut dire 25 %.",
+      "extra_discount_percent": "Une seconde remise, de 0 à 100, appliquée au prix déjà réduit.",
+      "tax_percent": "Une taxe ajoutée après les remises, de 0 à 100. Ne la donne pas si le prix est déjà TTC.",
+      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Un manteau à 120 € est à -30 %, avec 10 % de plus en caisse. Combien je paie ? »",
+      "args": { "original_price": 120, "discount_percent": 30, "extra_discount_percent": 10 },
+      "explication": "Tu paies 75,60 € et tu économises 44,40 €. Le prix passe d'abord à 84 €, puis perd encore 10 %. La remise totale est de 37 %."
+    },
+    "limites": [
+      "La taxe s'ajoute en plus : avec un prix affiché TTC, elle serait comptée deux fois.",
+      "Quand il y a une taxe, l'économie affichée est calculée avant taxe.",
+      "Les remises sont des pourcentages. Pour un bon d'achat en euros, soustrais-le après le calcul."
+    ],
+    "faq": [
+      { "q": "30 % puis 10 % de remise font-ils 40 % ?", "r": "Non, ils font 37 %. La seconde remise porte sur le prix déjà réduit : 100 € deviennent 70 €, puis 63 €. L'ordre des deux remises ne change pas le résultat, sauf un éventuel arrondi." },
+      { "q": "Que donnent 50 % puis 20 % de remise supplémentaire ?", "r": "60 % de remise en tout. Un article à 100 € passe à 50 €, puis à 40 €." }
+    ],
+    "voir_aussi": ["percentage", "vat", "compare_unit_prices"]
+  },
+  "vat": {
+    "slug": "calculer-tva-ht-ttc",
+    "titre": "Calculer la TVA : passer du HT au TTC ou du TTC au HT",
+    "meta": "Ajoute ou retire la TVA d'un montant : prix HT, TVA et prix TTC arrondis au centime. Exemple : 120 € TTC à 20 % donnent 100 € HT et 20 € de TVA.",
+    "reponse": "`vat` ajoute la TVA à un montant hors taxes ou la retire d'un montant toutes taxes comprises. La réponse donne toujours les trois valeurs : HT, TVA et TTC. Par exemple, 120 € TTC avec une TVA de 20 % correspondent à 100 € HT et 20 € de TVA. Tu choisis le taux.",
+    "usages": [
+      "Préparer une ligne de devis ou de facture.",
+      "Retrouver le montant HT et la TVA d'un ticket de caisse.",
+      "Vérifier que HT + TVA donne bien le TTC après arrondi."
+    ],
+    "demandes": ["1 250 € HT avec 20 % de TVA, ça fait combien TTC ?", "59,90 € TTC à 20 %, quel montant HT ?", "retire 5,5 % de TVA de 100 € TTC"],
+    "direct": "vat 1250 20 add",
+    "parametres": {
+      "amount": "Le montant de départ : HT avec `add`, TTC avec `remove`.",
+      "vat_rate_percent": "Le taux de TVA, de 0 à 100 : 20 veut dire 20 %, 5.5 veut dire 5,5 %.",
+      "mode": "Le sens du calcul : `add` ajoute la TVA à un montant HT, `remove` la retire d'un montant TTC.",
+      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Combien font 1 250 € HT avec 20 % de TVA ? »",
+      "args": { "amount": 1250, "vat_rate_percent": 20, "mode": "add" },
+      "explication": "La TVA est de 250 € et le prix TTC est de 1 500 €. `net` est le montant HT et `gross` le montant TTC."
+    },
+    "limites": [
+      "L'outil ne choisit pas le taux : il dépend du produit, du service et du pays.",
+      "Sur une facture de plusieurs lignes, l'arrondi ligne par ligne et l'arrondi du total peuvent différer d'un centime.",
+      "Un montant qui a plus de 2 décimales est arrondi avant le calcul, et l'outil avertit. Donne plus de `decimals` pour l'éviter."
+    ],
+    "faq": [
+      { "q": "Comment calculer le HT à partir du TTC ?", "r": "Divise le TTC par 1,20 pour une TVA à 20 %. 120 € TTC donnent 100 € HT. Enlever 20 % de 120 € donnerait 96 €, ce qui est faux, car la TVA se calcule sur le HT." },
+      { "q": "Quels sont les taux de TVA en France métropolitaine ?", "r": "Le taux normal est de 20 %. Il existe aussi des taux de 10 %, 5,5 % et 2,1 % pour certains biens et services. Vérifie sur le site des impôts celui qui s'applique à ton cas." }
+    ],
+    "voir_aussi": ["discount", "percentage", "split_bill"]
+  },
+  "tip": {
+    "slug": "calculer-pourboire-par-personne",
+    "titre": "Calculer un pourboire et la part de chacun au restaurant",
+    "meta": "Calcule le pourboire, le total et la part par personne, avec un arrondi à l'euro et une taxe en plus pour les additions américaines affichées hors taxe.",
+    "reponse": "`tip` calcule un pourboire en pourcentage de l'addition, le total et la part de chaque personne. Par exemple, 20 % de pourboire sur 50 € font 10 €, soit 60 € en tout. L'outil peut arrondir la part de chacun à un montant entier : le pourboire prend alors la différence.",
+    "usages": [
+      "Régler une addition aux États-Unis ou au Canada, où la taxe s'ajoute souvent au prix affiché.",
+      "Arrondir la part de chacun et voir le pourboire réellement laissé.",
+      "Comparer plusieurs pourcentages avant de payer."
+    ],
+    "demandes": ["pourboire de 10 % sur 84 € pour 4 personnes", "18 % de pourboire sur 100 $ hors taxe, avec 8 % de taxe"],
+    "direct": "tip 50 20",
+    "parametres": {
+      "bill_amount": "Le montant de l'addition, hors taxe si tu donnes `tax_percent`.",
+      "tip_percent": "Le pourboire, de 0 à 200 : 10 veut dire 10 %.",
+      "people": "Le nombre de personnes, de 1 à 200. Par défaut : 1.",
+      "tax_percent": "Une taxe à ajouter à l'addition, de 0 à 100. Ne la donne pas si l'addition comprend déjà la taxe.",
+      "tip_on_pre_tax": "`true` pour calculer le pourboire sur le montant hors taxe, `false` sur le montant avec taxe. Seulement avec `tax_percent`. Par défaut : `true`.",
+      "round_per_person": "L'arrondi de chaque part : `none` sans arrondi, `up_to_whole` au montant entier supérieur, `nearest_whole` au montant entier le plus proche. Par défaut : `none`.",
+      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Addition de 84 € pour 4, 10 % de pourboire, arrondis la part de chacun à l'euro supérieur. »",
+      "args": { "bill_amount": 84, "tip_percent": 10, "people": 4, "round_per_person": "up_to_whole" },
+      "explication": "Chacun paie 24 €, pour un total de 96 €. Sans arrondi, la part serait de 23,10 €. Le pourboire passe donc de 8,40 € à 12 €, soit 14,3 % de l'addition."
+    },
+    "limites": [
+      "La taxe est ajoutée en plus du montant donné. Ne la compte pas deux fois.",
+      "L'arrondi au plus proche est refusé si les parts ne couvrent plus l'addition.",
+      "Les parts sont égales. Sans arrondi, leur somme peut différer du total de quelques centimes, et l'outil avertit."
+    ],
+    "faq": [
+      { "q": "Faut-il laisser un pourboire en France ?", "r": "Ce n'est pas obligatoire. Les prix affichés dans les restaurants comprennent déjà le service et les taxes. Un pourboire reste un geste libre." },
+      { "q": "Aux États-Unis, le pourboire se calcule-t-il avant ou après la taxe ?", "r": "Les deux usages existent. Sur 100 $ avec 8 % de taxe, 18 % de pourboire font 18 $ avant taxe et 19,44 $ après taxe. L'outil prend le montant avant taxe, sauf si tu demandes l'inverse." }
+    ],
+    "voir_aussi": ["split_bill", "percentage", "vat"]
+  },
+  "split_bill": {
+    "slug": "partager-addition-parts-egales",
+    "titre": "Partager une addition en parts égales entre amis",
+    "meta": "Divise une note entre 1 et 200 personnes, avec frais, taxe ou pourboire en plus, et arrondis chaque part à 1 ou à 0,50 pour payer plus simplement.",
+    "reponse": "`split_bill` partage une addition en parts égales et dit combien chacun doit payer. Par exemple, 126 € pour 4 personnes font 31,50 € par personne. L'outil peut ajouter des frais, une taxe ou un pourboire, et arrondir chaque part. Il signale l'écart quand les parts ne tombent pas juste.",
+    "usages": [
+      "Partager un repas, une location ou un cadeau commun.",
+      "Ajouter des frais de livraison à une commande de groupe.",
+      "Demander à chacun un montant rond et connaître la somme collectée."
+    ],
+    "demandes": ["partage 126 € entre 4 personnes", "90 € de repas et 6 € de livraison à partager entre 3", "partage 126 € entre 5 en arrondissant à l'euro supérieur"],
+    "direct": "split_bill 100 4",
+    "parametres": {
+      "subtotal": "Le montant à partager, avant les ajouts éventuels.",
+      "people": "Le nombre de personnes, de 1 à 200.",
+      "tax_percent": "Une taxe à ajouter au montant, de 0 à 100. Par défaut : 0. Ne la donne pas si le montant est déjà TTC.",
+      "tip_percent": "Un pourboire calculé sur le montant hors taxe, de 0 à 200. Par défaut : 0.",
+      "extra_fee": "Des frais pour toute l'addition, en montant, par exemple une livraison.",
+      "round_per_person": "L'arrondi de chaque part : `none` sans arrondi, `up_to_whole` au montant entier supérieur, `up_to_half` au demi supérieur (33,33 devient 33,50). Par défaut : `none`.",
+      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Partage 126 € entre 5 personnes, en arrondissant à l'euro supérieur. »",
+      "args": { "subtotal": 126, "people": 5, "round_per_person": "up_to_whole" },
+      "explication": "Chacun donne 26 €. Vous collectez 130 €, soit 4 € de plus que l'addition."
+    },
+    "limites": [
+      "Toutes les parts sont égales : l'outil ne compte pas ce que chacun a commandé.",
+      "La taxe et le pourboire s'ajoutent au montant donné. Ne les indique pas s'ils sont déjà dans l'addition."
+    ],
+    "faq": [
+      { "q": "Pourquoi 100 € partagés en 3 ne tombent-ils pas juste ?", "r": "Parce que 100 / 3 n'a pas de valeur exacte au centime. Trois parts de 33,33 € font 99,99 €, et l'outil signale le centime qui manque. Une personne paie alors 33,34 €." },
+      { "q": "Comment partager une dépense en parts inégales ?", "r": "Utilise `simplify_or_split_ratio` pour deux personnes : 1 500 € dans un rapport 2:3 donnent 600 € et 900 €. `split_bill` fait seulement des parts égales." }
+    ],
+    "voir_aussi": ["tip", "simplify_or_split_ratio", "fuel_cost"]
+  },
+  "compare_unit_prices": {
+    "slug": "comparer-prix-kilo-litre",
+    "titre": "Comparer des prix au kilo, au litre ou à l'unité",
+    "meta": "Compare 2 à 50 produits de tailles différentes : prix au poids, au volume, à la longueur ou à la pièce, le moins cher et l'écart en pourcentage.",
+    "reponse": "`compare_unit_prices` ramène les prix de plusieurs produits à la même quantité et désigne le moins cher. Par exemple, 500 g à 2,50 € reviennent à 0,50 € les 100 g, et 1 kg à 4 € revient à 0,40 € les 100 g : le premier coûte 25 % de plus. Les unités peuvent être différentes, comme g et kg.",
+    "usages": [
+      "Comparer un petit et un grand format au supermarché.",
+      "Choisir entre plusieurs conditionnements chez des fournisseurs.",
+      "Vérifier si un lot est vraiment moins cher à la pièce."
+    ],
+    "demandes": ["le moins cher : 500 g à 2,50 € ou 1 kg à 4 € ?", "compare une bouteille de 75 cl à 2,10 € et un bidon de 2 l à 5 €", "40 doses à 12 € ou 25 doses à 8,50 € ?"],
+    "direct": "compare_unit_prices 2,50 € pour 500 g, 4 € pour 1 kg",
+    "parametres": {
+      "items": "Les produits à comparer, de 2 à 50. Pour chacun, `name` est le nom, `price` le prix de toute la quantité, `quantity` la quantité et `unit` l'unité. Unités à traduire : `oz` once, `lb` livre, `fl_oz_us` once liquide américaine, `gal_us` gallon américain, `pcs` pièce, `dozen` douzaine, `ft` pied.",
+      "decimals": "Le nombre de décimales des prix, de 0 à 6. Par défaut : 2. Un prix inférieur à 1 garde trois chiffres utiles, comme 0,333."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Quelle huile est la moins chère : 75 cl à 2,10 € ou 2 litres à 5 € ? »",
+      "args": {
+        "items": [
+          { "name": "Bouteille de 75 cl", "price": 2.1, "quantity": 750, "unit": "ml" },
+          { "name": "Bidon de 2 l", "price": 5, "quantity": 2, "unit": "l" }
+        ]
+      },
+      "explication": "Le bidon, numéro 2 de la liste, est le moins cher : 2,50 € le litre. La bouteille revient à 2,80 € le litre, soit 12 % de plus."
+    },
+    "limites": [
+      "Les produits doivent être du même type : un poids ne se compare pas à un volume.",
+      "Tous les prix doivent être dans la même monnaie et sur la même base, tous TTC ou tous HT.",
+      "Les poids sont comparés pour 100 g : multiplie par 10 pour un prix au kilo.",
+      "Le calcul ne tient compte ni de la qualité ni de ce qui sera jeté."
+    ],
+    "faq": [
+      { "q": "Comment calculer un prix au kilo ?", "r": "Divise le prix par le poids en kilos. Un paquet de 500 g à 2,50 € revient à 2,50 / 0,5 = 5 € le kilo." },
+      { "q": "Le grand format est-il toujours moins cher ?", "r": "Non, il faut comparer le prix à quantité égale. Six articles pour 3 € reviennent à 0,50 € pièce ; une douzaine est plus intéressante à 5,40 €, mais pas à 6,60 €." }
+    ],
+    "voir_aussi": ["discount", "solve_proportion", "convert_unit"]
+  },
+  "electricity_cost": {
+    "slug": "consommation-electrique-appareil-kwh",
+    "titre": "Calculer la consommation et le coût d'un appareil électrique",
+    "meta": "Convertis des watts et des heures d'usage en kWh et en euros par mois et par an, avec le prix du kWh de ton contrat. Exemple : radiateur de 1 500 W.",
+    "reponse": "`electricity_cost` calcule la consommation d'un appareil en kWh et son coût, à partir de sa puissance, de sa durée d'usage et du prix du kWh. Par exemple, 1 000 W pendant 1 heure par jour, 30 jours par mois, font 30 kWh par mois, soit 7,50 € à 0,25 € le kWh.",
+    "usages": [
+      "Estimer le coût d'un radiateur, d'un écran ou d'un serveur.",
+      "Comparer l'appareil actuel et un modèle qui consomme moins.",
+      "Mesurer le coût d'un appareil qui reste branché jour et nuit."
+    ],
+    "demandes": ["coût d'un radiateur de 1500 W, 2 h par jour, 30 jours par mois, à 0,25 €/kWh", "combien coûte par an une box de 10 W allumée 24 h sur 24, 30 jours par mois, à 0,25 € le kWh ?"],
+    "direct": "electricity_cost 1000 1 30 0.25",
+    "parametres": {
+      "watts": "La puissance de l'appareil en watts, indiquée sur son étiquette. 1 kW fait 1000 W.",
+      "hours_per_day": "Le nombre d'heures d'usage par jour, 24 au plus. Une fraction est permise : 0.5 pour 30 minutes.",
+      "days_per_month": "Le nombre de jours d'usage par mois, 31 au plus.",
+      "rate_per_kwh": "Le prix d'un kWh, dans ta monnaie. Il est écrit sur ta facture ou ton contrat.",
+      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Combien coûte un radiateur de 1 500 W allumé 2 heures par jour, 30 jours par mois, à 0,25 € le kWh ? »",
+      "args": { "watts": 1500, "hours_per_day": 2, "days_per_month": 30, "rate_per_kwh": 0.25 },
+      "explication": "Le radiateur consomme 90 kWh par mois et coûte 22,50 € par mois, soit 0,75 € par jour d'usage. Le montant par an, 270 €, suppose le même usage pendant 12 mois."
+    },
+    "limites": [
+      "Une année compte 12 fois le mois donné. Pour un chauffage utilisé 5 mois, multiplie plutôt le coût mensuel par 5.",
+      "L'abonnement n'est pas compris, et le prix du kWh est le même à toute heure.",
+      "Beaucoup d'appareils ne tournent pas sans arrêt à leur puissance maximale, comme un réfrigérateur : le coût réel est alors plus bas."
+    ],
+    "faq": [
+      { "q": "Comment convertir des watts en kWh ?", "r": "Multiplie les watts par le nombre d'heures, puis divise par 1 000. Un appareil de 1 500 W allumé 2 heures consomme 3 kWh." },
+      { "q": "Combien coûte un appareil de 10 W allumé en permanence ?", "r": "21,60 € par an à 0,25 € le kWh, pour 86,4 kWh. Le calcul compte 12 mois de 30 jours. Remplace 0,25 € par le prix de ton contrat." }
+    ],
+    "voir_aussi": ["fuel_cost", "convert_unit", "percentage_change"]
+  },
+  "fuel_cost": {
+    "slug": "cout-carburant-trajet-voiture",
+    "titre": "Calculer le coût en carburant d'un trajet en voiture",
+    "meta": "Estime les litres et le budget carburant d'un trajet selon la distance, la consommation aux 100 km et le prix au litre, aller simple ou aller-retour.",
+    "reponse": "`fuel_cost` calcule le carburant nécessaire pour un trajet et son coût. Par exemple, 100 km avec une voiture qui consomme 6 litres aux 100 km et un carburant à 1,80 € le litre coûtent 10,80 €. L'outil donne aussi le coût par kilomètre, gère l'aller-retour et accepte les miles et les gallons.",
+    "usages": [
+      "Préparer le budget d'un voyage ou d'un déplacement professionnel.",
+      "Répartir le carburant d'un covoiturage.",
+      "Prévoir le coût d'un trajet à l'étranger, en miles et en gallons."
+    ],
+    "demandes": ["carburant pour 465 km, 6,5 l aux 100 km, 1,75 € le litre, aller simple", "coût aller-retour de 465 km à 6,5 l/100 km et 1,75 € le litre"],
+    "direct": "fuel_cost 100 km 6 l_per_100km 1.8 per_liter",
+    "parametres": {
+      "distance": "La distance d'un aller.",
+      "distance_unit": "L'unité de la distance : `km` pour des kilomètres, `mi` pour des miles.",
+      "efficiency": "La consommation du véhicule, dans l'unité de `efficiency_unit`.",
+      "efficiency_unit": "L'unité de la consommation : `l_per_100km` litres aux 100 km, `km_per_l` kilomètres par litre, `mpg_us` miles par gallon américain, `mpg_uk` miles par gallon britannique.",
+      "fuel_price": "Le prix du carburant, dans ta monnaie.",
+      "fuel_price_unit": "Ce que couvre ce prix : `per_liter` pour un litre, `per_gallon_us` pour un gallon américain.",
+      "round_trip": "`true` pour compter la distance deux fois, aller et retour. Par défaut : `false`.",
+      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2. Le coût par kilomètre en a toujours au moins 4."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Combien coûte l'aller-retour pour une ville à 465 km, avec 6,5 litres aux 100 et 1,75 € le litre ? »",
+      "args": { "distance": 465, "distance_unit": "km", "efficiency": 6.5, "efficiency_unit": "l_per_100km", "fuel_price": 1.75, "fuel_price_unit": "per_liter", "round_trip": true },
+      "explication": "L'aller-retour fait 930 km. Il faut 60,45 litres, soit 105,79 € de carburant."
+    },
+    "limites": [
+      "Seul le carburant est compté : ni les péages, ni l'usure, ni l'assurance.",
+      "La consommation est supposée constante. Elle change avec la vitesse, la charge et la circulation.",
+      "L'outil ne calcule pas la distance entre deux villes : donne-la."
+    ],
+    "faq": [
+      { "q": "Comment calculer la consommation d'un trajet en litres ?", "r": "Multiplie la distance par la consommation aux 100 km, puis divise par 100. Pour 465 km à 6,5 litres aux 100, cela fait environ 30,2 litres." },
+      { "q": "Combien de litres aux 100 km font 30 miles par gallon ?", "r": "Environ 7,84 litres aux 100 km avec le gallon américain, et 9,42 avec le gallon britannique. Vérifie lequel est utilisé, car le gallon britannique est plus grand." }
+    ],
+    "voir_aussi": ["split_bill", "electricity_cost", "convert_unit"]
+  }
+}

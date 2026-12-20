@@ -1,0 +1,496 @@
+{
+  "analyze_columns": {
+    "slug": "analyser-fichier-csv-statistiques",
+    "titre": "Analyser un fichier CSV : types, cellules vides, moyenne",
+    "meta": "Dresse le bilan d'un CSV : nombre de lignes, type de chaque colonne, cellules vides, lignes en double, minimum, maximum, moyenne et médiane.",
+    "reponse": "`analyze_columns` décrit un fichier CSV colonne par colonne : type des données, cellules remplies et vides, valeurs distinctes, valeurs les plus fréquentes. Pour les colonnes de nombres, il donne aussi le minimum, le maximum, la moyenne, la médiane et l'écart-type. Pour les montants 80,00, 450,25, 1200,50, 1200,50 et 2300,10, il trouve une moyenne de 1 046,27 et une médiane de 1 200,50.",
+    "usages": [
+      "Découvrir un export inconnu avant de travailler dessus : combien de lignes, quelles colonnes, quels types.",
+      "Repérer les colonnes incomplètes et les lignes en double dans un fichier client.",
+      "Obtenir vite la moyenne et la médiane d'une colonne de montants sans ouvrir un tableur.",
+      "Voir qu'une colonne de nombres est lue comme du texte à cause de son écriture."
+    ],
+    "demandes": [
+      "analyse les colonnes de C:/Documents/ventes.csv",
+      "donne la moyenne et la médiane des montants de C:/Documents/ventes.csv",
+      "quelles colonnes ont des cellules vides dans C:/Documents/heures-semaine.csv ?"
+    ],
+    "direct": "analyze_columns C:/Documents/ventes.csv semicolon true comma",
+    "parametres": {
+      "delimiter": "Le séparateur des cellules : virgule, point-virgule, tabulation, barre verticale, deux-points ou espace. `auto` cherche parmi les quatre premiers et s'arrête si plusieurs conviennent.",
+      "has_header": "`true` si la première ligne contient les noms des colonnes. Avec `false`, les colonnes s'appellent `col_1`, `col_2`, etc.",
+      "decimal_separator": "L'écriture des décimales dans le fichier : `comma` pour 12,5 ou `point` pour 12.5."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Analyse les heures de C:/Documents/heures-semaine.csv. »",
+      "args": { "path": "C:/Documents/heures-semaine.csv", "delimiter": "semicolon", "has_header": true, "decimal_separator": "comma" },
+      "explication": "Le fichier a 4 lignes et une cellule vide, donc 87,5 % de ses cellules sont remplies. Les trois valeurs connues de la colonne Heures ont une moyenne et une médiane de 37."
+    },
+    "limites": [
+      "Un montant écrit `1 200,50` ou `1200 €` n'est pas lu comme un nombre : sa colonne est alors classée en texte et n'a pas de moyenne.",
+      "Seules les dates écrites AAAA-MM-JJ, avec ou sans heure, sont reconnues comme des dates. Une colonne de dates JJ/MM/AAAA est classée en texte.",
+      "Les codes qui commencent par un zéro, comme le code postal 01000, sont classés en texte. C'est voulu : ce ne sont pas des quantités.",
+      "L'écart-type est celui d'un échantillon (division par n - 1)."
+    ],
+    "faq": [
+      { "q": "Pourquoi ma colonne de montants est-elle reconnue comme du texte ?", "r": "Au moins une cellule n'est pas un nombre simple. Les causes fréquentes sont un espace entre les milliers, un symbole € ou un séparateur décimal différent de celui indiqué. Écris les montants sous la forme 1200,50 et relance l'analyse." },
+      { "q": "Les cellules vides comptent-elles dans la moyenne d'une colonne ?", "r": "Non. La moyenne, la médiane et l'écart-type portent seulement sur les cellules remplies. Le nombre de cellules vides est donné à part, dans `empty`." },
+      { "q": "Comment connaître les valeurs les plus fréquentes d'une colonne CSV ?", "r": "Regarde `most_common` dans la réponse. L'outil y liste jusqu'à cinq valeurs présentes plus d'une fois, avec leur nombre d'apparitions." }
+    ],
+    "voir_aussi": ["validate_csv", "fill_or_drop_missing", "statistics"]
+  },
+  "validate_csv": {
+    "slug": "verifier-fichier-erreurs-lignes",
+    "titre": "Vérifier un fichier CSV et trouver les lignes mal formées",
+    "meta": "Contrôle la structure d'un CSV avant un import : nombre de champs par ligne, guillemets mal fermés, en-têtes en double et cellules vides.",
+    "reponse": "`validate_csv` contrôle la structure d'un fichier CSV et donne le numéro de chaque enregistrement fautif. Il repère les lignes qui ont trop ou trop peu de champs, les guillemets mal fermés, les titres de colonnes vides ou répétés et, si tu le demandes, les cellules vides. Par exemple : « Record 3 has 2 field(s) where 3 are expected ».",
+    "usages": [
+      "Contrôler un fichier avant de l'importer dans un CRM, une base de données ou un logiciel de comptabilité.",
+      "Comprendre pourquoi un import refuse un fichier ou décale des colonnes.",
+      "Vérifier que toutes les cellules sont remplies et que le fichier a le nombre de colonnes attendu."
+    ],
+    "demandes": [
+      "vérifie que C:/Documents/contacts-a-verifier.csv est bien formé",
+      "vérifie que C:/Documents/ventes.csv a exactement 4 colonnes et aucune cellule vide"
+    ],
+    "direct": "validate_csv C:/Documents/contacts-a-verifier.csv semicolon true",
+    "parametres": {
+      "delimiter": "Le séparateur attendu dans le fichier. `auto` le cherche, mais il vaut mieux le donner : un fichier très abîmé ne permet pas toujours de le trouver.",
+      "has_header": "`true` si le premier enregistrement contient les titres des colonnes, `false` s'il contient déjà des données.",
+      "require_unique_headers": "`true` pour signaler deux colonnes du même nom comme une erreur. Par défaut : `true`. À utiliser seulement avec `has_header` à `true`.",
+      "allow_empty_cells": "`false` pour compter chaque cellule vide comme une erreur. Par défaut : `true`, elles sont seulement comptées.",
+      "min_columns": "Le nombre minimal de colonnes attendu. Sans valeur, il n'y a pas de minimum.",
+      "max_columns": "Le nombre maximal de colonnes attendu. Donne la même valeur que `min_columns` pour exiger un nombre exact."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Vérifie le fichier C:/Documents/contacts-a-verifier.csv. »",
+      "args": { "path": "C:/Documents/contacts-a-verifier.csv", "delimiter": "semicolon", "has_header": true },
+      "explication": "Le fichier a deux erreurs : la colonne « E-mail » existe deux fois, et le troisième enregistrement n'a que 2 champs au lieu de 3."
+    },
+    "limites": [
+      "L'outil contrôle la structure, pas le contenu : une adresse e-mail fausse ou du texte dans une colonne de montants ne sont pas des erreurs pour lui.",
+      "Le premier enregistrement fixe le nombre de champs attendu. S'il est lui-même faux, les lignes correctes sont signalées à sa place.",
+      "Les numéros sont ceux des enregistrements, titres compris. Ils diffèrent des lignes du fichier si une cellule contient un retour à la ligne.",
+      "Avec un mauvais séparateur, le fichier peut paraître valide avec une seule colonne. L'outil l'indique par un avertissement."
+    ],
+    "faq": [
+      { "q": "Pourquoi une ligne de mon CSV a-t-elle trop de colonnes ?", "r": "Le plus souvent, une cellule contient le séparateur sans être entourée de guillemets. Dans un fichier à virgules, la cellule `Paris, France` doit s'écrire `\"Paris, France\"`." },
+      { "q": "Est-ce que validate_csv corrige le fichier ?", "r": "Non, il signale seulement les erreurs. Pour retirer les espaces en trop et les lignes vides, utilise `clean_cells`. Pour un guillemet ou un champ manquant, corrige la ligne indiquée." }
+    ],
+    "voir_aussi": ["clean_cells", "analyze_columns", "change_delimiter"]
+  },
+  "clean_cells": {
+    "slug": "nettoyer-espaces-lignes-vides",
+    "titre": "Nettoyer un fichier CSV : espaces en trop, lignes vides, N/A",
+    "meta": "Retire les espaces en trop et les lignes vides d'un CSV, vide les cellules N/A ou null, et met le texte en majuscules ou en minuscules si tu le veux.",
+    "reponse": "`clean_cells` nettoie toutes les cellules d'un fichier CSV en une fois : espaces au début et à la fin, espaces répétés, lignes vides. Sur demande, il vide aussi les cellules « N/A » ou « null » et change la casse. Par exemple, une cellule qui contient « Élodie   Martin » avec des espaces autour devient « Élodie Martin ».",
+    "usages": [
+      "Préparer une liste de contacts saisie à la main avant un import ou un publipostage.",
+      "Retirer les espaces invisibles qui empêchent de rapprocher deux fichiers ou de trouver des doublons.",
+      "Remplacer les « n/a », « null » et « - » d'un export par de vraies cellules vides."
+    ],
+    "demandes": [
+      "nettoie les espaces et les lignes vides de C:/Documents/contacts-a-nettoyer.csv",
+      "nettoie C:/Documents/contacts-a-nettoyer.csv et vide les cellules n/a",
+      "mets le texte de C:/Documents/ventes.csv en majuscules dans C:/Documents/ventes-majuscules.csv"
+    ],
+    "direct": "clean_cells C:/Documents/contacts-a-nettoyer.csv semicolon true",
+    "parametres": {
+      "delimiter": "Le séparateur des cellules, qui reste le même dans le résultat. `auto` le cherche dans le fichier.",
+      "has_header": "`true` si la première ligne contient les titres. Leurs espaces en trop sont retirés, mais ils ne changent pas de casse.",
+      "trim_cells": "Retire les espaces au début et à la fin des cellules. Par défaut : `true`.",
+      "collapse_spaces": "Remplace plusieurs espaces ou tabulations de suite par un seul espace. Par défaut : `true`.",
+      "remove_empty_rows": "Supprime les lignes dont toutes les cellules sont vides. Par défaut : `true`.",
+      "normalize_nulls": "Vide les cellules qui contiennent seulement null, na, n/a, nan, none, nil ou -, en majuscules ou en minuscules. Par défaut : `false`.",
+      "strip_zero_width": "Retire les caractères invisibles de largeur nulle. Peut casser certains émojis et des mots persans. Par défaut : `false`.",
+      "text_case": "Change la casse des cellules : `lower` (minuscules), `upper` (majuscules), `title` (majuscule au début de chaque mot) ou `none` (aucun changement). Par défaut : `none`.",
+      "quote_all": "`true` pour mettre toutes les cellules entre guillemets. Par défaut : `false`.",
+      "line_ending": "La fin de ligne du résultat : `lf` (Linux, macOS) ou `crlf` (Windows). Par défaut : `lf`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Nettoie C:/Documents/contacts-a-nettoyer.csv et vide les cellules n/a. »",
+      "args": { "path": "C:/Documents/contacts-a-nettoyer.csv", "delimiter": "semicolon", "has_header": true, "normalize_nulls": true },
+      "explication": "Deux cellules ont perdu les espaces qui les entouraient, une avait des espaces répétés, une ligne vide a disparu et le « n/a » est devenu une cellule vide. Il reste 2 contacts sur 3 lignes."
+    },
+    "limites": [
+      "Les espaces insécables placés à l'intérieur d'une cellule restent, par exemple entre les milliers d'un montant.",
+      "Avec `title`, les autres lettres passent en minuscules : SNCF devient Sncf.",
+      "Le nettoyage porte sur toutes les colonnes : on ne peut pas en choisir une seule.",
+      "Un résultat enregistré est en UTF-8 sans marque de début. Dans Excel, importe-le en choisissant UTF-8, sinon les accents seront faux."
+    ],
+    "faq": [
+      { "q": "Comment supprimer les lignes vides d'un fichier CSV ?", "r": "Lance `clean_cells` sur le fichier : il les supprime par défaut. Une ligne qui ne contient que des séparateurs, comme `;;`, compte aussi comme vide." },
+      { "q": "Pourquoi deux noms identiques ne sont-ils pas reconnus comme égaux ?", "r": "Souvent à cause d'un espace en trop à la fin ou au milieu d'une des deux cellules. Nettoie d'abord le fichier, puis compare ou cherche les doublons." }
+    ],
+    "voir_aussi": ["handle_duplicates", "fill_or_drop_missing", "show_whitespace"]
+  },
+  "change_delimiter": {
+    "slug": "convertir-virgule-point-virgule-tsv",
+    "titre": "Convertir un CSV virgule en point-virgule, ou en TSV",
+    "meta": "Change le séparateur d'un fichier CSV : virgule, point-virgule, tabulation ou barre verticale. Les cellules qui contiennent le séparateur restent intactes.",
+    "reponse": "`change_delimiter` remplace le séparateur d'un fichier CSV, par exemple la virgule par le point-virgule qu'attend Excel en français, ou par une tabulation pour obtenir un TSV. Il lit vraiment le tableau au lieu de remplacer des caractères : la cellule « Livré; payé » reçoit des guillemets et ne se coupe pas en deux.",
+    "usages": [
+      "Ouvrir dans un Excel français un export américain dont toutes les données tombent dans la première colonne.",
+      "Produire un fichier TSV, ou un fichier à barres verticales, pour un logiciel qui l'exige.",
+      "Remettre un fichier à points-virgules au format à virgules attendu par un service en ligne."
+    ],
+    "demandes": [
+      "convertis C:/Documents/export-virgules.csv en CSV à points-virgules",
+      "transforme C:/Documents/ventes.csv en TSV dans C:/Documents/ventes.tsv",
+      "passe C:/Documents/ventes.csv du point-virgule à la virgule"
+    ],
+    "direct": "change_delimiter C:/Documents/export-virgules.csv comma semicolon true",
+    "parametres": {
+      "delimiter": "Le séparateur actuel du fichier. `auto` cherche la virgule, le point-virgule, la tabulation ou la barre verticale.",
+      "to_delimiter": "Le séparateur voulu : `semicolon` pour Excel en français, `tab` pour un TSV, `pipe` pour la barre verticale.",
+      "has_header": "`true` si la première ligne contient les titres. Des titres vides ou répétés sont alors renommés, et l'outil le signale.",
+      "quote_all": "`true` pour entourer toutes les cellules de guillemets. Par défaut : `false`, seules celles qui en ont besoin en reçoivent."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Convertis C:/Documents/export-virgules.csv en CSV à points-virgules. »",
+      "args": { "path": "C:/Documents/export-virgules.csv", "delimiter": "comma", "to_delimiter": "semicolon", "has_header": true },
+      "explication": "Les 2 lignes et 3 colonnes sont conservées. Le commentaire « Livré; payé » est entre guillemets, car il contient le nouveau séparateur."
+    },
+    "limites": [
+      "Seul le séparateur des cellules change. Les nombres gardent leur virgule ou leur point décimal.",
+      "Le fichier enregistré est en UTF-8 sans marque de début. Dans Excel, importe-le en UTF-8 au lieu de l'ouvrir d'un double-clic, sinon les accents peuvent être faux.",
+      "Un ancien export Windows peut être encodé en `windows-1252` : il faut alors l'indiquer dans `encoding`.",
+      "Les lignes vides sont retirées, et l'outil en donne le nombre."
+    ],
+    "faq": [
+      { "q": "Pourquoi Excel met-il tout mon CSV dans une seule colonne ?", "r": "Parce que le séparateur du fichier n'est pas celui qu'attend Excel. Avec les réglages français de Windows, Excel attend le point-virgule, alors que beaucoup d'exports utilisent la virgule. Change le séparateur, ou choisis-le pendant l'import." },
+      { "q": "Quelle est la différence entre CSV et TSV ?", "r": "Un TSV sépare les cellules par des tabulations, un CSV par des virgules ou des points-virgules. Le TSV est pratique quand les textes contiennent beaucoup de virgules." },
+      { "q": "Peut-on remplacer les virgules par des points-virgules avec Rechercher et remplacer ?", "r": "Ce n'est pas sûr : les virgules placées dans un texte ou dans un nombre décimal changent aussi. Il faut un outil qui lit les guillemets du CSV." }
+    ],
+    "voir_aussi": ["format_layout", "validate_csv", "csv_to_json"]
+  },
+  "format_layout": {
+    "slug": "guillemets-tableau-aligne",
+    "titre": "Mettre des guillemets dans un CSV ou l'afficher en tableau",
+    "meta": "Réécris un CSV avec des guillemets partout, seulement là où il en faut, ou en tableau de texte aligné, facile à lire dans un message ou un terminal.",
+    "reponse": "`format_layout` change la présentation d'un CSV sans changer ses valeurs. Il a trois modes : guillemets autour de toutes les cellules, guillemets seulement où ils sont nécessaires, ou tableau de texte aux colonnes alignées. Par exemple, la ligne `Durand;Lyon` devient `\"Durand\";\"Lyon\"` dans le mode `quote_all`.",
+    "usages": [
+      "Fournir un fichier à un logiciel qui exige des guillemets autour de chaque cellule.",
+      "Alléger un CSV où tout est entre guillemets sans raison.",
+      "Lire ou coller un petit tableau dans un message, un ticket ou une documentation."
+    ],
+    "demandes": [
+      "affiche C:/Documents/ventes.csv en tableau aligné",
+      "mets toutes les cellules de C:/Documents/ventes.csv entre guillemets",
+      "enlève les guillemets inutiles de C:/Documents/export-virgules.csv"
+    ],
+    "direct": "format_layout C:/Documents/ventes.csv semicolon true aligned_text",
+    "parametres": {
+      "delimiter": "Le séparateur du fichier. Il est conservé dans les modes `minimal` et `quote_all`.",
+      "has_header": "`true` si la première ligne contient les titres des colonnes.",
+      "mode": "`quote_all` met toutes les cellules entre guillemets, `minimal` garde seulement les guillemets nécessaires, `aligned_text` produit un tableau à lire.",
+      "padding": "Le nombre d'espaces après chaque colonne, de 1 à 6, seulement avec `aligned_text`. Par défaut : 2.",
+      "line_ending": "La fin de ligne : `lf` (Linux, macOS) ou `crlf` (Windows). Par défaut : `lf`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Affiche C:/Documents/ventes.csv en tableau aligné. »",
+      "args": { "path": "C:/Documents/ventes.csv", "delimiter": "semicolon", "has_header": true, "mode": "aligned_text" },
+      "explication": "Les 5 ventes s'affichent dans un tableau de texte, avec une ligne sous les titres et des colonnes alignées. Dans la réponse brute, `\\n` marque chaque retour à la ligne."
+    },
+    "limites": [
+      "Le résultat du mode `aligned_text` n'est plus un CSV : garde le fichier d'origine pour la suite du travail.",
+      "Un tableau aligné ne peut pas montrer une cellule qui contient un retour à la ligne. L'outil s'arrête et nomme la colonne.",
+      "L'alignement suppose une police à chasse fixe, comme celle d'un terminal ou d'un bloc de code."
+    ],
+    "faq": [
+      { "q": "Quand faut-il des guillemets dans un fichier CSV ?", "r": "Quand une cellule contient le séparateur, un guillemet ou un retour à la ligne. Un guillemet placé dans une cellule s'écrit alors deux fois. Dans les autres cas, ils sont facultatifs." },
+      { "q": "Les guillemets empêchent-ils Excel de supprimer les zéros au début d'un code ?", "r": "Non. Excel lit quand même 01000 comme le nombre 1000 à l'ouverture. Il faut importer le fichier et choisir le type Texte pour cette colonne." }
+    ],
+    "voir_aussi": ["change_delimiter", "clean_cells", "format_json"]
+  },
+  "handle_duplicates": {
+    "slug": "supprimer-doublons-csv",
+    "titre": "Supprimer les doublons d'un fichier CSV",
+    "meta": "Supprime, isole ou marque les lignes en double d'un CSV, sur toutes les colonnes ou sur celles que tu choisis, comme l'adresse e-mail d'un contact.",
+    "reponse": "`handle_duplicates` trouve les lignes en double d'un fichier CSV, puis les supprime, les affiche à part ou les marque. La comparaison porte sur toutes les colonnes ou seulement sur certaines, comme l'e-mail. Par exemple, dans un fichier de 5 ventes où celle de Durand apparaît deux fois, il garde 4 lignes.",
+    "usages": [
+      "Dédoublonner une liste de contacts sur l'adresse e-mail avant un envoi.",
+      "Repérer une facture ou une vente saisie deux fois, sans rien supprimer.",
+      "Garder la dernière version de chaque client quand les mises à jour sont ajoutées à la fin du fichier."
+    ],
+    "demandes": [
+      "supprime les lignes en double de C:/Documents/ventes.csv",
+      "montre seulement les doublons de C:/Documents/ventes.csv",
+      "garde la dernière ligne de chaque Client dans C:/Documents/ventes.csv"
+    ],
+    "direct": "handle_duplicates C:/Documents/ventes.csv semicolon true remove",
+    "parametres": {
+      "delimiter": "Le séparateur des cellules, conservé dans le résultat. `auto` le cherche dans le fichier.",
+      "has_header": "`true` si la première ligne contient les titres. Avec `false`, désigne les colonnes par `col_1`, `col_2`, etc.",
+      "mode": "`remove` garde une ligne par groupe, `only_duplicates` renvoie toutes les lignes qui ont une copie, `mark` garde tout et ajoute deux colonnes.",
+      "columns": "Les colonnes à comparer, avec leur nom exact. Par défaut : toutes les colonnes.",
+      "keep": "La ligne gardée dans chaque groupe : `first` (la première) ou `last` (la dernière). Seulement avec `remove`. Par défaut : `first`.",
+      "case_sensitive": "`false` pour que « Durand » et « DURAND » soient égaux. Par défaut : `true`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Supprime les lignes en double de C:/Documents/ventes.csv. »",
+      "args": { "path": "C:/Documents/ventes.csv", "delimiter": "semicolon", "has_header": true, "mode": "remove" },
+      "explication": "La vente de Durand du 3 décembre était présente deux fois. L'outil garde la première et renvoie 4 lignes sur 5."
+    },
+    "limites": [
+      "La comparaison est exacte : « Lefèvre » et « Lefevre » ne sont pas des doublons, ni deux noms qui diffèrent d'un espace. Retire d'abord les espaces en trop avec `clean_cells`.",
+      "Si tu compares une seule colonne, les autres données des lignes supprimées sont perdues dans le résultat, même si elles étaient différentes.",
+      "Le fichier d'origine n'est pas modifié. Pour garder le résultat, donne le chemin d'un nouveau fichier, à importer en UTF-8 dans Excel."
+    ],
+    "faq": [
+      { "q": "Comment supprimer les doublons d'après une seule colonne ?", "r": "Indique cette colonne dans ta demande, par exemple « supprime les doublons d'après la colonne E-mail ». L'outil garde une ligne entière pour chaque valeur de cette colonne." },
+      { "q": "Comment voir les doublons sans rien effacer ?", "r": "Demande de les marquer. Le mode `mark` ajoute la colonne `_is_duplicate`, qui vaut `false` pour la première ligne d'un groupe et `true` pour les suivantes, et la colonne `_occurrences`, qui donne le nombre de répétitions." }
+    ],
+    "voir_aussi": ["clean_cells", "sort_filter", "find_duplicate_files"]
+  },
+  "fill_or_drop_missing": {
+    "slug": "remplir-cellules-vides",
+    "titre": "Remplir les cellules vides d'un CSV ou supprimer ces lignes",
+    "meta": "Complète les valeurs manquantes d'un CSV par une valeur fixe, la moyenne, la médiane ou la cellule voisine, ou retire les lignes incomplètes.",
+    "reponse": "`fill_or_drop_missing` traite les valeurs manquantes d'un fichier CSV. Il remplit les cellules vides avec une valeur fixe, la moyenne, la médiane, la valeur la plus fréquente ou la cellule du dessus ou du dessous, ou bien il supprime les lignes concernées. Par exemple, entre 35,5, une cellule vide, 38,5 et 37, la moyenne donne 37.",
+    "usages": [
+      "Recopier vers le bas une région ou un service écrit seulement sur la première ligne de chaque groupe.",
+      "Compléter une série de mesures avant un calcul.",
+      "Écarter les contacts sans adresse e-mail avant un import.",
+      "Remplacer les vides par « non communiqué » ou par 0."
+    ],
+    "demandes": [
+      "remplis les heures vides de C:/Documents/heures-semaine.csv avec la moyenne",
+      "supprime les lignes sans valeur dans la colonne Heures de C:/Documents/heures-semaine.csv",
+      "remplace les cellules vides de C:/Documents/heures-semaine.csv par 0"
+    ],
+    "direct": "fill_or_drop_missing C:/Documents/heures-semaine.csv semicolon fill_mean Heures comma",
+    "parametres": {
+      "delimiter": "Le séparateur des cellules. La première ligne du fichier est toujours lue comme celle des titres.",
+      "strategy": "Le traitement : supprimer la ligne (`drop_row`), ou remplir avec une valeur (`fill_value`), la moyenne (`fill_mean`), la médiane (`fill_median`), la valeur la plus fréquente (`fill_mode`), la cellule du dessus (`fill_from_previous`) ou du dessous (`fill_from_next`).",
+      "columns": "Les colonnes à traiter. Par défaut : toutes. Pour une moyenne ou une médiane, choisis seulement des colonnes de nombres.",
+      "fill_value": "Le texte à écrire dans les cellules vides. Obligatoire avec la stratégie `fill_value`, refusé avec les autres.",
+      "missing_markers": "Des textes à traiter aussi comme des vides, par exemple `NA` ou `n/a`. Par défaut : seulement les cellules vides.",
+      "decimal_separator": "L'écriture des décimales : `comma` pour 35,5 ou `point` pour 35.5. Obligatoire avec `fill_mean` et `fill_median`.",
+      "decimals": "Le nombre de décimales de la moyenne ou de la médiane, de 0 à 10. Par défaut : aucune limite."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Remplis les heures vides de C:/Documents/heures-semaine.csv avec la moyenne. »",
+      "args": { "path": "C:/Documents/heures-semaine.csv", "delimiter": "semicolon", "strategy": "fill_mean", "columns": ["Heures"], "decimal_separator": "comma" },
+      "explication": "La semaine S2 n'avait pas de valeur. Elle reçoit 37, la moyenne de 35,5, 38,5 et 37."
+    },
+    "limites": [
+      "Une valeur ajoutée est une estimation, pas une mesure. L'outil ne la marque pas dans le fichier : note quelles lignes ont été complétées.",
+      "Pour une moyenne ou une médiane, `1 200,50` avec un espace et `1200 €` ne sont pas lus comme des nombres : l'outil s'arrête et cite la cellule.",
+      "Avec `fill_from_previous`, une cellule vide au tout début de la colonne reste vide, car rien ne se trouve au-dessus d'elle."
+    ],
+    "faq": [
+      { "q": "Faut-il remplacer les valeurs manquantes par la moyenne ou par la médiane ?", "r": "La médiane résiste mieux aux valeurs extrêmes, comme un très gros montant isolé. La moyenne convient à des valeurs réparties de façon régulière. Dans les deux cas, la dispersion réelle des données est sous-estimée." },
+      { "q": "Comment recopier la valeur du dessus dans les cellules vides ?", "r": "Demande de remplir la colonne avec la valeur précédente : c'est la stratégie `fill_from_previous`. Elle est utile pour un tableau où un titre de groupe n'est écrit qu'une fois." },
+      { "q": "Comment traiter les « N/A » comme des cellules vides ?", "r": "Précise-le dans ta demande, par exemple « traite N/A comme vide ». L'outil les prend en compte sans distinguer majuscules et minuscules, en plus des cellules vraiment vides." }
+    ],
+    "voir_aussi": ["analyze_columns", "clean_cells", "statistics"]
+  },
+  "sort_filter": {
+    "slug": "trier-filtrer-lignes-csv",
+    "titre": "Trier et filtrer un fichier CSV par colonne",
+    "meta": "Garde les lignes d'un CSV qui répondent à une condition (contient, égal, supérieur à) et trie-les par texte, nombre ou date, avec les décimales à virgule.",
+    "reponse": "`sort_filter` garde les lignes d'un fichier CSV qui remplissent une condition, les trie selon une colonne, ou fait les deux à la fois. Les conditions portent sur du texte, des nombres ou des cellules vides. Par exemple, il extrait les ventes d'au moins 450 € et les classe du plus grand montant au plus petit.",
+    "usages": [
+      "Extraire les ventes supérieures à un montant ou les clients d'une ville.",
+      "Classer des factures de la plus élevée à la plus basse.",
+      "Lister les fiches dont une information obligatoire est vide."
+    ],
+    "demandes": [
+      "garde les ventes de plus de 450 € dans C:/Documents/ventes.csv",
+      "trie C:/Documents/ventes.csv par Date, de la plus ancienne à la plus récente",
+      "montre les lignes de C:/Documents/ventes.csv où Ville contient Lyon"
+    ],
+    "direct": "sort_filter C:/Documents/ventes.csv semicolon Ville equals Lyon",
+    "parametres": {
+      "delimiter": "Le séparateur des cellules. La première ligne du fichier est toujours lue comme celle des titres.",
+      "filter_column": "La colonne testée par le filtre, avec son nom exact, accents et majuscules compris.",
+      "filter_operator": "La condition. Texte : contient, ne contient pas, égal, différent, commence par, finit par, expression régulière (`regex`). Nombres : `gt` (supérieur à), `gte` (supérieur ou égal), `lt` (inférieur à), `lte` (inférieur ou égal). Vides : `is_empty`, `not_empty`.",
+      "filter_value": "La valeur cherchée, écrite comme dans le fichier. Inutile avec `is_empty` et `not_empty`.",
+      "case_sensitive": "`true` pour distinguer majuscules et minuscules dans un filtre de texte. Par défaut : `false`.",
+      "sort_column": "La colonne du tri. Un tri demande aussi `sort_direction` et `sort_type`.",
+      "sort_direction": "`asc` pour l'ordre croissant, `desc` pour l'ordre décroissant.",
+      "sort_type": "La façon de comparer : `text` (texte), `number` (nombre) ou `date` (seulement AAAA-MM-JJ, avec ou sans heure).",
+      "decimal_separator": "L'écriture des décimales : `comma` ou `point`. Obligatoire pour comparer ou trier des nombres."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Garde les ventes d'au moins 450 € de C:/Documents/ventes.csv, de la plus élevée à la plus basse. »",
+      "args": { "path": "C:/Documents/ventes.csv", "delimiter": "semicolon", "filter_column": "Montant", "filter_operator": "gte", "filter_value": "450", "sort_column": "Montant", "sort_direction": "desc", "sort_type": "number", "decimal_separator": "comma" },
+      "explication": "4 ventes sur 5 atteignent 450 €. Celle de Petit arrive en tête avec 2 300,10 €, et celle de Lefèvre à 80 € est écartée."
+    },
+    "limites": [
+      "Les dates JJ/MM/AAAA ne se trient pas directement. Sépare-les avec `split_column`, réunis année, mois et jour avec `merge_columns`, puis trie la nouvelle colonne.",
+      "`1 200,50` avec un espace et `1200 €` ne sont pas lus comme des nombres. Un tri s'arrête sur la cellule ; un filtre l'écarte et donne le nombre de cellules concernées.",
+      "Un seul filtre et un seul tri par appel. Pour deux conditions, Claude relance l'outil sur le premier résultat.",
+      "Dans un filtre de texte, les accents comptent : « Nimes » ne trouve pas « Nîmes »."
+    ],
+    "faq": [
+      { "q": "Pourquoi un tri de dates au format JJ/MM/AAAA donne-t-il un mauvais ordre ?", "r": "Parce qu'un tri de texte compare d'abord le jour : 03/02/2026 passe avant 15/01/2026. Le format AAAA-MM-JJ évite ce problème, car l'année et le mois viennent en premier." },
+      { "q": "Comment trier des nombres à virgule correctement ?", "r": "Demande un tri numérique en précisant que les décimales s'écrivent avec une virgule. Un tri de texte ne respecte pas l'ordre des nombres décimaux ni des nombres négatifs." },
+      { "q": "Peut-on filtrer un CSV sans tenir compte des majuscules ?", "r": "Oui, c'est le réglage par défaut : « lyon » trouve « Lyon ». Pour une recherche stricte, demande de respecter la casse." }
+    ],
+    "voir_aussi": ["split_column", "handle_duplicates", "query_path"]
+  },
+  "merge_columns": {
+    "slug": "fusionner-colonnes-csv",
+    "titre": "Fusionner des colonnes CSV : nom et prénom, adresse, date",
+    "meta": "Réunis deux colonnes ou plus d'un CSV dans une nouvelle, avec le séparateur de ton choix : nom complet, adresse sur une ligne, date AAAA-MM-JJ.",
+    "reponse": "`merge_columns` réunit plusieurs colonnes d'un fichier CSV dans une nouvelle colonne, dans l'ordre choisi et avec le texte de liaison voulu. Par exemple, Prénom « Élodie » et Nom « Martin » donnent « Élodie Martin ». Si une des cellules est vide, l'outil ne laisse pas de séparateur en trop, sauf si tu le demandes.",
+    "usages": [
+      "Créer un nom complet à partir du prénom et du nom pour un publipostage.",
+      "Composer une adresse sur une seule ligne avec la rue, le code postal et la ville.",
+      "Former une date AAAA-MM-JJ à partir de trois colonnes, pour pouvoir la trier.",
+      "Construire un identifiant unique avec un code client et un numéro de commande."
+    ],
+    "demandes": [
+      "réunis Client et Ville en Libellé, avec un tiret, dans C:/Documents/ventes.csv",
+      "fusionne Facture et Date avec un tiret dans la colonne Clé de C:/Documents/factures-dates-francaises.csv"
+    ],
+    "direct": "merge_columns C:/Documents/ventes.csv semicolon Client,Ville \" - \" Libellé",
+    "parametres": {
+      "delimiter": "Le séparateur des cellules du fichier. La première ligne est toujours lue comme celle des titres.",
+      "columns": "Au moins deux colonnes à réunir, dans l'ordre voulu, avec leur nom exact. Une colonne ne peut pas être donnée deux fois.",
+      "separator": "Le texte placé entre les valeurs : un espace, un tiret, une virgule suivie d'un espace. Il peut être vide pour les coller.",
+      "new_column": "Le nom de la nouvelle colonne, ajoutée à la fin du tableau. Il doit être différent des noms existants.",
+      "drop_originals": "`true` pour retirer les colonnes d'origine. Par défaut : `false`, elles restent.",
+      "skip_empty": "`true` pour ignorer les cellules vides et leur séparateur. Avec `false`, « Ada » et une cellule vide donnent « Ada- » si le séparateur est un tiret. Par défaut : `true`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Crée une colonne Nom complet à partir de Prénom et Nom, et retire les deux colonnes : » suivi d'un petit tableau collé.",
+      "args": { "text": "Prénom;Nom;Ville\nÉlodie;Martin;Nantes\nKarim;;Lille", "delimiter": "semicolon", "columns": ["Prénom", "Nom"], "separator": " ", "new_column": "Nom complet", "drop_originals": true },
+      "explication": "La colonne « Nom complet » remplace Prénom et Nom. Karim n'a pas de nom de famille : son prénom reste seul, sans espace à la fin."
+    },
+    "limites": [
+      "Les valeurs sont réunies telles quelles. Le jour 3 ne devient pas 03 : pour une date AAAA-MM-JJ, le mois et le jour doivent déjà avoir deux chiffres.",
+      "L'outil réunit des colonnes d'un même fichier. Il ne rapproche pas deux fichiers CSV différents.",
+      "Si la nouvelle colonne contient le séparateur du fichier, elle est mise entre guillemets : c'est normal et les tableurs la lisent bien."
+    ],
+    "faq": [
+      { "q": "Comment réunir le prénom et le nom dans un fichier CSV ?", "r": "Donne les deux colonnes dans l'ordre voulu, un espace comme séparateur et le nom de la nouvelle colonne. Pour obtenir « Martin, Élodie », inverse l'ordre et utilise une virgule suivie d'un espace." },
+      { "q": "Comment transformer des colonnes jour, mois et année en date triable ?", "r": "Réunis-les dans l'ordre année, mois, jour avec un tiret. 2026, 02 et 03 donnent 2026-02-03, un format que `sort_filter` trie comme une date." }
+    ],
+    "voir_aussi": ["split_column", "sort_filter", "clean_cells"]
+  },
+  "split_column": {
+    "slug": "separer-colonne-csv",
+    "titre": "Séparer une colonne CSV en plusieurs : nom, date, référence",
+    "meta": "Découpe une colonne d'un CSV en 2 à 12 colonnes selon un espace, une barre, un tiret ou une expression régulière, et nomme chaque partie.",
+    "reponse": "`split_column` découpe une colonne d'un fichier CSV en plusieurs nouvelles colonnes, à chaque endroit où se trouve un texte donné : espace, barre oblique, tiret ou expression régulière. Par exemple, la date 03/02/2026 coupée à chaque « / » donne trois colonnes : Jour 03, Mois 02 et Année 2026.",
+    "usages": [
+      "Préparer un tri chronologique en séparant le jour, le mois et l'année de dates françaises.",
+      "Séparer un prénom et un nom écrits dans la même cellule.",
+      "Extraire les parties d'une référence comme FR-2026-0042."
+    ],
+    "demandes": [
+      "sépare Date en Jour, Mois, Année dans C:/Documents/factures-dates-francaises.csv",
+      "coupe la colonne Facture de C:/Documents/factures-dates-francaises.csv au tiret, en Type et Numéro"
+    ],
+    "direct": "split_column C:/Documents/factures-dates-francaises.csv semicolon Date / Jour,Mois,Année",
+    "parametres": {
+      "delimiter": "Le séparateur des cellules du fichier, à ne pas confondre avec `split_by`. La première ligne est toujours lue comme celle des titres.",
+      "column": "Le nom exact de la colonne à découper.",
+      "split_by": "Le texte qui sépare les parties dans la cellule, par exemple un espace ou `/`. Avec `use_regex`, c'est une expression régulière.",
+      "use_regex": "`true` pour lire `split_by` comme une expression régulière, par exemple `[,/]` pour couper à une virgule ou à une barre. Par défaut : `false`.",
+      "new_columns": "Les noms des nouvelles colonnes, de 2 à 12. Par défaut : l'ancien nom suivi de `_1`, `_2`, etc.",
+      "max_parts": "Le nombre maximal de parties, de 2 à 12. Par défaut : le nombre de `new_columns`, ou 2 sans noms. S'il est donné avec `new_columns`, les deux doivent être égaux.",
+      "drop_original": "`true` pour retirer la colonne d'origine. Par défaut : `false`.",
+      "trim_parts": "Retire les espaces autour de chaque partie. Par défaut : `true`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Sépare la colonne Date de C:/Documents/factures-dates-francaises.csv en Jour, Mois et Année, sans garder l'ancienne colonne. »",
+      "args": { "path": "C:/Documents/factures-dates-francaises.csv", "delimiter": "semicolon", "column": "Date", "split_by": "/", "new_columns": ["Jour", "Mois", "Année"], "drop_original": true },
+      "explication": "La date 03/02/2026 devient 03, 02 et 2026 dans trois colonnes, à la place de la colonne Date. Les zéros sont conservés."
+    },
+    "limites": [
+      "La dernière partie garde tout le reste du texte. En deux parties, « Anne De La Tour » donne « Anne » et « De La Tour ».",
+      "L'outil coupe toujours à partir de la gauche. Il ne sait pas reconnaître un nom de famille : « Marie Claire Petit » donne « Marie » et « Claire Petit ».",
+      "Une cellule sans le texte cherché reste entière dans la première partie, et les autres sont vides."
+    ],
+    "faq": [
+      { "q": "Comment séparer le prénom et le nom dans un CSV ?", "r": "Découpe la colonne à l'espace, en deux parties nommées Prénom et Nom. Relis ensuite les prénoms et les noms composés, car la coupure se fait au premier espace." },
+      { "q": "Comment convertir des dates JJ/MM/AAAA en AAAA-MM-JJ dans un CSV ?", "r": "En deux étapes : découpe la date à chaque « / » en jour, mois et année, puis réunis année, mois et jour avec un tiret grâce à `merge_columns`. Claude peut enchaîner les deux outils dans une même demande." },
+      { "q": "Que se passe-t-il si le texte de séparation est absent de la colonne ?", "r": "Le texte entier reste dans la première partie, les autres sont vides, et un avertissement dit qu'aucune cellule n'a de deuxième partie. Vérifie alors le caractère utilisé : un tiret long et un tiret court sont différents." }
+    ],
+    "voir_aussi": ["merge_columns", "sort_filter", "clean_cells"]
+  },
+  "csv_to_json": {
+    "slug": "convertir-tableau-objets",
+    "titre": "Convertir un CSV en JSON sans perdre les zéros des codes",
+    "meta": "Transforme un CSV en JSON : liste d'objets, listes simples, objet à clés ou NDJSON. Les codes postaux et les références gardent leurs zéros au début.",
+    "reponse": "`csv_to_json` convertit un fichier CSV en JSON. Chaque ligne devient un objet dont les clés sont les titres des colonnes : `Ville;CP` et `Bourg-en-Bresse;01000` donnent `{\"Ville\":\"Bourg-en-Bresse\",\"CP\":\"01000\"}`. Par défaut, toutes les valeurs restent du texte, ce qui protège les codes postaux et les références. Trois autres présentations sont possibles, dont NDJSON.",
+    "usages": [
+      "Envoyer à une API les données d'un tableau Excel enregistré en CSV.",
+      "Créer un fichier de données pour un site ou une application.",
+      "Produire du NDJSON, un objet par ligne, pour un import en masse."
+    ],
+    "demandes": [
+      "convertis C:/Documents/ventes.csv en JSON",
+      "convertis C:/Documents/ventes.csv en NDJSON dans C:/Documents/ventes.ndjson",
+      "convertis C:/Documents/export-virgules.csv en JSON avec Client comme clé"
+    ],
+    "direct": "csv_to_json C:/Documents/ventes.csv semicolon true",
+    "parametres": {
+      "delimiter": "Le séparateur des cellules. `auto` cherche la virgule, le point-virgule, la tabulation ou la barre verticale.",
+      "has_header": "`true` si la première ligne contient les titres, qui deviennent les clés. Avec `false`, les clés sont `col_1`, `col_2`, etc.",
+      "layout": "La forme du résultat : `array_of_objects` (liste d'objets), `rows` (liste de listes, titres en premier), `keyed_object` (un objet par clé) ou `ndjson` (un objet par ligne). Par défaut : `array_of_objects`.",
+      "key_column": "La colonne dont les valeurs servent de clés. Obligatoire avec `keyed_object`, refusée sinon. Ses valeurs doivent être toutes différentes.",
+      "parse_types": "`true` pour convertir les nombres à point décimal, `true`, `false` et `null` en valeurs JSON. Par défaut : `false`, tout reste du texte.",
+      "indent": "Le décalage des lignes : `2` ou `4` espaces, `tab` pour une tabulation, `none` pour tout écrire sur une ligne. Par défaut : `2`. Refusé avec `ndjson`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Convertis en JSON ce tableau : » suivi de deux villes et de leur code postal.",
+      "args": { "text": "Ville;CP\nBourg-en-Bresse;01000\nLyon;69001", "delimiter": "semicolon", "has_header": true },
+      "explication": "Tu obtiens une liste de deux objets. Le code postal 01000 garde son zéro, car il reste un texte."
+    },
+    "limites": [
+      "Même avec `parse_types`, un nombre à virgule comme 1200,50 reste du texte. Il faut un point décimal pour obtenir un nombre JSON.",
+      "Une cellule vide donne un texte vide `\"\"`, pas `null`.",
+      "Un titre de colonne répété est renommé, par exemple `E-mail_2`, et l'outil l'indique."
+    ],
+    "faq": [
+      { "q": "Pourquoi les nombres sont-ils entre guillemets dans le JSON obtenu ?", "r": "Parce qu'un CSV ne dit pas si 01000 est un nombre ou un code. Par défaut, l'outil garde donc tout en texte. Demande la conversion des types pour obtenir 1200.50 sans guillemets ; les codes à zéro initial restent alors du texte." },
+      { "q": "Qu'est-ce que le format NDJSON ?", "r": "C'est un fichier où chaque ligne est un objet JSON complet, sans crochets autour ni virgules entre les lignes. Un programme peut ainsi le lire ligne par ligne, sans charger tout le fichier." },
+      { "q": "Peut-on convertir directement un fichier Excel en JSON ?", "r": "Pas avec cet outil : il lit du CSV, pas du XLSX. Enregistre d'abord la feuille au format « CSV UTF-8 » dans Excel, puis convertis ce fichier." }
+    ],
+    "voir_aussi": ["json_to_csv", "format_json", "infer_schema"]
+  },
+  "json_to_csv": {
+    "slug": "convertir-donnees-excel",
+    "titre": "Convertir un JSON imbriqué en CSV pour Excel",
+    "meta": "Transforme un JSON, par exemple la réponse d'une API, en tableau CSV. Les objets imbriqués deviennent des colonnes comme client.nom et client.ville.",
+    "reponse": "`json_to_csv` convertit une liste d'objets JSON en tableau CSV : une ligne par objet, une colonne par champ. Les objets imbriqués sont aplatis, donc `{\"client\":{\"nom\":\"Durand\"}}` donne une colonne `client.nom`. Une liste simple comme « stylo », « cahier » tient dans une seule cellule : `stylo; cahier`.",
+    "usages": [
+      "Ouvrir dans un tableur la réponse d'une API ou l'export d'une application.",
+      "Transmettre des données à une personne qui travaille avec Excel.",
+      "Préparer un fichier d'import pour un logiciel qui n'accepte que le CSV."
+    ],
+    "demandes": [
+      "convertis C:/Documents/commandes.json en CSV pour Excel français",
+      "convertis C:/Documents/commandes.json en CSV à virgules dans C:/Documents/commandes.csv"
+    ],
+    "direct": "json_to_csv C:/Documents/commandes.json semicolon",
+    "parametres": {
+      "to_delimiter": "Le séparateur du CSV créé. Choisis `semicolon` pour Excel en français, `comma` pour la plupart des services en ligne, `tab` pour un TSV.",
+      "flatten_nested": "`true` pour donner une colonne à chaque champ imbriqué. Avec `false`, l'objet entier est écrit en JSON dans une cellule. Par défaut : `true`.",
+      "key_separator": "Le texte placé entre les noms d'un champ imbriqué, comme le point de `client.nom`. Seulement avec `flatten_nested`. Par défaut : `.`.",
+      "array_mode": "L'écriture des listes simples : `join` les réunit avec « ; », `json` les garde en JSON. Seulement avec `flatten_nested`. Par défaut : `join`.",
+      "include_header": "`false` pour ne pas écrire la ligne des titres. Par défaut : `true`."
+    },
+    "exemple": {
+      "phrase": "Tu demandes : « Convertis C:/Documents/commandes.json en CSV pour Excel français. »",
+      "args": { "path": "C:/Documents/commandes.json", "to_delimiter": "semicolon" },
+      "explication": "Les 2 commandes donnent 2 lignes et 5 colonnes, dont `client.nom` et `client.ville`. Les deux articles de la première commande sont réunis dans une cellule entre guillemets."
+    },
+    "limites": [
+      "Les nombres gardent leur point décimal (12.5). Un Excel français attend une virgule : règle le séparateur décimal pendant l'import, sinon ces valeurs peuvent être mal lues.",
+      "Une liste d'objets placée dans un champ, comme les lignes d'une facture, reste en JSON dans une seule cellule. L'outil ne crée pas une ligne par élément.",
+      "`null`, un champ absent et une liste vide donnent tous une cellule vide : la différence est perdue dans le CSV.",
+      "Le fichier enregistré est en UTF-8 sans marque de début. Importe-le en UTF-8 dans Excel pour garder les accents."
+    ],
+    "faq": [
+      { "q": "Comment ouvrir un fichier JSON dans Excel ?", "r": "Convertis-le en CSV avec le point-virgule comme séparateur, puis importe le résultat dans Excel en choisissant l'encodage UTF-8. Les objets imbriqués deviennent des colonnes ordinaires." },
+      { "q": "Que devient un JSON dont la liste est placée sous un nom, comme « data » ?", "r": "L'outil trouve la liste et crée une ligne par élément. Il prévient que ce nom n'apparaît pas dans le CSV, et liste les autres champs laissés de côté, comme un total." }
+    ],
+    "voir_aussi": ["csv_to_json", "flatten_json", "query_path"]
+  }
+}

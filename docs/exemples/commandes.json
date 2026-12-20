@@ -1,0 +1,4 @@
+[
+  {"id":1,"client":{"nom":"Durand","ville":"Lyon"},"articles":["stylo","cahier"],"total":12.5},
+  {"id":2,"client":{"nom":"Lefèvre","ville":"Orléans"},"articles":["classeur"],"total":8}
+]
