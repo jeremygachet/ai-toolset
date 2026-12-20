@@ -10,8 +10,9 @@ import { pdfPages } from './pdf-pages';
 import { pdfRead } from './pdf-read';
 import { qr } from './qr';
 import { random } from './random';
+import { sql } from './sql';
 import { text } from './text';
 import { units } from './units';
 
 /** The families in the order of the list. */
-export const families: Family[] = [math, finance, units, dates, random, encoding, text, csv, json, pdfPages, pdfRead, qr, hashFiles];
+export const families: Family[] = [math, finance, units, dates, random, encoding, text, csv, json, pdfPages, pdfRead, qr, hashFiles, sql];

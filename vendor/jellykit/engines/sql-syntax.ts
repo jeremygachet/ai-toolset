@@ -41,12 +41,14 @@ export interface Syntax {
 const seq = (st: Token[], ...words: string[]) => st.some((_, q) => words.every((word, k) => isKeyword(st[q + k], word)));
 const has = (st: Token[], ...words: string[]) => st.some((t) => isKeyword(t, ...words));
 
+const STATEMENT_KINDS = new Set('CREATE ALTER DROP TRUNCATE EXPLAIN PRAGMA SET USE BEGIN COMMIT ROLLBACK START END DO EXEC EXECUTE MERGE CALL GRANT REVOKE VACUUM ANALYZE ANALYSE COPY LISTEN NOTIFY SAVEPOINT RELEASE ATTACH DETACH REINDEX DECLARE WHILE IF GO SHOW DESCRIBE DESC LOCK UNLOCK RENAME REPLACE COMMENT'.split(' '));
+
 /** What the parser does not know, from the failures on 457 valid statements and its own list of what it lacks. */
 function gap(st: Token[], dialect: SqlDialect): string | undefined {
   const [first, second] = st;
   const kind = (st.find((t, q) => q > 0 && !isKeyword(t, 'TEMP', 'TEMPORARY', 'GLOBAL', 'LOCAL', 'UNLOGGED', 'UNIQUE', 'OR', 'REPLACE')) ?? second)?.u;
   const known = isKeyword(first, 'SELECT', 'INSERT', 'UPDATE', 'DELETE', 'WITH', 'VALUES') || (isKeyword(first, 'CREATE', 'ALTER') && kind === 'TABLE') || (isKeyword(first, 'DROP') && kind === 'TABLE') || (isKeyword(first, 'TRUNCATE') && kind === 'TABLE') || (isKeyword(first, 'CREATE') && kind === 'INDEX' && dialect !== 'transactsql');
-  if (!known) return `${first.u} statements`;
+  if (!known) return STATEMENT_KINDS.has(first.u) ? `${first.u} statements` : 'statements that the parser does not know';
   const pg = dialect === 'postgresql' || dialect === 'standard';
   if (seq(st, 'FETCH', 'FIRST') || seq(st, 'FETCH', 'NEXT')) return 'FETCH FIRST';
   if (has(st, 'GENERATED')) return 'GENERATED columns';

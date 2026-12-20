@@ -505,6 +505,8 @@ export function generateSqlInClause(
     multiline?: boolean;
     notIn?: boolean;
     dialect?: SqlDialect;
+    /** Filled with the number of values in the list. */
+    stats?: { items: number };
   } & Notes = {}
 ): string {
   const trimmed = input.trim();
@@ -524,6 +526,7 @@ export function generateSqlInClause(
     throw new Error('No non-empty values found.');
   }
 
+  if (options.stats) options.stats.items = items.length;
   const mode = options.valueType ?? 'auto';
   const values = items.filter((item) => !item.isNull);
   const isNumeric = (item: Item) => !item.quoted && NUMERIC_ITEM.test(item.text);
