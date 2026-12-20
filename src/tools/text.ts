@@ -1,7 +1,349 @@
-import type { Family } from '../lib/operation';
+import { type Family, type Field, type Outcome, ToolError } from '../lib/operation';
+
+const engine = () => import('../../vendor/jellykit/engines/text-analyze');
+
+const WORDS = 'Words are cut as in the Unicode standard: "porte-monnaie" is 2 words and "l\'été" is 1. Word can give another count.';
+const SENTENCES = 'The number of sentences is an estimate: the dot of "M. Dupont" and every line break also end one.';
+
+const cursor: Field = { type: 'integer', minimum: 0, description: 'next_cursor of the previous answer, to read on.' };
+const caseSensitive: Field = { type: 'boolean', description: 'Default false: "The" and "the" are the same.' };
+const speed = (maximum: number, usual: number): Field => ({ type: 'integer', minimum: 40, maximum, description: `Words per minute, 40 to ${maximum}. Default ${usual}.` });
+const speeds = { reading_wpm: speed(1000, 200), speaking_wpm: speed(600, 130) };
+
+const PAGE_LENGTH = 14_000;
+
+/** The entries from `start` that fit in one answer. */
+function pageOf<T>(entries: T[], start: number): { entries: T[]; next: { next_cursor?: number } } {
+  if (start > 0 && start >= entries.length) throw new ToolError('INVALID_INPUT', `cursor is past the end: there are ${entries.length} entries`);
+  let end = start;
+  for (let length = 0; end < entries.length; end++) {
+    length += JSON.stringify(entries[end]).length + 1;
+    if (length > PAGE_LENGTH && end > start) break;
+  }
+  return { entries: entries.slice(start, end), next: end < entries.length ? { next_cursor: end } : {} };
+}
+
+const READ_ON = 'This is only a part of the list. Call again with cursor set to next_cursor for the rest.';
+
+const speedNotes = (reading?: number, speaking?: number): string[] => {
+  const usual = [...(reading === undefined ? ['200 words per minute to read'] : []), ...(speaking === undefined ? ['130 to speak'] : [])];
+  return usual.length ? [`Usual speed used: ${usual.join(', ')}.`] : [];
+};
+
+type Kind = 'emails' | 'urls' | 'hashtags' | 'mentions';
+const KIND_NOTES: Record<Kind, string> = {
+  emails: 'An address is returned whole or left out, never shortened.',
+  urls: 'Only links that start with http://, https:// or www. are found.',
+  hashtags: 'Tags made of digits only, such as #123, are included. A # inside a link is not a tag.',
+  mentions: 'The end of an e-mail address and an @ inside a link are not mentions.'
+};
 
 export const text: Family = {
   id: 'textes',
   title: 'Compter et analyser un texte',
-  operations: []
+  operations: [
+    {
+      name: 'count_text',
+      title: "Compter les caractères, mots, lignes, phrases ou paragraphes d'un texte",
+      source: 'text',
+      slow: true,
+      fields: {
+        unit: { type: 'string', enum: ['characters', 'words', 'lines', 'sentences', 'paragraphs'] },
+        paragraph_break: { type: 'string', enum: ['blank_line', 'newline'], description: 'Only for paragraphs: what ends one. Default blank_line.' }
+      },
+      required: ['unit'],
+      example: { text: "Bonjour, l'été arrive.", unit: 'words' },
+      async run({ unit, paragraph_break }, _context, source): Promise<Outcome> {
+        if (paragraph_break !== undefined && unit !== 'paragraphs') throw new ToolError('INVALID_INPUT', 'paragraph_break is only for unit paragraphs');
+        const { countCharacters, countLines, countParagraphs, countSentences, countWords } = await engine();
+        if (unit === 'characters') {
+          const count = countCharacters(source);
+          return {
+            result: {
+              characters: count.total,
+              without_spaces: count.withoutSpaces,
+              letters: count.letters,
+              digits: count.digits,
+              punctuation: count.punctuation,
+              utf8_bytes: count.bytes,
+              utf16_units: count.utf16Length
+            },
+            assumptions: ['Characters are those that a reader sees: an emoji counts as 1, and so does a Windows line break. without_spaces also leaves out tabs and line breaks.']
+          };
+        }
+        if (unit === 'words') {
+          const count = countWords(source);
+          return { result: { words: count.total, different_words: count.unique, average_length: count.avgLength }, assumptions: [WORDS] };
+        }
+        if (unit === 'lines') {
+          const count = countLines(source);
+          return {
+            result: {
+              lines: count.total,
+              non_empty: count.nonEmpty,
+              empty: count.empty,
+              longest_line: count.maxLength,
+              average_length: count.avgLength,
+              line_endings: count.lineEnding.toLowerCase(),
+              trailing_newline: count.trailingNewline
+            },
+            assumptions: ['A line break at the very end does not start another line. Lines with only spaces count as empty.']
+          };
+        }
+        if (unit === 'sentences') {
+          const count = countSentences(source);
+          return { result: { sentences: count.total, average_words: count.avgWords }, warnings: [SENTENCES] };
+        }
+        const byNewline = paragraph_break === 'newline';
+        const count = countParagraphs(source, byNewline);
+        const lines = byNewline ? count.total : countParagraphs(source, true).total;
+        return {
+          result: { paragraphs: count.total, average_words: count.avgWords, longest_paragraph_words: count.longestParagraphWords },
+          assumptions: [byNewline ? 'Every line break ends a paragraph.' : 'A blank line ends a paragraph; a single line break does not.'],
+          warnings: count.total === 1 && lines > 1 ? [`The text has no blank line. With paragraph_break newline there are ${lines} paragraphs.`] : []
+        };
+      }
+    },
+    {
+      name: 'estimate_reading_time',
+      title: "Temps de lecture et de parole d'un texte",
+      source: 'text',
+      slow: true,
+      fields: speeds,
+      required: [],
+      example: { text: 'one two three four five six seven eight nine ten', reading_wpm: 60, speaking_wpm: 120 },
+      async run({ reading_wpm, speaking_wpm }, _context, source): Promise<Outcome> {
+        const time = (await engine()).estimateReadingTime(source, { readingWpm: reading_wpm, speakingWpm: speaking_wpm });
+        return {
+          result: {
+            words: time.words,
+            reading_time: time.readingFormatted,
+            reading_seconds: time.readingSeconds,
+            speaking_time: time.speakingFormatted,
+            speaking_seconds: time.speakingSeconds,
+            reading_wpm: time.readingWpm,
+            speaking_wpm: time.speakingWpm
+          },
+          assumptions: [...speedNotes(reading_wpm, speaking_wpm), 'Times are rounded up to a whole second.']
+        };
+      }
+    },
+    {
+      name: 'analyze_text',
+      title: "Bilan d'un texte : mots, phrases, vocabulaire, mots les plus fréquents",
+      source: 'text',
+      slow: true,
+      fields: { language: { type: 'string', maxLength: 35, card: 'fr|en|..', description: 'Language tag of the text. Readability scores exist for en only.' }, ...speeds },
+      required: ['language'],
+      example: { text: 'The cat sat. The dog ran.', language: 'en' },
+      async run({ language, reading_wpm, speaking_wpm }, _context, source): Promise<Outcome> {
+        const all = (await engine()).analyzeText(source, { language, readingWpm: reading_wpm, speakingWpm: speaking_wpm });
+        // As the engine decides it: "eng" is English too.
+        const isEnglish = new Intl.Locale(language).language === 'en';
+        return {
+          result: {
+            characters: all.chars.total,
+            words: all.words.total,
+            different_words: all.words.unique,
+            lexical_diversity_percent: all.lexicalDiversity,
+            sentences: all.sentences.total,
+            average_words_per_sentence: all.sentences.avgWords,
+            paragraphs: all.paragraphs.total,
+            lines: all.lines.total,
+            reading_time: all.reading.readingFormatted,
+            speaking_time: all.reading.speakingFormatted,
+            flesch_reading_ease: all.fleschReadingEase,
+            flesch_kincaid_grade: all.fleschKincaidGrade
+          },
+          data: {
+            top_words: all.topWords.map(({ label, count, percent }) => ({ word: label, count, percent })),
+            top_characters: all.topChars.map(({ label, count, percent }) => ({ character: label, count, percent }))
+          },
+          assumptions: [
+            WORDS,
+            'The lists stop at the 20 most frequent words and 15 most frequent characters. Capital letters make no difference for words.',
+            'A blank line ends a paragraph. A line break at the very end does not start another line.',
+            ...speedNotes(reading_wpm, speaking_wpm)
+          ],
+          warnings: [SENTENCES, ...(isEnglish ? [] : ['The readability scores exist for English only, so they are null.'])]
+        };
+      }
+    },
+    {
+      name: 'find_duplicate_words',
+      title: 'Mots employés plusieurs fois dans un texte',
+      source: 'text',
+      slow: true,
+      fields: {
+        case_sensitive: caseSensitive,
+        min_count: { type: 'integer', minimum: 2, description: 'Default 2.' },
+        min_length: { type: 'integer', minimum: 1, description: 'Letters in the word. Default 1.' },
+        ignore_english_stop_words: { type: 'boolean', description: 'Leaves out words such as the and of. English only. Default false.' },
+        cursor
+      },
+      required: [],
+      example: { text: 'the cat saw the dog and the bird' },
+      async run({ case_sensitive, min_count, min_length, ignore_english_stop_words, cursor: start = 0 }, _context, source): Promise<Outcome> {
+        const found = (await engine()).findDuplicateWords(source, {
+          caseSensitive: case_sensitive,
+          minCount: min_count,
+          minLength: min_length,
+          ignoreStopWords: ignore_english_stop_words
+        });
+        const { entries, next } = pageOf(found.items, start);
+        return {
+          result: { total_words: found.totalWords, repeated_words: found.duplicateTypes, ...next },
+          data: { items: entries.map(({ label, count, percent }) => ({ word: label, count, percent })) },
+          assumptions: [
+            'Words repeated anywhere in the text are counted, not only words that follow each other. percent is the share of all words.',
+            ...(case_sensitive ? [] : ['Capital letters make no difference.'])
+          ],
+          warnings: 'next_cursor' in next ? [READ_ON] : []
+        };
+      }
+    },
+    {
+      name: 'find_repeated_phrases',
+      title: 'Expressions répétées dans un texte',
+      source: 'text',
+      slow: true,
+      fields: {
+        min_words: { type: 'integer', minimum: 2, maximum: 8, description: '2 to 8. Default 2.' },
+        max_words: { type: 'integer', minimum: 2, maximum: 10, description: 'Up to 10, not below min_words. Default 4, or min_words if that is more.' },
+        min_count: { type: 'integer', minimum: 2, description: 'Default 2.' },
+        case_sensitive: caseSensitive,
+        cross_sentence: { type: 'boolean', description: 'A phrase may go on over the end of a sentence or line. Default false.' },
+        cursor
+      },
+      required: [],
+      example: { text: 'to be or not to be', min_words: 2, max_words: 2 },
+      async run({ min_words, max_words, min_count, case_sensitive, cross_sentence, cursor: start = 0 }, _context, source): Promise<Outcome> {
+        const longest = max_words ?? Math.max(4, min_words ?? 2);
+        if (longest < (min_words ?? 2)) throw new ToolError('INVALID_INPUT', 'max_words is below min_words');
+        const found = (await engine()).findRepeatedPhrases(source, { minN: min_words, maxN: longest, minCount: min_count, caseSensitive: case_sensitive, crossSentence: cross_sentence });
+        const { entries, next } = pageOf(found.items, start);
+        return {
+          result: { repeated_phrases: found.repeatedCount, min_words: min_words ?? 2, max_words: longest, ...next },
+          data: { items: entries.map(({ phrase, n, count }) => ({ phrase, words: n, count })) },
+          assumptions: [
+            cross_sentence ? 'Phrases may go on over the end of a sentence or line.' : 'A phrase ends at . ! ? ; : and at a line break. The dot in 3.5 ends it too.',
+            'The parts of a longer repeated phrase are listed as well.',
+            ...(case_sensitive ? [] : ['Capital letters make no difference.'])
+          ],
+          warnings: 'next_cursor' in next ? [READ_ON] : []
+        };
+      }
+    },
+    {
+      name: 'extract_items',
+      title: "Relever les e-mails, liens, hashtags ou mentions d'un texte",
+      source: 'text',
+      slow: true,
+      fields: {
+        kind: { type: 'string', enum: ['emails', 'urls', 'hashtags', 'mentions'] },
+        deduplicate: { type: 'boolean', description: 'Each item once, with its count. Default false.' },
+        sort: { type: 'string', enum: ['appearance', 'asc', 'desc'], description: 'Default appearance.' },
+        case_sensitive: { type: 'boolean', description: 'Not for urls, where capitals always matter. Default false.' },
+        include_www: { type: 'boolean', description: 'Only for urls: also links without http. Default true.' },
+        cursor,
+        output_path: { type: 'string', card: 'new .txt', description: 'Absolute path of a new text file for the whole list, one item per line.' }
+      },
+      required: ['kind'],
+      example: { text: 'Write to a.b@example.com or Info@Example.org, not to a.b@example.com.', kind: 'emails' },
+      async run({ kind, deduplicate = false, sort, case_sensitive, include_www, cursor: start, output_path }, context, source): Promise<Outcome> {
+        if (case_sensitive !== undefined && kind === 'urls') throw new ToolError('INVALID_INPUT', 'case_sensitive is not for urls: capitals in a link always matter');
+        if (include_www !== undefined && kind !== 'urls') throw new ToolError('INVALID_INPUT', 'include_www is only for urls');
+        if (output_path !== undefined && start !== undefined) throw new ToolError('INVALID_INPUT', 'output_path writes the whole list, so leave cursor out');
+        const target = output_path === undefined ? undefined : await context.checkOutput(output_path);
+
+        const { extractEmails, extractHashtags, extractMentions, extractUrls } = await engine();
+        const options = { deduplicate, sort, caseSensitive: case_sensitive };
+        const extractors = { emails: extractEmails, urls: extractUrls, hashtags: extractHashtags, mentions: extractMentions };
+        const found = kind === 'urls' ? extractUrls(source, { ...options, includeWww: include_www }) : extractors[kind as Kind](source, options);
+
+        const list = deduplicate ? found.items.map((item) => ({ item, count: found.counts[item] })) : found.items;
+        const { entries, next } = target === undefined ? pageOf<unknown>(list, start ?? 0) : { entries: undefined, next: {} };
+        const notices = found.notices ?? [];
+        const isCaseFree = kind !== 'urls' && !case_sensitive;
+        return {
+          result: { found: found.totalFound, unique: found.uniqueCount, ...next },
+          data: entries || notices.length ? { ...(entries && { items: entries }), ...(notices.length > 0 && { notes: notices }) } : undefined,
+          files: target === undefined || !found.items.length ? [] : [{ path: target, bytes: new TextEncoder().encode(found.items.map((item) => `${item}\n`).join('')) }],
+          assumptions: [
+            kind === 'urls' && include_www === false ? 'Only links that start with http:// or https:// are found.' : KIND_NOTES[kind as Kind],
+            ...(isCaseFree ? ['For unique and deduplicate, capital letters make no difference.'] : [])
+          ],
+          warnings: [
+            ...(notices.length > 0 ? ['Some items are uncertain or were left out. The notes in untrusted_content name them.'] : []),
+            ...(target !== undefined && !found.items.length ? ['Nothing was found, so no file was created.'] : []),
+            ...('next_cursor' in next ? [READ_ON] : [])
+          ]
+        };
+      }
+    },
+    {
+      name: 'show_whitespace',
+      title: "Montrer les espaces, tabulations et caractères invisibles d'un texte",
+      source: 'text',
+      slow: true,
+      fields: {
+        show_spaces: { type: 'boolean', description: 'Each of the show_ fields is true by default; false leaves the characters unmarked.' },
+        show_tabs: { type: 'boolean' },
+        show_line_breaks: { type: 'boolean' },
+        show_nbsp: { type: 'boolean', description: 'No-break spaces.' },
+        show_zero_width: { type: 'boolean', description: 'Invisible characters.' },
+        cursor
+      },
+      required: [],
+      example: { text: 'a b\t\n' },
+      async run({ show_spaces, show_tabs, show_line_breaks, show_nbsp, show_zero_width, cursor: start = 0 }, _context, source): Promise<Outcome> {
+        const { rendered, stats } = (await engine()).visualizeWhitespace(source, {
+          showSpaces: show_spaces,
+          showTabs: show_tabs,
+          showLineBreaks: show_line_breaks,
+          showNbsp: show_nbsp,
+          showZeroWidth: show_zero_width
+        });
+        if (start > 0 && start >= rendered.length) throw new ToolError('INVALID_INPUT', 'cursor is past the end of the text');
+        // Escapes in the answer take room too, such as \n for a line break.
+        let end = Math.min(rendered.length, start + PAGE_LENGTH);
+        while (JSON.stringify(rendered.slice(start, end)).length > PAGE_LENGTH + 2_000) end = start + Math.floor((end - start) / 2);
+        if (end < rendered.length) {
+          const part = rendered.slice(start, end);
+          const cut = part.lastIndexOf('\n') + 1 || Math.max(part.lastIndexOf('·'), part.lastIndexOf(' ')) + 1;
+          if (cut > 0) end = start + cut;
+          else if (/[\ud800-\udbff]$/.test(part)) end--;
+        }
+        const marks = [...'·→↵⍽␣'].filter((mark) => source.includes(mark));
+        const next = end < rendered.length ? { next_cursor: end } : {};
+        return {
+          result: {
+            spaces: stats.spaces,
+            tabs: stats.tabs,
+            line_breaks: stats.lf + stats.crlf + stats.cr,
+            line_breaks_lf: stats.lf,
+            line_breaks_crlf: stats.crlf,
+            line_breaks_cr: stats.cr,
+            no_break_spaces: stats.nbsp,
+            narrow_no_break_spaces: stats.narrowNbsp,
+            other_spaces: stats.otherSpaces,
+            zero_width: stats.zeroWidth,
+            soft_hyphens: stats.softHyphens,
+            direction_marks: stats.directionMarks,
+            lines_with_trailing_space: stats.trailingWhitespaceLines,
+            ...next
+          },
+          content: rendered.slice(start, end),
+          assumptions: [
+            '· is a space, → a tab, ↵ a line break, ⍽ a no-break space, ␣ a zero-width character. Others are shown as [U+202F].',
+            'The counts are for the whole text.'
+          ],
+          warnings: [
+            ...(marks.length ? [`The text itself holds ${marks.join(' ')}, which look like the marks.`] : []),
+            ...('next_cursor' in next ? ['This is only a part of the text. Call again with cursor set to next_cursor for the rest.'] : [])
+          ]
+        };
+      }
+    }
+  ]
 };
