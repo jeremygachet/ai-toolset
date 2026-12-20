@@ -9,8 +9,8 @@ import { tempFolder } from './helpers';
 
 // The built program, far from the project and its packages.
 const base = join(tempFolder(), 'Dossier à part');
-const skill = join(base, 'outils');
-const program = join(skill, 'programme', 'outils.mjs');
+const skill = join(base, 'toolset');
+const program = join(skill, 'programme', 'toolset.mjs');
 
 async function start(args: string[], input: string | Uint8Array = '', file = program, cwd = base) {
   const child = spawn(process.execPath, [file, ...args], { cwd });
@@ -55,10 +55,10 @@ describe('the built program', () => {
   });
   it('stops a calculation that never ends, and says when the program itself failed', async () => {
     const broken = async (code: string) => {
-      const copy = join(tempFolder(), 'outils');
+      const copy = join(tempFolder(), 'toolset');
       cpSync(skill, copy, { recursive: true });
       writeFileSync(join(copy, 'programme', 'worker.mjs'), code);
-      const { code: exit, out } = await start(['run'], JSON.stringify({ operation: 'convert_unit', args: mile }), join(copy, 'programme', 'outils.mjs'));
+      const { code: exit, out } = await start(['run'], JSON.stringify({ operation: 'convert_unit', args: mile }), join(copy, 'programme', 'toolset.mjs'));
       return { exit, code: JSON.parse(out).error.code };
     };
     expect(await Promise.all([broken('for(;;);'), broken('process.exit(3)'), broken('import "./missing.mjs"')])).toEqual([
@@ -71,11 +71,11 @@ describe('the built program', () => {
 
 describe('packages that write on the screen', () => {
   it('does not mix their lines with the answer', async () => {
-    const copy = join(tempFolder(), 'outils');
+    const copy = join(tempFolder(), 'toolset');
     cpSync(skill, copy, { recursive: true });
     const worker = join(copy, 'programme', 'worker.mjs');
     writeFileSync(worker, `console.log('noise'); console.warn('noise');\n${readFileSync(worker, 'utf8')}`);
-    const { out, noise } = await start(['run'], JSON.stringify({ operation: 'convert_unit', args: mile }), join(copy, 'programme', 'outils.mjs'));
+    const { out, noise } = await start(['run'], JSON.stringify({ operation: 'convert_unit', args: mile }), join(copy, 'programme', 'toolset.mjs'));
     expect(JSON.parse(out).result.value).toBe(1.609344);
     expect(noise).toBe('');
   });
@@ -103,7 +103,7 @@ describe('the skill folder', () => {
     const [, head, body] = /^---\n(.*?)\n---\n(.*)$/s.exec(text)!;
     expect(head).toContain('disable-model-invocation: true');
     const rules = [...head.matchAll(/Bash\((.*?) \*\)/g)].map(([, rule]) => rule);
-    const commands = [...body.matchAll(/node "\$\{CLAUDE_SKILL_DIR\}\/programme\/outils\.mjs" [a-z-]+/g)].map(([command]) => command);
+    const commands = [...body.matchAll(/node "\$\{CLAUDE_SKILL_DIR\}\/programme\/toolset\.mjs" [a-z-]+/g)].map(([command]) => command);
     // Claude Code compares the text of the command with these rules. run-approved is left to the normal question.
     expect(rules.map((rule) => rule.split(' ').at(-1))).toEqual(['run', 'show', 'list']);
     expect(new Set(commands)).toEqual(new Set(rules));

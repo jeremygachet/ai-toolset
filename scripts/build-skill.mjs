@@ -1,5 +1,5 @@
 // Usage: node scripts/build-skill.mjs [new folder]
-// Builds the folder dist/outils: the skill with its program, ready to copy to a skills folder.
+// Builds the folder dist/toolset: the skill with its program, ready to copy to a skills folder.
 import { existsSync } from 'node:fs';
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
@@ -9,14 +9,14 @@ import { build } from 'esbuild';
 const root = new URL('../', import.meta.url);
 const [folder] = process.argv.slice(2);
 if (folder && existsSync(folder)) throw new Error(`${folder} exists already. Give a new folder.`);
-const out = folder ? pathToFileURL(resolve(folder) + sep) : new URL('dist/outils/', root);
+const out = folder ? pathToFileURL(resolve(folder) + sep) : new URL('dist/toolset/', root);
 const program = new URL('programme/', out);
 await rm(out, { recursive: true, force: true });
 await mkdir(program, { recursive: true });
 
 const { metafile } = await build({
   absWorkingDir: fileURLToPath(root),
-  entryPoints: { outils: 'src/cli.ts', worker: 'src/worker.ts', cards: 'src/cards.ts' },
+  entryPoints: { toolset: 'src/cli.ts', worker: 'src/worker.ts', cards: 'src/cards.ts' },
   outdir: fileURLToPath(program),
   outExtension: { '.js': '.mjs' },
   bundle: true,

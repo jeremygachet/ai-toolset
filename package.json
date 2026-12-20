@@ -1,7 +1,8 @@
 {
-  "name": "jellykit-local",
+  "name": "toolset",
   "version": "0.1.0",
   "private": true,
+  "description": "118 outils locaux pour Claude Code : calculs, finance, dates, CSV, JSON et PDF",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -9,7 +10,9 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build-skill.mjs",
+    "docs": "node scripts/build-docs.mjs"
   },
   "dependencies": {
     "@pdfsmaller/pdf-encrypt-lite": "1.2.0",
