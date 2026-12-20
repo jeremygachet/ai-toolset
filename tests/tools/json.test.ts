@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { card } from '../../src/lib/operation';
 import { json } from '../../src/tools/json';
 import { call, tempFolder } from './helpers';
 
@@ -43,7 +44,7 @@ describe('json', () => {
     expect((await call('validate_syntax', { text: '[1,] // x', allow_comments: true })).result).toEqual({ valid: false, line: 1, column: 4 });
     expect((await call('validate_syntax', { text: '[1,] // x', allow_trailing_commas: true })).result).toMatchObject({ valid: false, column: 6 });
     const both = await call('validate_syntax', { text: '[1,] // x', allow_comments: true, allow_trailing_commas: true });
-    expect(both).toMatchObject({ result: { valid: true, type: 'array' }, assumptions: [expect.stringContaining('comments and trailing commas')] });
+    expect(both).toMatchObject({ result: { valid: true, type: 'array' }, assumptions: [expect.stringContaining('comments and trailing commas'), expect.stringContaining('levels')] });
     expect(await call('validate_syntax', { text: '{"x":{"a":1,"a":2}}' })).toMatchObject({
       result: { valid: true, keys: 3, levels: 3, duplicate_keys: 1 },
       warnings: [expect.stringContaining('occur twice')],
@@ -180,5 +181,22 @@ describe('json', () => {
     expect(saved).toEqual({ operation: 'format_json', outputs: [out] });
     expect(readFileSync(out, 'utf8')).toBe('{\n  "é": 2\n}');
     expect((await call('format_json', { path: b, indent: '2', output_path: out }, { cwd, approved: true })).error?.code).toBe('FILE_ERROR');
+  });
+});
+
+describe('json, found in review', () => {
+  it('shows in the card that an indent is a text', () => {
+    for (const operation of json.operations.filter(({ fields }) => fields.indent)) expect(card(operation), operation.name).toContain(':"2"|"4"|"tab"|"none"');
+  });
+  it('shows in the card when a schema needs a draft', () => {
+    expect(card(json.operations.find(({ name }) => name === 'validate_schema')!)).toContain('draft needed if the schema has no $schema');
+  });
+  it('says how levels are counted', async () => {
+    expect(await call('validate_syntax', { text: '{"a":1}' })).toMatchObject({ result: { levels: 2 }, assumptions: [expect.stringContaining('{"a":1} has 2')] });
+  });
+  it('says that one item more or less changes later positions, also in sorted lists', async () => {
+    const answer = await call('compare_json', { text: '[1,2,3]', text_b: '[3,2]', ignore_array_order: true });
+    expect(answer.result).toMatchObject({ differences: 3 });
+    expect(answer.assumptions!.join()).toContain('one item more or less changes every later position');
   });
 });

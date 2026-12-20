@@ -352,7 +352,7 @@ describe('csv', () => {
     expect((await run(nested, { array_mode: 'json', key_separator: '_' })).untrusted_content).toBe('id;tags;user_name\n1;"[""a"",""b""]";Ada');
     expect((await run(nested, { include_header: false })).untrusted_content).toBe('1;"a; b";Ada');
     expect((await run(nested, { flatten_nested: false })).untrusted_content).toBe('id;tags;user\n1;"[""a"",""b""]";"{""name"":""Ada""}"');
-    expect(await run('[{"n":12345678901234567890,"d":1.50}]')).toMatchObject({ untrusted_content: 'n;d\n12345678901234567890;1.50', assumptions: [expect.stringContaining('keep their point')] });
+    expect(await run('[{"n":12345678901234567890,"d":1.50}]')).toMatchObject({ untrusted_content: 'n;d\n12345678901234567890;1.50', assumptions: [expect.stringContaining('Nested fields'), expect.stringContaining('keep their point')] });
     expect((await run('[{"a":null},{"b":"=1+1"}]')).warnings).toEqual([expect.stringContaining('empty cell'), expect.stringContaining('formula')]);
     expect((await run('{"total":2,"rows":[{"a":1}]}')).warnings?.join()).toContain('"total" next to the list');
     expect((await run('[{"a.b":1,"a":{"b":2}}]')).error?.message).toContain('Two different fields');
@@ -379,5 +379,61 @@ describe('csv', () => {
   it('offers a file when the result is too long', async () => {
     const answer = await call('change_delimiter', { text: `a,b\n${'xxxx,yyyy\n'.repeat(3000)}`, ...COMMA, to_delimiter: 'tab' });
     expect(answer.error).toMatchObject({ code: 'TOO_LARGE', fix: expect.stringContaining('output_path') });
+  });
+});
+
+describe('csv, found in review', () => {
+  const FRENCH = 'client;date;montant\r\nZoé;03/02/2025;1 200,50\r\nÉric;15/01/2025;99,9\r\n';
+  const sort = (column: string, type: string, more = {}) => call('sort_filter', { text: FRENCH, delimiter: 'semicolon', sort_column: column, sort_direction: 'asc', sort_type: type, ...more });
+
+  it('does not claim that a delimiter was found when there is none', async () => {
+    const { assumptions } = await call('change_delimiter', { text: 'nom prénom\nAda Lovelace', delimiter: 'auto', to_delimiter: 'comma', has_header: true });
+    expect(assumptions!.join()).not.toContain('was found automatically');
+    expect(assumptions!.join()).toContain('auto does not look for a colon or a space');
+  });
+  it('says what to give for French dates and amounts', async () => {
+    expect((await sort('date', 'date')).error).toMatchObject({ message: expect.stringContaining('"03/02/2025" in record 2'), fix: expect.stringContaining('split_column') });
+    const number = expect.stringContaining('1200,50');
+    expect((await sort('montant', 'number', { decimal_separator: 'comma' })).error?.fix).toEqual(number);
+    expect((await call('fill_or_drop_missing', { text: 'a;b\n1 200,5;1\n;2', delimiter: 'semicolon', strategy: 'fill_mean', columns: ['a'], decimal_separator: 'comma' })).error?.fix).toEqual(number);
+    expect((await call('sort_filter', { text: FRENCH, delimiter: 'semicolon', filter_column: 'montant', filter_operator: 'gt', filter_value: '50.5', decimal_separator: 'comma' })).error?.fix).toEqual(number);
+  });
+  it('gives a way to sort French dates that works', async () => {
+    const parts = await content('split_column', { text: FRENCH, delimiter: 'semicolon', column: 'date', split_by: '/', new_columns: ['j', 'm', 'a'], drop_original: true });
+    const iso = await content('merge_columns', { text: parts, delimiter: 'semicolon', columns: ['a', 'm', 'j'], separator: '-', new_column: 'iso', drop_originals: true });
+    expect(await content('sort_filter', { text: iso, delimiter: 'semicolon', sort_column: 'iso', sort_direction: 'asc', sort_type: 'date' })).toBe(
+      'client;montant;iso\nÉric;99,9;2025-01-15\nZoé;1 200,50;2025-02-03'
+    );
+  });
+  it('says that a text sort is not the order of dates, decimals or negative numbers', async () => {
+    expect((await sort('date', 'text')).assumptions!.join()).toMatch(/not the order of .*31\/01\/2025.*decimal.*negative/);
+  });
+  it('warns when a column was not split at all', async () => {
+    const split = (split_by: string) => call('split_column', { text: 'nom;n\nJean Dupont;1\nLuc;2', delimiter: 'semicolon', column: 'nom', split_by });
+    expect((await split(',')).warnings!.join()).toContain('No cell has a second part');
+    expect(await split(' ')).not.toHaveProperty('warnings');
+  });
+  it('says which spaces are collapsed', async () => {
+    const { untrusted_content, assumptions } = await call('clean_cells', { text: 'a;b\n1\u00a0\u00a0200;x  y', delimiter: 'semicolon', has_header: true });
+    expect(untrusted_content).toBe('a;b\n1\u00a0\u00a0200;x y');
+    expect(assumptions!.join()).toContain('non-breaking spaces inside a cell stay');
+  });
+  it('states how nested JSON becomes columns', async () => {
+    const text = '[{"u":{"n":1},"t":[1,2]}]';
+    expect((await call('json_to_csv', { text, to_delimiter: 'semicolon' })).assumptions!.join()).toMatch(/such as user\.name.*"; "/);
+    expect((await call('json_to_csv', { text, to_delimiter: 'semicolon', key_separator: '_', array_mode: 'json' })).assumptions!.join()).toMatch(/such as user_name.*JSON text/);
+  });
+  it('shortens what messages quote, so that a long cell or many columns do not stop the call', async () => {
+    const output_path = join(tempFolder(), 'out.csv');
+    const filter = { delimiter: 'semicolon', filter_column: 'a', filter_operator: 'gt', filter_value: '1', decimal_separator: 'comma' };
+    const long = `a;b\n${'x'.repeat(21_000)};1\n5;2`;
+    const answer = await call('sort_filter', { text: long, ...filter });
+    expect(answer).toMatchObject({ untrusted_content: 'a;b\n5;2', warnings: [expect.stringContaining('(shortened)')] });
+    expect(answer.warnings![0].length).toBeLessThan(700);
+    const failed = await call('sort_filter', { text: long, delimiter: 'semicolon', sort_column: 'a', sort_direction: 'asc', sort_type: 'number', decimal_separator: 'comma' });
+    expect(failed.error!.message.length).toBeLessThan(700);
+    const header = Array.from({ length: 700 }, (_, i) => ` colonne ${i} `).join(';');
+    const wide = { text: `${header}\n1`, delimiter: 'semicolon', has_header: true, to_delimiter: 'tab', output_path };
+    expect((await call('change_delimiter', wide, { approved: true })).outputs).toEqual([output_path]);
   });
 });

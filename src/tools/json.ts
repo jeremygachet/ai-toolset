@@ -8,7 +8,7 @@ const flag: Field = { type: 'boolean' };
 /** Everything here reads a document and can write its result to a file. */
 export const FROM_TEXT = { source: 'text', savable: true, slow: true } as const;
 
-export const indentField: Field = { type: 'string', enum: ['2', '4', 'tab', 'none'], description: 'Spaces, a tab, or none for one line. Default 2.' };
+export const indentField: Field = { type: 'string', enum: ['2', '4', 'tab', 'none'], card: '"2"|"4"|"tab"|"none"', description: 'Spaces, a tab, or none for one line. Default 2.' };
 const INDENTS: Record<string, number | string> = { 2: 2, 4: 4, tab: '\t', none: '' };
 export const engineIndent = (indent = '2') => INDENTS[indent];
 
@@ -85,7 +85,10 @@ export const json: Family = {
           data: error
             ? { error: error.message, near: source.slice(Math.max(0, error.offset - 40), error.offset + 40) }
             : { duplicate_keys: duplicateKeys.map(({ path, line, column }) => ({ path, line, column })) },
-          assumptions: allowed ? [`This check allows ${allowed}, which standard JSON does not.`] : [],
+          assumptions: [
+            ...(allowed ? [`This check allows ${allowed}, which standard JSON does not.`] : []),
+            ...(error ? [] : ['levels also counts the values in the deepest object or list: {"a":1} has 2.'])
+          ],
           warnings: duplicateKeys.length ? ['Some keys occur twice in the same object. Most programs keep only the last value.'] : []
         };
       }
@@ -201,7 +204,7 @@ export const json: Family = {
           assumptions: [
             'The order of keys and the way a number is written (1.0 or 1) do not count as differences.',
             ignore_array_order
-              ? 'Lists were sorted before comparing, so the positions in the paths are those of the sorted lists, not of the input.'
+              ? 'Lists were sorted before comparing, so the positions in the paths are those of the sorted lists, not of the input. There too, one item more or less changes every later position, so more differences can be listed than items that differ.'
               : 'Lists are compared position by position, so one item added at the start changes every later position.'
           ]
         };
@@ -214,7 +217,7 @@ export const json: Family = {
       source: 'text2',
       fields: { draft: { ...draftField, description: 'Required when the schema has no $schema.' } },
       required: [],
-      hint: 'SRC = data, SRC_b = schema',
+      hint: 'SRC = data, SRC_b = schema; draft needed if the schema has no $schema',
       example: { text: '{"age":"x"}', text_b: '{"type":"object","properties":{"age":{"type":"integer"}}}', draft: '2020-12' },
       async run({ draft }, _context, text, textB) {
         const { parseJsonExact, validateJsonSchema } = await engine();

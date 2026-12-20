@@ -1,4 +1,4 @@
-import { type Args, type Family, type Field, type Outcome, ToolError } from '../lib/operation';
+import { type Args, type Family, type Field, type Operation, type Outcome, ToolError } from '../lib/operation';
 import { check, engineIndent, FROM_TEXT, indentField, onlyFor } from './json';
 
 // Engines load only when an operation runs, so that the list stays fast.
@@ -23,20 +23,55 @@ const newline = (ending?: string) => (ending === 'crlf' ? '\r\n' : '\n');
 /** Removes the noise of binary fractions. */
 const tidy = (value: number) => Number(value.toPrecision(15));
 
+const MAX_MESSAGE_LENGTH = 600;
+/** Messages quote cells and column names, which can be long. */
+const shorten = (message: string) => (message.length > MAX_MESSAGE_LENGTH ? `${message.slice(0, MAX_MESSAGE_LENGTH)}... (shortened)` : message);
+
+/** Keeps the messages short, also when the table goes to a file. */
+function withShortMessages(operation: Operation): Operation {
+  return {
+    ...operation,
+    async run(...input) {
+      const outcome = await operation.run(...input);
+      return { ...outcome, warnings: outcome.warnings?.map(shorten) };
+    }
+  };
+}
+
+/** What to give when the engine refuses a date or a number that is usual in France. */
+function fixFor(message: string, args: Args): string | undefined {
+  if (message.includes('is not an ISO date')) {
+    return 'For dates like 31/01/2025: split_column by "/" into day, month and year, merge_columns year, month and day with "-", then sort on the new column. A text sort gives a wrong order.';
+  }
+  if (message.includes('is not a number')) {
+    return `Numbers must look like 1200${args.decimal_separator === 'comma' ? ',' : '.'}50: no space between thousands, no currency or percent sign.`;
+  }
+}
+
 /** Runs the engine with the delimiter that was given or found, and names the columns when one does not exist. */
 async function onTable<T>(args: Args, text: string, named: string[], run: (csv: Engine, delimiter: string) => T): Promise<T & { assumptions: string[] }> {
   check(/[^\s\uFEFF]/.test(text), 'The text is empty, so there is no table');
   const csv = await engine();
   const hasHeader: boolean = args.has_header ?? true;
   const isAuto = args.delimiter === 'auto';
-  const used = isAuto ? csv.parseCsvData(text, { delimiter: 'auto', hasHeader }).delimiter : DELIMITERS[args.delimiter];
+  const found = isAuto ? csv.parseCsvData(text, { delimiter: 'auto', hasHeader }) : undefined;
+  const used = found?.delimiter ?? DELIMITERS[args.delimiter];
   const assumptions: string[] = [];
-  if (isAuto) assumptions.push(`The delimiter was found automatically: ${Object.keys(DELIMITERS).find((name) => DELIMITERS[name] === used) ?? JSON.stringify(used)}.`);
+  if (found) {
+    assumptions.push(
+      found.colCount > 1
+        ? `The delimiter was found automatically: ${Object.keys(DELIMITERS).find((name) => DELIMITERS[name] === used) ?? JSON.stringify(used)}.`
+        : 'No comma, semicolon, tab or pipe separates cells here, so each record was read as one cell; auto does not look for a colon or a space.'
+    );
+  }
   if (args.has_header === undefined) assumptions.push('The first record was read as the column names.');
   try {
     return { ...run(csv, used), assumptions };
   } catch (error) {
-    if (!(error as Error).message.startsWith('Unknown column')) throw error;
+    const { message } = error as Error;
+    const fix = fixFor(message, args);
+    if (fix) throw new ToolError('INVALID_INPUT', shorten(message), fix);
+    if (!message.startsWith('Unknown column')) throw error;
     const { headers } = csv.parseCsvData(text, { delimiter: used, hasHeader });
     const missing = named.find((name) => !headers.includes(name));
     const known = headers.slice(0, 30).map((name) => JSON.stringify(name)).join(', ');
@@ -72,7 +107,7 @@ const TEXT_OPERATORS = ['contains', 'not_contains', 'equals', 'not_equals', 'sta
 const NUMBER_OPERATORS = ['gt', 'gte', 'lt', 'lte'];
 const EMPTY_OPERATORS = ['is_empty', 'not_empty'];
 
-export const csv: Family = {
+const family: Family = {
   id: 'csv',
   title: 'Tableaux CSV',
   operations: [
@@ -206,7 +241,7 @@ export const csv: Family = {
         );
         const steps = [
           trim_cells && 'spaces around cells removed',
-          collapse_spaces && 'several spaces made one',
+          collapse_spaces && 'several spaces or tabs made one (non-breaking spaces inside a cell stay)',
           remove_empty_rows && 'empty rows removed',
           normalize_nulls && 'null, na, n/a, nan, none, nil and - emptied',
           strip_zero_width && 'invisible characters removed',
@@ -459,7 +494,7 @@ export const csv: Family = {
         const assumptions = [...done.assumptions];
         if (isText) assumptions.push(`In the filter, capitals ${case_sensitive ? 'count' : 'do not count'}; accents and spaces count, and numbers are compared as text.`);
         if (isNumeric) assumptions.push('Empty cells never match a number filter.');
-        if (done.textCollation) assumptions.push('Text is sorted without regard to capitals and accents, and numbers inside it by value: item 2 comes before item 10.');
+        if (done.textCollation) assumptions.push('Text is sorted without regard to capitals and accents, and whole numbers inside it by value: item 2 comes before item 10. This is not the order of dates like 31/01/2025, decimal numbers or negative numbers.');
         return csvOutcome(
           text,
           done.output,
@@ -519,8 +554,8 @@ export const csv: Family = {
       async run(args, _context, text) {
         const { new_columns, trim_parts = true } = args;
         checkNewNames(new_columns ?? []);
-        const { output, headers, rowCount, warnings, assumptions } = await onTable(args, text, [args.column], (csv, delimiter) =>
-          csv.splitCsvColumn(text, {
+        const { output, headers, rowCount, isSplit, warnings, assumptions } = await onTable(args, text, [args.column], (csv, delimiter) => {
+          const split = csv.splitCsvColumn(text, {
             delimiter,
             column: args.column,
             splitBy: args.split_by,
@@ -529,8 +564,11 @@ export const csv: Family = {
             maxParts: args.max_parts,
             dropOriginal: args.drop_original,
             trimParts: trim_parts
-          })
-        );
+          });
+          const second = split.headers.indexOf(split.generatedColumns[1]);
+          return { ...split, isSplit: csv.parseCsvData(split.output, { delimiter }).rows.some((row) => row[second] !== '') };
+        });
+        if (rowCount > 0 && !isSplit) warnings.push('No cell has a second part: check split_by against the cells.');
         const parts = args.max_parts ?? new_columns?.length ?? 2;
         const notes = [...assumptions, `A cell gives at most ${parts} parts, and the last one keeps the rest of the text.${trim_parts ? ' Spaces around the parts are removed.' : ''}`];
         return csvOutcome(text, output, { rows: rowCount, columns: headers.length }, notes, warnings);
@@ -597,11 +635,16 @@ export const csv: Family = {
           includeHeader: args.include_header
         });
         check(rows.length > 0, 'The list is empty, so there are no rows to write');
-        const assumptions = [];
-        if (!flatten_nested) assumptions.push('Nested objects and lists are written as JSON text in one cell.');
+        const assumptions = [
+          flatten_nested
+            ? `Nested fields become columns such as user${args.key_separator ?? '.'}name. ${args.array_mode === 'json' ? 'Lists are written as JSON text.' : 'Lists of simple values are joined with "; ".'}`
+            : 'Nested objects and lists are written as JSON text in one cell.'
+        ];
         if (/\d\.\d/.test(output)) assumptions.push('Decimal numbers keep their point; French Excel expects a comma.');
         return csvOutcome('', output, { rows: rows.length, columns: headers.length }, assumptions, warnings);
       }
     }
   ]
 };
+
+export const csv: Family = { ...family, operations: family.operations.map(withShortMessages) };
