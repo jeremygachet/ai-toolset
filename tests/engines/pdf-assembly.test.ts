@@ -15,6 +15,10 @@ async function numbered(count: number, base = 100): Promise<Uint8Array> {
 async function order(bytes: Uint8Array): Promise<number[]> {
   return (await PDFDocument.load(bytes)).getPages().map((p) => Math.round(p.getWidth()) - 100);
 }
+const reverse = async (bytes: Uint8Array) => {
+  const total = (await PDFDocument.load(bytes)).getPageCount();
+  return engine.reorderPdfPages(bytes, Array.from({ length: total }, (_, i) => total - 1 - i));
+};
 const bytesOf = (text: string) => new Uint8Array(Buffer.from(text, 'latin1'));
 
 describe('parsePageRange', () => {
@@ -90,7 +94,6 @@ function rawPdf(objects: string[], trailer = ''): Uint8Array {
 describe('encrypted, damaged and empty input', () => {
   const box = { top: 0, right: 0, bottom: 0, left: 0 };
   const everyFunction: Array<[string, (bytes: Uint8Array) => Promise<unknown>]> = [
-    ['inspectPdfMetadata', (b) => engine.inspectPdfMetadata(b)],
     ['mergePdfs', (b) => engine.mergePdfs([{ bytes: b }])],
     ['splitPdf', (b) => engine.splitPdf(b, { mode: 'single' })],
     ['rotatePdfPages', (b) => engine.rotatePdfPages(b, 90)],
@@ -98,8 +101,6 @@ describe('encrypted, damaged and empty input', () => {
     ['reorderPdfPages', (b) => engine.reorderPdfPages(b, [1, 0])],
     ['deletePdfPages', (b) => engine.deletePdfPages(b, [0])],
     ['extractPdfPages', (b) => engine.extractPdfPages(b, [0])],
-    ['extractOddEvenPdf', (b) => engine.extractOddEvenPdf(b, 'odd')],
-    ['reversePdfPages', (b) => engine.reversePdfPages(b)],
     ['duplicatePdfPages', (b) => engine.duplicatePdfPages(b, { mode: 'repeat-doc', repeatCount: 2 })],
     ['interleavePdfs', async (b) => engine.interleavePdfs(await numbered(2), b)],
     ['cropPdfPages', (b) => engine.cropPdfPages(b, box)],
@@ -375,8 +376,8 @@ describe('page lists', () => {
     const five = await numbered(5);
     expect(await order(await engine.reorderPdfPages(five, [4, 0, 1, 2, 3]))).toEqual([5, 1, 2, 3, 4]);
     expect(await order(await engine.deletePdfPages(five, [1, 3]))).toEqual([1, 3, 5]);
-    expect(await order(await engine.reversePdfPages(five))).toEqual([5, 4, 3, 2, 1]);
-    expect(await order(await engine.extractOddEvenPdf(five, 'even'))).toEqual([2, 4]);
+    expect(await order(await reverse(five))).toEqual([5, 4, 3, 2, 1]);
+    expect(await order(await engine.extractPdfPages(five, engine.parsePageRange('even', 5).indices))).toEqual([2, 4]);
     expect(await order(await engine.interleavePdfs(await numbered(3), await numbered(3, 110), { reverseB: true }))).toEqual([1, 13, 2, 12, 3, 11]);
   });
   it.each([[5], [-1], [1.5], [NaN]])('refuses page index %s of a 5-page file', async (index) => {
@@ -622,7 +623,7 @@ describe('hidden layers', () => {
     const file = layered(state);
     expect(await shownText(file)).toEqual(expected);
     expect(await shownText(await engine.mergePdfs([{ bytes: file }]))).toEqual(expected);
-    expect(await shownText(await engine.reversePdfPages(file))).toEqual([...expected].reverse());
+    expect(await shownText(await reverse(file))).toEqual([...expected].reverse());
     expect(await shownText(await engine.extractPdfPages(file, [0]))).toEqual([expected[0]]);
     expect(await shownText(await engine.deletePdfPages(file, [0]))).toEqual([expected[1]]);
     expect(await shownText((await engine.splitPdf(file, { mode: 'single' }))[1].bytes)).toEqual([expected[1]]);
@@ -734,7 +735,8 @@ describe('cropPdfPages', () => {
     const crop = async (margin: number) => (await PDFDocument.load(await engine.cropPdfPages(reversed, sides(margin, margin, margin, margin)))).getPage(1).getCropBox();
     expect(await crop(10)).toEqual({ x: 10, y: 10, width: 280, height: 380 });
     expect(await crop(0)).toEqual({ x: 0, y: 0, width: 300, height: 400 });
-    expect((await engine.inspectPdfMetadata(reversed)).pages[1]).toMatchObject({ width: 300, height: 400 });
+    const { width, height } = (await engine.loadReadablePdf(reversed)).getPage(1).getSize();
+    expect([Math.abs(width), Math.abs(height)]).toEqual([300, 400]);
     expect((await PDFDocument.load(await engine.organizePdfPages(await engine.extractPdfPages(reversed, [1]), [{ sourceIndex: null }]))).getPage(0).getSize()).toEqual({ width: 300, height: 400 });
   });
   // Boxes worked out by hand for a 300 x 400 page: after a clockwise quarter turn, its left edge is on top.
@@ -1046,7 +1048,7 @@ describe('flattenPdfForms', () => {
     expect(await shownText(file)).toEqual(expected);
     expect(await shownText((await engine.flattenPdfForms(file)).bytes)).toEqual(expected);
     expect(await shownText(await engine.mergePdfs([{ bytes: file }]))).toEqual(expected);
-    expect(await shownText(await engine.reversePdfPages(file))).toEqual([...expected].reverse());
+    expect(await shownText(await reverse(file))).toEqual([...expected].reverse());
     for (const i of [0, 1]) expect(await shownText(await engine.extractPdfPages(file, [i]))).toEqual([expected[i]]);
   });
   it('keeps one radio button on when another one has the same name', async () => {
@@ -1127,11 +1129,5 @@ describe('flattenPdfForms', () => {
   });
   it('refuses a file without form fields', async () => {
     await expect(engine.flattenPdfForms(await numbered(1))).rejects.toThrow(/no form fields/i);
-  });
-});
-
-describe('detectBlankPdfPages', () => {
-  it('never calls a page blank when it could not look at its pictures', async () => {
-    await expect(engine.detectBlankPdfPages(await onePage({ media: [0, 0, 100, 100] }))).rejects.toThrow(/canvas/i);
   });
 });

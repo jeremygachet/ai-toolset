@@ -26,7 +26,6 @@ import {
   PDFString,
   PDFTextField,
   PageSizes,
-  StandardFonts,
   concatTransformationMatrix,
   decodePDFRawStream,
   degrees,
@@ -34,60 +33,39 @@ import {
   popGraphicsState,
   pushGraphicsState,
   rgb,
-  type PDFField,
-  type PDFFont
+  type PDFField
 } from 'pdf-lib';
-import { zipSync } from 'fflate';
-import { resolveAssetUrl } from '../utils/assets';
+
+type PdfJs = typeof import('pdfjs-dist');
+
+let pdfJsLoad: Promise<PdfJs> | undefined;
 
 /**
- * pdf.js, in the build meant for Node. While it loads, it writes warnings such as
- * a missing canvas package to standard output, where they would corrupt the
- * messages of a stdio server. They go to standard error instead.
+ * pdf.js, in the build meant for Node. It loads at the first call, so only the tools
+ * that read text pay for it. While it loads, it writes warnings such as a missing
+ * canvas package to standard output, where they would corrupt the messages of a
+ * stdio server. They go to standard error instead.
  */
-export const pdfjsLib = await (async () => {
-  const log = console.log;
-  console.log = console.error;
-  try {
-    return await import('pdfjs-dist/legacy/build/pdf.mjs');
-  } finally {
-    console.log = log;
-  }
-})();
+export function loadPdfJs(): Promise<PdfJs> {
+  pdfJsLoad ??= (async () => {
+    const log = console.log;
+    console.log = console.error;
+    try {
+      return (await import('pdfjs-dist/legacy/build/pdf.min.mjs')) as PdfJs;
+    } finally {
+      console.log = log;
+    }
+  })();
+  return pdfJsLoad;
+}
 
 export type PdfUnit = 'pt' | 'mm' | 'in';
-
-export interface PdfPageInfo {
-  pageNumber: number;
-  index: number;
-  width: number;
-  height: number;
-  rotation: number;
-}
-
-export interface PdfMetadataInfo {
-  pageCount: number;
-  title: string;
-  author: string;
-  formFieldCount: number;
-  pages: PdfPageInfo[];
-}
 
 export interface PdfSplitOutput {
   name: string;
   bytes: Uint8Array;
   pageCount: number;
   pagesLabel: string;
-}
-
-export interface PdfBlankPageReport {
-  pageNumber: number;
-  index: number;
-  textLength: number;
-  variance: number;
-  nonWhiteRatio: number;
-  isBlank: boolean;
-  reason: string;
 }
 
 export interface BookletSheetPlan {
@@ -97,42 +75,21 @@ export interface BookletSheetPlan {
   rightPage: number | null;
 }
 
-export interface PdfThumbnailItem {
-  pageNumber: number;
-  index: number;
-  width: number;
-  height: number;
-  dataUrl: string;
-}
-
-/** True outside a browser: there is no site to fetch pdf.js files from, so the installed package is used. */
-const isNodeNoWorker = typeof Worker === 'undefined';
-
 export function getPdfjsAssetConfig() {
-  const packageUrl = isNodeNoWorker
-    ? new URL('.', pathToFileURL(createRequire(import.meta.url).resolve('pdfjs-dist/package.json')))
-    : null;
+  const packageUrl = new URL('.', pathToFileURL(createRequire(import.meta.url).resolve('pdfjs-dist/package.json')));
   // pdf.js imports its worker by URL, but reads the other files by path.
-  const folder = (name: string) =>
-    packageUrl ? fileURLToPath(new URL(`${name}/`, packageUrl)).replaceAll('\\', '/') : resolveAssetUrl(`/pdfjs/${name}/`);
+  const folder = (name: string) => fileURLToPath(new URL(`${name}/`, packageUrl)).replaceAll('\\', '/');
   return {
-    workerSrc: packageUrl
-      ? new URL('legacy/build/pdf.worker.mjs', packageUrl).href
-      : resolveAssetUrl('/pdfjs/pdf.worker.min.mjs'),
+    workerSrc: new URL('legacy/build/pdf.worker.min.mjs', packageUrl).href,
     cMapUrl: folder('cmaps'),
     cMapPacked: true as const,
     standardFontDataUrl: folder('standard_fonts'),
-    wasmUrl: folder('wasm'),
     // pdf.js writes its warnings to standard output. Errors are still thrown.
-    ...(packageUrl ? { useWorkerFetch: false, verbosity: 0 } : {})
+    useWorkerFetch: false,
+    verbosity: 0,
+    // No script from inside a file is run to draw it.
+    isEvalSupported: false
   };
-}
-
-export async function openPdfJsDocument(pdfBytes: Uint8Array) {
-  const { workerSrc, ...config } = getPdfjsAssetConfig();
-  pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
-  const initParams = { data: pdfBytes.slice(0), ...config } as Parameters<typeof pdfjsLib.getDocument>[0];
-  return pdfjsLib.getDocument(initParams).promise;
 }
 
 /** One character per byte. TextDecoder is no help: its "latin1" turns the bytes 80 to 9F into other characters. */
@@ -1072,192 +1029,6 @@ export function parsePageRange(
   return { indices, invalidTokens: [] };
 }
 
-export async function inspectPdfMetadata(pdfBytes: Uint8Array): Promise<PdfMetadataInfo> {
-  const doc = await loadReadablePdf(pdfBytes);
-  const pages = doc.getPages().map((page, index) => {
-    const { width, height } = page.getSize();
-    return {
-      pageNumber: index + 1,
-      index,
-      width: Math.round(Math.abs(width) * 100) / 100,
-      height: Math.round(Math.abs(height) * 100) / 100,
-      rotation: ((page.getRotation().angle % 360) + 360) % 360
-    };
-  });
-
-  const formFieldCount = doc.getForm().getFields().length;
-
-  return {
-    pageCount: pages.length,
-    title: doc.getTitle() ?? '',
-    author: doc.getAuthor() ?? '',
-    formFieldCount,
-    pages
-  };
-}
-
-export async function renderPdfThumbnails(
-  pdfBytes: Uint8Array,
-  options: { maxPages?: number; targetWidth?: number } = {}
-): Promise<PdfThumbnailItem[]> {
-  const pdfDoc = await openPdfJsDocument(pdfBytes);
-  const limit = Math.min(pdfDoc.numPages, options.maxPages ?? 60);
-  const targetWidth = options.targetWidth ?? 180;
-  const items: PdfThumbnailItem[] = [];
-
-  try {
-    for (let pageNum = 1; pageNum <= limit; pageNum++) {
-      const page = await pdfDoc.getPage(pageNum);
-      const baseViewport = page.getViewport({ scale: 1 });
-      const scale = Math.max(0.2, Math.min(1.5, targetWidth / Math.max(1, baseViewport.width)));
-      const viewport = page.getViewport({ scale });
-
-      let dataUrl = '';
-      if (typeof document !== 'undefined') {
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.floor(viewport.width));
-        canvas.height = Math.max(1, Math.floor(viewport.height));
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          await page.render({ canvasContext: ctx, viewport }).promise;
-          dataUrl = canvas.toDataURL('image/png');
-        }
-      }
-
-      items.push({
-        pageNumber: pageNum,
-        index: pageNum - 1,
-        width: Math.round(baseViewport.width),
-        height: Math.round(baseViewport.height),
-        dataUrl
-      });
-    }
-  } finally {
-    await pdfDoc.destroy();
-  }
-
-  return items;
-}
-
-export type SamplePdfVariant = 'standard' | 'with-blanks' | 'with-form' | 'pair-a' | 'pair-b';
-
-export async function generateSamplePdf(variant: SamplePdfVariant = 'standard'): Promise<Uint8Array> {
-  const doc = await PDFDocument.create();
-  doc.setTitle(`Jellykit Sample PDF (${variant})`);
-  doc.setAuthor('Jellykit Site');
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const fontReg = await doc.embedFont(StandardFonts.Helvetica);
-
-  const drawDecoratedPage = (
-    label: string,
-    subtitle: string,
-    accent: [number, number, number],
-    pageNum: number,
-    total: number,
-    fontB: PDFFont,
-    fontR: PDFFont
-  ) => {
-    const page = doc.addPage(PageSizes.Letter);
-    const { width, height } = page.getSize();
-    const ink = rgb(0.07, 0.07, 0.07);
-    page.drawRectangle({
-      x: 42,
-      y: height - 132,
-      width: width - 84,
-      height: 90,
-      color: rgb(accent[0], accent[1], accent[2]),
-      borderColor: ink,
-      borderWidth: 2
-    });
-    page.drawText(label, { x: 60, y: height - 86, size: 26, font: fontB, color: ink });
-    page.drawText(subtitle, { x: 60, y: height - 112, size: 12, font: fontR, color: ink });
-
-    page.drawRectangle({
-      x: 42,
-      y: 120,
-      width: width - 84,
-      height: height - 280,
-      color: rgb(0.98, 0.97, 0.94),
-      borderColor: ink,
-      borderWidth: 1.5
-    });
-    page.drawText(`Sample Document Block · Sheet ${pageNum} of ${total}`, {
-      x: 62,
-      y: height - 200,
-      size: 14,
-      font: fontB,
-      color: ink
-    });
-    page.drawText(
-      'Processed 100% locally in your browser with pdf-lib and pdfjs-dist. Zero uploads.',
-      { x: 62, y: height - 228, size: 11, font: fontR, color: rgb(0.28, 0.26, 0.23) }
-    );
-    page.drawText(`Page ${pageNum} / ${total}`, {
-      x: width - 110,
-      y: 44,
-      size: 10,
-      font: fontB,
-      color: ink
-    });
-    return page;
-  };
-
-  if (variant === 'with-blanks') {
-    drawDecoratedPage('CONTENT PAGE 1', 'First active page', [1, 0.85, 0.3], 1, 4, fontBold, fontReg);
-    doc.addPage(PageSizes.Letter); // Page 2: genuinely blank
-    drawDecoratedPage('CONTENT PAGE 3', 'Second active page', [0.43, 0.91, 0.72], 3, 4, fontBold, fontReg);
-    doc.addPage(PageSizes.Letter); // Page 4: genuinely blank
-    return doc.save();
-  }
-
-  if (variant === 'with-form') {
-    const p1 = drawDecoratedPage('INTERACTIVE FORM', 'Contains AcroForm fields', [0.5, 0.85, 1], 1, 2, fontBold, fontReg);
-    const form = doc.getForm();
-    p1.drawText('Applicant Name:', { x: 64, y: 480, size: 11, font: fontBold, color: rgb(0.07, 0.07, 0.07) });
-    const nameField = form.createTextField('applicant_name');
-    nameField.setText('Ada Lovelace');
-    nameField.addToPage(p1, { x: 64, y: 442, width: 280, height: 28 });
-
-    p1.drawText('Confirm Local Processing:', { x: 96, y: 404, size: 11, font: fontReg, color: rgb(0.07, 0.07, 0.07) });
-    const agreeBox = form.createCheckBox('local_confirm');
-    agreeBox.check();
-    agreeBox.addToPage(p1, { x: 64, y: 398, width: 20, height: 20 });
-
-    drawDecoratedPage('SUMMARY PAGE 2', 'Static confirmation page', [1, 0.85, 0.3], 2, 2, fontBold, fontReg);
-    return doc.save();
-  }
-
-  if (variant === 'pair-a') {
-    const accents: Array<[number, number, number]> = [[1, 0.85, 0.3], [0.43, 0.91, 0.72], [0.5, 0.85, 1]];
-    for (let i = 0; i < 3; i++) {
-      drawDecoratedPage(`DOC A · PAGE ${i + 1}`, 'Front-side scan stream', accents[i], i + 1, 3, fontBold, fontReg);
-    }
-    return doc.save();
-  }
-
-  if (variant === 'pair-b') {
-    const accents: Array<[number, number, number]> = [[1, 0.42, 0.37], [0.77, 0.71, 0.99], [1, 0.66, 0.3]];
-    // Reverse order B3, B2, B1 to demonstrate duplex scan interleave
-    for (let i = 3; i >= 1; i--) {
-      drawDecoratedPage(`DOC B · PAGE ${i}`, 'Reverse-side scan stream', accents[i - 1], 4 - i, 3, fontBold, fontReg);
-    }
-    return doc.save();
-  }
-
-  const accents: Array<[number, number, number]> = [
-    [1, 0.85, 0.3],
-    [0.43, 0.91, 0.72],
-    [0.5, 0.85, 1],
-    [0.77, 0.71, 0.99]
-  ];
-  for (let i = 0; i < 4; i++) {
-    drawDecoratedPage(`JELLYKIT SAMPLE · PAGE ${i + 1}`, `Clean test sheet #${i + 1}`, accents[i], i + 1, 4, fontBold, fontReg);
-  }
-  return doc.save();
-}
-
 export async function mergePdfs(
   items: Array<{ bytes: Uint8Array; pageRange?: string }>
 ): Promise<Uint8Array> {
@@ -1340,14 +1111,6 @@ export async function splitPdf(
     });
   }
   return outputs;
-}
-
-export function zipSplitOutputs(outputs: PdfSplitOutput[]): Uint8Array {
-  const entries: Record<string, Uint8Array> = {};
-  for (const out of outputs) {
-    entries[out.name] = out.bytes;
-  }
-  return zipSync(entries);
 }
 
 export async function rotatePdfPages(
@@ -1445,28 +1208,6 @@ export async function extractPdfPages(bytes: Uint8Array, extractIndices0Based: n
     throw new Error('Select at least one page to extract.');
   }
   return reorderPdfPages(bytes, extractIndices0Based);
-}
-
-export async function extractOddEvenPdf(bytes: Uint8Array, mode: 'odd' | 'even'): Promise<Uint8Array> {
-  const src = await openForPages(bytes);
-  const total = src.getPageCount();
-  const indices: number[] = [];
-  for (let i = 0; i < total; i++) {
-    const pageNum = i + 1;
-    if (mode === 'odd' && pageNum % 2 === 1) indices.push(i);
-    if (mode === 'even' && pageNum % 2 === 0) indices.push(i);
-  }
-  if (indices.length === 0) {
-    throw new Error(`Document has no ${mode} pages to extract.`);
-  }
-  return reorderPdfPages(bytes, indices);
-}
-
-export async function reversePdfPages(bytes: Uint8Array): Promise<Uint8Array> {
-  const src = await openForPages(bytes);
-  const total = src.getPageCount();
-  const reversed = Array.from({ length: total }, (_, i) => total - 1 - i);
-  return reorderPdfPages(bytes, reversed);
 }
 
 export async function duplicatePdfPages(
@@ -2224,169 +1965,4 @@ export async function flattenPdfForms(bytes: Uint8Array): Promise<{
     hadForms: true,
     fieldsLeftOut
   };
-}
-
-export async function rasterizeFlattenPdf(
-  bytes: Uint8Array,
-  options: { dpi?: number } = {}
-): Promise<Uint8Array> {
-  if (typeof document === 'undefined') {
-    throw new Error('Rasterized flatten requires a browser canvas environment.');
-  }
-  const dpi = Math.max(72, Math.min(300, options.dpi ?? 150));
-  const scale = dpi / 72;
-  const pdfDoc = await openPdfJsDocument(bytes);
-  const out = await PDFDocument.create();
-
-  try {
-    for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
-      const page = await pdfDoc.getPage(pageNum);
-      const baseVp = page.getViewport({ scale: 1 });
-      const renderVp = page.getViewport({ scale });
-
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.floor(renderVp.width));
-      canvas.height = Math.max(1, Math.floor(renderVp.height));
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Unable to acquire 2D canvas context.');
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      await page.render({ canvasContext: ctx, viewport: renderVp }).promise;
-
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob((b) => resolve(b), 'image/png')
-      );
-      if (!blob) throw new Error('Failed to encode flattened page bitmap.');
-      const pngBytes = new Uint8Array(await blob.arrayBuffer());
-      const embeddedImg = await out.embedPng(pngBytes);
-      const outPage = out.addPage([baseVp.width, baseVp.height]);
-      outPage.drawImage(embeddedImg, {
-        x: 0,
-        y: 0,
-        width: baseVp.width,
-        height: baseVp.height
-      });
-    }
-  } finally {
-    await pdfDoc.destroy();
-  }
-
-  return out.save();
-}
-
-export function analyzeCanvasBlankness(
-  rgba: Uint8ClampedArray,
-  options: {
-    whiteCutoff?: number;
-    varianceThreshold?: number;
-    nonWhiteRatioThreshold?: number;
-  } = {}
-): { variance: number; nonWhiteRatio: number; isLikelyBlank: boolean } {
-  const pixelCount = Math.floor(rgba.length / 4);
-  if (pixelCount === 0) {
-    return { variance: 0, nonWhiteRatio: 0, isLikelyBlank: true };
-  }
-
-  const whiteCutoff = options.whiteCutoff ?? 245;
-  const varianceThreshold = options.varianceThreshold ?? 4.0;
-  const nonWhiteRatioThreshold = options.nonWhiteRatioThreshold ?? 0.002;
-
-  let sum = 0;
-  let sumSq = 0;
-  let nonWhite = 0;
-
-  for (let i = 0; i < pixelCount; i++) {
-    const idx = i * 4;
-    const lum = 0.299 * rgba[idx] + 0.587 * rgba[idx + 1] + 0.114 * rgba[idx + 2];
-    sum += lum;
-    sumSq += lum * lum;
-    if (lum < whiteCutoff) {
-      nonWhite++;
-    }
-  }
-
-  const mean = sum / pixelCount;
-  const variance = Math.max(0, sumSq / pixelCount - mean * mean);
-  const nonWhiteRatio = nonWhite / pixelCount;
-  const isLikelyBlank =
-    variance <= varianceThreshold && nonWhiteRatio <= nonWhiteRatioThreshold;
-
-  return {
-    variance: Math.round(variance * 1000) / 1000,
-    nonWhiteRatio: Math.round(nonWhiteRatio * 100000) / 100000,
-    isLikelyBlank
-  };
-}
-
-export async function detectBlankPdfPages(
-  bytes: Uint8Array,
-  options: {
-    varianceThreshold?: number;
-    nonWhiteRatioThreshold?: number;
-    renderScale?: number;
-  } = {}
-): Promise<PdfBlankPageReport[]> {
-  if (typeof document === 'undefined') {
-    throw new Error('Finding blank pages requires a browser canvas: without it, a scanned page looks blank.');
-  }
-  const pdfDoc = await openPdfJsDocument(bytes);
-  const reports: PdfBlankPageReport[] = [];
-  const scale = options.renderScale ?? 0.5;
-
-  try {
-    for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
-      const page = await pdfDoc.getPage(pageNum);
-      const textContent = await page.getTextContent();
-      const textLength = textContent.items
-        .map((item) => ('str' in item ? String(item.str) : ''))
-        .join('')
-        .trim().length;
-
-      let variance = 0;
-      let nonWhiteRatio = 0;
-      let pixelBlank = true;
-
-      if (typeof document !== 'undefined') {
-        const viewport = page.getViewport({ scale });
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.floor(viewport.width));
-        canvas.height = Math.max(1, Math.floor(viewport.height));
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          await page.render({ canvasContext: ctx, viewport }).promise;
-          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const stats = analyzeCanvasBlankness(imgData.data, {
-            varianceThreshold: options.varianceThreshold,
-            nonWhiteRatioThreshold: options.nonWhiteRatioThreshold
-          });
-          variance = stats.variance;
-          nonWhiteRatio = stats.nonWhiteRatio;
-          pixelBlank = stats.isLikelyBlank;
-        }
-      }
-
-      const isBlank = textLength === 0 && pixelBlank;
-      const reason = isBlank
-        ? 'No text & uniform blank canvas'
-        : textLength > 0
-          ? `${textLength} text chars`
-          : `Visual content (${(nonWhiteRatio * 100).toFixed(2)}% ink)`;
-
-      reports.push({
-        pageNumber: pageNum,
-        index: pageNum - 1,
-        textLength,
-        variance,
-        nonWhiteRatio,
-        isBlank,
-        reason
-      });
-    }
-  } finally {
-    await pdfDoc.destroy();
-  }
-
-  return reports;
 }

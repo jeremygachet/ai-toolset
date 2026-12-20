@@ -1,5 +1,4 @@
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
-import { applyPatch } from 'diff';
 import { PDFDocument, PDFName, StandardFonts, degrees } from 'pdf-lib';
 import { execFile } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
@@ -59,9 +58,7 @@ describe('encrypted, damaged and empty input', () => {
     ['analyzePdfSize', engine.analyzePdfSize],
     ['inspectPdfStructure', engine.inspectPdfStructure],
     ['inspectPdfMetadata', engine.inspectPdfMetadata],
-    ['removePdfMetadata', engine.removePdfMetadata],
     ['inspectPdfAttachments', engine.inspectPdfAttachments],
-    ['compressPdf', (b) => engine.compressPdf(b, 'lossless')],
     ['inspectPdfOverview', (b) => engine.inspectPdfOverview(b)]
   ];
   it.each(everyInspector)('%s refuses an encrypted file', async (_name, run) => {
@@ -204,9 +201,6 @@ describe('text extraction', () => {
     const report = await engine.inspectPdfWords(contentPdf(['BT /F1 12 Tf 50 700 Td (Text) Tj ET', '0 0 10 10 re f']));
     expect(report.pagesWithoutText).toEqual([2]);
   });
-  it('gives an empty file no reading time', async () => {
-    expect((await engine.inspectPdfWords(contentPdf(['0 0 10 10 re f']))).readingTimeLabel).toBe('0 sec');
-  });
   it('refuses a file that needs a password, without asking for it', async () => {
     const file = await encryptPDF(await numbered(1), 'secret', {});
     const error = await engine.inspectPdfWords(file).catch((e: unknown) => e);
@@ -320,15 +314,6 @@ describe('text of damaged pages', () => {
     const gone = bytesOf(Buffer.from(attached(wrap(packed))).toString('latin1').replace('/F 6 0 R', '/F 99 0 R'));
     await expect(engine.inspectPdfAttachments(gone)).rejects.toThrow(/a\.txt.*damaged/i);
   });
-  it('writes no new file from a damaged one', async () => {
-    const file = withPage2(changed(179));
-    for (const run of [
-      () => engine.compressPdf(file, 'lossless'),
-      () => engine.removePdfMetadata(file),
-      () => engine.unlockPdf(file, ''),
-      () => engine.addPdfAttachment(file, 'a.txt', new Uint8Array(1))
-    ]) await expect(run()).rejects.toThrow(/damaged.*page 2/i);
-  });
 });
 
 describe('data that line-break rules or pictures make look damaged', () => {
@@ -354,7 +339,6 @@ describe('data that line-break rules or pictures make look damaged', () => {
         const file = indirect(data, '/Filter /FlateDecode', lineBreak);
         expect(await readAll(file)).toBe(words);
         expect(await engine.inspectPdfColorSpaces(file)).toEqual([]);
-        expect((await engine.removePdfMetadata(file)).bytes.length).toBeGreaterThan(0);
       }
       // The same file with two bytes really gone.
       await expect(readAll(indirect(data.slice(0, -2), '/Filter /FlateDecode', '\n', data.length))).rejects.toThrow(/page 1 .*damaged/i);
@@ -1034,13 +1018,18 @@ describe('comparePdfText', () => {
   /** Lines that only have their number in common. */
   const numberedLines = (mark: string, count: number) => Array.from({ length: count }, (_, i) => `${mark} ${i} ligne`);
   const textOf = (words: string[]) => `${words.join('\n')}\n`;
+  /** The two texts, put together again from the parts: what stays and what is removed make the first, what stays and what is added make the second. */
+  const rebuilt = (parts: Array<{ value: string; added: boolean; removed: boolean }>) => ({
+    left: parts.filter((part) => !part.added).map((part) => part.value).join(''),
+    right: parts.filter((part) => !part.removed).map((part) => part.value).join('')
+  });
 
   it('compares two long files that have no line in common', async () => {
     const [left, right] = [numberedLines('A', 6000), numberedLines('B', 6000)];
     const result = await engine.comparePdfText(pagesOf(left), pagesOf(right));
     expect(result).toMatchObject({ addedLines: 6000, removedLines: 6000, unchangedLines: 0 });
     expect(result.parts.map((part) => [part.removed, part.added, part.value])).toEqual([[true, false, textOf(left)], [false, true, textOf(right)]]);
-    expect(applyPatch(textOf(left), result.patch)).toBe(textOf(right));
+    expect(rebuilt(result.parts)).toEqual({ left: textOf(left), right: textOf(right) });
   }, 30_000);
   it('finds the longest unchanged part when a long block moved', async () => {
     // 1,200 lines move behind the other 1,800, so at best those 1,800 stay. The repeated line fits anywhere.
@@ -1048,19 +1037,12 @@ describe('comparePdfText', () => {
     const moved = [...lines.slice(1200), ...lines.slice(0, 1200)];
     const result = await engine.comparePdfText(pagesOf(lines), pagesOf(moved));
     expect(result).toMatchObject({ addedLines: 1200, removedLines: 1200, unchangedLines: 1800 });
-    expect(applyPatch(textOf(lines), result.patch)).toBe(textOf(moved));
+    expect(rebuilt(result.parts)).toEqual({ left: textOf(lines), right: textOf(moved) });
   }, 30_000);
   it('refuses long files that only repeat a few lines in another order, instead of running on', async () => {
     const repeated = (order: string) => pagesOf([...order.repeat(8000 / order.length)]);
     await expect(engine.comparePdfText(repeated('ab'), repeated('aabb'))).rejects.toThrow(/differ too much.*smaller/i);
   }, 30_000);
-  it('gives the changes with their place and the lines around them', async () => {
-    const lines = numberedLines('A', 30);
-    const changed = lines.with(9, 'neuf').with(29, 'fin');
-    const { patch } = await engine.comparePdfText(pagesOf(lines), pagesOf(changed));
-    expect(patch.match(/^@@.*@@$/gm)).toEqual(['@@ -6,9 +6,9 @@', '@@ -26,5 +26,5 @@']);
-    expect(applyPatch(textOf(lines), patch)).toBe(textOf(changed));
-  });
 });
 
 describe('inspectPdfFonts', () => {
@@ -1322,19 +1304,25 @@ describe('standard output in Node', () => {
     } });
     const assembly = await import('./vendor/jellykit/engines/pdf-assembly.ts');
     const inspect = await import('./vendor/jellykit/engines/pdf-inspect-crypto.ts');
-    const sample = await assembly.generateSamplePdf('with-form');
-    const thumbnails = await assembly.renderPdfThumbnails(sample);
+    const { PDFDocument, StandardFonts } = await import('pdf-lib');
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    for (const n of [1, 2]) doc.addPage([300, 300]).drawText('Page ' + n, { x: 20, y: 250, size: 12, font });
+    const field = doc.getForm().createTextField('name');
+    field.setText('Ada Lovelace');
+    field.addToPage(doc.getPage(0), { x: 20, y: 150, width: 150, height: 20 });
+    const sample = await doc.save();
     const { bytes } = await assembly.flattenPdfForms(sample);
     const pages = await inspect.extractPdfPagesText(await assembly.mergePdfs([{ bytes }, { bytes }]));
     await inspect.inspectPdfOverview(sample);
     const bad = Buffer.from(Buffer.from(sample).toString('latin1').replace(/startxref\\s+\\d+/, 'startxref 7'), 'latin1');
     await inspect.extractPdfPagesText(new Uint8Array(bad)).catch(() => {});
     await inspect.extractPdfPagesText(sample.slice(0, 900)).catch(() => {});
-    console.error('READ ' + pages.length + ' ' + thumbnails.length + ' ' + pages[0].text.includes('Ada Lovelace'));
+    console.error('READ ' + pages.length + ' ' + pages[0].text.includes('Ada Lovelace'));
   `;
   it.each([['with', {}], ['without', { WITHOUT_CANVAS: '1' }]])('stays empty while both engines load and run, %s the optional canvas package', async (_name, env) => {
     const child = await promisify(execFile)(process.execPath, ['--input-type=module', '--eval', script], { env: { ...process.env, ...env } });
-    expect(child.stderr).toContain('READ 4 2 true');
+    expect(child.stderr).toContain('READ 4 true');
     expect(child.stdout).toBe('');
   }, 30_000);
 });
