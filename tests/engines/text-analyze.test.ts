@@ -149,6 +149,27 @@ function pretendSwedishMachine(): void {
   });
 }
 
+describe('text analysis cuts the text once', () => {
+  it.each(['', 'One. Two words here.\n\nA \u{1F469}\u200D\u{1F4BB} wrote caf\u00e9, na\u00efve.', '\uFEFFBom text. Second one!\r\nLine', 'e\u0301 \u0301x 12 3.5'])('gives the same measures as each one alone: %j', (text) => {
+    const all = engine.analyzeText(text, { language: 'en', readingWpm: 150 });
+    expect(all.chars).toEqual(engine.countCharacters(text));
+    expect(all.words).toEqual(engine.countWords(text));
+    expect(all.sentences).toEqual(engine.countSentences(text));
+    expect(all.paragraphs).toEqual(engine.countParagraphs(text));
+    expect(all.lines).toEqual(engine.countLines(text));
+    expect(all.reading).toEqual(engine.estimateReadingTime(text, { readingWpm: 150 }));
+  });
+  it('takes the words and the characters that the caller has cut', () => {
+    const text = '\uFEFFOne two. Three';
+    expect(engine.countWords(text, ['one'])).toMatchObject({ total: 1 });
+    expect(engine.countCharacters(text, ['a', 'b']).total).toBe(2);
+  });
+  it('checks the speeds before it reads the text', () => {
+    expect(() => engine.estimateReadingTime('a b', { readingWpm: 10 })).toThrow(/reading speed/);
+    expect(() => engine.analyzeText('a b', { language: 'en', speakingWpm: 9000 })).toThrow(/speaking speed/);
+  });
+});
+
 describe('duplicate words', () => {
   it('finds words repeated anywhere', () => {
     expect(engine.findDuplicateWords('the cat saw the dog and the bird')).toMatchObject({ totalWords: 8, items: [{ label: 'the', count: 3, percent: 37.5 }] });

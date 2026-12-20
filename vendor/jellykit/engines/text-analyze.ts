@@ -277,9 +277,10 @@ function roundedRatio(sum: number, count: number, digits: number): number {
   return Math.round((sum * scale) / count) / scale;
 }
 
-export function countCharacters(text: string): CharacterStats {
+/** `graphemes` are those of the text without its byte order mark, when the caller has them already. */
+export function countCharacters(text: string, graphemes?: string[]): CharacterStats {
   text = withoutBom(text);
-  const graphemes = segmentGraphemes(text);
+  graphemes ??= segmentGraphemes(text);
   let whitespace = 0;
   let letters = 0;
   let digits = 0;
@@ -315,8 +316,8 @@ export function countCharacters(text: string): CharacterStats {
   };
 }
 
-export function countWords(text: string): WordStats {
-  const tokens = extractWordTokens(text);
+/** `tokens` are the words of the text, when the caller has them already. */
+export function countWords(text: string, tokens: string[] = extractWordTokens(text)): WordStats {
   if (tokens.length === 0) {
     return {
       total: 0,
@@ -522,11 +523,15 @@ function secondsAtSpeed(words: number, wpm: number): number {
 
 export function estimateReadingTime(text: string, options: ReadingTimeOptions = {}): ReadingTimeStats {
   text = withoutBom(text);
+  // The speeds are checked first, so that a wrong one costs no reading of the text.
+  checkSpeed('reading', options.readingWpm ?? 200, 1000);
+  checkSpeed('speaking', options.speakingWpm ?? 130, 600);
+  return readingTimeOf(extractWordTokens(text).length, countGraphemes(text), options);
+}
+
+function readingTimeOf(words: number, characters: number, options: ReadingTimeOptions): ReadingTimeStats {
   const readingWpm = checkSpeed('reading', options.readingWpm ?? 200, 1000);
   const speakingWpm = checkSpeed('speaking', options.speakingWpm ?? 130, 600);
-
-  const words = extractWordTokens(text).length;
-  const characters = countGraphemes(text);
 
   const readingSeconds = secondsAtSpeed(words, readingWpm);
   const speakingSeconds = secondsAtSpeed(words, speakingWpm);
@@ -577,14 +582,17 @@ function isEnglish(language: string | undefined): boolean {
 
 export function analyzeText(text: string, options: TextAnalysisOptions = {}): TextAnalysisResult {
   const english = isEnglish(options.language);
-  const chars = countCharacters(text);
-  const words = countWords(text);
+  // The words and the characters of the whole text are cut once, and every measure takes them.
+  const plain = withoutBom(text);
+  const graphemes = segmentGraphemes(plain);
+  const tokens = extractWordTokens(text);
+  const chars = countCharacters(text, graphemes);
+  const words = countWords(text, tokens);
   const sentences = countSentences(text);
   const paragraphs = countParagraphs(text);
   const lines = countLines(text);
-  const reading = estimateReadingTime(text, options);
+  const reading = readingTimeOf(plain === text ? tokens.length : extractWordTokens(plain).length, graphemes.length, options);
 
-  const tokens = extractWordTokens(text);
   const wordFreq = new Map<string, number>();
   let totalSyllables = 0;
 
@@ -605,7 +613,8 @@ export function analyzeText(text: string, options: TextAnalysisOptions = {}): Te
 
   const charFreq = new Map<string, number>();
   let nonWsChars = 0;
-  for (const g of segmentGraphemes(text)) {
+  // The byte order mark, if there is one, is not among them: it counts as white space.
+  for (const g of graphemes) {
     if (/^\s+$/u.test(g)) continue;
     nonWsChars++;
     charFreq.set(g, (charFreq.get(g) ?? 0) + 1);
