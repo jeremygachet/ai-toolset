@@ -3,7 +3,7 @@ import { basename, join } from 'node:path';
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
 import { degrees, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFString, StandardFonts } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { pdfPages } from '../../src/tools/pdf-pages';
 import { call, tempFolder } from './helpers';
 
@@ -521,5 +521,174 @@ describe('flatten_form_fields', () => {
   });
   it('refuses a file without a form', async () => {
     expect((await run('flatten_form_fields', { path: five })).error?.message).toContain('no form fields');
+  });
+});
+
+describe('several files in one call', () => {
+  let count = 0;
+  /** A new empty folder for the new files. */
+  const newFolder = () => {
+    const path = at(`several-${++count}`);
+    mkdirSync(path);
+    return path;
+  };
+  const several = async (operation: string, args: object, paths: string[], extra: object = {}) => {
+    const output_folder = newFolder();
+    const answer = await call(operation, { paths, ...args, output_folder, ...extra }, { approved: true });
+    return { ...answer, output_folder, made: readdirSync(output_folder).sort() };
+  };
+  const entries = (answer: { result?: unknown }) => (answer.result as { files: Array<Record<string, unknown>> }).files;
+
+  it.each(Object.entries(minimal).filter(([name]) => name !== 'split_pdf' && name !== 'flatten_form_fields'))(
+    '%s gives for each file what it gives for that file alone',
+    async (name, args) => {
+      const answer = await several(name, args, [five, two]);
+      expect(answer.error).toBeUndefined();
+      expect(answer.result).toMatchObject({ file_count: 2, done_count: 2, failed_count: 0 });
+      expect(answer.made).toEqual(['five-pages-out.pdf', 'two-pages-out.pdf']);
+      expect(answer.outputs).toEqual([join(answer.output_folder, 'five-pages-out.pdf'), join(answer.output_folder, 'two-pages-out.pdf')]);
+      for (const [i, input] of [five, two].entries()) {
+        const alone = await run(name, { path: input, ...args });
+        const { input: shown, output, ...result } = entries(answer)[i];
+        expect(shown).toBe(input);
+        expect(output).toBe(answer.outputs![i]);
+        expect(result).toEqual(alone.result);
+        expect(await readPages(answer.outputs![i])).toEqual(await readPages(alone.out));
+      }
+    }
+  );
+  it('names each new file as its input plus the suffix', async () => {
+    const answer = await several('rotate_pages', { degrees: 90 }, [five, join(folder, 'one.pdf')], { suffix: '-turned' });
+    expect(answer.made).toEqual(['five-pages-turned.pdf', 'one-turned.pdf']);
+  });
+  it('lets the others go on when one file cannot be done, and says why', async () => {
+    const answer = await several('delete_pages', { pages: '4' }, [five, locked, two, half]);
+    expect(answer.result).toMatchObject({ file_count: 4, done_count: 1, failed_count: 3 });
+    expect(entries(answer).map(({ input, error }) => [basename(input as string), error])).toEqual([
+      ['five-pages.pdf', undefined],
+      ['locked.pdf', 'UNSUPPORTED'],
+      ['two-pages.pdf', 'INVALID_INPUT'],
+      ['half.pdf', 'FILE_ERROR']
+    ]);
+    expect(entries(answer)[1]).toMatchObject({ message: expect.stringContaining('"locked.pdf"'), fix: expect.stringContaining('Never ask for the password') });
+    expect(entries(answer)[2].message).toContain('has 2 pages');
+    expect(answer.warnings![0]).toContain('3 of 4 files could not be done');
+    expect(answer.made).toEqual(['five-pages-out.pdf']);
+  });
+  it('makes no file when none can be done, and still answers', async () => {
+    const answer = await several('delete_pages', { pages: '1' }, [locked, half]);
+    expect(answer.result).toMatchObject({ done_count: 0, failed_count: 2 });
+    expect(answer.outputs).toBeUndefined();
+    expect(answer.made).toEqual([]);
+  });
+  it('never replaces a file: that file is reported and the others are done', async () => {
+    const output_folder = newFolder();
+    writeFileSync(join(output_folder, 'five-pages-out.pdf'), 'mine');
+    const answer = await call('rotate_pages', { paths: [five, two], degrees: 90, output_folder }, { approved: true });
+    expect(entries(answer)[0]).toMatchObject({ error: 'FILE_ERROR', message: expect.stringContaining('already exists') });
+    expect(entries(answer)[1].output).toBe(join(output_folder, 'two-pages-out.pdf'));
+    expect(readFileSync(join(output_folder, 'five-pages-out.pdf'), 'utf8')).toBe('mine');
+  });
+  it('does not write one name twice', async () => {
+    const other = at('other');
+    mkdirSync(other, { recursive: true });
+    const same = save('other/five-pages.pdf', new Uint8Array(readFileSync(five)));
+    const answer = await several('rotate_pages', { degrees: 90 }, [five, same, five]);
+    expect(entries(answer).map((entry) => entry.error)).toEqual([undefined, 'INVALID_INPUT', 'INVALID_INPUT']);
+    expect(entries(answer)[1].message).toContain('name of the new file of another input');
+    expect(answer.made).toEqual(['five-pages-out.pdf']);
+  });
+  it('keeps the data of a file under its own input', async () => {
+    const form = await make('form.pdf', ['a'], A4, (doc) => {
+      const field = doc.getForm().createTextField('nom');
+      field.setText('Ada');
+      field.addToPage(doc.getPage(0), { x: 50, y: 50, width: 100, height: 20 });
+    });
+    const answer = await several('flatten_form_fields', {}, [form, two]);
+    expect(answer.result).toMatchObject({ done_count: 1, failed_count: 1 });
+    expect(entries(answer).map((entry) => entry.error)).toEqual([undefined, 'INVALID_INPUT']);
+    expect(entries(answer)[0]).toMatchObject({ flattened_field_count: 1 });
+    expect(entries(answer)[1].message).toMatch(/no form fields/);
+  });
+  it('splits each file into its own parts, in one folder', async () => {
+    const output_folder = newFolder();
+    const answer = await call('split_pdf', { paths: [five, two], split_mode: 'every_n', pages_per_file: 2, output_path: output_folder }, { approved: true });
+    expect(answer.result).toMatchObject({ file_count: 2, done_count: 2, failed_count: 0 });
+    expect(entries(answer).map(({ file_count, pages_in_each_file }) => [file_count, pages_in_each_file])).toEqual([[3, [2, 2, 1]], [1, [2]]]);
+    expect(readdirSync(output_folder)).toEqual(['five-pages-01-pages-1-2.pdf', 'five-pages-02-pages-3-4.pdf', 'five-pages-03-page-5.pdf', 'two-pages-01-pages-1-2.pdf']);
+    expect(entries(answer)[1].output).toBe(join(output_folder, 'two-pages-01-pages-1-2.pdf'));
+  });
+  it('refuses calls that mix the two forms or lack a part, before any file is read', async () => {
+    const output_folder = newFolder();
+    const calls: Array<[object, RegExp]> = [
+      [{ path: five, paths: [five, two], degrees: 90, output_folder }, /exactly one of path and paths/],
+      [{ degrees: 90, output_path: at('never.pdf') }, /exactly one of path and paths/],
+      [{ paths: [five, two], degrees: 90 }, /paths needs output_folder/],
+      [{ paths: [five, two], degrees: 90, output_folder, output_path: at('never.pdf') }, /output_path is only for path/],
+      [{ path: five, degrees: 90 }, /path needs output_path/],
+      [{ path: five, degrees: 90, output_path: at('never.pdf'), output_folder }, /output_folder is only for paths/],
+      [{ path: five, degrees: 90, output_path: at('never.pdf'), suffix: '-x' }, /suffix is only for paths/],
+      [{ paths: [five, two], degrees: 90, output_folder, suffix: '/x' }, /suffix cannot hold/]
+    ];
+    for (const [args, message] of calls) {
+      const answer = await call('rotate_pages', args, { approved: true });
+      expect(answer.error, JSON.stringify(args)).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringMatching(message) });
+    }
+    expect(readdirSync(output_folder)).toEqual([]);
+    expect((await call('split_pdf', { split_mode: 'single_pages', output_path: output_folder }, { approved: true })).error?.message).toMatch(/exactly one of path and paths/);
+  });
+  it('needs approval for the whole call, and a folder that exists', async () => {
+    const output_folder = newFolder();
+    expect((await call('rotate_pages', { paths: [five, two], degrees: 90, output_folder }, { cwd: folder })).error?.code).toBe('NEEDS_APPROVAL');
+    expect((await call('rotate_pages', { paths: [five, two], degrees: 90, output_folder: at('absent') }, { approved: true })).error?.code).toBe('FILE_ERROR');
+  });
+  it('takes 2 to 50 files', async () => {
+    const output_folder = newFolder();
+    for (const paths of [[five], Array(51).fill(five)]) {
+      expect((await call('rotate_pages', { paths, degrees: 90, output_folder }, { approved: true })).error?.code).toBe('INVALID_INPUT');
+    }
+  });
+});
+
+describe('reading each file once', () => {
+  /** How many times pdf-lib read a file while the call ran. */
+  async function reads(operation: string, args: object): Promise<number> {
+    const load = vi.spyOn(PDFDocument, 'load');
+    try {
+      const answer = await run(operation, args);
+      expect(answer.error).toBeUndefined();
+      return load.mock.calls.length;
+    } finally {
+      load.mockRestore();
+    }
+  }
+  // One read of the input, and one of the new file, which is a check of the result.
+  it.each([
+    ['extract_pages', { path: five, pages: '1-2' }],
+    ['delete_pages', { path: five, pages: '1' }],
+    ['reorder_pages', { path: five, order: 'reverse' }],
+    ['arrange_pages', { path: five, page_plan: [{ page: 2 }, { blank: true }] }],
+    ['duplicate_pages', { path: five, repeat_count: 2 }],
+    ['add_margins', { path: five, ...minimal.add_margins }],
+    ['resize_pages', { path: five, page_size: 'A5' }],
+    ['tile_pages_on_sheets', { path: five, ...minimal.tile_pages_on_sheets }],
+    ['make_booklet', { path: five, ...minimal.make_booklet }]
+  ])('%s reads its input once', async (name, args) => {
+    expect(await reads(name, args)).toBe(2);
+  });
+  it('merge_pdfs and interleave_pdfs read each input once', async () => {
+    expect(await reads('merge_pdfs', { paths: [five, two] })).toBe(3);
+    expect(await reads('interleave_pdfs', { path: five, path_b: two, reverse_b: false })).toBe(3);
+  });
+  it('split_pdf reads its input once, and each part once', async () => {
+    const output_path = at('split-once');
+    mkdirSync(output_path);
+    const load = vi.spyOn(PDFDocument, 'load');
+    try {
+      expect((await call('split_pdf', { path: five, split_mode: 'single_pages', output_path }, { approved: true })).error).toBeUndefined();
+      expect(load.mock.calls.length).toBe(1);
+    } finally {
+      load.mockRestore();
+    }
   });
 });

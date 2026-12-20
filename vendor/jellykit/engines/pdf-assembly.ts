@@ -1252,7 +1252,7 @@ export async function duplicatePdfPages(
     }
   }
 
-  return reorderPdfPages(bytes, indices);
+  return reorderPdfPages(bytes, indices, src);
 }
 
 export async function interleavePdfs(
