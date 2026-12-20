@@ -5,6 +5,8 @@ const converter = () => import('../../vendor/jellykit/engines/encoding-base');
 const crypto = () => import('../../vendor/jellykit/engines/encoding-crypto');
 
 /** The formats, with the name that the engine uses. */
+const DIGESTS = ['md5', 'sha1', 'sha256', 'sha384', 'sha512'];
+
 const FORMATS = {
   base64: 'base64',
   base32: 'base32-encoder',
@@ -176,16 +178,25 @@ export const encoding: Family = {
       title: 'Calculate the hash of a text with SHA-256, MD5 and other algorithms',
       fields: {
         text: { type: 'string', description: 'Exactly this text, as UTF-8. No line break is added. For a file, use checksum_file.' },
-        algorithm: { type: 'string', enum: ['md5', 'sha1', 'sha256', 'sha384', 'sha512'] },
+        algorithm: { type: 'string', enum: DIGESTS },
+        algorithms: { type: 'array', items: { type: 'string', enum: DIGESTS }, minItems: 1, maxItems: 5, description: 'Several hashes of the same text. Instead of algorithm.' },
         digest_format: { type: 'string', enum: ['hex', 'base64'], description: 'Default hex.' }
       },
-      required: ['text', 'algorithm'],
+      required: ['text'],
+      hint: 'exactly one of algorithm, algorithms',
       example: { text: 'hello world', algorithm: 'sha256' },
-      async run({ text, algorithm, digest_format = 'hex' }): Promise<Outcome> {
-        const { digest, warnings } = (await crypto()).digestText(text, algorithm, digest_format);
+      async run({ text, algorithm, algorithms, digest_format = 'hex' }): Promise<Outcome> {
+        if ((algorithm === undefined) === (algorithms === undefined)) throw new ToolError('INVALID_INPUT', 'Give exactly one of algorithm and algorithms');
+        const unique: string[] = [...new Set<string>(algorithms ?? [algorithm])];
+        if (algorithms !== undefined && unique.length !== algorithms.length) throw new ToolError('INVALID_INPUT', 'algorithms names an algorithm twice');
+        const { digestText } = await crypto();
+        const digests = unique.map((name) => digestText(text, name as 'md5', digest_format));
+        // Each weak algorithm is named once.
+        const warnings = digests.flatMap((digest) => digest.warnings);
         if (text === '') warnings.push('The text is empty. This is the hash of nothing.');
         else if (/^\s|\s$/.test(text)) warnings.push('The text starts or ends with a space or a line break, which changes the hash.');
-        return { result: { algorithm, digest_format, digest }, warnings };
+        if (algorithm !== undefined) return { result: { algorithm, digest_format, digest: digests[0].digest }, warnings };
+        return { result: { digest_format, digests: Object.fromEntries(digests.map(({ algorithm: name, digest }) => [name, digest])) }, warnings };
       }
     },
     {
