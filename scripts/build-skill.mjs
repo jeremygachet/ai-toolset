@@ -14,10 +14,23 @@ const program = new URL('program/', out);
 await rm(out, { recursive: true, force: true });
 await mkdir(program, { recursive: true });
 
-const { metafile } = await build({
+// pdf.js finds its worker, fonts and character maps through its own package folder. The minified files are for the PDF engine; both forms are copied until its imports move.
+const pdfjs = ['package.json', 'LICENSE', 'cmaps', 'standard_fonts', 'legacy/build/pdf.mjs', 'legacy/build/pdf.worker.mjs', 'legacy/build/pdf.min.mjs', 'legacy/build/pdf.worker.min.mjs', 'legacy/image_decoders/pdf.image_decoders.min.mjs'];
+for (const part of pdfjs) {
+  await cp(new URL(`node_modules/pdfjs-dist/${part}`, root), new URL(`node_modules/pdfjs-dist/${part}`, program), { recursive: true });
+}
+
+// pdf-lib from its ES module files: the bundler can then leave out what no tool uses. The module also has a default export, which older code asks for.
+const esIndex = fileURLToPath(new URL('node_modules/pdf-lib/es/index.js', root)).replaceAll('\\', '/');
+const pdfLibFromEs = {
+  name: 'pdf-lib-from-es',
+  setup(builder) {
+    builder.onResolve({ filter: /^pdf-lib$/ }, () => ({ path: 'pdf-lib', namespace: 'pdf-lib-from-es' }));
+    builder.onLoad({ filter: /.*/, namespace: 'pdf-lib-from-es' }, () => ({ contents: `import * as all from ${JSON.stringify(esIndex)}; export * from ${JSON.stringify(esIndex)}; export default all;`, resolveDir: fileURLToPath(root) }));
+  }
+};
+const shared = {
   absWorkingDir: fileURLToPath(root),
-  entryPoints: { toolset: 'src/cli.ts', worker: 'src/worker.ts', cards: 'src/cards.ts' },
-  outdir: fileURLToPath(program),
   outExtension: { '.js': '.mjs' },
   bundle: true,
   splitting: true,
@@ -26,22 +39,49 @@ const { metafile } = await build({
   target: 'node24',
   minifySyntax: true,
   minifyWhitespace: true,
-  metafile: true,
   logLevel: 'warning',
-  // pdf.js finds its worker, fonts and character maps through its own package folder.
+  // pdf.js is copied as it is: it is not bundled.
   external: ['pdfjs-dist', 'pdfjs-dist/*'],
+  plugins: [pdfLibFromEs],
   // Older packages call require, which a module does not have.
   banner: { js: "import { createRequire as createRequireHere } from 'node:module'; const require = createRequireHere(import.meta.url);" }
-});
+};
 
-const pdfjs = ['package.json', 'LICENSE', 'cmaps', 'standard_fonts', 'legacy/build/pdf.mjs', 'legacy/build/pdf.worker.mjs', 'legacy/image_decoders/pdf.image_decoders.min.mjs'];
-for (const part of pdfjs) {
-  await cp(new URL(`node_modules/pdfjs-dist/${part}`, root), new URL(`node_modules/pdfjs-dist/${part}`, program), { recursive: true });
+// First the definitions, to know what the program must know without loading any tool.
+const meta = new URL('.meta/', program);
+await build({ ...shared, entryPoints: { cards: 'src/cards.ts' }, outdir: fileURLToPath(meta) });
+const { cards, catalog, toolDefinitions } = await import(pathToFileURL(fileURLToPath(new URL('cards.mjs', meta))).href);
+const known = catalog();
+await rm(meta, { recursive: true, force: true });
+await writeFile(new URL('catalog.json', program), JSON.stringify(known));
+await writeFile(new URL('tools.json', program), `${JSON.stringify(toolDefinitions(known), null, 2)}\n`);
+
+// One entry for each family, so that a call loads only its own family. Shared code goes to shared files.
+const index = await readFile(new URL('src/tools/index.ts', root), 'utf8');
+const modules = [...index.matchAll(/^import \{ (\w+) \} from '\.\/([\w-]+)';$/gm)].map(([, name, file]) => ({ name, file }));
+const order = /Family\[\] = \[(.*)\]/.exec(index)?.[1].split(', ');
+if (!order || order.length !== known.families.length || order.some((name) => !modules.some((one) => one.name === name))) throw new Error('src/tools/index.ts: the list of families is not as the build reads it.');
+const byId = new Map(known.families.map(({ id }, i) => [id, modules.find((one) => one.name === order[i])]));
+const familyEntries = {
+  name: 'family-entries',
+  setup(builder) {
+    builder.onResolve({ filter: /^family-entry:/ }, ({ path }) => ({ path: path.slice('family-entry:'.length), namespace: 'family-entries' }));
+    builder.onLoad({ filter: /.*/, namespace: 'family-entries' }, ({ path }) => ({ contents: `export { ${byId.get(path).name} as family } from './${byId.get(path).file}';`, resolveDir: fileURLToPath(new URL('src/tools/', root)), loader: 'ts' }));
+  }
+};
+const { metafile } = await build({
+  ...shared,
+  plugins: [pdfLibFromEs, familyEntries],
+  entryPoints: { toolset: 'src/cli.ts', worker: 'src/worker.ts', ...Object.fromEntries([...byId.keys()].map((id) => [`tools/${id}`, `family-entry:${id}`])) },
+  outdir: fileURLToPath(program),
+  metafile: true
+});
+for (const id of byId.keys()) {
+  const { family } = await import(pathToFileURL(fileURLToPath(new URL(`tools/${id}.mjs`, program))).href);
+  if (family.id !== id) throw new Error(`The file tools/${id}.mjs holds the family ${family.id}.`);
 }
 
 // The cards come from the definitions, so the text cannot name a tool that is not there.
-const { cards } = await import(pathToFileURL(fileURLToPath(new URL('cards.mjs', program))).href);
-await rm(new URL('cards.mjs', program));
 const template = await readFile(new URL('skill/SKILL.template.md', root), 'utf8');
 const list = cards();
 // Claude Code would replace these signs, or run what follows them, before Claude reads the text.
@@ -51,7 +91,7 @@ const text = template.replace('{{CARDS}}', () => list);
 await writeFile(new URL('SKILL.md', out), text);
 
 // Licences of everything that is inside the program.
-const packages = new Set(Object.keys(metafile.inputs).flatMap((path) => /^node_modules\/((?:.*\/node_modules\/)?(?:@[^/]+\/)?[^/]+)/.exec(path)?.[1] ?? []));
+const packages = new Set(Object.keys(metafile.inputs).flatMap((path) => /^(?:\.\.\/)*node_modules\/((?:.*\/node_modules\/)?(?:@[^/]+\/)?[^/]+)/.exec(path)?.[1] ?? []));
 packages.add('pdfjs-dist');
 const jellykitLicence = await readFile(new URL('vendor/jellykit/LICENSE', root), 'utf8');
 const MIT = jellykitLicence.slice(jellykitLicence.indexOf('Permission is hereby granted')).trim();

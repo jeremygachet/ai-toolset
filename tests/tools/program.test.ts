@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import Ajv from 'ajv';
 import { PDFDocument } from 'pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { families } from '../../src/tools/index';
@@ -12,8 +13,8 @@ const base = join(tempFolder(), 'Dossier à part');
 const skill = join(base, 'toolset');
 const program = join(skill, 'program', 'toolset.mjs');
 
-async function start(args: string[], input: string | Uint8Array = '', file = program, cwd = base) {
-  const child = spawn(process.execPath, [file, ...args], { cwd });
+async function start(args: string[], input: string | Uint8Array = '', file = program, cwd = base, env: Record<string, string> = {}) {
+  const child = spawn(process.execPath, [file, ...args], { cwd, env: { ...process.env, ...env } });
   let out = '';
   let noise = '';
   child.stderr.setEncoding('utf8').on('data', (part) => (noise += part));
@@ -26,13 +27,29 @@ async function run(operation: string, args: object, command = 'run') {
   const { code, out } = await start([command], JSON.stringify({ operation, args }));
   return { code, ...JSON.parse(out) };
 }
+async function batch(items: unknown[], command = 'run', more: object = {}, env: Record<string, string> = {}, file = program) {
+  const { code, out, noise } = await start([command], JSON.stringify({ batch: items, ...more }), file, base, env);
+  return { code, noise, ...JSON.parse(out) };
+}
+const percent = { operation: 'percentage', args: { percent: 15, whole: 240 } };
+const words = (text: string, more: object = {}) => ({ operation: 'count_text', args: { text, unit: 'words', ...more } });
+/** A copy of the program, with its own worker: one that is changed, or that never ends for one text. */
+function copyWithWorker(change: (code: string) => string) {
+  const copy = join(tempFolder(), 'toolset');
+  cpSync(skill, copy, { recursive: true });
+  const worker = join(copy, 'program', 'worker.mjs');
+  writeFileSync(worker, change(readFileSync(worker, 'utf8')));
+  return join(copy, 'program', 'toolset.mjs');
+}
 const mile = { category: 'length', value: 1, from_unit: 'mi', to_unit: 'km' };
+/** A call that reads a file, or may: it runs in a process of its own, and not in the first one. */
+const apart = { operation: 'count_text', args: { text: 'two words', unit: 'words' } };
 
 beforeAll(async () => {
   mkdirSync(base);
   const { code, noise } = await start([skill], '', join(process.cwd(), 'scripts/build-skill.mjs'), process.cwd());
   expect(code, noise).toBe(0);
-});
+}, 180_000);
 
 describe('the built program', () => {
   it('answers with JSON and exit code 0, and with an error and exit code 1', async () => {
@@ -58,7 +75,8 @@ describe('the built program', () => {
       const copy = join(tempFolder(), 'toolset');
       cpSync(skill, copy, { recursive: true });
       writeFileSync(join(copy, 'program', 'worker.mjs'), code);
-      const { code: exit, out } = await start(['run'], JSON.stringify({ operation: 'convert_unit', args: mile }), join(copy, 'program', 'toolset.mjs'));
+      // Calls that read a file have 60 s: the test shortens it.
+      const { code: exit, out } = await start(['run'], JSON.stringify(apart), join(copy, 'program', 'toolset.mjs'), base, { TOOLSET_TEST_HANG: '3:count_text' });
       return { exit, code: JSON.parse(out).error.code };
     };
     expect(await Promise.all([broken('for(;;);'), broken('process.exit(3)'), broken('import "./missing.mjs"'), broken('process.kill(process.pid, "SIGKILL")')])).toEqual([
@@ -76,8 +94,8 @@ describe('packages that write on the screen', () => {
     cpSync(skill, copy, { recursive: true });
     const worker = join(copy, 'program', 'worker.mjs');
     writeFileSync(worker, `console.log('noise'); console.warn('noise');\n${readFileSync(worker, 'utf8')}`);
-    const { out, noise } = await start(['run'], JSON.stringify({ operation: 'convert_unit', args: mile }), join(copy, 'program', 'toolset.mjs'));
-    expect(JSON.parse(out).result.value).toBe(1.609344);
+    const { out, noise } = await start(['run'], JSON.stringify(apart), join(copy, 'program', 'toolset.mjs'));
+    expect(JSON.parse(out).result).toMatchObject({ words: 2 });
     expect(noise).toBe('');
   });
   it('finds pdf.js in its own folder, and keeps its warnings apart', async () => {
@@ -124,5 +142,201 @@ describe('the skill folder', () => {
     expect(JSON.parse((await start(['run'], request)).out)).toMatchObject({ operation: 'percentage', result: { part: 36 } });
     expect(body.match(/\$(?!\{CLAUDE_SKILL_DIR\})\S*/g)).toEqual(['$ARGUMENTS']);
     for (const { operations } of families) for (const { name } of operations) expect(body).toMatch(new RegExp(`^${name}( |$)`, 'm'));
+  });
+});
+
+describe('the catalog and the list for other programs', () => {
+  const read = (name: string) => JSON.parse(readFileSync(join(skill, 'program', name), 'utf8'));
+  it('has one catalog entry for each operation, with what the first process needs', () => {
+    const catalog = read('catalog.json');
+    const names = families.flatMap(({ operations }) => operations.map(({ name }) => name));
+    expect(Object.keys(catalog.operations)).toEqual(names);
+    expect(catalog.families.map(({ id }: { id: string }) => id)).toEqual(families.map(({ id }) => id));
+    for (const { name, title, example, slow, source, savable } of families.flatMap(({ operations }) => operations)) {
+      const entry = catalog.operations[name];
+      expect(entry, name).toMatchObject({ title, example, card: expect.stringContaining(name), required: expect.any(Array), readsFiles: expect.any(Boolean) });
+      expect(entry.slow, name).toBe(slow ? true : undefined);
+      if (source || savable) expect(entry.readsFiles, name).toBe(true);
+      if (savable) expect(entry.fields.output_path, name).toBeDefined();
+    }
+    expect(catalog.operations.percentage.readsFiles).toBe(false);
+    expect(catalog.operations.extract_text.readsFiles).toBe(true);
+    expect(catalog.operations.create_qr.readsFiles).toBe(true);
+    expect(catalog.operations.check_prime_and_factor).toMatchObject({ slow: true, readsFiles: false });
+  });
+  it('gives one program per family, and a call needs only its own', async () => {
+    const tools = readdirSync(join(skill, 'program', 'tools')).sort();
+    expect(tools).toEqual(families.map(({ id }) => `${id}.mjs`).sort());
+    const copy = join(tempFolder(), 'toolset');
+    cpSync(skill, copy, { recursive: true });
+    for (const file of tools) if (file !== 'units.mjs') rmSync(join(copy, 'program', 'tools', file));
+    const { out } = await start(['run'], JSON.stringify({ operation: 'convert_unit', args: mile }), join(copy, 'program', 'toolset.mjs'));
+    expect(JSON.parse(out).result.value).toBe(1.609344);
+  });
+  it('prints list --json as tools.json, in the format of AI programs, and the examples fit the schemas', async () => {
+    const tools = read('tools.json');
+    expect(tools.map(({ name }: { name: string }) => name)).toEqual(families.flatMap(({ operations }) => operations.map(({ name }) => name)));
+    const { out } = await start(['list', '--json']);
+    expect(JSON.parse(out)).toEqual(tools);
+    expect(JSON.parse((await start(['list', '--json', 'units'])).out).map(({ name }: { name: string }) => name)).toEqual(families.find(({ id }) => id === 'units')!.operations.map(({ name }) => name));
+    const catalog = read('catalog.json');
+    for (const tool of tools) {
+      expect(Object.keys(tool).sort()).toEqual(['description', 'input_schema', 'name']);
+      expect(tool.input_schema).toMatchObject({ type: 'object', additionalProperties: false });
+      expect(JSON.stringify(tool.input_schema)).not.toContain('"card"');
+      const validate = new Ajv({ strict: false, allowUnionTypes: true }).compile(tool.input_schema);
+      expect(validate(catalog.operations[tool.name].example), `${tool.name} ${JSON.stringify(validate.errors)}`).toBe(true);
+    }
+    expect(tools.find(({ name }: { name: string }) => name === 'percentage').description).toBe('Calculate a percentage: 15% of 240, 36 as a share of 240, or the total of which 36 is 15% (exactly 2 of the 3)');
+  });
+  it('lists and shows from the catalog, as before', async () => {
+    expect((await start(['show', 'percentage'])).out).toContain('percentage percent?:num part?:num whole?:num (exactly 2 of the 3)\n');
+    expect(JSON.parse((await start(['show', 'nothing'])).out).error.code).toBe('UNKNOWN_OPERATION');
+    expect((await start(['list'])).out).toContain('convert_unit: Convert a length');
+  });
+});
+
+describe('one process', () => {
+  it('runs a call that reads no file without the second process, and keeps the second one for the others', async () => {
+    const broken = copyWithWorker(() => 'process.exit(3)');
+    for (const operation of ['convert_unit', 'percentage']) {
+      const { code, out } = await start(['run'], JSON.stringify(operation === 'percentage' ? percent : { operation, args: mile }), broken);
+      expect([code, JSON.parse(out).error]).toEqual([0, undefined]);
+    }
+    expect(JSON.parse((await start(['run'], JSON.stringify(apart), broken)).out).error.code).toBe('INTERNAL');
+    // A request of 1 MB or more always has its own process.
+    const long = JSON.stringify({ operation: 'hash_text', args: { text: 'x'.repeat(1_000_000), algorithm: 'md5' } });
+    expect(JSON.parse((await start(['run'], long, broken)).out).error.code).toBe('INTERNAL');
+    expect(JSON.parse((await start(['run'], long)).out).result).toBeDefined();
+  });
+  it('refuses a wrong call before anything is loaded, and says what is wrong', async () => {
+    const copy = join(tempFolder(), 'toolset');
+    cpSync(skill, copy, { recursive: true });
+    for (const file of readdirSync(join(copy, 'program', 'tools'))) rmSync(join(copy, 'program', 'tools', file));
+    const empty = join(copy, 'program', 'toolset.mjs');
+    const { code, out } = await start(['run'], JSON.stringify({ operation: 'percentage', args: { percent: 'x' } }), empty);
+    expect([code, JSON.parse(out).error]).toEqual([1, { code: 'INVALID_INPUT', message: 'percent must be number', fix: 'Fields: percentage percent?:num part?:num whole?:num (exactly 2 of the 3)' }]);
+    expect(JSON.parse((await start(['run'], JSON.stringify({ operation: 'nothing' }), empty)).out)).toEqual({ error: { code: 'UNKNOWN_OPERATION', message: 'There is no operation "nothing"', fix: 'Use a name from the list.' } });
+  });
+});
+
+describe('the thread that ends a call that never ends', () => {
+  const hang = { TOOLSET_TEST_HANG: '1:percentage' };
+  it('writes the TIMEOUT answer and ends the process', async () => {
+    const { code, out, noise } = await start(['run'], JSON.stringify(percent), program, base, hang);
+    expect(JSON.parse(out)).toEqual({ operation: 'percentage', error: { code: 'TIMEOUT', message: 'Stopped after 1 s without a result', fix: 'Try a smaller input.' } });
+    expect(code).not.toBe(0);
+    expect(noise).toBe('');
+    // Other operations are not touched.
+    expect((await start(['run'], JSON.stringify({ operation: 'convert_unit', args: mile }), program, base, hang)).code).toBe(0);
+  });
+  it('lets a batch go on: the call is answered TIMEOUT and a new process runs the others', async () => {
+    const items = [{ id: 'a', operation: 'convert_unit', args: mile }, { id: 'stuck', ...percent }, { id: 'c', ...words('a b c') }, { id: 'd', operation: 'convert_unit', args: mile }, { id: 'e', operation: 'nothing' }];
+    const answer = await batch(items, 'run', {}, hang);
+    expect(answer).toMatchObject({ batch: 5, ok: 3, failed: 2 });
+    expect(answer.results.map(({ id, index, error }: any) => [id, index, error?.code])).toEqual([['a', 0, undefined], ['stuck', 1, 'TIMEOUT'], ['c', 2, undefined], ['d', 3, undefined], ['e', 4, 'UNKNOWN_OPERATION']]);
+    expect(answer.results[1]).toEqual({ id: 'stuck', index: 1, operation: 'percentage', error: { code: 'TIMEOUT', message: 'Stopped after 1 s without a result', fix: 'Try a smaller input.' } });
+    expect(answer.results[2].result.words).toBe(3);
+  });
+  it('answers for a last call that never ends, and a batch made of that call alone', async () => {
+    expect(await batch([{ operation: 'convert_unit', args: mile }, { id: 'z', ...percent }], 'run', {}, hang)).toMatchObject({ batch: 2, ok: 1, failed: 1, results: [{ index: 0 }, { id: 'z', index: 1, error: { code: 'TIMEOUT' } }] });
+    expect(await batch([percent], 'run', {}, hang)).toMatchObject({ batch: 1, ok: 0, failed: 1 });
+  });
+  it('writes to the new file, when a call that never ends comes before the end of a batch', async () => {
+    const path = join(base, 'après-délai.json');
+    const answer = await batch([percent, words('x y')], 'run-approved', { output_path: path }, hang);
+    expect(answer).toMatchObject({ batch: 2, failed: 1, outputs: [path] });
+    expect(JSON.parse(readFileSync(path, 'utf8')).results.map(({ index }: { index: number }) => index)).toEqual([0, 1]);
+  });
+  it('ends a call in the second process that runs too long, and goes on in a new one', async () => {
+    const slow = copyWithWorker((code) => `process.on('message', (m) => { if (m.args.text === 'hang') for (;;); });\n${code}`);
+    const answer = await batch([words('a b'), { id: 'stuck', operation: 'show_whitespace', args: { text: 'hang' } }, words('c d e'), percent, { operation: 'show_whitespace', args: { text: 'x' } }], 'run', {}, { TOOLSET_TEST_HANG: '4:show_whitespace' }, slow);
+    expect(answer).toMatchObject({ batch: 5, ok: 4, failed: 1 });
+    expect(answer.results[1]).toMatchObject({ id: 'stuck', index: 1, operation: 'show_whitespace', error: { code: 'TIMEOUT', message: 'Stopped after 4 s without a result' } });
+    expect([answer.results[0].result.words, answer.results[2].result.words]).toEqual([2, 3]);
+  });
+});
+
+describe('batches', () => {
+  it('runs different operations, with their ids and places, and a failure stops no other', async () => {
+    const answer = await batch([
+      { id: 'miles', operation: 'convert_unit', args: mile },
+      { operation: 'nothing', args: {} },
+      { id: 'bad', operation: 'percentage', args: { percent: 'x' } },
+      { id: 'text', ...words('un deux trois') },
+      5,
+      { operation: 'percentage', args: percent.args, more: 1 },
+      { id: 12, operation: 'percentage' },
+      percent
+    ]);
+    expect(answer).toMatchObject({ code: 0, batch: 8, ok: 3, failed: 5 });
+    expect(answer.results).toEqual([
+      { id: 'miles', index: 0, operation: 'convert_unit', result: { value: 1.609344, unit: 'km' } },
+      { index: 1, error: { code: 'UNKNOWN_OPERATION', message: 'There is no operation "nothing"', fix: expect.any(String) } },
+      { id: 'bad', index: 2, operation: 'percentage', error: { code: 'INVALID_INPUT', message: 'percent must be number', fix: expect.stringContaining('Fields: percentage') } },
+      { id: 'text', index: 3, operation: 'count_text', result: { words: 3, different_words: 3, average_length: expect.any(Number) }, assumptions: expect.any(Array) },
+      { index: 4, error: { code: 'INVALID_INPUT', message: expect.stringContaining('The request must be') } },
+      { index: 5, error: { code: 'INVALID_INPUT', message: expect.stringContaining('The request must be') } },
+      { index: 6, error: { code: 'INVALID_INPUT', message: 'id must be text' } },
+      { index: 7, operation: 'percentage', result: expect.objectContaining({ part: 36 }) }
+    ]);
+    // An item gives what a single call gives, after its place and its id.
+    const { code, ...single } = await run('percentage', percent.args);
+    expect(code).toBe(0);
+    expect(answer.results[7]).toEqual({ index: 7, ...single });
+  });
+  it('refuses a batch that is not 1 to 100 calls, and words that it would not use', async () => {
+    for (const body of [{ batch: [] }, { batch: 'x' }, { batch: Array.from({ length: 101 }, () => percent) }, { batch: [percent], more: 1 }, { batch: [percent], output_path: 5 }]) {
+      const { code, out } = await start(['run'], JSON.stringify(body));
+      expect([code, JSON.parse(out).error.code], JSON.stringify(body).slice(0, 40)).toEqual([1, 'INVALID_INPUT']);
+    }
+    expect(await batch(Array.from({ length: 100 }, () => percent))).toMatchObject({ batch: 100, ok: 100 });
+    expect((await start(['run'], '{"batch":[{"operation":"percentage","operation":"power"}]}')).out).toContain('given twice');
+  });
+  it('checks every call like a single call: files outside the folder need the approval of run-approved', async () => {
+    const elsewhere = join(tempFolder(), 'ailleurs.txt');
+    writeFileSync(elsewhere, 'un deux');
+    const inside = join(base, 'dedans.txt');
+    writeFileSync(inside, 'un deux trois');
+    const calls = [words('', {}), { operation: 'count_text', args: { path: inside, unit: 'words' } }, { operation: 'count_text', args: { path: elsewhere, unit: 'words' } }, { operation: 'count_text', args: { path: join(base, 'no.txt'), unit: 'words' } }];
+    calls[0] = { operation: 'count_text', args: { text: 'un', unit: 'words', path: inside } };
+    const refused = await batch(calls);
+    expect(refused.results.map(({ error, result }: any) => error?.code ?? result.words)).toEqual(['INVALID_INPUT', 3, 'NEEDS_APPROVAL', 'FILE_ERROR']);
+    const approved = await batch(calls, 'run-approved');
+    expect(approved.results.map(({ error, result }: any) => error?.code ?? result.words)).toEqual(['INVALID_INPUT', 3, 2, 'FILE_ERROR']);
+  });
+  it('writes the files of a call when it succeeds, and never over a file that is there', async () => {
+    const [a, b, c] = ['a', 'b', 'c'].map((name) => join(base, `lot-${name}.png`));
+    const answer = await batch([{ operation: 'create_qr', args: { codes: [{ text: 'un', output_path: a }] } }, { operation: 'create_qr', args: { codes: [{ text: 'deux', output_path: a }] } }, { operation: 'create_qr', args: { codes: [{ text: 'trois', output_path: b }], margin: 'x' } }, { operation: 'create_qr', args: { codes: [{ text: 'quatre', output_path: c }] } }], 'run-approved');
+    expect(answer.results.map(({ error, outputs }: any) => error?.code ?? outputs)).toEqual([[a], 'FILE_ERROR', 'INVALID_INPUT', [c]]);
+    expect([existsSync(a), existsSync(b), existsSync(c)]).toEqual([true, false, true]);
+    expect((await batch([{ operation: 'create_qr', args: { codes: [{ text: 'cinq', output_path: join(base, 'lot-d.png') }] } }])).results[0].error.code).toBe('NEEDS_APPROVAL');
+  });
+  describe('a long answer', () => {
+    const many = Array.from({ length: 40 }, (_, i) => ({ id: `u${i}`, operation: 'uuid', args: { version: 'v4', count: 20 } }));
+    it('is TOO_LARGE, and says to add output_path', async () => {
+      const { code, error, results } = await batch(many);
+      expect([code, error, results]).toEqual([1, { code: 'TOO_LARGE', message: expect.stringMatching(/has \d+ characters; the limit is 20000/), fix: 'Add output_path to write it to a new file.' }, undefined]);
+    });
+    it('goes to the new file with output_path, and the counts and the errors stay on the screen', async () => {
+      const path = join(base, 'tout é.json');
+      const { code, ...answer } = await batch([...many, { id: 'wrong', operation: 'uuid', args: { count: 'x' } }], 'run-approved', { output_path: path });
+      expect(code).toBe(0);
+      expect(answer).toEqual({ batch: 41, ok: 40, failed: 1, results: [{ id: 'wrong', index: 40, operation: 'uuid', error: expect.objectContaining({ code: 'INVALID_INPUT' }) }], outputs: [path], noise: '' });
+      const written = JSON.parse(readFileSync(path, 'utf8'));
+      expect(written).toMatchObject({ batch: 41, ok: 40, failed: 1 });
+      expect(written.results).toHaveLength(41);
+      expect(written.results[3]).toMatchObject({ id: 'u3', index: 3, operation: 'uuid', result: expect.anything() });
+      // A file is never replaced, and nothing runs when the file cannot be made.
+      expect((await batch(many, 'run-approved', { output_path: path })).error.code).toBe('FILE_ERROR');
+      expect((await batch(many, 'run', { output_path: join(base, 'autre.json') })).error.code).toBe('NEEDS_APPROVAL');
+      expect(existsSync(join(base, 'autre.json'))).toBe(false);
+    });
+    it('is the whole answer when it is short, also with output_path', async () => {
+      const path = join(base, 'court.json');
+      const answer = await batch([percent], 'run-approved', { output_path: path });
+      expect(answer).toMatchObject({ batch: 1, ok: 1, results: [{ index: 0, operation: 'percentage' }], outputs: [path] });
+      expect(JSON.parse(readFileSync(path, 'utf8')).results).toHaveLength(1);
+    });
   });
 });
