@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { PDFDocument } from 'pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { families } from '../../src/tools/index';
 import { tempFolder } from './helpers';
@@ -78,6 +79,15 @@ describe('packages that write on the screen', () => {
     expect(JSON.parse(out).result.value).toBe(1.609344);
     expect(noise).toBe('');
   });
+  it('finds pdf.js in its own folder, and keeps its warnings apart', async () => {
+    const pdf = await PDFDocument.create();
+    pdf.addPage().drawText('Café 12');
+    const path = join(base, 'é.pdf');
+    writeFileSync(path, await pdf.save());
+    const { out, noise } = await start(['run'], JSON.stringify({ operation: 'extract_text', args: { path } }));
+    expect(JSON.parse(out)).toMatchObject({ operation: 'extract_text', untrusted_content: expect.stringContaining('Café 12') });
+    expect(noise).toBe('');
+  });
 });
 
 describe('the skill folder', () => {
@@ -88,7 +98,7 @@ describe('the skill folder', () => {
     expect(existsSync(join(skill, 'LICENSE-jellykit'))).toBe(true);
     expect(readdirSync(join(skill, 'programme/node_modules/pdfjs-dist/standard_fonts'))).toEqual(expect.arrayContaining(['LICENSE_FOXIT', 'LICENSE_LIBERATION']));
   });
-  it('has a text that fits the program', () => {
+  it('has a text that fits the program', async () => {
     const text = readFileSync(join(skill, 'SKILL.md'), 'utf8').replaceAll('\r\n', '\n');
     const [, head, body] = /^---\n(.*?)\n---\n(.*)$/s.exec(text)!;
     expect(head).toContain('disable-model-invocation: true');
@@ -98,6 +108,8 @@ describe('the skill folder', () => {
     expect(rules.map((rule) => rule.split(' ').at(-1))).toEqual(['run', 'show', 'list']);
     expect(new Set(commands)).toEqual(new Set(rules));
     expect(body).toContain('`run-approved`');
+    const request = /<<'JSON'\n(.*?)\nJSON\n/s.exec(body)![1];
+    expect(JSON.parse((await start(['run'], request)).out)).toMatchObject({ operation: 'percentage', result: { part: 36 } });
     expect(body.match(/\$(?!\{CLAUDE_SKILL_DIR\})\S*/g)).toEqual(['$ARGUMENTS']);
     for (const { operations } of families) for (const { name } of operations) expect(body).toMatch(new RegExp(`^${name}( |$)`, 'm'));
   });
