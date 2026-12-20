@@ -1,7 +1,7 @@
 import { type Args, type Family, type Field, type Outcome, ToolError } from '../lib/operation';
 
-type Engine = typeof import('../../vendor/jellykit/engines/datetime-qr-random');
-const engine = (): Promise<Engine> => import('../../vendor/jellykit/engines/datetime-qr-random');
+type Engine = typeof import('../../vendor/jellykit/engines/dates-engine');
+const engine = (): Promise<Engine> => import('../../vendor/jellykit/engines/dates-engine');
 
 const date: Field = { type: 'string', maxLength: 40, card: 'YYYY-MM-DD' };
 const dateTime: Field = { type: 'string', maxLength: 40, card: 'ISO', description: 'ISO 8601, such as 2026-03-29T14:30:00, with Z or an offset such as +02:00 if it has one.' };

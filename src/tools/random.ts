@@ -1,6 +1,6 @@
 import { type Family, type Field, type Outcome, ToolError } from '../lib/operation';
 
-const draws = () => import('../../vendor/jellykit/engines/datetime-qr-random');
+const draws = () => import('../../vendor/jellykit/engines/random-engine');
 const identifiers = () => import('../../vendor/jellykit/engines/dev-utilities');
 
 const upTo = (maximum: number): Field => ({ type: 'integer', minimum: 1, maximum, description: `1 to ${maximum}. Default 1.` });
