@@ -1,4 +1,4 @@
-import { lstat, readdir } from 'node:fs/promises';
+import { lstat, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type Context, type Family, ToolError } from '../lib/operation';
 
@@ -7,6 +7,7 @@ const PAGE_LENGTH = 8_000;
 const SHORT_LIST = 10;
 
 const show = (path: string) => (process.platform === 'win32' ? path.replaceAll('\\', '/') : path);
+const ALGORITHMS = ['md5', 'sha1', 'sha256', 'sha384', 'sha512'];
 const isCode = (error: unknown, code: string) => error instanceof ToolError && error.code === code;
 
 interface Found {
@@ -38,7 +39,8 @@ async function collect(paths: string[], recursive: boolean, context: Context): P
     if (seen.has(real)) return;
     seen.add(real);
     if (!isFolder) {
-      found.files.push({ path: real, size: info.size });
+      if (info.isFile()) found.files.push({ path: real, size: info.size });
+      else found.unreadable.push(path);
       return;
     }
     for (const name of (await readdir(real)).sort()) {
@@ -63,6 +65,51 @@ async function collect(paths: string[], recursive: boolean, context: Context): P
   return found;
 }
 
+interface Group {
+  hash: string;
+  size: number;
+  wasted: number;
+  files: string[];
+}
+
+/** Compares files by SHA-256. A hard link is another name of a file that was already counted, and an empty file is never a copy. */
+async function compare(paths: string[]): Promise<{ groups: Group[]; empty: string[]; hardLinks: string[]; notRead: string[] }> {
+  if (paths.length === 0) return { groups: [], empty: [], hardLinks: [], notRead: [] };
+  const { hashFile } = await import('../../vendor/jellykit/engines/encoding-crypto');
+  const byHash = new Map<string, Group>();
+  const seen = new Set<string>();
+  const empty: string[] = [];
+  const hardLinks: string[] = [];
+  const notRead: string[] = [];
+  for (const path of paths) {
+    try {
+      const info = await stat(path, { bigint: true });
+      const key = info.nlink > 1n && info.ino > 0n ? `${info.dev}:${info.ino}` : path;
+      if (seen.has(key)) {
+        hardLinks.push(path);
+        continue;
+      }
+      seen.add(key);
+      const { hex, bytes } = info.size === 0n ? { hex: '', bytes: 0 } : await hashFile(path, 'sha256');
+      if (bytes === 0) {
+        empty.push(path);
+        continue;
+      }
+      const group = byHash.get(hex);
+      if (group) {
+        group.files.push(path);
+        group.wasted += bytes;
+      } else {
+        byHash.set(hex, { hash: hex, size: bytes, wasted: 0, files: [path] });
+      }
+    } catch {
+      notRead.push(path);
+    }
+  }
+  const groups = [...byHash.values()].filter(({ files }) => files.length > 1).sort((a, b) => b.wasted - a.wasted);
+  return { groups, empty, hardLinks, notRead };
+}
+
 export const hashFiles: Family = {
   id: 'files',
   title: 'File checksums and duplicates',
@@ -72,17 +119,30 @@ export const hashFiles: Family = {
       title: "Calculate a file's checksum (SHA-256, MD5...) and compare it with the expected value",
       fields: {
         path: { type: 'string', description: 'Absolute path of the file.' },
-        algorithm: { type: 'string', enum: ['md5', 'sha1', 'sha256', 'sha384', 'sha512'] },
-        expected_hash: { type: 'string', description: 'In hexadecimal. The result then says whether it matches.' }
+        algorithm: { type: 'string', enum: ALGORITHMS },
+        algorithms: { type: 'array', items: { type: 'string', enum: ALGORITHMS }, minItems: 1, maxItems: 5, description: 'Several checksums from one read of the file. Instead of algorithm.' },
+        expected_hash: { type: 'string', description: 'In hexadecimal. The result then says whether it matches. With algorithm only.' }
       },
-      required: ['path', 'algorithm'],
+      required: ['path'],
+      hint: 'exactly one of algorithm, algorithms',
       slow: true,
       example: { path: 'C:/dossier/fichier.zip', algorithm: 'sha256' },
-      async run({ path, algorithm, expected_hash }, context) {
+      async run({ path, algorithm, algorithms, expected_hash }, context) {
+        if ((algorithm === undefined) === (algorithms === undefined)) throw new ToolError('INVALID_INPUT', 'Give exactly one of algorithm and algorithms');
+        if (algorithms !== undefined && expected_hash !== undefined) throw new ToolError('INVALID_INPUT', 'expected_hash goes with algorithm, not with algorithms');
         const file = await context.checkInput(path);
-        const { checksumFile } = await import('../../vendor/jellykit/engines/encoding-crypto');
-        const { hex, bytes, match, warnings } = await checksumFile(file, algorithm, expected_hash);
-        return { result: { algorithm, hash: hex, bytes, ...(match !== null && { match }) }, warnings };
+        const engine = await import('../../vendor/jellykit/engines/encoding-crypto');
+        if (algorithm !== undefined) {
+          const { hex, bytes, match, warnings } = await engine.checksumFile(file, algorithm, expected_hash);
+          return { result: { algorithm, hash: hex, bytes, ...(match !== null && { match }) }, warnings };
+        }
+        const unique: string[] = [...new Set<string>(algorithms)];
+        if (unique.length !== algorithms.length) throw new ToolError('INVALID_INPUT', 'algorithms names an algorithm twice');
+        const { hex, bytes } = await engine.hashFileWith(file, unique as Parameters<typeof engine.weakHashWarnings>[0][]);
+        return {
+          result: { bytes, hashes: hex },
+          warnings: unique.flatMap((name) => engine.weakHashWarnings(name as Parameters<typeof engine.weakHashWarnings>[0]))
+        };
       }
     },
     {
@@ -102,16 +162,11 @@ export const hashFiles: Family = {
         for (const { size } of found.files) sizes.set(size, (sizes.get(size) ?? 0) + 1);
         // A file with a size of its own has no copy, so it does not have to be read.
         const candidates = found.files.filter(({ size }) => size === 0 || sizes.get(size)! > 1).map(({ path }) => path);
-        const { findDuplicateFiles } = await import('../../vendor/jellykit/engines/zip-binary-engine');
-        const analysis = candidates.length ? await findDuplicateFiles(candidates) : undefined;
-        const groups = analysis?.duplicateGroups ?? [];
-        const empty = analysis?.emptyFiles.map(({ path }) => path) ?? [];
-        const hardLinks = analysis?.repeatedPaths ?? [];
-        const notRead = analysis?.unreadable.map(({ path }) => path) ?? [];
+        const { groups, empty, hardLinks, notRead } = await compare(candidates);
         const unreadable = [...found.unreadable, ...notRead];
 
         // One entry for each file, so that even a group with thousands of copies can be cut into parts.
-        const lines = groups.flatMap(({ files }, i) => files.map(({ path }) => ({ group: i, path: show(path) })));
+        const lines = groups.flatMap(({ files }, i) => files.map((path) => ({ group: i, path: show(path) })));
         if (cursor > 0 && cursor >= lines.length) throw new ToolError('INVALID_INPUT', `cursor ${cursor} is after the end of the list`, 'Use the next_cursor of the last answer, or leave cursor out.');
         const page: Array<{ group: number; copies: number; bytes_each: number; files: string[] }> = [];
         let next = cursor;
@@ -143,8 +198,8 @@ export const hashFiles: Family = {
           result: {
             files_compared: found.files.length - empty.length - hardLinks.length - notRead.length,
             groups_of_duplicates: groups.length,
-            extra_copies: analysis?.duplicateFileCount ?? 0,
-            reclaimable_bytes: analysis?.reclaimableBytes ?? 0,
+            extra_copies: groups.reduce((total, { files }) => total + files.length - 1, 0),
+            reclaimable_bytes: groups.reduce((total, { wasted }) => total + wasted, 0),
             ...Object.fromEntries(others.map(([name, list]) => [name, list.length])),
             ...(next < lines.length && { next_cursor: next })
           },

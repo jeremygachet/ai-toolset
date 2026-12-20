@@ -41,7 +41,8 @@ Or call this tool directly by its name:
 | `text` | text | One of the two | The content itself, if it is short. Give `text` or `path`, not both. |
 | `path` | text | One of the two | The full path of the file to read, instead of `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | No | The encoding of the file, only with `path`. Default: `utf-8`. |
-| `unit` | `characters`, `words`, `lines`, `sentences`, `paragraphs` | Yes | What to count: `characters`, `words`, `lines`, `sentences` or `paragraphs`. |
+| `unit` | `characters`, `words`, `lines`, `sentences`, `paragraphs` | No | What to count: `characters`, `words`, `lines`, `sentences` or `paragraphs`. |
+| `units` | list: `characters`, `words`, `lines`, `sentences`, `paragraphs`, `all` | No | Several units from one reading of the text: a list of `characters`, `words`, `lines`, `sentences`, `paragraphs`, or `["all"]` for the five. Use `units` or `unit`, not both. The result is given for each unit. |
 | `paragraph_break` | `blank_line`, `newline` | No | Only for paragraphs: `blank_line` if a blank line separates them, `newline` if each line break starts one. Default: `blank_line`. |
 
 You do not have to write these names: Claude fills them in from your sentence. If a required value is missing, it asks you for it.

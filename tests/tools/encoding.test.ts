@@ -143,6 +143,24 @@ describe('hash_text', () => {
     expect((await call('hash_text', { text: 'a\n', algorithm: 'sha256' })).warnings).toEqual([expect.stringContaining('line break')]);
     expect((await call('hash_text', { text: '', algorithm: 'sha256' })).warnings).toEqual([expect.stringContaining('empty')]);
   });
+  it('gives several hashes of one text with algorithms', async () => {
+    const algorithms = ['sha256', 'md5', 'sha512'];
+    const answer = await call('hash_text', { text: 'Café', algorithms });
+    expect(answer.result).toEqual({
+      digest_format: 'hex',
+      digests: Object.fromEntries(algorithms.map((name) => [name, createHash(name).update('Café', 'utf8').digest('hex')]))
+    });
+    expect(answer.warnings).toEqual([expect.stringContaining('md5 is not secure')]);
+    expect((await call('hash_text', { text: 'abc', algorithms: ['md5'], digest_format: 'base64' })).result).toEqual({ digest_format: 'base64', digests: { md5: 'kAFQmDzST7DWlj99KOF/cg==' } });
+    expect((await call('hash_text', { text: '', algorithms: ['sha1', 'md5'] })).warnings).toEqual([expect.stringContaining('sha1 is not secure'), expect.stringContaining('md5 is not secure'), expect.stringContaining('empty')]);
+  });
+  it('takes algorithm or algorithms, never both and never neither', async () => {
+    const message = async (args: object) => (await call('hash_text', { text: 'a', ...args })).error?.message;
+    expect(await message({ algorithm: 'md5', algorithms: ['md5'] })).toContain('exactly one of algorithm and algorithms');
+    expect(await message({ algorithms: ['md5', 'md5'] })).toContain('names an algorithm twice');
+    expect(await message({ algorithms: ['sha3'] })).toContain('sha256');
+    expect(await message({ algorithms: [] })).toBeDefined();
+  });
   it('refuses other algorithms and missing choices', async () => {
     expect((await call('hash_text', { text: 'a', algorithm: 'sha3' })).error?.message).toContain('sha256');
     expect((await call('hash_text', { text: 'a' })).error?.message).toContain('algorithm');

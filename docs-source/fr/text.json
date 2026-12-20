@@ -17,6 +17,7 @@
     ],
     "parameters": {
       "unit": "Ce qu'il faut compter : `characters` (caractères), `words` (mots), `lines` (lignes), `sentences` (phrases) ou `paragraphs` (paragraphes).",
+      "units": "Plusieurs unités en une lecture du texte : une liste parmi `characters`, `words`, `lines`, `sentences`, `paragraphs`, ou `[\"all\"]` pour les cinq. Utilise `units` ou `unit`, pas les deux. Le résultat est donné pour chaque unité.",
       "paragraph_break": "Seulement pour les paragraphes : `blank_line` si une ligne vide les sépare, `newline` si chaque retour à la ligne en commence un. Par défaut : `blank_line`."
     },
     "example": {
@@ -228,6 +229,7 @@
     ],
     "parameters": {
       "kind": "Ce qu'il faut relever : `emails` (adresses e-mail), `urls` (liens), `hashtags` ou `mentions` (comptes précédés de @).",
+      "kinds": "Plusieurs sortes en une lecture du texte : une liste parmi `emails`, `urls`, `hashtags`, `mentions`. Utilise `kinds` ou `kind`, pas les deux. Le résultat est donné pour chaque sorte. Pas de `cursor` : pour les longues listes, utilise `output_path`, où une ligne `[kind]` précède les éléments de chaque sorte.",
       "deduplicate": "`true` pour lister chaque élément une seule fois, avec son nombre d'apparitions. Par défaut : `false`.",
       "sort": "L'ordre : `appearance` (celui du texte), `asc` (de A à Z) ou `desc` (de Z à A). Par défaut : `appearance`.",
       "case_sensitive": "`true` pour distinguer majuscules et minuscules. Par défaut : `false`. Refusé pour les liens, où les majuscules comptent toujours.",

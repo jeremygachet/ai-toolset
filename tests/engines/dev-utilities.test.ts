@@ -3,8 +3,7 @@ import {
   formatUuidString,
   generateNanoids,
   generateUuidBatch,
-  generateUuidV7,
-  inspectUuid
+  generateUuidV7
 } from '../../vendor/jellykit/engines/dev-utilities';
 
 const bad = (value: unknown) => value as never;
@@ -85,7 +84,7 @@ describe('generateUuidV7', () => {
     // RFC 9562 appendix A.6 uses the time 0x017F22E279B0 = 1645557742000
     const id = generateUuidV7(1645557742000);
     expect(id).toMatch(/^017f22e2-79b0-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-    expect(inspectUuid(id).timestampIso).toBe('2022-02-22T19:22:22.000Z');
+    expect(new Date(timeOf(id)).toISOString()).toBe('2022-02-22T19:22:22.000Z');
   });
 
   it('stays in order when the counter runs out inside one millisecond', () => {

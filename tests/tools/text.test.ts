@@ -40,6 +40,33 @@ describe('count_text', () => {
     expect((await count('words', 'A.', { paragraph_break: 'newline' })).error?.message).toContain('paragraphs');
     expect((await count('pages', 'A.')).error?.message).toContain('characters');
   });
+  it('counts several units of one text with units, as each unit alone', async () => {
+    const text = 'A b.\n\nC d e. F!';
+    const several = await call('count_text', { text, units: ['words', 'lines', 'paragraphs'] });
+    const alone = await Promise.all(['words', 'lines', 'paragraphs'].map((unit) => count(unit, text)));
+    expect(several.result).toEqual({ units: { words: alone[0].result, lines: alone[1].result, paragraphs: alone[2].result } });
+    expect(several.assumptions).toEqual([...alone[0].assumptions!, ...alone[1].assumptions!, ...alone[2].assumptions!]);
+  });
+  it('gives the five units with all, and the warnings once', async () => {
+    const answer = await call('count_text', { text: 'A.\nB.', units: ['all'], paragraph_break: 'blank_line' });
+    expect(Object.keys((answer.result as { units: object }).units)).toEqual(['characters', 'words', 'lines', 'sentences', 'paragraphs']);
+    expect(answer.warnings).toEqual([expect.stringContaining('estimate'), expect.stringContaining('2 paragraphs')]);
+  });
+  it('takes unit or units, never both and never neither, and checks the list', async () => {
+    const message = async (args: object) => (await call('count_text', { text: 'A.', ...args })).error?.message;
+    expect(await message({})).toContain('exactly one of unit and units');
+    expect(await message({ unit: 'words', units: ['words'] })).toContain('exactly one of unit and units');
+    expect(await message({ units: ['all', 'words'] })).toContain('all stands alone');
+    expect(await message({ units: ['words', 'words'] })).toContain('names a unit twice');
+    expect(await message({ units: ['pages'] })).toContain('characters');
+    expect(await message({ units: ['words'], paragraph_break: 'newline' })).toContain('paragraphs');
+    expect((await call('count_text', { text: 'A.\nB.', units: ['words', 'paragraphs'], paragraph_break: 'newline' })).result).toMatchObject({ units: { paragraphs: { paragraphs: 2 } } });
+  });
+  it('gives the paragraph warning only for one paragraph of several lines', async () => {
+    expect((await count('paragraphs', 'A.\n\nB.\nC.')).warnings).toBeUndefined();
+    expect((await count('paragraphs', 'A. B.')).warnings).toBeUndefined();
+    expect((await count('paragraphs', 'A.\nB.\nC.')).warnings).toEqual([expect.stringContaining('3 paragraphs')]);
+  });
   it('reads files strictly, without the byte order mark', async () => {
     const cwd = tempFolder();
     const path = join(cwd, 'texte é.txt');
@@ -240,6 +267,48 @@ describe('extract_items', () => {
     expect((await call('extract_items', { kind: 'emails', path, output_path: join(cwd, 'b.txt') }, { cwd })).error?.code).toBe('NEEDS_APPROVAL');
     expect((await call('extract_items', { kind: 'emails', path, output_path: join(cwd, 'b.txt'), cursor: 5 }, { cwd, approved: true })).error?.message).toContain('cursor');
     const none = await call('extract_items', { kind: 'emails', text: 'rien', output_path: join(cwd, 'c.txt') }, { cwd, approved: true });
+    expect(none.outputs).toBeUndefined();
+    expect(none.warnings).toEqual([expect.stringContaining('no file')]);
+  });
+});
+
+describe('extract_items with kinds', () => {
+  const text = 'Mail a@x.fr, see https://x.com/a and #tag with @anna, a@x.fr again.';
+  const several = (more: object = {}) => call('extract_items', { text, ...more });
+  it('gives each kind as it gives it alone', async () => {
+    const kinds = ['emails', 'urls', 'hashtags', 'mentions'];
+    const answer = await several({ kinds });
+    for (const kind of kinds) {
+      const alone = await call('extract_items', { text, kind });
+      expect((answer.result as { kinds: Record<string, unknown> }).kinds[kind]).toEqual(alone.result);
+      expect((answer.untrusted_content as Record<string, { items: unknown[] }>)[kind].items).toEqual((alone.untrusted_content as { items: unknown[] }).items);
+    }
+  });
+  it('keeps the options of the call, and leaves capitals in links alone', async () => {
+    const answer = await several({ kinds: ['emails', 'urls'], deduplicate: true, case_sensitive: true });
+    expect((answer.untrusted_content as { emails: { items: unknown[] } }).emails.items).toEqual([{ item: 'a@x.fr', count: 2 }]);
+    expect((await several({ kinds: ['urls'], include_www: false })).result).toMatchObject({ kinds: { urls: { found: 1 } } });
+  });
+  it('takes kind or kinds, never both and never neither, and checks the options', async () => {
+    const message = async (args: object) => (await several(args)).error?.message;
+    expect(await message({})).toContain('exactly one of kind and kinds');
+    expect(await message({ kind: 'emails', kinds: ['emails'] })).toContain('exactly one of kind and kinds');
+    expect(await message({ kinds: ['emails', 'emails'] })).toContain('names a kind twice');
+    expect(await message({ kinds: ['urls'], case_sensitive: true })).toContain('not for urls');
+    expect(await message({ kinds: ['emails'], include_www: true })).toContain('only for urls');
+    expect(await message({ kinds: ['emails'], cursor: 1 })).toContain('cursor');
+    expect(await message({ kinds: ['phones'] })).toContain('emails');
+  });
+  it('writes the lists in one file with a line for each kind, and refuses lists that do not fit', async () => {
+    const cwd = tempFolder();
+    const output_path = join(cwd, 'all.txt');
+    const saved = await call('extract_items', { text, kinds: ['emails', 'hashtags', 'mentions'], output_path }, { cwd, approved: true });
+    expect(saved.outputs).toEqual([output_path]);
+    expect(readFileSync(output_path, 'utf8')).toBe('[emails]\na@x.fr\na@x.fr\n\n[hashtags]\n#tag\n\n[mentions]\n@anna\n');
+    expect(saved.untrusted_content).toBeUndefined();
+    const many = Array.from({ length: 2000 }, (_, i) => `contact${i}@example.com #tag${i}`).join('\n');
+    expect((await call('extract_items', { text: many, kinds: ['emails', 'hashtags'] })).error).toMatchObject({ code: 'TOO_LARGE', fix: expect.stringContaining('output_path') });
+    const none = await call('extract_items', { text: 'rien', kinds: ['emails', 'urls'], output_path: join(cwd, 'none.txt') }, { cwd, approved: true });
     expect(none.outputs).toBeUndefined();
     expect(none.warnings).toEqual([expect.stringContaining('no file')]);
   });

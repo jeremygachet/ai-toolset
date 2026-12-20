@@ -1,4 +1,5 @@
 // Expected digests: RFC 1321, FIPS 180-4 examples and Python 3.12 hashlib.
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,13 +20,13 @@ const jwt = (payload: string | Buffer, header = '{"alg":"HS256","typ":"JWT"}', s
   `${Buffer.from(header).toString('base64url')}.${Buffer.from(payload).toString('base64url')}.${signature}`;
 const NOW = Date.UTC(2026, 0, 1);
 
-describe('upstream hashes', () => {
-  it('match the published vectors', async () => {
-    expect((await crypto.computeAllHashes('abc')).map((h) => h.hex)).toEqual(algorithms.map((a) => ABC[a]));
-    expect(crypto.md5Hex('')).toBe('d41d8cd98f00b204e9800998ecf8427e');
+describe('hashes', () => {
+  it('match the published vectors', () => {
+    expect(algorithms.map((a) => crypto.digestText('abc', a).digest)).toEqual(algorithms.map((a) => ABC[a]));
+    expect(crypto.digestText('', 'md5').digest).toBe('d41d8cd98f00b204e9800998ecf8427e');
   });
   it('MD5 is right around the block size', () => {
-    expect([55, 56, 64, 119, 120].map((n) => crypto.md5Hex('a'.repeat(n)))).toEqual([
+    expect([55, 56, 64, 119, 120].map((n) => crypto.digestText('a'.repeat(n), 'md5').digest)).toEqual([
       'ef1772b6dff9a122358552954ad0df65', '3b0c8ac703f828b04c6c197006d17218', '014842d480b571495a4a0363793f7367',
       '8a7bd0732ed6a28ce75f6dabc90e1613', '5f61c0ccad4cac44c75ff505e1f1e537'
     ]);
@@ -57,9 +58,8 @@ describe('digestText', () => {
   });
 });
 describe('half surrogate pairs', () => {
-  it('are refused, not hashed as U+FFFD', async () => {
-    await expect(crypto.hashText('SHA-256', 'a\ud83c')).rejects.toThrow(/surrogate/);
-    expect(() => crypto.digestText('a\ud83c', 'sha256')).toThrow(/surrogate/);
+  it('are refused, not hashed as U+FFFD', () => {
+    for (const a of algorithms) expect(() => crypto.digestText('a\ud83c', a)).toThrow(/surrogate/);
   });
 });
 
@@ -81,6 +81,18 @@ describe('checksumFile', () => {
     writeFileSync(big, 'a'.repeat(1_000_000));
     // FIPS 180-4 example: one million times "a"
     expect((await crypto.checksumFile(big, 'sha256')).hex).toBe('cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0');
+  });
+  it('reads a file once for several algorithms, and gives the same digests', async () => {
+    const many = await crypto.hashFileWith(abc, algorithms);
+    expect(many).toEqual({ hex: ABC, bytes: 3 });
+    const big = join(dir, 'chunks.bin');
+    // More than two chunks of 1 MiB, with a last part that is not full.
+    writeFileSync(big, Buffer.alloc(2_500_000, 7));
+    const both = await crypto.hashFileWith(big, ['md5', 'sha256']);
+    expect(both.bytes).toBe(2_500_000);
+    expect(both.hex.md5).toBe(createHash('md5').update(Buffer.alloc(2_500_000, 7)).digest('hex'));
+    expect(both.hex.sha256).toBe(createHash('sha256').update(Buffer.alloc(2_500_000, 7)).digest('hex'));
+    await expect(crypto.hashFileWith(abc, ['md5', 'crc32' as 'md5'])).rejects.toThrow(/md5, sha1/);
   });
   it('keeps the byte order mark and line ends', async () => {
     const windows = join(dir, 'windows.txt');

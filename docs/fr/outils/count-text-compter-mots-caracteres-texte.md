@@ -41,7 +41,8 @@ Ou appelle cet outil directement par son nom :
 | `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
-| `unit` | `characters`, `words`, `lines`, `sentences`, `paragraphs` | Oui | Ce qu'il faut compter : `characters` (caractères), `words` (mots), `lines` (lignes), `sentences` (phrases) ou `paragraphs` (paragraphes). |
+| `unit` | `characters`, `words`, `lines`, `sentences`, `paragraphs` | Non | Ce qu'il faut compter : `characters` (caractères), `words` (mots), `lines` (lignes), `sentences` (phrases) ou `paragraphs` (paragraphes). |
+| `units` | liste : `characters`, `words`, `lines`, `sentences`, `paragraphs`, `all` | Non | Plusieurs unités en une lecture du texte : une liste parmi `characters`, `words`, `lines`, `sentences`, `paragraphs`, ou `["all"]` pour les cinq. Utilise `units` ou `unit`, pas les deux. Le résultat est donné pour chaque unité. |
 | `paragraph_break` | `blank_line`, `newline` | Non | Seulement pour les paragraphes : `blank_line` si une ligne vide les sépare, `newline` si chaque retour à la ligne en commence un. Par défaut : `blank_line`. |
 
 Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.

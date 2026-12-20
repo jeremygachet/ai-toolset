@@ -37,13 +37,80 @@ const speedNotes = (reading?: number, speaking?: number): string[] => {
   return usual.length ? [`Usual speed used: ${usual.join(', ')}.`] : [];
 };
 
-type Kind = 'emails' | 'urls' | 'hashtags' | 'mentions';
+const KINDS = ['emails', 'urls', 'hashtags', 'mentions'] as const;
+type Kind = (typeof KINDS)[number];
 const KIND_NOTES: Record<Kind, string> = {
   emails: 'An address is returned whole or left out, never shortened.',
   urls: 'Only links that start with http://, https:// or www. are found.',
   hashtags: 'Tags made of digits only, such as #123, are included. A # inside a link is not a tag.',
   mentions: 'The end of an e-mail address and an @ inside a link are not mentions.'
 };
+
+const UNITS = ['characters', 'words', 'lines', 'sentences', 'paragraphs'] as const;
+type Unit = (typeof UNITS)[number];
+
+/** "all" stands for the five units and cannot be mixed with others; a unit named twice is an error. */
+function expandUnits(units: string[]): Unit[] {
+  if (units.includes('all')) {
+    if (units.length > 1) throw new ToolError('INVALID_INPUT', 'all stands alone in units: it already means the five units');
+    return [...UNITS];
+  }
+  if (new Set(units).size !== units.length) throw new ToolError('INVALID_INPUT', 'units names a unit twice');
+  return units as Unit[];
+}
+
+/** The answer for one unit. The same for a call with unit and for each unit of a call with units. */
+async function measurer(byNewline: boolean): Promise<(unit: Unit, source: string) => Outcome> {
+  const { countCharacters, countLines, countParagraphs, countSentences, countWords } = await engine();
+  return (unit, source) => {
+    if (unit === 'characters') {
+      const count = countCharacters(source);
+      return {
+        result: {
+          characters: count.total,
+          without_spaces: count.withoutSpaces,
+          letters: count.letters,
+          digits: count.digits,
+          punctuation: count.punctuation,
+          utf8_bytes: count.bytes,
+          utf16_units: count.utf16Length
+        },
+        assumptions: ['Characters are those that a reader sees: an emoji counts as 1, and so does a Windows line break. without_spaces also leaves out tabs and line breaks.']
+      };
+    }
+    if (unit === 'words') {
+      const count = countWords(oneSpelling(source));
+      return { result: { words: count.total, different_words: count.unique, average_length: count.avgLength }, assumptions: [SAME_WORDS] };
+    }
+    if (unit === 'lines') {
+      const count = countLines(source);
+      return {
+        result: {
+          lines: count.total,
+          non_empty: count.nonEmpty,
+          empty: count.empty,
+          longest_line: count.maxLength,
+          average_length: count.avgLength,
+          line_endings: count.lineEnding.toLowerCase(),
+          trailing_newline: count.trailingNewline
+        },
+        assumptions: ['A line break at the very end does not start another line. Lines with only spaces count as empty.']
+      };
+    }
+    if (unit === 'sentences') {
+      const count = countSentences(source);
+      return { result: { sentences: count.total, average_words: count.avgWords }, warnings: [SENTENCES] };
+    }
+    const count = countParagraphs(source, byNewline);
+    // The second reading is only for the warning, which applies to one paragraph that holds several lines.
+    const lines = byNewline || count.total !== 1 ? count.total : countParagraphs(source, true).total;
+    return {
+      result: { paragraphs: count.total, average_words: count.avgWords, longest_paragraph_words: count.longestParagraphWords },
+      assumptions: [byNewline ? 'Every line break ends a paragraph.' : 'A blank line ends a paragraph; a single line break does not.'],
+      warnings: count.total === 1 && lines > 1 ? [`The text has no blank line. With paragraph_break newline there are ${lines} paragraphs.`] : []
+    };
+  };
+}
 
 export const text: Family = {
   id: 'text',
@@ -55,59 +122,24 @@ export const text: Family = {
       source: 'text',
       slow: true,
       fields: {
-        unit: { type: 'string', enum: ['characters', 'words', 'lines', 'sentences', 'paragraphs'] },
+        unit: { type: 'string', enum: UNITS },
+        units: { type: 'array', items: { type: 'string', enum: [...UNITS, 'all'] }, minItems: 1, maxItems: 5, description: 'Several units from one reading of the text, or ["all"] for the five. Instead of unit.' },
         paragraph_break: { type: 'string', enum: ['blank_line', 'newline'], description: 'Only for paragraphs: what ends one. Default blank_line.' }
       },
-      required: ['unit'],
+      required: [],
+      hint: 'exactly one of unit, units',
       example: { text: "Bonjour, l'été arrive.", unit: 'words' },
-      async run({ unit, paragraph_break }, _context, source): Promise<Outcome> {
-        if (paragraph_break !== undefined && unit !== 'paragraphs') throw new ToolError('INVALID_INPUT', 'paragraph_break is only for unit paragraphs');
-        const { countCharacters, countLines, countParagraphs, countSentences, countWords } = await engine();
-        if (unit === 'characters') {
-          const count = countCharacters(source);
-          return {
-            result: {
-              characters: count.total,
-              without_spaces: count.withoutSpaces,
-              letters: count.letters,
-              digits: count.digits,
-              punctuation: count.punctuation,
-              utf8_bytes: count.bytes,
-              utf16_units: count.utf16Length
-            },
-            assumptions: ['Characters are those that a reader sees: an emoji counts as 1, and so does a Windows line break. without_spaces also leaves out tabs and line breaks.']
-          };
-        }
-        if (unit === 'words') {
-          const count = countWords(oneSpelling(source));
-          return { result: { words: count.total, different_words: count.unique, average_length: count.avgLength }, assumptions: [SAME_WORDS] };
-        }
-        if (unit === 'lines') {
-          const count = countLines(source);
-          return {
-            result: {
-              lines: count.total,
-              non_empty: count.nonEmpty,
-              empty: count.empty,
-              longest_line: count.maxLength,
-              average_length: count.avgLength,
-              line_endings: count.lineEnding.toLowerCase(),
-              trailing_newline: count.trailingNewline
-            },
-            assumptions: ['A line break at the very end does not start another line. Lines with only spaces count as empty.']
-          };
-        }
-        if (unit === 'sentences') {
-          const count = countSentences(source);
-          return { result: { sentences: count.total, average_words: count.avgWords }, warnings: [SENTENCES] };
-        }
-        const byNewline = paragraph_break === 'newline';
-        const count = countParagraphs(source, byNewline);
-        const lines = byNewline ? count.total : countParagraphs(source, true).total;
+      async run({ unit, units, paragraph_break }, _context, source): Promise<Outcome> {
+        if ((unit === undefined) === (units === undefined)) throw new ToolError('INVALID_INPUT', 'Give exactly one of unit and units');
+        const chosen: Unit[] = units === undefined ? [unit] : expandUnits(units);
+        if (paragraph_break !== undefined && !chosen.includes('paragraphs')) throw new ToolError('INVALID_INPUT', 'paragraph_break is only for unit paragraphs');
+        const measure = await measurer(paragraph_break === 'newline');
+        if (units === undefined) return measure(unit, source);
+        const parts = chosen.map((name) => [name, measure(name, source)] as const);
         return {
-          result: { paragraphs: count.total, average_words: count.avgWords, longest_paragraph_words: count.longestParagraphWords },
-          assumptions: [byNewline ? 'Every line break ends a paragraph.' : 'A blank line ends a paragraph; a single line break does not.'],
-          warnings: count.total === 1 && lines > 1 ? [`The text has no blank line. With paragraph_break newline there are ${lines} paragraphs.`] : []
+          result: { units: Object.fromEntries(parts.map(([name, { result }]) => [name, result])) },
+          assumptions: [...new Set(parts.flatMap(([, { assumptions }]) => assumptions ?? []))],
+          warnings: [...new Set(parts.flatMap(([, { warnings }]) => warnings ?? []))]
         };
       }
     },
@@ -249,46 +281,75 @@ export const text: Family = {
       source: 'text',
       slow: true,
       fields: {
-        kind: { type: 'string', enum: ['emails', 'urls', 'hashtags', 'mentions'] },
+        kind: { type: 'string', enum: KINDS },
+        kinds: { type: 'array', items: { type: 'string', enum: KINDS }, minItems: 1, maxItems: 4, description: 'Several kinds from one reading of the text. Instead of kind. No cursor: use output_path for long lists.' },
         deduplicate: { type: 'boolean', description: 'Each item once, with its count. Default false.' },
         sort: { type: 'string', enum: ['appearance', 'asc', 'desc'], description: 'Default appearance.' },
         case_sensitive: { type: 'boolean', description: 'Not for urls, where capitals always matter. Default false.' },
         include_www: { type: 'boolean', description: 'Only for urls: also links without http. Default true.' },
         cursor,
-        output_path: { type: 'string', card: 'new .txt', description: 'Absolute path of a new text file for the whole list, one item per line.' }
+        output_path: { type: 'string', card: 'new .txt', description: 'Absolute path of a new text file for the whole list, one item per line. With kinds, a line [kind] comes before the items of each kind.' }
       },
-      required: ['kind'],
+      required: [],
+      hint: 'exactly one of kind, kinds',
       example: { text: 'Write to a.b@example.com or Info@Example.org, not to a.b@example.com.', kind: 'emails' },
-      async run({ kind, deduplicate = false, sort, case_sensitive, include_www, cursor: start, output_path }, context, source): Promise<Outcome> {
-        if (case_sensitive !== undefined && kind === 'urls') throw new ToolError('INVALID_INPUT', 'case_sensitive is not for urls: capitals in a link always matter');
-        if (include_www !== undefined && kind !== 'urls') throw new ToolError('INVALID_INPUT', 'include_www is only for urls');
+      async run({ kind, kinds, deduplicate = false, sort, case_sensitive, include_www, cursor: start, output_path }, context, source): Promise<Outcome> {
+        if ((kind === undefined) === (kinds === undefined)) throw new ToolError('INVALID_INPUT', 'Give exactly one of kind and kinds');
+        const chosen: Kind[] = kinds ?? [kind];
+        if (new Set(chosen).size !== chosen.length) throw new ToolError('INVALID_INPUT', 'kinds names a kind twice');
+        if (case_sensitive !== undefined && chosen.every((name) => name === 'urls')) throw new ToolError('INVALID_INPUT', 'case_sensitive is not for urls: capitals in a link always matter');
+        if (include_www !== undefined && !chosen.includes('urls')) throw new ToolError('INVALID_INPUT', 'include_www is only for urls');
         if (output_path !== undefined && start !== undefined) throw new ToolError('INVALID_INPUT', 'output_path writes the whole list, so leave cursor out');
+        if (kinds !== undefined && start !== undefined) throw new ToolError('INVALID_INPUT', 'cursor reads the list of one kind in parts, so use kind, or leave cursor out');
         const target = output_path === undefined ? undefined : await context.checkOutput(output_path);
 
         const { extractEmails, extractHashtags, extractMentions, extractUrls } = await engine();
-        const options = { deduplicate, sort, caseSensitive: case_sensitive };
         const extractors = { emails: extractEmails, urls: extractUrls, hashtags: extractHashtags, mentions: extractMentions };
-        const found = kind === 'urls' ? extractUrls(source, { ...options, includeWww: include_www }) : extractors[kind as Kind](source, options);
+        const options = { deduplicate, sort, caseSensitive: case_sensitive };
+        const found = chosen.map((name) => ({
+          name,
+          // capitals in a link always matter, so case_sensitive does not reach urls
+          found: name === 'urls' ? extractUrls(source, { ...options, caseSensitive: undefined, includeWww: include_www }) : extractors[name](source, options)
+        }));
+        const noteOf = (name: Kind) => (name === 'urls' && include_www === false ? 'Only links that start with http:// or https:// are found.' : KIND_NOTES[name]);
+        const isCaseFree = (name: Kind) => name !== 'urls' && !case_sensitive;
+        const listOf = (one: (typeof found)[number]) => (deduplicate ? one.found.items.map((item) => ({ item, count: one.found.counts[item] })) : one.found.items);
+        const anyNotices = found.some(({ found: { notices } }) => (notices ?? []).length > 0);
+        const noItems = found.every(({ found: { items } }) => !items.length);
+        const assumptions = [...found.map(({ name }) => noteOf(name)), ...(found.some(({ name }) => isCaseFree(name)) ? ['For unique and deduplicate, capital letters make no difference.'] : [])];
+        const fileFor = (text: string) => (target === undefined || noItems ? [] : [{ path: target, bytes: new TextEncoder().encode(text) }]);
+        const common = [
+          ...(anyNotices ? ['Some items are uncertain or were left out. The notes in untrusted_content name them.'] : []),
+          ...(target !== undefined && noItems ? ['Nothing was found, so no file was created.'] : [])
+        ];
 
-        const list = deduplicate ? found.items.map((item) => ({ item, count: found.counts[item] })) : found.items;
-        const notices = found.notices ?? [];
-        // The notes come with every part, and can take a third of an answer.
-        const room = PAGE_LENGTH - JSON.stringify(notices).length;
-        const { entries, next } = target === undefined ? pageOf<unknown>(list, start ?? 0, room) : { entries: undefined, next: {} };
-        const isCaseFree = kind !== 'urls' && !case_sensitive;
+        if (kinds === undefined) {
+          const one = found[0];
+          const notices = one.found.notices ?? [];
+          // The notes come with every part, and can take a third of an answer.
+          const room = PAGE_LENGTH - JSON.stringify(notices).length;
+          const { entries, next } = target === undefined ? pageOf<unknown>(listOf(one), start ?? 0, room) : { entries: undefined, next: {} };
+          return {
+            result: { found: one.found.totalFound, unique: one.found.uniqueCount, ...next },
+            data: entries || notices.length ? { ...(entries && { items: entries }), ...(notices.length > 0 && { notes: notices }) } : undefined,
+            files: fileFor(one.found.items.map((item) => `${item}\n`).join('')),
+            assumptions,
+            warnings: [...common, ...('next_cursor' in next ? [READ_ON] : [])]
+          };
+        }
+
+        const data = Object.fromEntries(
+          found.map((one) => [one.name, { ...(target === undefined && { items: listOf(one) }), ...((one.found.notices ?? []).length > 0 && { notes: one.found.notices }) }]).filter(([, part]) => Object.keys(part as object).length > 0)
+        );
+        if (JSON.stringify(data).length > PAGE_LENGTH) {
+          throw new ToolError('TOO_LARGE', 'The lists of these kinds do not fit in one answer', 'Ask again with output_path for the whole lists, or with kind for one list that can be read in parts with cursor.');
+        }
         return {
-          result: { found: found.totalFound, unique: found.uniqueCount, ...next },
-          data: entries || notices.length ? { ...(entries && { items: entries }), ...(notices.length > 0 && { notes: notices }) } : undefined,
-          files: target === undefined || !found.items.length ? [] : [{ path: target, bytes: new TextEncoder().encode(found.items.map((item) => `${item}\n`).join('')) }],
-          assumptions: [
-            kind === 'urls' && include_www === false ? 'Only links that start with http:// or https:// are found.' : KIND_NOTES[kind as Kind],
-            ...(isCaseFree ? ['For unique and deduplicate, capital letters make no difference.'] : [])
-          ],
-          warnings: [
-            ...(notices.length > 0 ? ['Some items are uncertain or were left out. The notes in untrusted_content name them.'] : []),
-            ...(target !== undefined && !found.items.length ? ['Nothing was found, so no file was created.'] : []),
-            ...('next_cursor' in next ? [READ_ON] : [])
-          ]
+          result: { kinds: Object.fromEntries(found.map(({ name, found: { totalFound, uniqueCount } }) => [name, { found: totalFound, unique: uniqueCount }])) },
+          data: Object.keys(data).length > 0 ? data : undefined,
+          files: fileFor(found.filter(({ found: { items } }) => items.length).map(({ name, found: { items } }) => `[${name}]\n${items.map((item) => `${item}\n`).join('')}`).join('\n')),
+          assumptions,
+          warnings: common
         };
       }
     },
