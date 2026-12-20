@@ -1372,3 +1372,65 @@ describe('eighth review: long strings in JSON, and text in JSON that has two rea
     for (const text of ['__https://x.com/a__(2)', '_https://x.com/a_(2)', '**https://x.com/a**(2)']) expect(run('extractUrls', text).notices, text).toContain('https://x.com/a');
   });
 });
+
+describe('ninth review: a code such as \\n directly before an item in text that is not JSON as a whole', () => {
+  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractNumbers' | 'extractPhoneNumbers' | 'extractUrls';
+  const run = (kind: Kind, text: string) => {
+    const { items, notices } = engine[kind](text, { deduplicate: false });
+    return { items, notices: (notices ?? []).join('\n') };
+  };
+
+  it('names a number that loses its minus sign behind a code', () => {
+    for (const [text, items, names] of [
+      ['{"m":"Solde :\\n-120"}\n{"m":"Solde :\\n-30"}', ['120', '30'], '\\n-120, \\n-30'],
+      ["f('\\t-5')", ['5'], '\\t-5'], ['x\\r\\n-1,234.5 y', ['1,234.5'], '\\n-1,234.5'], ['{"m":"a\\f-7"}\n{}', ['7'], '\\f-7'], ['{"m":"a\\b-7"}\n{}', ['7'], '\\b-7'],
+      ['{"msg":"payload: {\\"t\\":\\"Solde :\\\\n-120\\"}"}', ['120'], '\\n-120'], ['"a" \\\\n-8', ['8'], '\\n-8']
+    ] as [string, string[], string][]) expect(run('extractNumbers', text), text).toEqual({ items, notices: expect.stringContaining(`Check: ${names}`) });
+    expect(engine.extractNumbers('{"m":"\\n-120"}\n{}', { includeNegatives: false })).toMatchObject({ items: ['120'], notices: [] });
+  });
+
+  it('names a phone number that is missing or cut behind a code', () => {
+    for (const [text, items, name] of [
+      ['{"m":"Appelez :\\n0612345678"}\n{"m":"ok"}', [], '\\n0612345678'],
+      ["const s = 'Tel\\n0612345678';", [], '\\n0612345678'],
+      ['{"msg":"payload: {\\"t\\":\\"Tel :\\\\n0612345678\\"}"}', [], '\\n0612345678'],
+      ["s = 'Tel\\t+33612345678'", ['33612345678'], '\\t+33612345678'],
+      ["s = 'Tel\\r\\n(01) 2345 6789'", [], '\\n(01) 2345 6789'],
+      ["s = '2024\\n0612345678'", [], '\\n0612345678'], ["s = '123456\\n0612345678'", [], '\\n0612345678'],
+      ["s = 'Tel 0612\\n345678'", [], '0612\\n345678'], ["s = '0612345678\\n0712345678'", ['0612345678'], '\\n0712345678']
+    ] as [string, string[], string][]) expect(run('extractPhoneNumbers', text), text).toEqual({ items, notices: expect.stringContaining(name) });
+  });
+
+  it('stays silent when a code before a digit changes nothing', () => {
+    for (const [kind, text, items] of [
+      ['extractNumbers', '{"m":"Total :\\n120"}\n{"m":"\\n+5 et\\n1. Pain"}', ['120', '5', '1']], ['extractNumbers', 'C:\\new-12 et C:\\temp\\2024', ['12', '2024']], ['extractNumbers', 'Solde : -5 \\- -6', ['-5', '-6']],
+      ['extractPhoneNumbers', '{"m":"Le :\\n2024-12-18 10:30\\n1. Pain\\n2. Lait"}\n{"m":"Tel : 0612345678\\nMerci"}', ['0612345678']],
+      ['extractPhoneNumbers', 'C:\\temp\\2024 et C:\\new0612345678', []]
+    ] as [Kind, string, string[]][]) expect(run(kind, text), text).toEqual({ items, notices: '' });
+  });
+
+  it('reads \\f and \\b before an item as it reads \\n', () => {
+    for (const code of ['\\b', '\\f', '\\n', '\\r', '\\t']) {
+      for (const [kind, item] of [['extractHashtags', '#tag'], ['extractMentions', '@anna'], ['extractUrls', 'www.x.com/a']] as [Kind, string][]) {
+        expect(run(kind, `{"m":"Page 1${code}${item}"}\n{}`), code + item).toEqual({ items: [item], notices: '' });
+      }
+      expect(run('extractEmails', `{"m":"Page 1${code}jo@x.fr"}\n{}`).notices, code).toContain(`Check: ${code[1]}jo@x.fr`);
+    }
+  });
+
+  it('holds for generated JSON Lines: the items are those of JSON.parse, or a notice says so', () => {
+    const items: [Kind, string[]][] = [
+      ['extractEmails', ['jo@x.fr', 'nina.b@corp.com']], ['extractHashtags', ['#tag', '#été']], ['extractMentions', ['@anna']], ['extractUrls', ['https://x.com/a', 'www.x.com/a']],
+      ['extractNumbers', ['-120', '120', '+5', '-1,234.5', '-.5', '-1.2.3']], ['extractPhoneNumbers', ['0612345678', '+33612345678', '(01) 2345 6789', '061-234-5678', '2024-12-18']]
+    ];
+    for (const [kind, list] of items) {
+      for (const item of list) for (const lead of ['', 'Voir :', 'a 12', '5.', '(', '-']) for (const gap of ['\b', '\f', '\n', '\r\n', '\t', '\n\n', '\n ', ' ', '']) for (const end of ['', '\n', '\tfin', '\n-3', '\n12']) {
+        const value = { m: lead + gap + item + end };
+        // Alone, the line is valid JSON and is read as JSON.parse reads it.
+        const alone = run(kind, JSON.stringify(value));
+        const lines = run(kind, `${JSON.stringify(value)}\n{}`);
+        expect(lines.notices !== '' || lines.items.join('|') === alone.items.join('|'), `${JSON.stringify(value)} -> ${lines.items}, not ${alone.items}`).toBe(true);
+      }
+    }
+  });
+});

@@ -1012,7 +1012,7 @@ function decodeMarks(text: string): string {
  * character, and one that a decoded string still contains stays as written. In any other text a code may be a
  * character or part of a name such as CORP\u2019001, and is read one way. `notices` names each code that may mean
  * something else, if `itemRe`, the mark of an item, stands in the same word in either reading.
- * \n, \r and \t stay outside JSON, because C:\new has the same form.
+ * \n, \r and \t stay outside JSON, because C:\new has the same form: each extractor names the items this may change.
  */
 function prepareText(source: string, itemRe: RegExp): { text: string; notices: string[] } {
   const json = readJson(withoutBom(source));
@@ -1099,7 +1099,7 @@ const WORD_CHAR_RE = new RegExp(`[${WORD_CHARS}]`, 'u');
  */
 function findLinks(text: string, includeWww = true): FoundLink[] {
   const startRe = includeWww
-    ? /https?:\/\/|www\.(?:(?<!(?:[a-z0-9]|[a-z0-9_-]\.)_*www\.)|(?<=\\[nrt]_*www\.))/gi
+    ? /https?:\/\/|www\.(?:(?<!(?:[a-z0-9]|[a-z0-9_-]\.)_*www\.)|(?<=\\[bfnrt]_*www\.))/gi
     : /https?:\/\//gi;
   const links: FoundLink[] = [];
   /** Brackets and quotes that are open in the text before the link, counted from the last blank line. */
@@ -1284,7 +1284,7 @@ const CLOSING_MARKS_RE = new RegExp(String.raw`^['’ʼ${INVISIBLE}${HYPHENS}._~
 
 interface LocalPart {
   local: string;
-  /** The text started with \n, \r or \t, or was cut at a percent code, and that may be wrong. */
+  /** The text started with a code such as \n or \f, or was cut at a percent code, and that may be wrong. */
   doubt?: 'escape' | 'percent';
 }
 
@@ -1302,7 +1302,7 @@ function cleanLocalPart(raw: string, after: string, followsAddress: boolean): Lo
   // A backslash before a letter belongs to a path or to \n; before a mark it is a Markdown escape.
   const head = /^[^]*(?:\n|\\(?=[\p{L}\p{N}]))/u.exec(local)?.[0] ?? '';
   local = local.slice(head.length);
-  if (head.endsWith('\\') && /^[nrt]/.test(local)) doubt = 'escape';
+  if (head.endsWith('\\') && /^[bfnrt]/.test(local)) doubt = 'escape';
 
   const closing = CLOSING_MARKS_RE.exec(after)![0];
   const closed: Record<string, number> = { _: closing.split('_').length - 1, '~': closing.split('~').length - 1 };
@@ -1407,7 +1407,7 @@ const TAG_NOTICE = 'These may be incomplete, or part of a link, because of the c
 export function extractHashtags(source: string, options: ExtractOptions = {}): ExtractResult {
   // A zero-width joiner or non-joiner between two letters is part of a Persian or Hindi word.
   const regex = new RegExp(
-    String.raw`(?:(?<!${ANY_WORD_CHAR}|&)|(?<=\\[nrt]))#([\p{L}\p{N}_](?:${ANY_WORD_CHAR}|[\u200c\u200d](?=\p{L}))*)`,
+    String.raw`(?:(?<!${ANY_WORD_CHAR}|&)|(?<=\\[bfnrt]))#([\p{L}\p{N}_](?:${ANY_WORD_CHAR}|[\u200c\u200d](?=\p{L}))*)`,
     'gu'
   );
   // NFC, so that a tag typed with separate accents equals the same tag typed with composed letters.
@@ -1425,7 +1425,7 @@ export function extractHashtags(source: string, options: ExtractOptions = {}): E
 export function extractMentions(source: string, options: ExtractOptions = {}): ExtractResult {
   // Group 1 is missing when the name starts with a letter that is not allowed, as in "@élise".
   const regex = new RegExp(
-    String.raw`@(?:(?<![${WORD_CHARS}_]\.*@)|(?<=\\[nrt]@))(?=${ANY_WORD_CHAR})([a-zA-Z0-9_](?:[a-zA-Z0-9_.]*[a-zA-Z0-9_])?)?`,
+    String.raw`@(?:(?<![${WORD_CHARS}_]\.*@)|(?<=\\[bfnrt]@))(?=${ANY_WORD_CHAR})([a-zA-Z0-9_](?:[a-zA-Z0-9_.]*[a-zA-Z0-9_])?)?`,
     'gu'
   );
   const goesOnRe = new RegExp(String.raw`\.*[${WORD_CHARS}_]`, 'uy');
@@ -1473,8 +1473,9 @@ export function extractNumbers(
     ? /(?<!\d|(?<!\.)\.)(?:(?<![\p{L}\p{N}]|(?<!\.)\.)[-+])?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?!\.?\d)/gu
     : /(?<!\d|(?<!\.)\.)(?:(?<![\p{L}\p{N}]|(?<!\.)\.)[-+])?(?:\d{1,3}(?:,\d{3})+|\d+)(?!\.?\d)/gu;
 
-  const { text, notices } = prepareText(source, /\d/);
+  const { text, notices: codeNotices } = prepareText(source, /\d/);
   const rawMatches: string[] = [];
+  const withoutSign: string[] = [];
   for (const m of text.matchAll(pattern)) {
     let valStr = m[0];
     if (!includeNegatives && valStr.startsWith('-')) {
@@ -1484,7 +1485,16 @@ export function extractNumbers(
       valStr = valStr.slice(1);
     }
     rawMatches.push(valStr);
+    const lead = text.slice(Math.max(0, m.index - 3), m.index);
+    if (includeNegatives && /\\[bfnrt]-$/.test(lead)) withoutSign.push(lead + m[0]);
   }
+  const notices = [
+    ...listNotice(
+      'These numbers are returned without a minus sign, because the letter before it may belong to a name such as C:\\n-12. After a code such as \\n, \\r or \\t they are negative. Check',
+      withoutSign
+    ),
+    ...codeNotices
+  ];
 
   const base = { ...finalizeExtracted(rawMatches, { ...options, caseSensitive: true }), notices };
   const numericValues = base.items
@@ -1514,21 +1524,47 @@ export function extractNumbers(
   };
 }
 
-export function extractPhoneNumbers(source: string, options: ExtractOptions = {}): ExtractResult {
-  const regex =
-    /(?<![\dA-Za-z])(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)|\d{2,4})[\s.-]?\d{3,4}[\s.-]?\d{3,4}(?:[\s.-]?\d{1,4})?(?![\dA-Za-z])/g;
-
-  const { text, notices } = prepareText(source, /\d/);
-  const matches: string[] = [];
+/** `letter` is a letter that may stand directly before a number, and `separator` a separator other than a space, dot or hyphen. */
+function findPhoneNumbers(text: string, letter = '', separator = ''): { start: number; found: string }[] {
+  const gap = String.raw`(?:[\s.-]${separator})?`;
+  const regex = new RegExp(
+    String.raw`(?<![\dA-Za-z]${letter})(?:\+?\d{1,3}${gap})?(?:\(\d{2,4}\)|\d{2,4})${gap}\d{3,4}${gap}\d{3,4}(?:${gap}\d{1,4})?(?![\dA-Za-z])`,
+    'g'
+  );
+  const numbers: { start: number; found: string }[] = [];
   for (const m of text.matchAll(regex)) {
-    const candidate = m[0].trim();
-    const digitsOnly = candidate.replace(/\D/g, '');
+    const found = m[0].trim();
+    const digitsOnly = found.replace(/\D/g, '');
     if (digitsOnly.length < 7 || digitsOnly.length > 15) continue;
     // Skip dotted IPv4-like sequences (e.g. 192.168.100.1)
-    if ((candidate.match(/\./g) ?? []).length >= 3) continue;
-    matches.push(candidate);
+    if ((found.match(/\./g) ?? []).length >= 3) continue;
+    numbers.push({ start: m.index, found });
   }
-  return { ...finalizeExtracted(matches, { ...options, caseSensitive: true }), notices };
+  return numbers;
+}
+
+export function extractPhoneNumbers(source: string, options: ExtractOptions = {}): ExtractResult {
+  const { text, notices } = prepareText(source, /\d/);
+  const numbers = findPhoneNumbers(text);
+  const uncertain: string[] = [];
+  if (/\\[bfnrt]/.test(text)) {
+    // What would be found if \n is a line break, and not the start of a name.
+    const known = new Set(numbers.map(({ start, found }) => `${start} ${found}`));
+    const letter = String.raw`(?<!\\[bfnrt])`;
+    for (const { start, found } of [...findPhoneNumbers(text, letter), ...findPhoneNumbers(text, letter, String.raw`|\\+[fnrt]`)]) {
+      if (!known.has(`${start} ${found}`)) uncertain.push((/\\[bfnrt]$/.exec(text.slice(Math.max(0, start - 2), start))?.[0] ?? '') + found);
+    }
+  }
+  return {
+    ...finalizeExtracted(numbers.map(({ found }) => found), { ...options, caseSensitive: true }),
+    notices: [
+      ...listNotice(
+        'These phone numbers may be missing or incomplete in the list, because a code such as \\n, \\r or \\t, or the start of a name such as C:\\n06, touches them. Check',
+        uncertain
+      ),
+      ...notices
+    ]
+  };
 }
 
 export function extractUrls(source: string, options: UrlExtractOptions = {}): ExtractResult {

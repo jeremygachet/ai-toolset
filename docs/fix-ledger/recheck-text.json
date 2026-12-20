@@ -436,5 +436,29 @@
     "status": "known-limit",
     "test": null,
     "note": "Not a real hashtag. It is an error and no wrong result. No other extractor failed on 19 repeated patterns of 2 million characters."
+  },
+  {
+    "finding": "extractNumbers: a number directly behind \\n, \\r or \\t in JSON Lines, source code or JSON inside a JSON string lost its minus sign without a notice (sum 150 instead of -150)",
+    "status": "engine-fixed",
+    "test": "names a number that loses its minus sign behind a code",
+    "note": "Replaces the silent part of the earlier known limit. The reading is kept, because C:\\n-12 has the same form, and a notice names the code and the number. No notice for \\n120 or \\n+5: both readings give the same number. Also for \\b and \\f."
+  },
+  {
+    "finding": "extractPhoneNumbers: a number directly behind \\n, \\r or \\t in the same texts was missing, or lost its +, without a notice",
+    "status": "engine-fixed",
+    "test": "names a phone number that is missing or cut behind a code",
+    "note": "The list is kept, and a notice names each number that would be found if the code is a line break, also when the code stands inside it (0612\\n345678). On generated texts plain text and valid JSON got no new notice."
+  },
+  {
+    "finding": "extractEmails, extractHashtags, extractMentions, extractUrls: \\f and \\b before an item, such as the page break of a PDF text in JSON Lines, gave fjo@x.fr, or no tag, mention or www. link, without a notice",
+    "status": "engine-fixed",
+    "test": "reads \\f and \\b before an item as it reads \\n",
+    "note": "Same cause, found by the comparison with JSON.parse. They are now read like \\n, \\r and \\t: tags, mentions and links are found, an address gets a notice. CORP\\bob@x.fr and CORP\\fred@x.fr get the notice that CORP\\nadia@x.fr had."
+  },
+  {
+    "finding": "extractPhoneNumbers: a line break counts as a separator inside a number, so that 0612345678 followed by a line that starts with 192.168.1.10 gives nothing, and 2024 followed by a line with 0612345678 gives one long number",
+    "status": "known-limit",
+    "test": null,
+    "note": "Not in the review; in plain text and valid JSON, and unchanged since the import. No notice. To be settled before the extract-phone-numbers tool is built."
   }
 ]
