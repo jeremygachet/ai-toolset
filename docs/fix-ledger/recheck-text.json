@@ -460,5 +460,23 @@
     "status": "known-limit",
     "test": null,
     "note": "Not in the review; in plain text and valid JSON, and unchanged since the import. No notice. To be settled before the extract-phone-numbers tool is built."
+  },
+  {
+    "finding": "extractUrls: a _ directly behind \\n, \\t or a similar code outside JSON counted as a part of a word, so that a link in italics kept its closing _ (https://x.com/doc/a_) without a notice",
+    "status": "engine-fixed",
+    "test": "names a link that ends with _ when a _ directly behind a code could open italics",
+    "note": "The reading is kept, and the notice on a last Markdown mark is given. Also for __ and for \\b and \\f. A needless notice is possible when such a _ is closed before the link."
+  },
+  {
+    "finding": "extractPhoneNumbers: behind a code outside JSON, a part of an IP address, of a card number or of a number followed by a date was returned (168.100.100) without a notice",
+    "status": "engine-fixed",
+    "test": "names a returned phone number that is only a part of something else if the code is a line break",
+    "note": "The list is kept. The notice names every difference between the list and both readings of the code as a line break, also a number that would go on behind the code (1234 5678 9012\\n3456 7890). The notice now says missing, incomplete or wrong."
+  },
+  {
+    "finding": "extractMentions: .@anna directly behind a code outside JSON was not found, without a notice",
+    "status": "engine-fixed",
+    "test": "finds a mention with a dot before it, as in .@anna, behind a code",
+    "note": "Not in the review; same cause, found by the comparison with JSON.parse. It is now read like \\n@anna."
   }
 ]

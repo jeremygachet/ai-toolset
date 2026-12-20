@@ -1434,3 +1434,65 @@ describe('ninth review: a code such as \\n directly before an item in text that 
     }
   });
 });
+
+describe('tenth review: a wrong item behind a code such as \\n in text that is not JSON as a whole', () => {
+  type Kind = 'extractMentions' | 'extractPhoneNumbers' | 'extractUrls';
+  const run = (kind: Kind, text: string) => {
+    const { items, notices } = engine[kind](text, { deduplicate: false });
+    return { items, notices: (notices ?? []).join('\n') };
+  };
+
+  it('names a link that ends with _ when a _ directly behind a code could open italics', () => {
+    for (const [text, link] of [
+      ['{"user":"U1","text":"Bonjour,\\n_Source : https://x.com/doc/a_"}\n{"user":"U2","text":"ok"}', 'https://x.com/doc/a_'],
+      ['const s = "Bonjour\\n_voir https://x.com/a_";', 'https://x.com/a_'],
+      ['{"p":"x: {\\"m\\":\\"ok\\\\n_voir https://x.com/a_\\"}"}', 'https://x.com/a_'],
+      ['s = "a\\f_voir https://x.com/a_"', 'https://x.com/a_'], ['s = "a\\b_voir https://x.com/a_"', 'https://x.com/a_'],
+      ['s = "a\\r\\n__voir https://x.com/a__"', 'https://x.com/a__'], ['s = "a\\t_été https://x.com/a_"', 'https://x.com/a_']
+    ]) expect(run('extractUrls', text), text).toEqual({ items: [link], notices: expect.stringMatching(/end with a Markdown mark.*Check: https/) });
+    // No _ could open there, or none closes.
+    for (const [text, link] of [
+      ['{"m":"mon_rapport\\nhttps://x.com/a_"}\n{}', 'https://x.com/a_'], ['{"m":"ok\\n_voir https://x.com/a"}\n{}', 'https://x.com/a']
+    ]) expect(run('extractUrls', text), text).toEqual({ items: [link], notices: '' });
+  });
+
+  it('names a returned phone number that is only a part of something else if the code is a line break', () => {
+    for (const [text, items] of [
+      ['{"m":"Host:\\t192.168.100.100"}\n{"m":"ok"}', ['168.100.100']],
+      ['{"m":"Calls:\\n415-555-2671 2024-12-18"}\n{"m":"ok"}', ['555-2671 2024-12']],
+      ['{"m":"Carte :\\n1234 5678 9012 3456"}\n{"m":"ok"}', ['5678 9012 3456']],
+      ["const s = 'Host:\\t192.168.100.100';", ['168.100.100']],
+      ['{"p":"x: {\\"m\\":\\"Host:\\\\t192.168.100.100\\"}"}', ['168.100.100']],
+      // The card number goes on behind the line break.
+      ['{"m":"Carte : 1234 5678 9012\\n3456 7890"}\n{"m":"ok"}', ['1234 5678 9012']]
+    ] as [string, string[]][]) expect(run('extractPhoneNumbers', text), text).toEqual({ items, notices: expect.stringContaining(items[0]) });
+    // JSON.parse settles the reading: no item, and no notice.
+    for (const text of ['{"m":"Host:\\t192.168.100.100"}', '{"m":"Carte :\\n1234 5678 9012 3456"}', 'Host:\t192.168.100.100']) {
+      expect(run('extractPhoneNumbers', text), text).toEqual({ items: [], notices: '' });
+    }
+  });
+
+  it('finds a mention with a dot before it, as in .@anna, behind a code', () => {
+    for (const code of ['\\b', '\\f', '\\n', '\\r', '\\t']) {
+      for (const dots of ['.', '..']) expect(run('extractMentions', `{"m":"Merci${code}${dots}@anna"}\n{}`), code).toEqual({ items: ['@anna'], notices: '' });
+    }
+    // The end of an address, and no code.
+    expect(run('extractMentions', 'jo.n.@anna').items).toEqual([]);
+  });
+
+  it('holds for generated JSON Lines with two items and marks: the items are those of JSON.parse, or a notice says so', () => {
+    const items: [Kind, string[]][] = [
+      ['extractUrls', ['https://x.com/a_', 'www.x.com/a', '_voir https://x.com/a_', '*voir https://x.com/a*', '__https://x.com/a__']], ['extractMentions', ['@anna', '.@anna', '(@anna)']],
+      ['extractPhoneNumbers', ['0612345678', '192.168.100.100', '1234 5678 9012 3456', '415-555-2671 2024-12-18', '2024-12-18', '555 1234']]
+    ];
+    const gaps = ['\b', '\f', '\n', '\r\n', '\t', '\n\n', '\n ', ' '];
+    for (const [kind, list] of items) {
+      for (const first of ['', 'Voir :', '_note_', ...list]) for (const gap of gaps) for (const second of list) for (const end of ['', ...gaps.map((g) => g + 'fin'), '\n12', '\n1234']) {
+        const value = { m: first + gap + second + end };
+        const alone = run(kind, JSON.stringify(value));
+        const lines = run(kind, `${JSON.stringify(value)}\n{}`);
+        expect(lines.notices !== '' || lines.items.join('|') === alone.items.join('|'), `${JSON.stringify(value)} -> ${lines.items}, not ${alone.items}`).toBe(true);
+      }
+    }
+  });
+});

@@ -1124,7 +1124,11 @@ function findLinks(text: string, includeWww = true): FoundLink[] {
         for (const mark of openMarks) if (mark.length === 1) openMarks.delete(mark);
       } else if (/[*_~]/.test(ch)) {
         // The _ in a_b is no mark.
-        if (ch === '_' && WORD_CHAR_RE.test(last) && WORD_CHAR_RE.test(next)) continue;
+        if (ch === '_' && WORD_CHAR_RE.test(last) && WORD_CHAR_RE.test(next)) {
+          // Behind a code such as \n it may be one.
+          if (/\\[bfnrt]$/.test(text.slice(Math.max(0, at - 2), at))) seenMarks.add(ch);
+          continue;
+        }
         if (openMarks.has(run) && !/\s/.test(last)) openMarks.delete(run);
         else if (!/\s/.test(next)) {
           openMarks.add(run);
@@ -1425,7 +1429,7 @@ export function extractHashtags(source: string, options: ExtractOptions = {}): E
 export function extractMentions(source: string, options: ExtractOptions = {}): ExtractResult {
   // Group 1 is missing when the name starts with a letter that is not allowed, as in "@élise".
   const regex = new RegExp(
-    String.raw`@(?:(?<![${WORD_CHARS}_]\.*@)|(?<=\\[bfnrt]@))(?=${ANY_WORD_CHAR})([a-zA-Z0-9_](?:[a-zA-Z0-9_.]*[a-zA-Z0-9_])?)?`,
+    String.raw`@(?:(?<![${WORD_CHARS}_]\.*@)|(?<=\\[bfnrt]\.*@))(?=${ANY_WORD_CHAR})([a-zA-Z0-9_](?:[a-zA-Z0-9_.]*[a-zA-Z0-9_])?)?`,
     'gu'
   );
   const goesOnRe = new RegExp(String.raw`\.*[${WORD_CHARS}_]`, 'uy');
@@ -1548,18 +1552,22 @@ export function extractPhoneNumbers(source: string, options: ExtractOptions = {}
   const numbers = findPhoneNumbers(text);
   const uncertain: string[] = [];
   if (/\\[bfnrt]/.test(text)) {
-    // What would be found if \n is a line break, and not the start of a name.
-    const known = new Set(numbers.map(({ start, found }) => `${start} ${found}`));
+    // Every difference from the list that would be found if \n is a line break, and not the start of a name.
+    const key = ({ start, found }: { start: number; found: string }) => `${start} ${found}`;
+    const known = new Set(numbers.map(key));
     const letter = String.raw`(?<!\\[bfnrt])`;
-    for (const { start, found } of [...findPhoneNumbers(text, letter), ...findPhoneNumbers(text, letter, String.raw`|\\+[fnrt]`)]) {
-      if (!known.has(`${start} ${found}`)) uncertain.push((/\\[bfnrt]$/.exec(text.slice(Math.max(0, start - 2), start))?.[0] ?? '') + found);
+    for (const reading of [findPhoneNumbers(text, letter), findPhoneNumbers(text, letter, String.raw`|\\+[fnrt]`)]) {
+      const read = new Set(reading.map(key));
+      for (const number of [...numbers.filter((n) => !read.has(key(n))), ...reading.filter((n) => !known.has(key(n)))]) {
+        uncertain.push((/\\[bfnrt]$/.exec(text.slice(Math.max(0, number.start - 2), number.start))?.[0] ?? '') + number.found);
+      }
     }
   }
   return {
     ...finalizeExtracted(numbers.map(({ found }) => found), { ...options, caseSensitive: true }),
     notices: [
       ...listNotice(
-        'These phone numbers may be missing or incomplete in the list, because a code such as \\n, \\r or \\t, or the start of a name such as C:\\n06, touches them. Check',
+        'These phone numbers may be missing, incomplete or wrong in the list, because a code such as \\n, \\r or \\t, or the start of a name such as C:\\n06, touches them. Check',
         uncertain
       ),
       ...notices
