@@ -34,6 +34,10 @@ function showValue({ value, exact, warnings }: { value: number; exact: string | 
   };
 }
 
+/** "1.250" is 1,250 in some countries. Nothing else in the answer would show how it was read. */
+const pointConvention = (...texts: string[]) =>
+  texts.some((text) => /(?<![\d.])[1-9]\d{0,2}\.\d{3}(?![\d.])/.test(text)) ? ['A point is a decimal point: 1.250 is one and a quarter, not 1250.'] : [];
+
 /** The position after the operand that starts at i: a number, a constant, a group or a function call. */
 function skipOperand(tokens: string[], start: number): number {
   let i = start;
@@ -109,7 +113,7 @@ export const math: Family = {
         }
         const angleMode = angle_mode && (angle_mode === 'degrees' ? 'DEG' : 'RAD');
         const evaluated = (await engine()).evaluateExpression(expression, { angleMode });
-        return { ...showValue(evaluated), assumptions: expressionConventions(expression, evaluated.tokens, angle_mode) };
+        return { ...showValue(evaluated), assumptions: [...pointConvention(expression), ...expressionConventions(expression, evaluated.tokens, angle_mode)] };
       }
     },
     {
@@ -266,6 +270,7 @@ export const math: Family = {
             ...(mixed !== improper && { mixed_number: mixed }),
             decimal: exact === null ? tidy(fractionToNumber(result)) : exactNumber(exact)
           },
+          assumptions: pointConvention(left, right),
           warnings
         };
       }
@@ -319,12 +324,15 @@ export const math: Family = {
         const truncated = { quotient: exactNumber(found.quotientTrunc), remainder: exactNumber(found.remainderTrunc) };
         const floored = { quotient: exactNumber(found.quotientFloor), remainder: exactNumber(found.remainderFloor) };
         const euclidean = exactNumber(found.euclideanMod);
+        // A JSON number has no thousands separator, so only text can be read in two ways.
+        const point = pointConvention(...[dividend, divisor].filter((value) => typeof value === 'string'));
         if (truncated.remainder === floored.remainder && euclidean === floored.remainder) {
-          return { result: { ...truncated, divisible: found.divisible } };
+          return { result: { ...truncated, divisible: found.divisible }, assumptions: point };
         }
         return {
           result: { truncated, floored, euclidean_remainder: euclidean, divisible: found.divisible },
           assumptions: [
+            ...point,
             'With a negative number the remainder depends on the convention: floored is the one of Excel MOD and Python, truncated the one of JavaScript and C, and the Euclidean remainder is never negative.'
           ]
         };

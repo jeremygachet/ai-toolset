@@ -41,6 +41,19 @@ function shareWarning(difference: number, count: number): string[] {
   return [`${count} equal shares come to ${Math.abs(difference)} ${difference < 0 ? 'less' : 'more'} than the total.`];
 }
 
+/** An amount given with more decimals than the result shows: it is rounded, and the result can move by a cent. */
+function roundedFirst(given: Record<string, number | undefined>, places = 2): string[] {
+  return Object.entries(given).flatMap(([field, value = 0]) => {
+    const [digits, exponent = '0'] = String(value).split('e');
+    const needed = (digits.split('.')[1]?.length ?? 0) - Number(exponent);
+    if (needed <= places) return [];
+    return [`${field} is rounded to ${places} decimals, which can change the last digit of the result.${places < 6 ? ` For a finer result, add decimals: ${Math.min(needed, 6)}.` : ''}`];
+  });
+}
+
+const TAX_HINT = 'tax_percent is added on top: only if not included';
+const TAX_ADDED = 'The tax is added to the given amount, which is taken as before tax.';
+
 export const finance: Family = {
   id: 'finance',
   title: 'Argent, prêts et épargne',
@@ -143,6 +156,7 @@ export const finance: Family = {
           },
           assumptions: [
             'monthly_payment is loan and interest only. The yearly rate is nominal: it is divided by 12.',
+            'Totals use the unrounded payment, so a bank that rounds each payment can differ by a few cents. Purchase costs such as notary fees are not included.',
             ...(annual_insurance || pmi_rate_percent ? [] : ['No insurance is included: none was given.']),
             ...(pmi_rate_percent
               ? [
@@ -181,8 +195,8 @@ export const finance: Family = {
         });
         const rows = table(choice, found, 'deposit');
         // Months that end between two interest dates are valued at the equivalent monthly rate.
-        const perYear = { annually: 1, semi_annually: 2, quarterly: 4 }[compounding as string];
-        const isBetweenDates = perYear !== undefined && (monthly_contribution > 0 || choice === 'per_period' || !Number.isInteger(years * perYear));
+        const perYear = { annually: 1, semi_annually: 2, quarterly: 4, monthly: 12, daily: 365 }[compounding as string];
+        const isBetweenDates = perYear !== undefined && perYear < 12 && (monthly_contribution > 0 || choice === 'per_period' || !Number.isInteger(years * perYear));
         return {
           result: {
             final_balance: found.finalBalance,
@@ -193,7 +207,7 @@ export const finance: Family = {
           },
           assumptions: [
             ...(monthly_contribution ? ['Contributions are made at the end of each month. total_paid_in includes the principal.'] : []),
-            ...(compounding === 'daily' ? ['A year has 365 interest days.'] : []),
+            ...(compounding === 'annually' ? [] : [`The yearly rate is nominal: ${perYear ? `it is divided by ${perYear}` : 'interest is added without pause'}, so a year brings the effective rate.`]),
             ...(isBetweenDates ? ['Between two interest dates, the money grows at the equivalent monthly rate.'] : []),
             ...(rows ? [ONE_BY_ONE] : [])
           ]
@@ -369,6 +383,7 @@ export const finance: Family = {
         decimals
       },
       required: ['original_price', 'discount_percent'],
+      hint: TAX_HINT,
       example: { original_price: 80, discount_percent: 25 },
       async run({ original_price, discount_percent, extra_discount_percent, tax_percent, decimals: places }) {
         const found = (await engine()).calculateDiscount({
@@ -388,7 +403,8 @@ export const finance: Family = {
           assumptions: [
             ...(extra_discount_percent ? ['The extra discount applies to the price already reduced.'] : []),
             ...(tax_percent ? ['The tax is added after the discounts; the saving is before tax.'] : [])
-          ]
+          ],
+          warnings: roundedFirst({ original_price }, places)
         };
       }
     },
@@ -403,7 +419,8 @@ export const finance: Family = {
         const found = (await engine()).calculateVat({ amount: value, vatRatePercent: vat_rate_percent, mode, decimals: places });
         return {
           result: { net: found.netAmount, vat: found.vatAmount, gross: found.grossAmount },
-          assumptions: [`The given amount is ${mode === 'add' ? 'net (HT)' : 'gross (TTC)'}.`]
+          assumptions: [`The given amount is ${mode === 'add' ? 'net (HT)' : 'gross (TTC)'}.`],
+          warnings: roundedFirst({ amount: value }, places)
         };
       }
     },
@@ -415,13 +432,17 @@ export const finance: Family = {
         tip_percent: percent,
         people: { ...people, description: 'Default 1.' },
         tax_percent: { ...percent, description: 'Added to the bill. Leave it out when the bill includes tax.' },
-        tip_on_pre_tax: { type: 'boolean', description: 'Default true.' },
+        tip_on_pre_tax: { type: 'boolean', description: 'Only with tax_percent. Default true.' },
         round_per_person: { type: 'string', enum: ['none', 'up_to_whole', 'nearest_whole'], description: 'Rounds each share; the tip takes the difference. Default none.' },
         decimals
       },
       required: ['bill_amount', 'tip_percent'],
+      hint: TAX_HINT,
       example: { bill_amount: 50, tip_percent: 20 },
-      async run({ bill_amount, tip_percent, people: count = 1, tax_percent, tip_on_pre_tax = true, round_per_person = 'none', decimals: places }) {
+      async run({ bill_amount, tip_percent, people: count = 1, tax_percent, tip_on_pre_tax, round_per_person = 'none', decimals: places }) {
+        if (tip_on_pre_tax !== undefined && tax_percent === undefined) {
+          throw new ToolError('INVALID_INPUT', 'tip_on_pre_tax needs tax_percent, with bill_amount before tax', 'Give both, or leave tip_on_pre_tax out: the tip is then on the whole bill_amount.');
+        }
         const { calculateTip } = await engine();
         let found: ReturnType<typeof calculateTip>;
         try {
@@ -448,10 +469,10 @@ export const finance: Family = {
             ...(round_per_person !== 'none' && { actual_tip_percent: found.effectiveTipPercent })
           },
           assumptions: [
-            ...(tax_percent ? [`The tip is calculated on the bill ${tip_on_pre_tax ? 'before' : 'with'} tax.`] : []),
+            ...(tax_percent ? [TAX_ADDED, `The tip is calculated on the bill ${tip_on_pre_tax === false ? 'with' : 'before'} tax.`] : []),
             ...(round_per_person === 'none' ? [] : ['Each share is rounded to a whole amount, and the tip takes the difference.'])
           ],
-          warnings: shareWarning(found.roundingAmount, count)
+          warnings: [...roundedFirst({ bill_amount }, places), ...shareWarning(found.roundingAmount, count)]
         };
       }
     },
@@ -468,7 +489,7 @@ export const finance: Family = {
         decimals
       },
       required: ['subtotal', 'people'],
-      hint: 'equal shares',
+      hint: `equal shares; ${TAX_HINT}`,
       example: { subtotal: 100, people: 4, tax_percent: 10, tip_percent: 20 },
       async run({ subtotal, people: count, tax_percent = 0, tip_percent = 0, extra_fee, round_per_person = 'none', decimals: places = 2 }) {
         if (round_per_person === 'up_to_half' && places === 0) {
@@ -494,8 +515,8 @@ export const finance: Family = {
             ...(extra_fee && { extra_fee: found.extraFee }),
             ...(isRounded && { collected: found.grandTotal, rounding: found.roundingAmount })
           },
-          assumptions: tip_percent > 0 && tax_percent > 0 ? ['The tip is calculated on the subtotal before tax.'] : [],
-          warnings: shareWarning(found.roundingAmount, count)
+          assumptions: [...(tax_percent > 0 ? [TAX_ADDED] : []), ...(tip_percent > 0 && tax_percent > 0 ? ['The tip is calculated on the subtotal before tax.'] : [])],
+          warnings: [...roundedFirst({ subtotal, extra_fee }, places), ...shareWarning(found.roundingAmount, count)]
         };
       }
     },
@@ -565,15 +586,12 @@ export const finance: Family = {
           ratePerKwh: rate_per_kwh,
           decimals: places
         });
+        const costs = { cost_per_month: found.costPerMonth, cost_per_year: found.costPerYear, cost_per_day_of_use: found.costPerDay };
+        const hidden = rate_per_kwh > 0 ? Object.entries(costs).flatMap(([name, cost]) => (cost === 0 ? [name] : [])) : [];
         return {
-          result: {
-            kwh_per_month: found.kwhPerMonth,
-            cost_per_month: found.costPerMonth,
-            kwh_per_year: found.kwhPerYear,
-            cost_per_year: found.costPerYear,
-            cost_per_day_of_use: found.costPerDay
-          },
-          assumptions: ['A year is 12 times the given month. The fixed part of the bill is not included.']
+          result: { kwh_per_month: found.kwhPerMonth, kwh_per_year: found.kwhPerYear, ...costs },
+          assumptions: ['A year is 12 times the given month. The fixed part of the bill is not included.'],
+          warnings: hidden.length ? [`Too small to show, not free: ${hidden.join(', ')}. Use more decimals, at most 6.`] : []
         };
       }
     },

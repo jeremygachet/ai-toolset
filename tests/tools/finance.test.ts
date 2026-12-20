@@ -98,6 +98,9 @@ describe('mortgage', () => {
     expect(answer.assumptions!.join(' ')).toContain('when it ends');
     expect(await call('mortgage', { ...home, down_payment_amount: 60000, pmi_rate_percent: 0.5 })).toMatchObject({ result: { monthly_mortgage_insurance: 0 }, assumptions: expect.arrayContaining([expect.stringContaining('not above 80 %')]) });
   });
+  it('says what the totals leave out', async () => {
+    expect((await call('mortgage', home)).assumptions!.join(' ')).toMatch(/unrounded payment.*notary/);
+  });
   it('refuses wrong input', async () => {
     for (const wrong of [{ annual_property_tax: -1 }, { annual_insurance: -1 }, { monthly_hoa: -1 }, { pmi_rate_percent: -0.5 }, { down_payment_amount: 300000 }]) await refusal('mortgage', { ...home, ...wrong });
     expect(await refusal('mortgage', { ...home, term_years: 20.3 })).toContain('whole number of months');
@@ -119,6 +122,14 @@ describe('savings', () => {
     expect(answer.result).toMatchObject({ final_balance: 2295.23, total_paid_in: 2200, total_interest: 95.23, effective_annual_rate_percent: 6.168 });
     expect(answer.assumptions![0]).toContain('end of each month');
     expect((answer.result as any).schedule).toMatchObject({ columns: ['period', 'deposit', 'interest', 'balance'], rows: expect.arrayContaining([[1, 100, 5, 1105]]) });
+  });
+  it('says that the yearly rate is nominal when interest is added more than once a year', async () => {
+    const said = async (compounding: string) => (await call('compound_interest', { ...savings, compounding })).assumptions?.join(' ');
+    expect(await said('monthly')).toMatch(/nominal.*divided by 12/);
+    expect(await said('semi_annually')).toMatch(/nominal.*divided by 2\b/);
+    expect(await said('daily')).toMatch(/nominal.*divided by 365/);
+    expect(await said('continuous')).toContain('nominal');
+    expect(await said('annually')).toBeUndefined();
   });
   it('says how interest grows between two dates', async () => {
     // 1000 x 1.05^1.5
@@ -167,6 +178,30 @@ describe('savings', () => {
 });
 
 describe('prices', () => {
+  it('says when a given amount is rounded before the calculation', async () => {
+    const said = (field: string, decimals: number) => [expect.stringMatching(new RegExp(`${field}.*rounded to 2 decimals.*decimals: ${decimals}`))];
+    expect((await call('discount', { original_price: 0.2516, discount_percent: 10 })).warnings).toEqual(said('original_price', 4));
+    expect(await call('discount', { original_price: 0.2516, discount_percent: 10, decimals: 4 })).toMatchObject({ result: { final_price: 0.2264 } });
+    expect((await call('vat', { amount: 1.0149, vat_rate_percent: 20, mode: 'add' })).warnings).toEqual(said('amount', 4));
+    expect((await call('tip', { bill_amount: 33.335, tip_percent: 0 })).warnings).toEqual(said('bill_amount', 3));
+    expect((await call('split_bill', { subtotal: 10, extra_fee: 1.005, people: 1 })).warnings).toEqual(said('extra_fee', 3));
+    // Beyond 6 decimals there is no finer setting to point to.
+    expect((await call('vat', { amount: 1e-7, vat_rate_percent: 20, mode: 'add' })).warnings).toEqual([expect.stringContaining('decimals: 6')]);
+    for (const args of [{ amount: 1200.5 }, { amount: 1.0149, decimals: 4 }]) expect((await call('vat', { ...args, vat_rate_percent: 20, mode: 'add' })).warnings).toBeUndefined();
+  });
+  it('says that a tax is added to the bill, and needs it for a tip before or after tax', async () => {
+    for (const [name, args] of [['tip', { bill_amount: 110, tip_percent: 10, tax_percent: 10 }], ['split_bill', { subtotal: 110, people: 4, tax_percent: 10 }]] as const) {
+      expect((await call(name, args)).assumptions!.join(' ')).toContain('tax is added to the given amount');
+    }
+    for (const name of ['tip', 'split_bill', 'discount']) expect(card(finance.operations.find((operation) => operation.name === name)!)).toContain('only if not included');
+    for (const tip_on_pre_tax of [true, false]) expect(await refusal('tip', { bill_amount: 110, tip_percent: 10, tip_on_pre_tax })).toContain('tax_percent');
+  });
+  it('says when a cost is too small to show', async () => {
+    const lamp = { watts: 5, hours_per_day: 1, days_per_month: 30, rate_per_kwh: 0.2516 };
+    expect((await call('electricity_cost', lamp)).warnings).toEqual([expect.stringMatching(/cost_per_day_of_use.*decimals/)]);
+    expect((await call('electricity_cost', { ...lamp, decimals: 4 })).warnings).toBeUndefined();
+    expect((await call('electricity_cost', { ...lamp, rate_per_kwh: 0 })).warnings).toBeUndefined();
+  });
   it('applies discounts', async () => {
     expect(await result('discount', { original_price: 80, discount_percent: 25 })).toEqual({ final_price: 60, saving: 20 });
     const answer = await call('discount', { original_price: 100, discount_percent: 20, extra_discount_percent: 10, tax_percent: 20 });
@@ -188,7 +223,7 @@ describe('prices', () => {
     expect(await result('tip', { bill_amount: 50, tip_percent: 20 })).toEqual({ tip: 10, total: 60 });
     expect(await call('tip', { bill_amount: 100, tip_percent: 0, people: 3 })).toMatchObject({ result: { per_person: 33.33 }, warnings: ['3 equal shares come to 0.01 less than the total.'] });
     expect(await result('tip', { bill_amount: 100, tip_percent: 10, tax_percent: 10 })).toMatchObject({ tip: 10, total: 120 });
-    expect(await call('tip', { bill_amount: 100, tip_percent: 10, tax_percent: 10, tip_on_pre_tax: false })).toMatchObject({ result: { tip: 11, total: 121 }, assumptions: ['The tip is calculated on the bill with tax.'] });
+    expect(await call('tip', { bill_amount: 100, tip_percent: 10, tax_percent: 10, tip_on_pre_tax: false })).toMatchObject({ result: { tip: 11, total: 121 }, assumptions: expect.arrayContaining(['The tip is calculated on the bill with tax.']) });
     expect(await result('tip', { bill_amount: 50, tip_percent: 10, people: 4, round_per_person: 'up_to_whole' })).toMatchObject({ per_person: 14, total: 56, tip: 6, actual_tip_percent: 12 });
     expect(await refusal('tip', { bill_amount: 100, tip_percent: 0, people: 3, round_per_person: 'nearest_whole' })).toMatch(/less than the bill.*up_to_whole/);
     expect(await result('tip', { bill_amount: 100, tip_percent: 10, people: 4, round_per_person: 'nearest_whole' })).toMatchObject({ per_person: 28, total: 112, tip: 12 });

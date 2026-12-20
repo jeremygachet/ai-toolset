@@ -66,6 +66,13 @@ describe('evaluate_expression', () => {
     await refusal('evaluate_expression', { expression: 'ncr(1e15, 5e14)' });
     await refusal('evaluate_expression', { expression: '2^2000' });
   });
+  it('says how it reads a point before three digits, which can be a thousands separator', async () => {
+    const said = [expect.stringContaining('1.250 is one and a quarter')];
+    expect(await call('evaluate_expression', { expression: '1.000 + 5' })).toMatchObject({ result: { value: 6 }, assumptions: said });
+    expect(await call('modulo', { dividend: '1.000', divisor: 3 })).toMatchObject({ result: { remainder: 1 }, assumptions: said });
+    expect(await call('fraction_arithmetic', { left: '12.500', operator: '+', right: '1' })).toMatchObject({ result: { decimal: 13.5 }, assumptions: said });
+    for (const expression of ['0.125 * 8', '1.25 + 5', '1.2345 + 1', '1250.125 + 1']) expect((await call('evaluate_expression', { expression })).assumptions, expression).toBeUndefined();
+  });
   it('states the conventions that the expression depends on, and no others', async () => {
     const conventions = async (expression: string, angle_mode?: string) => (await call('evaluate_expression', { expression, angle_mode })).assumptions;
     expect(await conventions('2 + 3 * 4^2')).toBeUndefined();
