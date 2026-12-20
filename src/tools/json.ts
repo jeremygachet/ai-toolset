@@ -217,7 +217,7 @@ export const json: Family = {
       source: 'text2',
       fields: { draft: { ...draftField, description: 'Required when the schema has no $schema.' } },
       required: [],
-      hint: 'SRC = data, SRC_b = schema; draft needed if the schema has no $schema',
+      hint: 'SRC = data, SRC_b = schema; draft needed if the schema does not name one',
       example: { text: '{"age":"x"}', text_b: '{"type":"object","properties":{"age":{"type":"integer"}}}', draft: '2020-12' },
       async run({ draft }, _context, text, textB) {
         const { parseJsonExact, validateJsonSchema } = await engine();

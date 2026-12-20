@@ -12,6 +12,7 @@ describe('units', () => {
     ['length', 1, 'mi', 'km', 1.609344],
     ['volume', 1, 'gal_us', 'l', 3.785411784],
     ['volume', 1, 'gal_imp', 'l', 4.54609],
+    ['length', 9007199254740991, 'm', 'm', 9007199254740991],
     ['weight', 1, 'lb', 'kg', 0.45359237]
   ])('converts %s: %d %s to %s', async (category, value, from_unit, to_unit, expected) => {
     expect((await call('convert_unit', { category, value, from_unit, to_unit })).result).toEqual({ value: expected, unit: to_unit });
