@@ -25,6 +25,7 @@
     "entities": "9.0.0",
     "jsqr": "1.4.0",
     "nanoid": "5.1.16",
+    "node-sql-parser": "5.4.0",
     "papaparse": "5.7.1",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "4.10.38",
