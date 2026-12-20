@@ -168,7 +168,7 @@ Because the space between thousands is not read as part of the number, any more 
 
 ### Where do the calculations come from?
 
-The engines come from [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), an open-source project under the MIT license, © 2026 Vishal Arora. They were corrected and tested in this project; the differences from the original are [documented](fix-ledger/upstream-differences.md). Toolset is not a product of Anthropic or JellyKit.
+The engines come from [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), an open-source project under the MIT license, © 2026 Vishal Arora. They were corrected and tested in this project; the differences from the original are [documented](fix-ledger/upstream-differences.md). Toolset itself is under the Apache 2.0 license. It is not a product of Anthropic or JellyKit.
 
 ---
 

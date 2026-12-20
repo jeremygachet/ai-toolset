@@ -66,4 +66,5 @@ for (const name of [...packages].sort()) {
 }
 await writeFile(new URL('THIRD_PARTY_NOTICES.md', out), `# Packages inside this program\n\nThe fonts and character maps of pdfjs-dist have their own licences, in its folders standard_fonts and cmaps.\n\n${notices.join('\n\n')}\n`);
 await cp(new URL('vendor/jellykit/LICENSE', root), new URL('LICENSE-jellykit', out));
+for (const file of ['LICENSE', 'NOTICE']) await cp(new URL(file, root), new URL(file, out));
 console.log(`${fileURLToPath(out)} is ready: SKILL.md has ${text.length} characters, ${packages.size} packages`);

@@ -4,7 +4,7 @@
   "private": true,
   "description": "118 local tools for Claude Code: calculations, money, dates, CSV, JSON and PDF",
   "type": "module",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jeremygachet/ai-toolset.git"

@@ -345,7 +345,7 @@ Parce que l'espace entre les milliers n'est pas lu comme une partie du nombre, p
 
 ### D'où viennent les calculs ?
 
-Les moteurs viennent de [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), un projet libre sous licence MIT, © 2026 Vishal Arora. Ils ont été corrigés et testés dans ce projet ; les écarts avec l'original sont [documentés](../fix-ledger/upstream-differences.md). Toolset n'est pas un produit d'Anthropic ni de JellyKit.
+Les moteurs viennent de [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), un projet libre sous licence MIT, © 2026 Vishal Arora. Ils ont été corrigés et testés dans ce projet ; les écarts avec l'original sont [documentés](../fix-ledger/upstream-differences.md). Toolset lui-même est sous licence Apache 2.0. Ce n'est pas un produit d'Anthropic ni de JellyKit.
 
 ---
 

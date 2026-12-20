@@ -1,0 +1,10 @@
+Toolset
+Copyright 2026 Jérémy Gachet (jaycreation)
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The calculation engines in vendor/jellykit come from JellyKit
+(https://github.com/jellykitsite/jellykitsite.github.io),
+Copyright (c) 2026 Vishal Arora, under the MIT license, with corrections made
+in this project. The text of that license is in vendor/jellykit/LICENSE, and in
+LICENSE-jellykit in the built skill.

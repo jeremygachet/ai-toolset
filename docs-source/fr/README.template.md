@@ -59,4 +59,6 @@ Chaque outil a [sa fiche](docs/fr/toolset.md#liste-complète-des-{{COUNT}}-outil
 
 ## Licence et origine
 
+Toolset est sous [licence Apache 2.0](LICENSE), © 2026 Jérémy Gachet (jaycreation).
+
 Les moteurs viennent de [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), sous [licence MIT](vendor/jellykit/LICENSE), © 2026 Vishal Arora, avec des corrections. Toolset n'est affilié ni à JellyKit ni à Anthropic.
