@@ -17,7 +17,7 @@ const speeds = { reading_wpm: speed(1000, 200), speaking_wpm: speed(600, 130) };
 const PAGE_LENGTH = 14_000;
 
 /** The entries from `start` that fit in one answer. */
-function pageOf<T>(entries: T[], start: number): { entries: T[]; next: { next_cursor?: number } } {
+function pageOf<T>(entries: T[], start: number, room = PAGE_LENGTH): { entries: T[]; next: { next_cursor?: number } } {
   if (start > 0 && start >= entries.length) throw new ToolError('INVALID_INPUT', `cursor is past the end: there are ${entries.length} entries`);
   if (start < entries.length && JSON.stringify(entries[start]).length > 18_000) {
     throw new ToolError('TOO_LARGE', `Entry ${start + 1} of ${entries.length} alone is too long for one answer`, `Read on without it with cursor ${start + 1}, and say so. extract_items can also write the whole list with output_path.`);
@@ -25,7 +25,7 @@ function pageOf<T>(entries: T[], start: number): { entries: T[]; next: { next_cu
   let end = start;
   for (let length = 0; end < entries.length; end++) {
     length += JSON.stringify(entries[end]).length + 1;
-    if (length > PAGE_LENGTH && end > start) break;
+    if (length > room && end > start) break;
   }
   return { entries: entries.slice(start, end), next: end < entries.length ? { next_cursor: end } : {} };
 }
@@ -271,8 +271,10 @@ export const text: Family = {
         const found = kind === 'urls' ? extractUrls(source, { ...options, includeWww: include_www }) : extractors[kind as Kind](source, options);
 
         const list = deduplicate ? found.items.map((item) => ({ item, count: found.counts[item] })) : found.items;
-        const { entries, next } = target === undefined ? pageOf<unknown>(list, start ?? 0) : { entries: undefined, next: {} };
         const notices = found.notices ?? [];
+        // The notes come with every part, and can take a third of an answer.
+        const room = PAGE_LENGTH - JSON.stringify(notices).length;
+        const { entries, next } = target === undefined ? pageOf<unknown>(list, start ?? 0, room) : { entries: undefined, next: {} };
         const isCaseFree = kind !== 'urls' && !case_sensitive;
         return {
           result: { found: found.totalFound, unique: found.uniqueCount, ...next },

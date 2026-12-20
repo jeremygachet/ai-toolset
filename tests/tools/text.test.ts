@@ -202,6 +202,21 @@ describe('extract_items', () => {
     expect((await extract('phones', 'a')).error?.message).toContain('hashtags');
     expect((await call('extract_items', { text: 'a' })).error?.message).toContain('kind');
   });
+  it('leaves room for long notes next to a full part of the list', async () => {
+    const long = 'x'.repeat(50);
+    const kinds = (i: number) => [`d'${long}${i}@${long}-a.fr`, `_${long}${i}@${long}-b.fr`, `zoé${long}${i}@${long}-c.fr`, `\\n${long}${i}@${long}-d.fr`, `%20${long}${i}@${long}-e.fr`, `\u2014${long}${i}@${long}-f.fr`];
+    const text = Array.from({ length: 100 }, (_, i) => kinds(i).join(' ')).join(' ');
+    const seen: unknown[] = [];
+    let found = 0;
+    for (let cursor: number | undefined = 0, calls = 0; cursor !== undefined && calls < 50; calls++) {
+      const answer = await extract('emails', text, { cursor });
+      expect(answer.error).toBeUndefined();
+      seen.push(...items(answer));
+      ({ found, next_cursor: cursor } = answer.result as { found: number; next_cursor?: number });
+    }
+    expect(found).toBeGreaterThan(400);
+    expect(seen).toHaveLength(found);
+  });
   it('names an item that is too long for one answer, and how to go on', async () => {
     const text = `https://a.fr/${'x'.repeat(21_000)} https://b.fr`;
     expect((await extract('urls', text)).error).toMatchObject({ code: 'TOO_LARGE', message: expect.stringContaining('Entry 1'), fix: expect.stringMatching(/cursor 1.*output_path/) });
