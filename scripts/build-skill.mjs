@@ -34,7 +34,7 @@ const { metafile } = await build({
   banner: { js: "import { createRequire as createRequireHere } from 'node:module'; const require = createRequireHere(import.meta.url);" }
 });
 
-const pdfjs = ['package.json', 'LICENSE', 'cmaps', 'standard_fonts', 'legacy/build/pdf.mjs', 'legacy/build/pdf.worker.mjs'];
+const pdfjs = ['package.json', 'LICENSE', 'cmaps', 'standard_fonts', 'legacy/build/pdf.mjs', 'legacy/build/pdf.worker.mjs', 'legacy/image_decoders/pdf.image_decoders.min.mjs'];
 for (const part of pdfjs) {
   await cp(new URL(`node_modules/pdfjs-dist/${part}`, root), new URL(`node_modules/pdfjs-dist/${part}`, program), { recursive: true });
 }
@@ -64,6 +64,8 @@ for (const name of [...packages].sort()) {
   if (!files.length) licences.push(`The package has no licence file. Its package.json says MIT, author ${author?.name ?? author}. The text of that licence:\n\n${MIT}`);
   notices.push(`## ${name.replace(/.*node_modules\//, '')} ${version} (${license})\n\n${licences.map((licence) => licence.trim()).join('\n\n')}`);
 }
+const qrLicence = await readFile(new URL('vendor/paulmillr-qr/LICENSE-MIT', root), 'utf8');
+notices.push(`## qr 0.7.2 (MIT OR Apache-2.0)\n\n${qrLicence.trim()}`);
 await writeFile(new URL('THIRD_PARTY_NOTICES.md', out), `# Packages inside this program\n\nThe fonts and character maps of pdfjs-dist have their own licences, in its folders standard_fonts and cmaps.\n\n${notices.join('\n\n')}\n`);
 await cp(new URL('vendor/jellykit/LICENSE', root), new URL('LICENSE-jellykit', out));
 for (const file of ['LICENSE', 'NOTICE']) await cp(new URL(file, root), new URL(file, out));

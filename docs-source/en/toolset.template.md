@@ -1,6 +1,6 @@
 ---
 title: "Toolset: {{COUNT}} local tools for Claude Code"
-description: "Install and use Toolset in Claude Code: {{COUNT}} local tools for calculations, finance, dates, CSV, JSON and PDF files, with examples."
+description: "Install and use Toolset in Claude Code: {{COUNT}} local tools for calculations, finance, dates, CSV, JSON, PDF files and QR codes, with examples."
 lang: en
 ---
 
@@ -8,7 +8,7 @@ lang: en
 
 [Français](fr/toolset.md)
 
-Toolset adds {{COUNT}} tools to Claude Code that run on your computer: calculations, finance, dates, units, text, CSV, JSON and PDF. You type `/toolset` followed by your request. Claude picks the right tool, a program does the calculation, and Claude answers from the exact result.
+Toolset adds {{COUNT}} tools to Claude Code that run on your computer: calculations, finance, dates, units, text, CSV, JSON, PDF and QR codes. You type `/toolset` followed by your request. Claude picks the right tool, a program does the calculation, and Claude answers from the exact result.
 
 A language model can make mistakes when it counts days or sorts a table. Toolset hands these operations to a program, which gives the same result every time for the same values, except for random draws.
 
@@ -20,7 +20,7 @@ A language model can make mistakes when it counts days or sorts a table. Toolset
 |---|---|
 | What is it? | A skill for Claude Code, with its local program |
 | How do I start it? | `/toolset` followed by a request, or by the name of a tool |
-| How many tools? | {{COUNT}}, in 12 families |
+| How many tools? | {{COUNT}}, in 13 families |
 | What do I need? | Claude Code and Node.js 24 or later |
 | Does it start on its own? | No, only when you type `/toolset` |
 | Where are the calculations done? | On your computer |
@@ -115,6 +115,16 @@ Claude chains [two tools](#csv-tables): `handle_duplicates`, then `sort_filter`.
 /toolset what changed between C:/Documents/contrat.pdf and C:/Documents/contrat-v2.pdf?
 ```
 
+### Create and read QR codes
+
+```text
+/toolset make a QR code for https://example.com in C:/Documents/site.png
+/toolset make one QR code for each line of C:/Documents/links.txt, as PNG files in C:/Documents/codes
+/toolset what does the QR code in C:/Documents/photo.jpg say?
+```
+
+Version, error correction and mask are chosen automatically. You can fix them: "version 5, level H".
+
 ### Call a tool by name
 
 ```text
@@ -168,7 +178,7 @@ Because the space between thousands is not read as part of the number, any more 
 
 ### Where do the calculations come from?
 
-The engines come from [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), an open-source project under the MIT license, © 2026 Vishal Arora. They were corrected and tested in this project; the differences from the original are [documented](fix-ledger/upstream-differences.md). Toolset itself is under the Apache 2.0 license. It is not a product of Anthropic or JellyKit.
+The engines come from [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), an open-source project under the MIT license, © 2026 Vishal Arora. The QR code reader is [qr](https://github.com/paulmillr/qr) by Paul Miller, under the MIT or Apache 2.0 license. The engines of JellyKit were corrected and tested in this project; the differences from the original are [documented](fix-ledger/upstream-differences.md). Toolset itself is under the Apache 2.0 license. It is not a product of Anthropic or JellyKit.
 
 ---
 

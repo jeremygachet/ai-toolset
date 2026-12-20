@@ -1,6 +1,6 @@
 # Toolset
 
-> Toolset est un skill pour Claude Code qui ajoute 118 outils locaux : calculs, finance, unités, dates, tirages, encodages, textes, CSV, JSON et PDF. L'utilisateur le lance avec `/toolset`. Les calculs sont faits par un programme Node.js sur son ordinateur. Version 0.1.0, 20 décembre 2026.
+> Toolset est un skill pour Claude Code qui ajoute 120 outils locaux : calculs, finance, unités, dates, tirages, encodages, textes, CSV, JSON, PDF et QR codes. L'utilisateur le lance avec `/toolset`. Les calculs sont faits par un programme Node.js sur son ordinateur. Version 0.1.0, 20 décembre 2026.
 
 - Il ne se déclenche jamais seul : Claude ne peut pas le lancer de lui-même.
 - `/toolset` suivi d'une demande laisse Claude choisir l'outil. `/toolset vat 1200 20 add` lance un seul outil.
@@ -160,6 +160,11 @@
 - [Lister les signets d'un PDF, ses champs et pièces jointes](docs/fr/outils/show-structure-signets-pieces-jointes-balisage.md): Affiche les titres des signets d'un PDF, compte ses champs de formulaire et indique s'il est balisé pour l'accessibilité ou s'il contient des pièces jointes.
 - [Connaître la version d'un PDF et savoir s'il est protégé](docs/fr/outils/show-version-version-fichier-protege.md): Lis la version d'un fichier PDF (1.4, 1.7, 2.0), vérifie s'il est chiffré, s'il semble coupé et s'il est préparé pour un affichage rapide sur le web.
 - [Lire les métadonnées d'un PDF : auteur, dates, polices, poids](docs/fr/outils/inspect-all-metadonnees-proprietes-completes.md): Obtiens la fiche complète d'un PDF en un appel : auteur, titre, dates, pages, version, polices, couleurs, poids et liste des pièces jointes.
+
+## QR codes
+
+- [Créer un QR code en fichier PNG ou SVG](docs/fr/outils/create-qr-creer-qr-code-png-svg.md): Générateur de QR code pour adresses web, Wi-Fi et tout texte. Crée jusqu'à 100 fichiers PNG ou SVG d'un coup, sur ton ordinateur, avec les bons réglages.
+- [Lire ou scanner un QR code depuis une image (PNG ou JPEG)](docs/fr/outils/read-qr-lire-qr-code-image.md): Lit les QR codes d'une image PNG ou JPEG, capture d'écran, scan ou photo, et en donne le texte. Tout se passe sur ton ordinateur, sans navigateur.
 
 ## Empreintes et doublons de fichiers
 

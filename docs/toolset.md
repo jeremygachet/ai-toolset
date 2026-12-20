@@ -1,18 +1,18 @@
 ---
-title: "Toolset: 118 local tools for Claude Code"
-description: "Install and use Toolset in Claude Code: 118 local tools for calculations, finance, dates, CSV, JSON and PDF files, with examples."
+title: "Toolset: 120 local tools for Claude Code"
+description: "Install and use Toolset in Claude Code: 120 local tools for calculations, finance, dates, CSV, JSON, PDF files and QR codes, with examples."
 lang: en
 ---
 
-# Toolset: 118 local tools for Claude Code
+# Toolset: 120 local tools for Claude Code
 
 [Français](fr/toolset.md)
 
-Toolset adds 118 tools to Claude Code that run on your computer: calculations, finance, dates, units, text, CSV, JSON and PDF. You type `/toolset` followed by your request. Claude picks the right tool, a program does the calculation, and Claude answers from the exact result.
+Toolset adds 120 tools to Claude Code that run on your computer: calculations, finance, dates, units, text, CSV, JSON, PDF and QR codes. You type `/toolset` followed by your request. Claude picks the right tool, a program does the calculation, and Claude answers from the exact result.
 
 A language model can make mistakes when it counts days or sorts a table. Toolset hands these operations to a program, which gives the same result every time for the same values, except for random draws.
 
-**On this page:** [Install](#install-toolset) · [Use](#use-toolset) · [Examples](#examples) · [Files and security](#files-and-security) · [All the tools](#complete-list-of-the-118-tools) · [Frequently asked questions](#frequently-asked-questions)
+**On this page:** [Install](#install-toolset) · [Use](#use-toolset) · [Examples](#examples) · [Files and security](#files-and-security) · [All the tools](#complete-list-of-the-120-tools) · [Frequently asked questions](#frequently-asked-questions)
 
 ## At a glance
 
@@ -20,7 +20,7 @@ A language model can make mistakes when it counts days or sorts a table. Toolset
 |---|---|
 | What is it? | A skill for Claude Code, with its local program |
 | How do I start it? | `/toolset` followed by a request, or by the name of a tool |
-| How many tools? | 118, in 12 families |
+| How many tools? | 120, in 13 families |
 | What do I need? | Claude Code and Node.js 24 or later |
 | Does it start on its own? | No, only when you type `/toolset` |
 | Where are the calculations done? | On your computer |
@@ -116,6 +116,16 @@ Claude chains [two tools](#csv-tables): `handle_duplicates`, then `sort_filter`.
 /toolset what changed between C:/Documents/contrat.pdf and C:/Documents/contrat-v2.pdf?
 ```
 
+### Create and read QR codes
+
+```text
+/toolset make a QR code for https://example.com in C:/Documents/site.png
+/toolset make one QR code for each line of C:/Documents/links.txt, as PNG files in C:/Documents/codes
+/toolset what does the QR code in C:/Documents/photo.jpg say?
+```
+
+Version, error correction and mask are chosen automatically. You can fix them: "version 5, level H".
+
 ### Call a tool by name
 
 ```text
@@ -124,7 +134,7 @@ Claude chains [two tools](#csv-tables): `handle_duplicates`, then `sort_filter`.
 /toolset calculate_age 1981-03-14 2026-12-20
 ```
 
-Each tool has a page with its parameters and a full example: follow the links in the [list](#complete-list-of-the-118-tools).
+Each tool has a page with its parameters and a full example: follow the links in the [list](#complete-list-of-the-120-tools).
 
 ## Files and security
 
@@ -135,7 +145,7 @@ Each tool has a page with its parameters and a full example: follow the links in
 - **Limits:** 100 MB per file, 10 seconds per calculation and 60 seconds for long operations.
 - **Privacy:** calculations run on your computer. The result, and any text extracted from a file, enter your conversation with Claude like anything else Claude reads.
 
-## Complete list of the 118 tools
+## Complete list of the 120 tools
 
 Each tool name leads to its page: purpose, parameters, example with its result, limits and frequently asked questions.
 
@@ -310,6 +320,13 @@ Each tool name leads to its page: purpose, parameters, example with its result, 
 | [`show_version`](tools/show-version-pdf-format-encryption-check.md) | Read the PDF format version (1.4, 1.7, 2.0) and check whether the file is encrypted or cut short | `/toolset what version is C:/Documents/contrat.pdf?` |
 | [`inspect_all`](tools/inspect-all-pdf-metadata-author-dates.md) | Get a PDF's full details in one call: author, dates, pages, fonts, colours, size and attachments | `/toolset who is the author of C:/Documents/annexe.pdf, and when was it created?` |
 
+### QR codes
+
+| Tool | What it does | Example |
+|---|---|---|
+| [`create_qr`](tools/create-qr-qr-code-generator-png-svg.md) | Create one or more QR codes as PNG or SVG files, with the best settings chosen automatically | `/toolset make a QR code for https://example.com in C:/Documents/site.png` |
+| [`read_qr`](tools/read-qr-read-qr-code-from-image.md) | Read the content of the QR codes in a PNG or JPEG image, from its pixels, without a browser | `/toolset read the QR code in C:/Documents/affiche-qr.png` |
+
 ### File checksums and duplicates
 
 | Tool | What it does | Example |
@@ -345,7 +362,7 @@ Because the space between thousands is not read as part of the number, any more 
 
 ### Where do the calculations come from?
 
-The engines come from [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), an open-source project under the MIT license, © 2026 Vishal Arora. They were corrected and tested in this project; the differences from the original are [documented](fix-ledger/upstream-differences.md). Toolset itself is under the Apache 2.0 license. It is not a product of Anthropic or JellyKit.
+The engines come from [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), an open-source project under the MIT license, © 2026 Vishal Arora. The QR code reader is [qr](https://github.com/paulmillr/qr) by Paul Miller, under the MIT or Apache 2.0 license. The engines of JellyKit were corrected and tested in this project; the differences from the original are [documented](fix-ledger/upstream-differences.md). Toolset itself is under the Apache 2.0 license. It is not a product of Anthropic or JellyKit.
 
 ---
 

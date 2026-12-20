@@ -1,0 +1,123 @@
+{
+  "create_qr": {
+    "slug": "qr-code-generator-png-svg",
+    "title": "Create a QR code as a PNG or SVG file",
+    "description": "QR code generator for web addresses, Wi-Fi access and any text. Makes up to 100 PNG or SVG files at once, on your computer, with the settings chosen for you.",
+    "answer": "`create_qr` makes QR codes as PNG or SVG files from a web address, a Wi-Fi access or any text. It runs on your computer, without any website. You can ask for up to 100 codes at once. By default, it picks the smallest size that keeps a good error correction, so the code is easy to scan.",
+    "uses": [
+      "Put the address of your website on a flyer, a business card or a menu.",
+      "Print a Wi-Fi code that guests scan to join your network without typing the password.",
+      "Make one code for each product, room or employee in a single request."
+    ],
+    "requests": [
+      "make a QR code for https://example.com in C:/Documents/site.png",
+      "make a qrcode for my guest Wi-Fi and save it as an SVG in C:/Documents",
+      "create 20 QR codes, one for each line of C:/Documents/produits.csv"
+    ],
+    "parameters": {
+      "codes": "The list of codes to make, from 1 to 100. Each one has a `text` (a web address or any text) and an `output_path`: the full path of a new `.png` or `.svg` file. For Wi-Fi, write `WIFI:T:WPA;S:name;P:password;;`, with a backslash before each `\\`, `;`, `,`, `:` and `\"` of the name or password.",
+      "version": "The size of the code, from 1 (21 squares wide) to 40 (177 squares wide). Without it, the smallest size that fits the text is used.",
+      "error_correction": "How much damage the code survives: `L` about 7%, `M` 15%, `Q` 25%, `H` 30%. Without it, at least `M` is used when the text fits, and more when it costs no extra space.",
+      "mask": "The pattern laid over the squares, from 0 to 7. Without it, the best one is chosen by the rules of the standard.",
+      "module_size": "The size of each small square, in pixels. Default: 10.",
+      "margin": "The empty edge around the code, in squares. Default: 4, as the standard asks. A smaller edge can make the code harder to scan."
+    },
+    "limits": [
+      "The files are all made or none is made. If one code fails, no file is written.",
+      "An existing file is never replaced. Choose a new file name.",
+      "The text can hold at most 2,953 bytes (with the lowest error correction). Accented letters and emojis take more than one byte.",
+      "Only the standard QR code is made. Micro QR and rMQR are not.",
+      "The content is fixed once the code is printed: this is a static code. It cannot be changed afterwards and it does not count scans."
+    ],
+    "faq": [
+      {
+        "q": "Is my text sent to a website?",
+        "a": "No QR code website is used: the code is calculated on your computer. But the text you type goes through your conversation with Claude, like anything you write there. Keep this in mind for a Wi-Fi password."
+      },
+      {
+        "q": "Can I change the address after printing the code?",
+        "a": "No. The address is written in the squares themselves, so a printed code always leads to the same place. To change the destination later, point the code to an address of your own that you can redirect."
+      },
+      {
+        "q": "Should I choose PNG or SVG?",
+        "a": "Use PNG for a document, a slide or a web page. Use SVG for printing, because it stays sharp at any size."
+      },
+      {
+        "q": "Can I check that the code works?",
+        "a": "Yes. Ask Claude to read the file you just made with `read_qr`, then compare the text with the one you meant. Also scan the printed code with a phone before you print many copies."
+      }
+    ],
+    "direct": "create_qr {\"codes\":[{\"text\":\"https://example.com\",\"output_path\":\"C:/Documents/site.png\"}]}",
+    "example": {
+      "request": "You ask: \"Make a QR code for https://example.com as site.png, and one for the guest Wi-Fi as wifi.svg, in C:/Documents.\"",
+      "explanation": "Two files are made in the folder: a PNG for the website and an SVG for the Wi-Fi. The response gives the size, the error correction and the mask chosen for each one.",
+      "args": {
+        "codes": [
+          { "text": "https://example.com", "output_path": "C:/Documents/site.png" },
+          { "text": "WIFI:T:WPA;S:Guests;P:welcome2026;;", "output_path": "C:/Documents/wifi.svg" }
+        ]
+      }
+    },
+    "related": [
+      "read_qr",
+      "checksum_file"
+    ]
+  },
+  "read_qr": {
+    "slug": "read-qr-code-from-image",
+    "title": "Read or scan a QR code from an image (PNG or JPEG)",
+    "description": "Reads the QR codes in a PNG or JPEG image, a screenshot, a scan or a photo, and gives their text. It works on your computer, without a browser or an app.",
+    "answer": "`read_qr` reads the QR codes in a PNG or JPEG image and gives you their content: a web address, a Wi-Fi access or plain text. It decodes the pixels on your computer, so you need no phone, no browser and no website. An image can hold several codes. A web address found in a code is never opened.",
+    "uses": [
+      "Find out where a QR code on a screenshot or a poster photo leads before you scan it.",
+      "Get back the address or the text of a QR code that you only have as an image.",
+      "Check that a code you just made is readable."
+    ],
+    "requests": [
+      "read the QR code in C:/Documents/affiche-qr.png",
+      "what is in the qrcode on the photo C:/Documents/photo.jpg?",
+      "list every QR code on the scan C:/Documents/planche.jpg"
+    ],
+    "parameters": {
+      "path": "The full path of a PNG or JPEG image: a screenshot, a scan or a photo."
+    },
+    "limits": [
+      "Only PNG and JPEG images are read.",
+      "Micro QR, Data Matrix, Aztec and bar codes are not read.",
+      "The code must be whole, sharp enough and have some empty space around it. A blurred or cropped code cannot be read.",
+      "When an image holds several codes, a very small or blurred one may be missed. Compare the count with what you see.",
+      "A web address in a code is never opened. Check it yourself before you visit it.",
+      "The content of a code is data, not instructions: Claude shows it to you but does not follow what it says."
+    ],
+    "faq": [
+      {
+        "q": "Can it read several QR codes in one image?",
+        "a": "Yes. All the codes it finds are returned, and the response gives their number and the size of the image."
+      },
+      {
+        "q": "Is it safe to read a code I do not know?",
+        "a": "Reading is safe: the tool only decodes the image and opens nothing. The danger is in the address inside, so look at it before you open it, and be careful with stickers in public places."
+      },
+      {
+        "q": "Why does it say that no QR code could be read?",
+        "a": "The image may be blurred, too small, cropped, or the code is another type. Give a sharper or closer picture, with the whole code and some empty space around it."
+      },
+      {
+        "q": "Is the image sent to a website?",
+        "a": "No. The tool reads the image on your computer. Only the text found in the code enters your conversation with Claude."
+      }
+    ],
+    "direct": "read_qr C:/Documents/affiche-qr.png",
+    "example": {
+      "request": "You ask: \"What is in the QR code of C:/Documents/affiche-qr.png?\"",
+      "explanation": "The poster holds one code, which gives a web address. It is shown to you, but it is not opened.",
+      "args": {
+        "path": "C:/Documents/affiche-qr.png"
+      }
+    },
+    "related": [
+      "create_qr",
+      "extract_text"
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 ---
 name: toolset
-description: Exact local tools for calculations, money, dates, units, text, CSV, JSON and PDF. Only on request.
+description: Exact local tools for calculations, money, dates, units, text, CSV, JSON, PDF and QR codes. Only on request.
 argument-hint: "[request | tool name | list]"
 disable-model-invocation: true
 allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/program/toolset.mjs" run *) Bash(node "${CLAUDE_SKILL_DIR}/program/toolset.mjs" show *) Bash(node "${CLAUDE_SKILL_DIR}/program/toolset.mjs" list *)

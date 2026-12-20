@@ -1,6 +1,6 @@
 ---
 title: "Toolset : {{COUNT}} outils locaux pour Claude Code"
-description: "Installe et utilise Toolset dans Claude Code : {{COUNT}} outils locaux pour les calculs, la finance, les dates, les CSV, le JSON et les PDF, avec exemples."
+description: "Installe et utilise Toolset dans Claude Code : {{COUNT}} outils locaux pour les calculs, la finance, les dates, les CSV, le JSON, les PDF et les QR codes, avec exemples."
 lang: fr
 ---
 
@@ -8,7 +8,7 @@ lang: fr
 
 [English](../toolset.md)
 
-Toolset ajoute à Claude Code {{COUNT}} outils qui tournent sur ton ordinateur : calculs, finance, dates, unités, textes, CSV, JSON et PDF. Tu tapes `/toolset` suivi de ta demande. Claude choisit le bon outil, un programme fait le calcul, puis Claude répond à partir du résultat exact.
+Toolset ajoute à Claude Code {{COUNT}} outils qui tournent sur ton ordinateur : calculs, finance, dates, unités, textes, CSV, JSON, PDF et QR codes. Tu tapes `/toolset` suivi de ta demande. Claude choisit le bon outil, un programme fait le calcul, puis Claude répond à partir du résultat exact.
 
 Un modèle de langage peut se tromper en comptant des jours ou en triant un tableau. Toolset confie ces opérations à un programme, qui donne le même résultat à chaque fois pour les mêmes valeurs, sauf pour les tirages au hasard.
 
@@ -20,7 +20,7 @@ Un modèle de langage peut se tromper en comptant des jours ou en triant un tabl
 |---|---|
 | Qu'est-ce que c'est ? | Un skill pour Claude Code, avec son programme local |
 | Comment le lancer ? | `/toolset` suivi d'une demande, ou du nom d'un outil |
-| Combien d'outils ? | {{COUNT}}, en 12 familles |
+| Combien d'outils ? | {{COUNT}}, en 13 familles |
 | Que faut-il ? | Claude Code et Node.js 24 ou plus récent |
 | Se lance-t-il tout seul ? | Non, seulement quand tu tapes `/toolset` |
 | Où se font les calculs ? | Sur ton ordinateur |
@@ -115,6 +115,16 @@ Claude enchaîne [deux outils](#tableaux-csv) : `handle_duplicates`, puis `sort_
 /toolset qu'est-ce qui change entre C:/Documents/contrat.pdf et C:/Documents/contrat-v2.pdf ?
 ```
 
+### Créer et lire des QR codes
+
+```text
+/toolset fais un QR code pour https://example.com dans C:/Documents/site.png
+/toolset fais un QR code pour chaque ligne de C:/Documents/liens.txt, en PNG dans C:/Documents/codes
+/toolset que dit le QR code de C:/Documents/photo.jpg ?
+```
+
+La version, la correction d'erreur et le masque sont choisis automatiquement. Tu peux les fixer : « version 5, niveau H ».
+
 ### Appeler un outil par son nom
 
 ```text
@@ -168,7 +178,7 @@ Parce que l'espace entre les milliers n'est pas lu comme une partie du nombre, p
 
 ### D'où viennent les calculs ?
 
-Les moteurs viennent de [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), un projet libre sous licence MIT, © 2026 Vishal Arora. Ils ont été corrigés et testés dans ce projet ; les écarts avec l'original sont [documentés](../fix-ledger/upstream-differences.md). Toolset lui-même est sous licence Apache 2.0. Ce n'est pas un produit d'Anthropic ni de JellyKit.
+Les moteurs viennent de [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), un projet libre sous licence MIT, © 2026 Vishal Arora. Le lecteur de QR codes est [qr](https://github.com/paulmillr/qr), de Paul Miller, sous licence MIT ou Apache 2.0. Les moteurs de JellyKit ont été corrigés et testés dans ce projet ; les écarts avec l'original sont [documentés](../fix-ledger/upstream-differences.md). Toolset lui-même est sous licence Apache 2.0. Ce n'est pas un produit d'Anthropic ni de JellyKit.
 
 ---
 

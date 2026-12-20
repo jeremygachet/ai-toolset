@@ -2,7 +2,7 @@
 
 [Français](README.fr.md)
 
-Toolset is a skill for Claude Code. It gives Claude {{COUNT}} exact tools to calculate, count days, convert units, clean a CSV, check JSON or split a PDF. Calculations run on your computer, and only when you type `/toolset`.
+Toolset is a skill for Claude Code. It gives Claude {{COUNT}} exact tools to calculate, count days, convert units, clean a CSV, check JSON, split a PDF, or create and read QR codes. Calculations run on your computer, and only when you type `/toolset`.
 
 ```text
 /toolset how many working days from 4 January to 26 March 2027, both days included, without public holidays?
@@ -61,4 +61,4 @@ Each tool has [its page](docs/toolset.md#complete-list-of-the-{{COUNT}}-tools), 
 
 Toolset is under the [Apache 2.0 license](LICENSE), © 2026 Jérémy Gachet (jaycreation).
 
-The engines come from [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), under the [MIT license](vendor/jellykit/LICENSE), © 2026 Vishal Arora, with corrections. Toolset is not affiliated with JellyKit or Anthropic.
+The engines come from [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), under the [MIT license](vendor/jellykit/LICENSE), © 2026 Vishal Arora, with corrections. The QR code reader is [qr](https://github.com/paulmillr/qr), under the [MIT license](vendor/paulmillr-qr/LICENSE-MIT), © 2023 Paul Miller. Toolset is not affiliated with JellyKit or Anthropic.

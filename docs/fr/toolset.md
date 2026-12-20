@@ -1,18 +1,18 @@
 ---
-title: "Toolset : 118 outils locaux pour Claude Code"
-description: "Installe et utilise Toolset dans Claude Code : 118 outils locaux pour les calculs, la finance, les dates, les CSV, le JSON et les PDF, avec exemples."
+title: "Toolset : 120 outils locaux pour Claude Code"
+description: "Installe et utilise Toolset dans Claude Code : 120 outils locaux pour les calculs, la finance, les dates, les CSV, le JSON, les PDF et les QR codes, avec exemples."
 lang: fr
 ---
 
-# Toolset : 118 outils locaux pour Claude Code
+# Toolset : 120 outils locaux pour Claude Code
 
 [English](../toolset.md)
 
-Toolset ajoute à Claude Code 118 outils qui tournent sur ton ordinateur : calculs, finance, dates, unités, textes, CSV, JSON et PDF. Tu tapes `/toolset` suivi de ta demande. Claude choisit le bon outil, un programme fait le calcul, puis Claude répond à partir du résultat exact.
+Toolset ajoute à Claude Code 120 outils qui tournent sur ton ordinateur : calculs, finance, dates, unités, textes, CSV, JSON, PDF et QR codes. Tu tapes `/toolset` suivi de ta demande. Claude choisit le bon outil, un programme fait le calcul, puis Claude répond à partir du résultat exact.
 
 Un modèle de langage peut se tromper en comptant des jours ou en triant un tableau. Toolset confie ces opérations à un programme, qui donne le même résultat à chaque fois pour les mêmes valeurs, sauf pour les tirages au hasard.
 
-**Sur cette page :** [Installer](#installer-toolset) · [Utiliser](#utiliser-toolset) · [Exemples](#exemples-dutilisation) · [Fichiers et sécurité](#fichiers-et-sécurité) · [Tous les outils](#liste-complète-des-118-outils) · [Questions fréquentes](#questions-fréquentes)
+**Sur cette page :** [Installer](#installer-toolset) · [Utiliser](#utiliser-toolset) · [Exemples](#exemples-dutilisation) · [Fichiers et sécurité](#fichiers-et-sécurité) · [Tous les outils](#liste-complète-des-120-outils) · [Questions fréquentes](#questions-fréquentes)
 
 ## L'essentiel
 
@@ -20,7 +20,7 @@ Un modèle de langage peut se tromper en comptant des jours ou en triant un tabl
 |---|---|
 | Qu'est-ce que c'est ? | Un skill pour Claude Code, avec son programme local |
 | Comment le lancer ? | `/toolset` suivi d'une demande, ou du nom d'un outil |
-| Combien d'outils ? | 118, en 12 familles |
+| Combien d'outils ? | 120, en 13 familles |
 | Que faut-il ? | Claude Code et Node.js 24 ou plus récent |
 | Se lance-t-il tout seul ? | Non, seulement quand tu tapes `/toolset` |
 | Où se font les calculs ? | Sur ton ordinateur |
@@ -116,6 +116,16 @@ Claude enchaîne [deux outils](#tableaux-csv) : `handle_duplicates`, puis `sort_
 /toolset qu'est-ce qui change entre C:/Documents/contrat.pdf et C:/Documents/contrat-v2.pdf ?
 ```
 
+### Créer et lire des QR codes
+
+```text
+/toolset fais un QR code pour https://example.com dans C:/Documents/site.png
+/toolset fais un QR code pour chaque ligne de C:/Documents/liens.txt, en PNG dans C:/Documents/codes
+/toolset que dit le QR code de C:/Documents/photo.jpg ?
+```
+
+La version, la correction d'erreur et le masque sont choisis automatiquement. Tu peux les fixer : « version 5, niveau H ».
+
 ### Appeler un outil par son nom
 
 ```text
@@ -124,7 +134,7 @@ Claude enchaîne [deux outils](#tableaux-csv) : `handle_duplicates`, puis `sort_
 /toolset calculate_age 1981-03-14 2026-12-20
 ```
 
-Chaque outil a une fiche avec ses paramètres et un exemple complet : suis les liens de la [liste](#liste-complète-des-118-outils).
+Chaque outil a une fiche avec ses paramètres et un exemple complet : suis les liens de la [liste](#liste-complète-des-120-outils).
 
 ## Fichiers et sécurité
 
@@ -135,7 +145,7 @@ Chaque outil a une fiche avec ses paramètres et un exemple complet : suis les l
 - **Limites :** 100 Mo par fichier, 10 secondes par calcul et 60 secondes pour les opérations longues.
 - **Confidentialité :** les calculs se font sur ton ordinateur. Le résultat, et le texte extrait d'un fichier, entrent dans ta conversation avec Claude comme tout ce que Claude lit.
 
-## Liste complète des 118 outils
+## Liste complète des 120 outils
 
 Le nom de chaque outil mène à sa fiche : utilité, paramètres, exemple avec son résultat, limites et questions fréquentes.
 
@@ -310,6 +320,13 @@ Le nom de chaque outil mène à sa fiche : utilité, paramètres, exemple avec s
 | [`show_version`](outils/show-version-version-fichier-protege.md) | Version d'un PDF, et s'il est protégé | `/toolset quelle est la version de C:/Documents/contrat.pdf ?` |
 | [`inspect_all`](outils/inspect-all-metadonnees-proprietes-completes.md) | Fiche complète d'un PDF : pages, propriétés, polices, couleurs, poids, pièces jointes | `/toolset qui est l'auteur de C:/Documents/annexe.pdf, et quand a-t-il été créé ?` |
 
+### QR codes
+
+| Outil | Ce qu'il fait | Exemple |
+|---|---|---|
+| [`create_qr`](outils/create-qr-creer-qr-code-png-svg.md) | Créer des QR codes en PNG ou SVG à partir d'un lien, d'un Wi-Fi ou d'un texte | `/toolset fais un QR code pour https://example.com dans C:/Documents/site.png` |
+| [`read_qr`](outils/read-qr-lire-qr-code-image.md) | Lire les QR codes d'une image PNG ou JPEG et en donner le texte | `/toolset lis le QR code dans C:/Documents/affiche-qr.png` |
+
 ### Empreintes et doublons de fichiers
 
 | Outil | Ce qu'il fait | Exemple |
@@ -345,7 +362,7 @@ Parce que l'espace entre les milliers n'est pas lu comme une partie du nombre, p
 
 ### D'où viennent les calculs ?
 
-Les moteurs viennent de [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), un projet libre sous licence MIT, © 2026 Vishal Arora. Ils ont été corrigés et testés dans ce projet ; les écarts avec l'original sont [documentés](../fix-ledger/upstream-differences.md). Toolset lui-même est sous licence Apache 2.0. Ce n'est pas un produit d'Anthropic ni de JellyKit.
+Les moteurs viennent de [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), un projet libre sous licence MIT, © 2026 Vishal Arora. Le lecteur de QR codes est [qr](https://github.com/paulmillr/qr), de Paul Miller, sous licence MIT ou Apache 2.0. Les moteurs de JellyKit ont été corrigés et testés dans ce projet ; les écarts avec l'original sont [documentés](../fix-ledger/upstream-differences.md). Toolset lui-même est sous licence Apache 2.0. Ce n'est pas un produit d'Anthropic ni de JellyKit.
 
 ---
 

@@ -91,6 +91,17 @@ describe('packages that write on the screen', () => {
   });
 });
 
+describe('QR codes in the built program', () => {
+  it('creates a PNG, and reads PNG and JPEG back', async () => {
+    const path = join(base, 'codé.png');
+    expect(await run('create_qr', { codes: [{ text: 'Noël', output_path: path }] }, 'run-approved')).toMatchObject({ code: 0, result: { count: 1 } });
+    expect(await run('read_qr', { path })).toMatchObject({ code: 0, untrusted_content: ['Noël'] });
+    const photo = join(base, 'photo.jpg');
+    cpSync(join(process.cwd(), 'tests/fixtures/qr/photo.jpg'), photo);
+    expect(await run('read_qr', { path: photo })).toMatchObject({ code: 0, untrusted_content: ['https://jeremygachet.github.io/'] });
+  });
+});
+
 describe('the skill folder', () => {
   it('has a licence for each package', () => {
     const notices = readFileSync(join(skill, 'THIRD_PARTY_NOTICES.md'), 'utf8');

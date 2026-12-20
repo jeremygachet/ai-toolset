@@ -1,8 +1,8 @@
-# Toolset : 118 outils locaux pour Claude Code
+# Toolset : 120 outils locaux pour Claude Code
 
 [English](README.md)
 
-Toolset est un skill pour Claude Code. Il donne à Claude 118 outils exacts pour calculer, compter des jours, convertir des unités, nettoyer un CSV, contrôler du JSON ou découper un PDF. Les calculs se font sur ton ordinateur, et seulement quand tu tapes `/toolset`.
+Toolset est un skill pour Claude Code. Il donne à Claude 120 outils exacts pour calculer, compter des jours, convertir des unités, nettoyer un CSV, contrôler du JSON, découper un PDF, ou créer et lire des QR codes. Les calculs se font sur ton ordinateur, et seulement quand tu tapes `/toolset`.
 
 ```text
 /toolset combien de jours ouvrés du 4 janvier au 26 mars 2027, les deux jours compris, sans jour férié ?
@@ -45,9 +45,10 @@ Puis, dans Claude Code :
 | [JSON](docs/fr/toolset.md#json) | 11 | `format_json`, `validate_syntax`, `query_path`, `flatten_json`… |
 | [Pages de PDF](docs/fr/toolset.md#pages-de-pdf) | 15 | `merge_pdfs`, `split_pdf`, `extract_pages`, `delete_pages`… |
 | [Lire un PDF](docs/fr/toolset.md#lire-un-pdf) | 10 | `extract_text`, `count_words`, `compare_text`, `page_sizes`… |
+| [QR codes](docs/fr/toolset.md#qr-codes) | 2 | `create_qr`, `read_qr` |
 | [Empreintes et doublons de fichiers](docs/fr/toolset.md#empreintes-et-doublons-de-fichiers) | 2 | `checksum_file`, `find_duplicate_files` |
 
-Chaque outil a [sa fiche](docs/fr/toolset.md#liste-complète-des-118-outils), avec ses paramètres, un exemple et ses limites.
+Chaque outil a [sa fiche](docs/fr/toolset.md#liste-complète-des-120-outils), avec ses paramètres, un exemple et ses limites.
 
 ## Ce qui distingue Toolset
 
@@ -72,4 +73,4 @@ Chaque outil a [sa fiche](docs/fr/toolset.md#liste-complète-des-118-outils), av
 
 Toolset est sous [licence Apache 2.0](LICENSE), © 2026 Jérémy Gachet (jaycreation).
 
-Les moteurs viennent de [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), sous [licence MIT](vendor/jellykit/LICENSE), © 2026 Vishal Arora, avec des corrections. Toolset n'est affilié ni à JellyKit ni à Anthropic.
+Les moteurs viennent de [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), sous [licence MIT](vendor/jellykit/LICENSE), © 2026 Vishal Arora, avec des corrections. Le lecteur de QR codes est [qr](https://github.com/paulmillr/qr), sous [licence MIT](vendor/paulmillr-qr/LICENSE-MIT), © 2023 Paul Miller. Toolset n'est affilié ni à JellyKit ni à Anthropic.
