@@ -130,6 +130,26 @@ describe('inspectPdfDimensions', () => {
     expect(item).toMatchObject({ widthPt: 7200, widthIn: 100 });
   });
   const boxed = (box: string) => rawPdf(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 1 /Kids [3 0 R] >>', `<< /Type /Page /Parent 2 0 R ${box} >>`]);
+  it('reads the file once for the full report and gives the same answers as each inspector alone', async () => {
+    // Boxes given by opposite corners are put right while the sizes are read: that must not show in the parts read after.
+    const file = boxed('/MediaBox [595 842 0 0] /CropBox [500 700 10 10]');
+    const load = vi.spyOn(PDFDocument, 'load');
+    const report = await engine.inspectPdfOverview(file, 'a.pdf');
+    expect(load).toHaveBeenCalledTimes(1);
+    load.mockRestore();
+    expect(report).toEqual({
+      fileName: 'a.pdf',
+      version: await engine.inspectPdfVersion(file),
+      dimensions: await engine.inspectPdfDimensions(file),
+      metadata: await engine.inspectPdfMetadata(file),
+      fonts: await engine.inspectPdfFonts(file),
+      colorSpaces: await engine.inspectPdfColorSpaces(file),
+      sizeAnalysis: await engine.analyzePdfSize(file),
+      structure: await engine.inspectPdfStructure(file),
+      attachments: await engine.inspectPdfAttachments(file),
+      warnings: []
+    });
+  });
   it('reads a page box given by any two opposite corners', async () => {
     const [page] = await engine.inspectPdfDimensions(boxed('/MediaBox [595 842 0 0] /CropBox [500 700 10 10]'));
     expect(page).toMatchObject({ widthPt: 595, heightPt: 842, paperFormat: 'A4', orientation: 'Portrait', visible: { widthPt: 490, heightPt: 690 } });
@@ -1289,6 +1309,38 @@ describe('metadata, attachments and the full report', () => {
     expect(report.attachments).toEqual([]);
     expect(report.warnings).toEqual([]);
   });
+});
+
+describe('loading of pdf.js', () => {
+  // Plain Node. The hook says every time the program asks for pdf.js.
+  const script = `
+    import { registerHooks } from 'node:module';
+    registerHooks({ resolve(name, context, next) {
+      if (name.startsWith('pdfjs-dist')) console.error('LOADS ' + name);
+      try { return next(name, context); } catch (error) {
+        if (!name.startsWith('.')) throw error;
+        return next(name + '.ts', context);
+      }
+    } });
+    const assembly = await import('./vendor/jellykit/engines/pdf-assembly.ts');
+    const inspect = await import('./vendor/jellykit/engines/pdf-inspect-crypto.ts');
+    const { PDFDocument, StandardFonts } = await import('pdf-lib');
+    const doc = await PDFDocument.create();
+    doc.addPage([300, 300]).drawText('Page', { x: 20, y: 250, size: 12, font: await doc.embedFont(StandardFonts.Helvetica) });
+    const file = await doc.save();
+    await assembly.mergePdfs([{ bytes: file }, { bytes: file }]);
+    await inspect.inspectPdfOverview(file);
+    console.error('STEP-1');
+    await inspect.extractPdfPagesText(file);
+    await inspect.extractPdfPagesText(file);
+    console.error('STEP-2');
+  `;
+  it('loads only for reading text, at the minified build, and once', async () => {
+    const child = await promisify(execFile)(process.execPath, ['--input-type=module', '--eval', script]);
+    const [before, after] = child.stderr.split('STEP-1');
+    expect(before).not.toContain('LOADS');
+    expect(after.match(/LOADS pdfjs-dist\/legacy\/build\/pdf\.min\.mjs/g)).toHaveLength(1);
+  }, 30_000);
 });
 
 describe('standard output in Node', () => {
