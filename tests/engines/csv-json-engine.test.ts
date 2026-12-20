@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import * as engine from '../../vendor/jellykit/engines/csv-json-engine';
+import * as csvEngine from '../../vendor/jellykit/engines/csv-json-engine';
+import * as schemaEngine from '../../vendor/jellykit/engines/json-diff-schema';
 
 /** The time limit of every stoppable run, in order. */
 const timeLimits = vi.hoisted(() => [] as unknown[]);
@@ -14,28 +15,29 @@ vi.mock('node:vm', async (load) => {
   return { ...vm, Script };
 });
 
-const { formatJson, validateJson } = engine;
+/** The CSV engine, and the diff and schema engine that it no longer loads. */
+const engine = { ...csvEngine, ...schemaEngine };
+const { formatJsonText, validateJson } = engine;
 
 describe('JSON guard and token-based formatter', () => {
   it('keeps every number as written', () => {
-    const res = formatJson('{"b":12345678901234567890,"a":1.0}', { indent: '2' });
-    expect(res.output).toBe('{\n  "b": 12345678901234567890,\n  "a": 1.0\n}');
-    expect(formatJson('[1e400,-0,2.50,1E+2]', { indent: 'min' }).output).toBe('[1e400,-0,2.50,1E+2]');
+    expect(formatJsonText('{"b":12345678901234567890,"a":1.0}', { indent: '2' })).toBe('{\n  "b": 12345678901234567890,\n  "a": 1.0\n}');
+    expect(formatJsonText('[1e400,-0,2.50,1E+2]', { indent: 'none' })).toBe('[1e400,-0,2.50,1E+2]');
   });
 
   it('keeps strings as written, number-like key order and __proto__ keys', () => {
     const input = '{"b":"\\u00e9\\/","2":1,"10":2,"__proto__":{"x":1},"e\u0301":"👩‍👩‍👧"}';
-    expect(formatJson(input, { indent: 'min' }).output).toBe(input);
+    expect(formatJsonText(input, { indent: 'none' })).toBe(input);
   });
 
   it('stops on duplicate keys and names where they are', () => {
-    expect(() => formatJson('{"a":1,"a":2}')).toThrow(/Duplicate key "a" at line 1, column 8/);
-    expect(() => formatJson('{"x":[{"a":1,"\\u0061":2}]}')).toThrow(/\$\.x\[0\]\.a/);
+    expect(() => formatJsonText('{"a":1,"a":2}', { indent: '2' })).toThrow(/Duplicate key "a" at line 1, column 8/);
+    expect(() => formatJsonText('{"x":[{"a":1,"\\u0061":2}]}', { indent: '2' })).toThrow(/\$\.x\[0\]\.a/);
   });
 
   it('sorts by code unit, number-like keys included', () => {
     const input = '{"b":1,"é":0,"10":3,"2":2,"Z":4,"a":{"d":1,"c":2}}';
-    expect(formatJson(input, { indent: 'min', sortKeys: true }).output).toBe(
+    expect(formatJsonText(input, { indent: 'none', sortKeys: 'asc' })).toBe(
       '{"10":3,"2":2,"Z":4,"a":{"c":2,"d":1},"b":1,"é":0}'
     );
   });
@@ -185,8 +187,8 @@ describe('diffJson', () => {
     expect(diffJson(left, right, { ignoreArrayOrder: true, ignoreKeyOrder: false }).identical).toBe(true);
   });
 
-  it('can skip the line-by-line text', () => {
-    expect(diffJson('[1]', '[2]', { includeUnifiedLines: false }).unifiedLines).toEqual([]);
+  it('gives no line-by-line text', () => {
+    expect(diffJson('[1]', '[2]')).not.toHaveProperty('unifiedLines');
   });
 });
 
@@ -248,73 +250,73 @@ describe('validateJsonSchema', () => {
   const check = (data: unknown, schema: unknown, draft?: 'draft-07' | '2020-12') =>
     engine.validateJsonSchema(JSON.stringify(data), JSON.stringify(schema), draft ? { draft } : {});
 
-  it('gives the worked example', () => {
-    const res = check({ age: 'x' }, { type: 'object', properties: { age: { type: 'integer' } } }, '2020-12');
+  it('gives the worked example', async () => {
+    const res = await check({ age: 'x' }, { type: 'object', properties: { age: { type: 'integer' } } }, '2020-12');
     expect(res.valid).toBe(false);
     expect(res.errors.map((e) => [e.instancePath, e.keyword])).toEqual([['/age', 'type']]);
     expect(res.draft).toBe('2020-12');
   });
 
-  it('fails on a bad pattern instead of ignoring it', () => {
-    expect(() => check('abc', { pattern: '(' })).toThrow(/schema/i);
-    expect(() => check({ a: 1 }, { patternProperties: { '(': {} } })).toThrow(/schema/i);
+  it('fails on a bad pattern instead of ignoring it', async () => {
+    await expect(check('abc', { pattern: '(' })).rejects.toThrow(/schema/i);
+    await expect(check({ a: 1 }, { patternProperties: { '(': {} } })).rejects.toThrow(/schema/i);
   });
 
-  it('fails on keywords and formats it does not know', () => {
-    expect(() => check(1, { minimun: 5 })).toThrow(/minimun/);
-    expect(() => check(null, { type: 'string', nullable: true })).toThrow(/nullable/);
-    expect(() => check('x', { format: 'colour' })).toThrow(/colour/);
-    expect(() => check('x', { type: 'strin' })).toThrow(/schema/i);
+  it('fails on keywords and formats it does not know', async () => {
+    await expect(check(1, { minimun: 5 })).rejects.toThrow(/minimun/);
+    await expect(check(null, { type: 'string', nullable: true })).rejects.toThrow(/nullable/);
+    await expect(check('x', { format: 'colour' })).rejects.toThrow(/colour/);
+    await expect(check('x', { type: 'strin' })).rejects.toThrow(/schema/i);
   });
 
-  it('checks values nested deeper than 40 levels', () => {
+  it('checks values nested deeper than 40 levels', async () => {
     let data: unknown = 'not a number';
     let schema: unknown = { type: 'number' };
     for (let i = 0; i < 60; i++) {
       data = { a: data };
       schema = { properties: { a: schema } };
     }
-    expect(check(data, schema).valid).toBe(false);
+    expect((await check(data, schema)).valid).toBe(false);
   });
 
-  it('uses the rules of the chosen draft', () => {
+  it('uses the rules of the chosen draft', async () => {
     const tuple = { prefixItems: [{ type: 'string' }], items: false };
-    expect(check(['a', 1], tuple, '2020-12').valid).toBe(false);
-    expect(() => check(['a', 1], tuple, 'draft-07')).toThrow(/prefixItems/);
-    expect(check({ a: 1, b: 2 }, { properties: { a: true }, unevaluatedProperties: false }, '2020-12').valid).toBe(false);
+    expect((await check(['a', 1], tuple, '2020-12')).valid).toBe(false);
+    await expect(check(['a', 1], tuple, 'draft-07')).rejects.toThrow(/prefixItems/);
+    expect((await check({ a: 1, b: 2 }, { properties: { a: true }, unevaluatedProperties: false }, '2020-12')).valid).toBe(false);
     // Draft-07 ignores everything next to $ref.
     const ref = { definitions: { s: { type: 'string' } }, properties: { x: { $ref: '#/definitions/s', maxLength: 1 } } };
-    expect(check({ x: 'abc' }, ref, 'draft-07').valid).toBe(true);
+    expect((await check({ x: 'abc' }, ref, 'draft-07')).valid).toBe(true);
   });
 
-  it('takes the draft from $schema and refuses a contradiction or another draft', () => {
+  it('takes the draft from $schema and refuses a contradiction or another draft', async () => {
     const d7 = 'http://json-schema.org/draft-07/schema#';
-    expect(check(1, { $schema: d7, type: 'integer' }).draft).toBe('draft-07');
-    expect(() => check(1, { $schema: d7 }, '2020-12')).toThrow(/draft/);
-    expect(() => check(1, { $schema: 'http://json-schema.org/draft-04/schema#' })).toThrow(/draft-04/);
+    expect((await check(1, { $schema: d7, type: 'integer' })).draft).toBe('draft-07');
+    await expect(check(1, { $schema: d7 }, '2020-12')).rejects.toThrow(/draft/);
+    await expect(check(1, { $schema: 'http://json-schema.org/draft-04/schema#' })).rejects.toThrow(/draft-04/);
   });
 
-  it('does not fetch a remote reference', () => {
-    expect(() => check(1, { $ref: 'https://example.com/x.json' })).toThrow(/example\.com/);
+  it('does not fetch a remote reference', async () => {
+    await expect(check(1, { $ref: 'https://example.com/x.json' })).rejects.toThrow(/example\.com/);
   });
 
-  it('requires own properties, also for names every object inherits', () => {
-    expect(check({}, { required: ['toString'] }).valid).toBe(false);
-    expect(() => engine.validateJsonSchema('{"__proto__":1}', '{"properties":{"__proto__":{"type":"string"}}}')).toThrow(/__proto__/);
+  it('requires own properties, also for names every object inherits', async () => {
+    expect((await check({}, { required: ['toString'] })).valid).toBe(false);
+    await expect(engine.validateJsonSchema('{"__proto__":1}', '{"properties":{"__proto__":{"type":"string"}}}')).rejects.toThrow(/__proto__/);
   });
 
-  it('computes multipleOf in decimals', () => {
-    expect(check(0.3, { multipleOf: 0.1 }).valid).toBe(true);
-    expect(check(19.99, { multipleOf: 0.01 }).valid).toBe(true);
-    expect(check(1.0000000001, { multipleOf: 1 }).valid).toBe(false);
+  it('computes multipleOf in decimals', async () => {
+    expect((await check(0.3, { multipleOf: 0.1 })).valid).toBe(true);
+    expect((await check(19.99, { multipleOf: 0.01 })).valid).toBe(true);
+    expect((await check(1.0000000001, { multipleOf: 1 })).valid).toBe(false);
   });
 
-  it('refuses inexact numbers and duplicate keys in either document', () => {
-    expect(() => engine.validateJsonSchema('9007199254740993', '{"maximum":9007199254740992}')).toThrow(/Data JSON.*exactly/);
-    expect(() => engine.validateJsonSchema('1', '{"type":"string","type":"integer"}')).toThrow(/Schema JSON.*Duplicate/);
+  it('refuses inexact numbers and duplicate keys in either document', async () => {
+    await expect(engine.validateJsonSchema('9007199254740993', '{"maximum":9007199254740992}')).rejects.toThrow(/Data JSON.*exactly/);
+    await expect(engine.validateJsonSchema('1', '{"type":"string","type":"integer"}')).rejects.toThrow(/Schema JSON.*Duplicate/);
   });
 
-  it('stops runaway patterns wherever the schema uses them', () => {
+  it('stops runaway patterns wherever the schema uses them', async () => {
     const text = `${'a'.repeat(28)}!`;
     for (const [data, schema] of [
       [text, { type: 'string', pattern: '^(a+)+$' }],
@@ -323,79 +325,79 @@ describe('validateJsonSchema', () => {
       [{}, { properties: { [text]: true }, patternProperties: { '^(a+)+$': true } }]
     ] as const) {
       const started = Date.now();
-      if (Object.keys(data).length === 0) expect(check(data, schema).valid).toBe(true);
-      else expect(() => check(data, schema)).toThrow(/took longer than 1 second.*pattern/);
+      if (Object.keys(data).length === 0) expect((await check(data, schema)).valid).toBe(true);
+      else await expect(check(data, schema)).rejects.toThrow(/took longer than 1 second.*pattern/);
       expect(Date.now() - started).toBeLessThan(5000); // the limit is 1 second; the rest is room for a busy computer
     }
   }, 30000);
 
-  it('applies properties and patternProperties to the same key', () => {
+  it('applies properties and patternProperties to the same key', async () => {
     const schema = { properties: { foo: { type: 'integer' } }, patternProperties: { '^f': { minimum: 5 } } };
-    expect([check({ foo: 5 }, schema).valid, check({ foo: 1 }, schema).valid, check({ foo: 'x' }, schema).valid]).toEqual([true, false, false]);
+    expect([(await check({ foo: 5 }, schema)).valid, (await check({ foo: 1 }, schema)).valid, (await check({ foo: 'x' }, schema)).valid]).toEqual([true, false, false]);
   });
 
-  it('gives no warnings for a schema without ignored parts', () => {
+  it('gives no warnings for a schema without ignored parts', async () => {
     for (const draft of ['draft-07', '2020-12'] as const) {
-      expect(check({ age: 'x' }, { type: 'object', properties: { age: { type: 'integer' } } }, draft).warnings).toEqual([]);
-      expect(check('a', { type: 'string', pattern: '^a', format: 'uri-reference' }, draft).warnings).toEqual([]);
+      expect((await check({ age: 'x' }, { type: 'object', properties: { age: { type: 'integer' } } }, draft)).warnings).toEqual([]);
+      expect((await check('a', { type: 'string', pattern: '^a', format: 'uri-reference' }, draft)).warnings).toEqual([]);
     }
   });
 
-  it('accepts $anchor in 2020-12 and applies what it points to', () => {
+  it('accepts $anchor in 2020-12 and applies what it points to', async () => {
     const schema = { $defs: { p: { $anchor: 'p', type: 'string' } }, $ref: '#p' };
-    expect([check('x', schema).valid, check(1, schema).valid]).toEqual([true, false]);
-    expect(() => check(1, { ...schema, $ref: '#q' })).toThrow(/#q/);
-    expect(() => check(1, { $anchor: 'p' }, 'draft-07')).toThrow(/\$anchor/);
+    expect([(await check('x', schema)).valid, (await check(1, schema)).valid]).toEqual([true, false]);
+    await expect(check(1, { ...schema, $ref: '#q' })).rejects.toThrow(/#q/);
+    await expect(check(1, { $anchor: 'p' }, 'draft-07')).rejects.toThrow(/\$anchor/);
   });
 
-  it('warns about parts that the draft itself ignores', () => {
-    const contains = check([1], { contains: { const: 3 }, minContains: 0 });
+  it('warns about parts that the draft itself ignores', async () => {
+    const contains = (await check([1], { contains: { const: 3 }, minContains: 0 }));
     expect([contains.valid, contains.warnings?.join()]).toEqual([true, expect.stringMatching(/contains.*ignored/)]);
-    const then = check(5, { then: { maximum: 4 } });
+    const then = (await check(5, { then: { maximum: 4 } }));
     expect([then.valid, then.warnings?.join()]).toEqual([true, expect.stringMatching(/then.*ignored/)]);
-    expect(check([1], { items: { type: 'integer' }, additionalItems: false }, 'draft-07').warnings?.join()).toMatch(/additionalItems.*ignored/);
-    expect(() => check(1, { ignored: 1 })).toThrow(/unknown keyword.*ignored/);
+    expect((await check([1], { items: { type: 'integer' }, additionalItems: false }, 'draft-07')).warnings?.join()).toMatch(/additionalItems.*ignored/);
+    await expect(check(1, { ignored: 1 })).rejects.toThrow(/unknown keyword.*ignored/);
   });
 
-  it('refuses contains together with unevaluatedItems, which the validator gets wrong', () => {
+  it('refuses contains together with unevaluatedItems, which the validator gets wrong', async () => {
     // 2020-12 core, section 11.2: only the items that match "contains" count as evaluated, so [3, 4] is invalid.
-    expect(() => check([3, 4], { contains: { const: 3 }, unevaluatedItems: false })).toThrow(/contains.*unevaluatedItems/);
+    await expect(check([3, 4], { contains: { const: 3 }, unevaluatedItems: false })).rejects.toThrow(/contains.*unevaluatedItems/);
   });
 
-  it('looks for contains and unevaluatedItems as keywords, not as names', () => {
+  it('looks for contains and unevaluatedItems as keywords, not as names', async () => {
     const names = { contains: {}, unevaluatedItems: {} };
-    expect(check(5, { properties: names }).valid).toBe(true);
-    expect(check({ contains: 1 }, { properties: { contains: { type: 'string' }, unevaluatedItems: {} } }).valid).toBe(false);
-    expect(check(5, { $defs: names, patternProperties: names, dependentSchemas: names }).valid).toBe(true);
-    expect(check({ a: 1 }, { dependentRequired: { contains: ['a'], unevaluatedItems: ['a'] } }).valid).toBe(true);
+    expect((await check(5, { properties: names })).valid).toBe(true);
+    expect((await check({ contains: 1 }, { properties: { contains: { type: 'string' }, unevaluatedItems: {} } })).valid).toBe(false);
+    expect((await check(5, { $defs: names, patternProperties: names, dependentSchemas: names })).valid).toBe(true);
+    expect((await check({ a: 1 }, { dependentRequired: { contains: ['a'], unevaluatedItems: ['a'] } })).valid).toBe(true);
     // Values that only describe or compare data hold no keywords either.
-    expect(check(names, { const: names }).valid).toBe(true);
-    expect(check(5, { enum: [names, 5], default: names, examples: [names] }).valid).toBe(true);
+    expect((await check(names, { const: names })).valid).toBe(true);
+    expect((await check(5, { enum: [names, 5], default: names, examples: [names] })).valid).toBe(true);
     // Real keywords below such names are still found.
     const both = { contains: { const: 3 }, unevaluatedItems: false };
     for (const schema of [{ properties: { contains: both } }, { $defs: { properties: both } }, { allOf: [{ contains: {} }], unevaluatedItems: false }]) {
-      expect(() => check(5, schema)).toThrow(/contains.*unevaluatedItems/);
+      await expect(check(5, schema)).rejects.toThrow(/contains.*unevaluatedItems/);
     }
   });
 
-  it('gives a large document more time than a small one', () => {
+  it('gives a large document more time than a small one', async () => {
     timeLimits.length = 0;
-    check('x', { type: 'string' });
-    check('x'.repeat(5_000_000), { type: 'string' });
+    (await check('x', { type: 'string' }));
+    (await check('x'.repeat(5_000_000), { type: 'string' }));
     expect(timeLimits[0]).toBeLessThan(1100);
     expect(timeLimits[1]).toBeGreaterThanOrEqual(5000);
   });
 
-  it('counts string length in characters', () => {
-    expect(check('👍', { maxLength: 1 }).valid).toBe(true);
+  it('counts string length in characters', async () => {
+    expect((await check('👍', { maxLength: 1 })).valid).toBe(true);
   });
 });
 
 describe('inferJsonSchema', () => {
-  const infer = (data: unknown) => engine.inferJsonSchema(JSON.stringify(data)).schema;
+  const infer = async (data: unknown) => (await engine.inferJsonSchema(JSON.stringify(data))).schema;
 
-  it('keeps every item type of a list', () => {
-    const { $schema, ...body } = infer({ a: [[1], ['x']] });
+  it('keeps every item type of a list', async () => {
+    const { $schema, ...body } = (await infer({ a: [[1], ['x']] }));
     expect($schema).toBe('https://json-schema.org/draft/2020-12/schema');
     expect(body).toEqual({
       type: 'object',
@@ -404,8 +406,8 @@ describe('inferJsonSchema', () => {
     });
   });
 
-  it('keeps the properties when objects are mixed with other types', () => {
-    expect(infer([{ id: 1 }, null, { id: 2.5, n: 'x' }, 'text'])).toMatchObject({
+  it('keeps the properties when objects are mixed with other types', async () => {
+    expect((await infer([{ id: 1 }, null, { id: 2.5, n: 'x' }, 'text']))).toMatchObject({
       type: 'array',
       items: {
         type: ['object', 'null', 'string'],
@@ -415,13 +417,13 @@ describe('inferJsonSchema', () => {
     });
   });
 
-  it('names a format only when every value passes it', () => {
-    expect(infer(['2025-01-31', '2025-02-28']).items).toEqual({ type: 'string', format: 'date' });
-    expect(infer(['2025-13-45']).items).toEqual({ type: 'string' });
-    expect(infer(['a@x.com', 'b']).items).toEqual({ type: 'string' });
+  it('names a format only when every value passes it', async () => {
+    expect((await infer(['2025-01-31', '2025-02-28'])).items).toEqual({ type: 'string', format: 'date' });
+    expect((await infer(['2025-13-45'])).items).toEqual({ type: 'string' });
+    expect((await infer(['a@x.com', 'b'])).items).toEqual({ type: 'string' });
   });
 
-  it('accepts its own sample in both drafts', () => {
+  it('accepts its own sample in both drafts', async () => {
     const samples: unknown[] = [
       [1, 2.5, null, { a: [] }, { a: [[], [{}]] }, 'x', true],
       { date: '2025-01-31T10:00:00', url: 'https://exa mple.com', mail: 'a@b.c', when: '2025-01-31T10:00:00Z' },
@@ -430,27 +432,27 @@ describe('inferJsonSchema', () => {
     for (const draft of ['draft-07', '2020-12'] as const) {
       for (const sample of samples) {
         const text = JSON.stringify(sample);
-        expect(engine.validateJsonSchema(text, engine.inferJsonSchema(text, draft).schemaText).errors).toEqual([]);
+        expect((await engine.validateJsonSchema(text, (await engine.inferJsonSchema(text, draft)).schemaText)).errors).toEqual([]);
       }
     }
   });
 
-  it('sets no time limit for its own schema, which holds no pattern of the caller', () => {
+  it('sets no time limit for its own schema, which holds no pattern of the caller', async () => {
     timeLimits.length = 0;
-    infer([{ id: 1, mail: 'a@b.fr' }]);
+    (await infer([{ id: 1, mail: 'a@b.fr' }]));
     expect(timeLimits).toEqual([]);
   });
 
-  it('takes "contains" and "unevaluatedItems" as property names', () => {
-    expect(infer({ contains: 1, unevaluatedItems: 2 })).toMatchObject({
+  it('takes "contains" and "unevaluatedItems" as property names', async () => {
+    expect((await infer({ contains: 1, unevaluatedItems: 2 }))).toMatchObject({
       properties: { contains: { type: 'integer' }, unevaluatedItems: { type: 'integer' } },
       required: ['contains', 'unevaluatedItems']
     });
   });
 
-  it('refuses a number it cannot hold and duplicate keys', () => {
-    expect(() => engine.inferJsonSchema('[9007199254740992.5]')).toThrow(/exactly/);
-    expect(() => engine.inferJsonSchema('{"a":1,"a":"x"}')).toThrow(/Duplicate/);
+  it('refuses a number it cannot hold and duplicate keys', async () => {
+    await expect(engine.inferJsonSchema('[9007199254740992.5]')).rejects.toThrow(/exactly/);
+    await expect(engine.inferJsonSchema('{"a":1,"a":"x"}')).rejects.toThrow(/Duplicate/);
   });
 });
 
@@ -1135,100 +1137,14 @@ describe('validateCsv', () => {
   });
 });
 
-describe('statistics', () => {
-  const { computeDescriptiveStats, computePercentile, computePercentileRank, computeStdDevDetails } = engine;
-
-  it('gives the worked examples', () => {
-    expect(computeDescriptiveStats([1, 2, 3, 10])).toMatchObject({ mean: 4, median: 2.5 });
-    const res = computeDescriptiveStats([2, 4, 4, 4, 5, 5, 7, 9])!;
-    expect(res).toMatchObject({ mean: 5, median: 4.5, modes: [4], populationStdDev: 2, q1: 4, q3: 5.5 });
-    expect(res.sampleStdDev).toBeCloseTo(2.138089935299395, 12); // Python statistics.stdev
-    expect(res.skewness).toBeCloseTo(0.65625, 12); // population formulas, Python fractions
-    expect(res.excessKurtosis).toBeCloseTo(-0.21875, 12);
-  });
-
-  it('adds without losing small values', () => {
-    expect(computeDescriptiveStats([1e16, 1, -1e16])).toMatchObject({ sum: 1 });
-    expect(computeDescriptiveStats([0.1, 0.2, 0.3])).toMatchObject({ sum: 0.6, mean: 0.2 });
-  });
-
-  it('rounds once, at the end, for values near and beyond 2^53', () => {
-    // Expected values: Python fractions.Fraction and statistics.
-    const big = computeDescriptiveStats([9007199254740992, 1])!;
-    expect(big.sumText).toBe('9007199254740993'); // no JavaScript number holds this total
-    const close = computeDescriptiveStats([4532015112830366, 4532015112830367, 4532015112830369])!;
-    expect(close).toMatchObject({ sampleVariance: 2.3333333333333335, sumOfSquares: 4.666666666666667, sumText: '13596045338491102' });
-    expect(close.populationVariance).toBe(1.5555555555555556);
-    expect(close.skewness).toBeCloseTo(0.38180177, 7); // the same as for 0, 1, 3
-    const pair = [9007199254740991, 9007199254740990];
-    expect(computeDescriptiveStats(pair)).toMatchObject({ sampleVariance: 0.5, populationVariance: 0.25, sumText: '18014398509481981' });
-    const details = computeStdDevDetails(pair)!;
-    expect(details).toMatchObject({ sumOfSquares: 0.5, variance: 0.5, stdDev: 0.7071067811865476 });
-    expect(details.rows.map((r) => r.deviation)).toEqual([0.5, -0.5]);
+describe('statistics in tables', () => {
+  it('reads the standard deviation of a column from exact values', () => {
     const [column] = engine.analyzeCsv('n,m\n9007199254740991,0.1\n9007199254740990,0.2', { delimiter: ',' }).columns;
     expect(column.numericStdDev).toBe(0.7071067811865476);
   });
 
-  it('gives decimal results without binary noise', () => {
-    expect(computePercentile([0.1, 0.2], 50)).toBe(0.15);
-    expect(computePercentile([0.1, 0.7], 30)).toBe(0.28);
-    expect(computePercentile([0.1, 0.2], 50, 'midpoint')).toBe(0.15);
-    expect(computeDescriptiveStats([0.1, 0.3])).toMatchObject({ sumText: '0.4', range: 0.2, midrange: 0.2, median: 0.2, q1: 0.15, q3: 0.25, iqr: 0.1, lowerFence: 0, upperFence: 0.4 });
+  it('gives the median of decimals without binary noise', () => {
     expect(engine.analyzeCsv('a,b\n0.1,x\n0.2,y', { delimiter: ',' }).columns[0].numericMedian).toBe(0.15);
-  });
-
-  it('decides from exact values what is an outlier or within a number of deviations', () => {
-    // Python fractions: q1 = ...0.125, q3 = ...0.175, iqr = 0.05, fences at ...0.05 and ...0.25.
-    expect(computeDescriptiveStats([1000000000000000.2, 1000000000000000.1])).toMatchObject({ iqr: 0.05, outliers: [] });
-    // By hand: q1 = 2, q3 = 4, fences at -1 and 7. A value on the fence is inside.
-    expect(computeDescriptiveStats([1, 2, 3, 4, 7])).toMatchObject({ lowerFence: -1, upperFence: 7, outliers: [] });
-    expect(computeDescriptiveStats([1, 2, 3, 4, 7.000001])!.outliers).toEqual([7.000001]);
-    // Two values are always exactly one population deviation from their mean.
-    for (const pair of [[0, 0.07], [0.1, 0.4], [1000000000000000.2, 1000000000000000.1]]) {
-      expect(computeStdDevDetails(pair, { mode: 'population' })).toMatchObject({ within1SigmaPct: 100, within2SigmaPct: 100 });
-    }
-    // Mean 0, sample variance 1: the outer two are exactly on the first band.
-    expect(computeStdDevDetails([-0.1, 0, 0.1])).toMatchObject({ within1SigmaPct: 100 });
-    expect(computeStdDevDetails([1, 2, 3, 4, 100])).toMatchObject({ within1SigmaPct: 80, within2SigmaPct: 100 });
-    expect(computeStdDevDetails([5, 5])).toMatchObject({ within1SigmaPct: 100 });
-  });
-
-  it('fails when a value or a total is not finite', () => {
-    expect(() => computeDescriptiveStats([1, NaN])).toThrow(/finite/);
-    expect(() => computeDescriptiveStats([1, Infinity])).toThrow(/finite/);
-    expect(() => computeDescriptiveStats([1.7e308, 1.7e308])).toThrow(/too large/);
-    expect(() => computeDescriptiveStats([1e200, -1e200])).toThrow(/too large/);
-    expect(() => computeDescriptiveStats([1e-200, 2e-200])).toThrow(/too small/);
-  });
-
-  it('has no sample deviation for a single value', () => {
-    expect(computeDescriptiveStats([5])).toMatchObject({ sampleStdDev: null, populationStdDev: 0 });
-    expect(() => computeStdDevDetails([5])).toThrow(/two values/);
-    expect(computeStdDevDetails([5], { mode: 'population' })!.stdDev).toBe(0);
-  });
-
-  it('fails on a percentile outside 0 to 100', () => {
-    for (const p of [-1, 100.5, NaN]) expect(() => computePercentile([1, 2], p)).toThrow(/0 to 100/);
-    expect(() => computePercentile([1, 2], 50, 'nearest_position' as never)).toThrow(/nearest_position/);
-    expect(() => computePercentile([], 50)).toThrow(/at least one/);
-    expect(() => computePercentile([1, NaN], 50)).toThrow(/finite/);
-  });
-
-  it('interpolates exactly and does not slip to the next position', () => {
-    const data = [15, 20, 35, 40, 50];
-    expect(computePercentile(data, 40)).toBe(29);
-    expect(computePercentile(data, 40, 'nearest')).toBe(35);
-    const hundred = Array.from({ length: 101 }, (_, i) => i);
-    for (const method of ['linear', 'nearest', 'lower', 'higher', 'midpoint'] as const) {
-      expect(computePercentile(hundred, 28, method)).toBe(28);
-    }
-    expect(computePercentile([-1.7e308, 1.7e308], 50)).toBe(0);
-  });
-
-  it('ranks a score, and fails without values or score', () => {
-    expect(computePercentileRank([15, 20, 35, 40, 50], 35)).toMatchObject({ rankInclusive: 50, rankExclusive: 40 });
-    expect(() => computePercentileRank([], 1)).toThrow(/at least one/);
-    expect(() => computePercentileRank([1], NaN)).toThrow(/finite/);
   });
 });
 

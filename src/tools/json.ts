@@ -1,8 +1,9 @@
 import { type Args, type Family, type Field, ToolError } from '../lib/operation';
 
 // Engines load only when an operation runs, so that the list stays fast.
-const engine = () => import('../../vendor/jellykit/engines/csv-json-engine');
-const formatters = () => import('../../vendor/jellykit/engines/code-formatters');
+const engine = () => import('../../vendor/jellykit/engines/json-core');
+const formatters = () => import('../../vendor/jellykit/engines/json-tools');
+const schemas = () => import('../../vendor/jellykit/engines/json-diff-schema');
 
 const flag: Field = { type: 'boolean' };
 /** Everything here reads a document and can write its result to a file. */
@@ -194,10 +195,11 @@ export const json: Family = {
       hint: 'SRC = old version, SRC_b = new one',
       example: { text: '{"a":1,"b":[1,2]}', text_b: '{"b":[1,3],"c":true,"a":1}' },
       async run({ ignore_array_order }, _context, text, textB) {
-        const { diffJson, parseJsonExact } = await engine();
+        const { parseJsonExact } = await engine();
+        const { diffJson } = await schemas();
         readNamed('The first document', text, parseJsonExact);
         readNamed('The second document', textB, parseJsonExact);
-        const { identical, items, counts } = diffJson(text, textB, { ignoreArrayOrder: ignore_array_order, includeUnifiedLines: false });
+        const { identical, items, counts } = diffJson(text, textB, { ignoreArrayOrder: ignore_array_order });
         return {
           result: { identical, differences: counts.total, added: counts.added, removed: counts.removed, changed: counts.changed },
           data: { differences: items.map(({ path, kind, leftValue, rightValue }) => ({ path, change: kind.replace('-', '_'), old: leftValue, new: rightValue })) },
@@ -220,12 +222,13 @@ export const json: Family = {
       hint: 'SRC = data, SRC_b = schema; draft needed if the schema does not name one',
       example: { text: '{"age":"x"}', text_b: '{"type":"object","properties":{"age":{"type":"integer"}}}', draft: '2020-12' },
       async run({ draft }, _context, text, textB) {
-        const { parseJsonExact, validateJsonSchema } = await engine();
+        const { parseJsonExact } = await engine();
+        const { validateJsonSchema } = await schemas();
         readNamed('The data', text, parseJsonExact);
         const schema = readNamed('The schema', textB, parseJsonExact);
         const isStated = typeof schema === 'object' && schema !== null && Object.hasOwn(schema, '$schema');
         check(draft !== undefined || isStated, 'The schema does not say which draft it follows', 'Give draft: 2020-12 for a recent schema, draft-07 for an older one.');
-        const { valid, errors, error, draft: used, warnings } = validateJsonSchema(text, textB, { draft });
+        const { valid, errors, error, draft: used, warnings } = await validateJsonSchema(text, textB, { draft });
         check(error === undefined, error ?? '');
         return {
           result: { valid, errors: errors.length, draft: used },
@@ -243,10 +246,11 @@ export const json: Family = {
       required: ['draft'],
       example: { text: '{"id":1,"email":"ada@example.org"}', draft: '2020-12' },
       async run({ draft }, _context, text) {
-        const { inferJsonSchema, parseJsonExact } = await engine();
+        const { parseJsonExact } = await engine();
+        const { inferJsonSchema } = await schemas();
         parseJsonExact(text); // says where an error is
         return {
-          content: inferJsonSchema(text, draft).schemaText,
+          content: (await inferJsonSchema(text, draft)).schemaText,
           assumptions: ['The schema comes from this one sample: a field that is always present is required, and other fields are allowed.']
         };
       }
