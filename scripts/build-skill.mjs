@@ -15,7 +15,7 @@ await rm(out, { recursive: true, force: true });
 await mkdir(program, { recursive: true });
 
 // pdf.js finds its worker, fonts and character maps through its own package folder. The minified files are for the PDF engine; both forms are copied until its imports move.
-const pdfjs = ['package.json', 'LICENSE', 'cmaps', 'standard_fonts', 'legacy/build/pdf.mjs', 'legacy/build/pdf.worker.mjs', 'legacy/build/pdf.min.mjs', 'legacy/build/pdf.worker.min.mjs', 'legacy/image_decoders/pdf.image_decoders.min.mjs'];
+const pdfjs = ['package.json', 'LICENSE', 'cmaps', 'standard_fonts', 'legacy/build/pdf.min.mjs', 'legacy/build/pdf.worker.min.mjs', 'legacy/image_decoders/pdf.image_decoders.min.mjs'];
 for (const part of pdfjs) {
   await cp(new URL(`node_modules/pdfjs-dist/${part}`, root), new URL(`node_modules/pdfjs-dist/${part}`, program), { recursive: true });
 }

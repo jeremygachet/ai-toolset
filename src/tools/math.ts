@@ -3,7 +3,7 @@ import { tidy } from './values';
 
 // Engines load only when an operation runs, so that the list stays fast.
 const engine = () => import('../../vendor/jellykit/engines/math-calculators');
-const listEngine = () => import('../../vendor/jellykit/engines/csv-json-engine');
+const listEngine = () => import('../../vendor/jellykit/engines/stats');
 
 const number: Field = { type: 'number' };
 const positive: Field = { type: 'number', exclusiveMinimum: 0 };
