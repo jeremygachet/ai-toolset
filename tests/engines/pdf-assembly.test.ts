@@ -2,7 +2,7 @@ import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { PDFDict, PDFDocument, PDFName, PDFRawStream, PDFString, StandardFonts, degrees } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as engine from '../../vendor/jellykit/engines/pdf-assembly';
 
 // Fixtures. Page n is n points wider than 100, so its width says which page it is.
@@ -1129,5 +1129,73 @@ describe('flattenPdfForms', () => {
   });
   it('refuses a file without form fields', async () => {
     await expect(engine.flattenPdfForms(await numbered(1))).rejects.toThrow(/no form fields/i);
+  });
+});
+
+describe('a file opened by the caller', () => {
+  /** Five pages, a title and a form field on page 1: what a copy has to leave out or keep. */
+  async function withForm(): Promise<Uint8Array> {
+    const doc = await PDFDocument.create();
+    doc.setTitle('Report');
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    for (let n = 1; n <= 5; n++) doc.addPage([100 + n, 300]).drawText(`Page ${n}`, { x: 10, y: 200, size: 12, font });
+    const field = doc.getForm().createTextField('name');
+    field.setText('Ada');
+    field.addToPage(doc.getPage(0), { x: 10, y: 100, width: 80, height: 20 });
+    return doc.save();
+  }
+  const open = (bytes: Uint8Array) => engine.loadReadablePdf(bytes, { updateMetadata: false, pagesCheckedLater: true });
+  const keep = { top: 5, right: 5, bottom: 5, left: 5, unit: 'pt' as const, dropAnnotations: true };
+
+  // The clock stands still, so that the dates written in a new file are the same for both.
+  const sameFile = async (make: (bytes: Uint8Array, source?: PDFDocument) => Promise<Uint8Array | { bytes: Uint8Array } | Uint8Array[]>) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-02T03:04:05Z'));
+    try {
+      const file = await withForm();
+      const bytesOf = (result: Awaited<ReturnType<typeof make>>) => (result instanceof Uint8Array ? result : 'bytes' in result ? result.bytes : result[0]);
+      const alone = bytesOf(await make(file));
+      const shared = bytesOf(await make(file, await open(file)));
+      expect(Buffer.from(shared).equals(Buffer.from(alone))).toBe(true);
+      expect(alone.length).toBeGreaterThan(500);
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it('gives the same file from reorderPdfPages', () => sameFile((b, s) => engine.reorderPdfPages(b, [4, 0, 1, 2, 3], s)));
+  it('gives the same file from organizePdfPages', () => sameFile((b, s) => engine.organizePdfPages(b, [{ sourceIndex: 2, rotateDelta: 90 }, { sourceIndex: null }, { sourceIndex: 0 }], s)));
+  it('gives the same file from extractPdfPages', () => sameFile((b, s) => engine.extractPdfPages(b, [3, 1], s)));
+  it('gives the same file from deletePdfPages', () => sameFile((b, s) => engine.deletePdfPages(b, [1, 2], s)));
+  it('gives the same file from duplicatePdfPages', () => sameFile((b, s) => engine.duplicatePdfPages(b, { mode: 'repeat-doc', repeatCount: 2 }, s)));
+  it('gives the same file from splitPdf', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-02T03:04:05Z'));
+    try {
+      const file = await withForm();
+      const alone = await engine.splitPdf(file, { mode: 'every-n', everyN: 2 });
+      const shared = await engine.splitPdf(file, { mode: 'every-n', everyN: 2 }, await open(file));
+      expect(shared.map((part) => [part.name, Buffer.from(part.bytes).toString('base64')])).toEqual(alone.map((part) => [part.name, Buffer.from(part.bytes).toString('base64')]));
+      expect(alone).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('gives the same file from addPdfMargins', () => sameFile((b, s) => engine.addPdfMargins(b, { ...keep, pageIndices: [0, 2] }, s)));
+  it('gives the same file from resizePdfPages', () => sameFile((b, s) => engine.resizePdfPages(b, { preset: 'A4', dropAnnotations: true }, s)));
+  it('gives the same file from createNUpPdf', () => sameFile((b, s) => engine.createNUpPdf(b, { nUp: 4, dropAnnotations: true }, s)));
+  it('gives the same file from createBookletPdf', () => sameFile((b, s) => engine.createBookletPdf(b, { dropAnnotations: true }, s)));
+  it('gives the same file from mergePdfs and interleavePdfs', async () => {
+    await sameFile((b, s) => engine.mergePdfs([{ bytes: b, pageRange: '2-4', source: s }, { bytes: b, source: s }]));
+    await sameFile((b, s) => engine.interleavePdfs(b, b, { reverseB: true, sourceA: s, sourceB: s }));
+  });
+  it('leaves the page count, the title and the form of the opened file as they were', async () => {
+    const file = await withForm();
+    const source = await open(file);
+    await engine.extractPdfPages(file, [0, 1], source);
+    await engine.createNUpPdf(file, { nUp: 2, dropAnnotations: true }, source);
+    expect(source.getPageCount()).toBe(5);
+    expect(source.getTitle()).toBe('Report');
+    expect(source.getForm().getFields().map((field) => field.getName())).toEqual(['name']);
   });
 });

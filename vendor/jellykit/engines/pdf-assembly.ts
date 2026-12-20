@@ -631,7 +631,11 @@ export async function loadReadablePdf(
   return doc;
 }
 
-/** For operations on pages, which check the pages they use. */
+/**
+ * For operations on pages, which check the pages they use. Functions that only read the file
+ * take `source`, the same file opened by the caller with loadReadablePdf and pagesCheckedLater,
+ * so that it is not read again. They give the same file as when they open it themselves.
+ */
 const openForPages = (pdfBytes: Uint8Array) => loadReadablePdf(pdfBytes, { pagesCheckedLater: true });
 
 /**
@@ -1030,14 +1034,14 @@ export function parsePageRange(
 }
 
 export async function mergePdfs(
-  items: Array<{ bytes: Uint8Array; pageRange?: string }>
+  items: Array<{ bytes: Uint8Array; pageRange?: string; source?: PDFDocument }>
 ): Promise<Uint8Array> {
   if (items.length === 0) {
     throw new Error('Provide at least one PDF document to merge.');
   }
   const merged = await PDFDocument.create();
   for (const item of items) {
-    const src = await openForPages(item.bytes);
+    const src = item.source ?? (await openForPages(item.bytes));
     const count = src.getPageCount();
     const { indices } = parsePageRange(item.pageRange ?? 'all', count);
     const copied = await copyIntactPages(merged, src, indices);
@@ -1059,9 +1063,10 @@ export async function splitPdf(
     ranges?: string[];
     everyN?: number;
     baseName?: string;
-  }
+  },
+  source?: PDFDocument
 ): Promise<PdfSplitOutput[]> {
-  const src = await openForPages(bytes);
+  const src = source ?? (await openForPages(bytes));
   const total = src.getPageCount();
   const base =
     (options.baseName || '')
@@ -1143,12 +1148,13 @@ export interface OrganizePageItem {
 
 export async function organizePdfPages(
   bytes: Uint8Array,
-  items: OrganizePageItem[]
+  items: OrganizePageItem[],
+  source?: PDFDocument
 ): Promise<Uint8Array> {
   if (items.length === 0) {
     throw new Error('At least one page must remain in the output PDF.');
   }
-  const src = await openForPages(bytes);
+  const src = source ?? (await openForPages(bytes));
   const total = src.getPageCount();
   const sourceIndices = items.flatMap((item) => (item.sourceIndex === null ? [] : [item.sourceIndex]));
   assertPageIndices(sourceIndices, total);
@@ -1181,15 +1187,16 @@ export async function organizePdfPages(
   return out.save();
 }
 
-export async function reorderPdfPages(bytes: Uint8Array, order0Based: number[]): Promise<Uint8Array> {
+export async function reorderPdfPages(bytes: Uint8Array, order0Based: number[], source?: PDFDocument): Promise<Uint8Array> {
   return organizePdfPages(
     bytes,
-    order0Based.map((sourceIndex) => ({ sourceIndex }))
+    order0Based.map((sourceIndex) => ({ sourceIndex })),
+    source
   );
 }
 
-export async function deletePdfPages(bytes: Uint8Array, deleteIndices0Based: number[]): Promise<Uint8Array> {
-  const src = await openForPages(bytes);
+export async function deletePdfPages(bytes: Uint8Array, deleteIndices0Based: number[], source?: PDFDocument): Promise<Uint8Array> {
+  const src = source ?? (await openForPages(bytes));
   const total = src.getPageCount();
   if (deleteIndices0Based.length === 0) {
     throw new Error('Select at least one page to delete.');
@@ -1200,14 +1207,14 @@ export async function deletePdfPages(bytes: Uint8Array, deleteIndices0Based: num
   if (kept.length === 0) {
     throw new Error('Cannot delete all pages from a PDF. Keep at least 1 page.');
   }
-  return reorderPdfPages(bytes, kept);
+  return reorderPdfPages(bytes, kept, src);
 }
 
-export async function extractPdfPages(bytes: Uint8Array, extractIndices0Based: number[]): Promise<Uint8Array> {
+export async function extractPdfPages(bytes: Uint8Array, extractIndices0Based: number[], source?: PDFDocument): Promise<Uint8Array> {
   if (extractIndices0Based.length === 0) {
     throw new Error('Select at least one page to extract.');
   }
-  return reorderPdfPages(bytes, extractIndices0Based);
+  return reorderPdfPages(bytes, extractIndices0Based, source);
 }
 
 export async function duplicatePdfPages(
@@ -1216,9 +1223,10 @@ export async function duplicatePdfPages(
     mode: 'repeat-doc' | 'per-page-counts';
     repeatCount?: number;
     pageCopies?: number[];
-  }
+  },
+  source?: PDFDocument
 ): Promise<Uint8Array> {
-  const src = await openForPages(bytes);
+  const src = source ?? (await openForPages(bytes));
   const total = src.getPageCount();
   const indices: number[] = [];
   const readCopies = (value: number | undefined, what: string): number => {
@@ -1250,10 +1258,10 @@ export async function duplicatePdfPages(
 export async function interleavePdfs(
   bytesA: Uint8Array,
   bytesB: Uint8Array,
-  options: { reverseB?: boolean } = {}
+  options: { reverseB?: boolean; sourceA?: PDFDocument; sourceB?: PDFDocument } = {}
 ): Promise<Uint8Array> {
-  const docA = await openForPages(bytesA);
-  const docB = await openForPages(bytesB);
+  const docA = options.sourceA ?? (await openForPages(bytesA));
+  const docB = options.sourceB ?? (await openForPages(bytesB));
   const countA = docA.getPageCount();
   const countB = docB.getPageCount();
 
@@ -1343,9 +1351,10 @@ export async function addPdfMargins(
     pageIndices?: number[];
     /** Accept that links, comments and form fields of the changed pages are lost. */
     dropAnnotations?: boolean;
-  }
+  },
+  source?: PDFDocument
 ): Promise<Uint8Array> {
-  const src = await openForPages(bytes);
+  const src = source ?? (await openForPages(bytes));
   const out = await PDFDocument.create();
   const topPt = readLength('top margin', options.top, options.unit);
   const rightPt = readLength('right margin', options.right, options.unit);
@@ -1418,9 +1427,10 @@ export async function resizePdfPages(
     fit?: 'contain' | 'cover' | 'stretch';
     /** Accept that links, comments and form fields are lost. */
     dropAnnotations?: boolean;
-  }
+  },
+  source?: PDFDocument
 ): Promise<Uint8Array> {
-  const src = await openForPages(bytes);
+  const src = source ?? (await openForPages(bytes));
   const out = await PDFDocument.create();
   const [baseW, baseH] = resolvePageSizeDimensions(
     options.preset,
@@ -1483,9 +1493,10 @@ export async function createNUpPdf(
     drawBorders?: boolean;
     /** Accept that links, comments and form fields are lost. */
     dropAnnotations?: boolean;
-  }
+  },
+  source?: PDFDocument
 ): Promise<Uint8Array> {
-  const src = await openForPages(bytes);
+  const src = source ?? (await openForPages(bytes));
   const out = await PDFDocument.create();
   const [baseW, baseH] = resolvePageSizeDimensions(options.sheetPreset ?? 'A4');
 
@@ -1618,9 +1629,10 @@ export async function createBookletPdf(
     drawFoldLine?: boolean;
     /** Accept that links, comments and form fields are lost. */
     dropAnnotations?: boolean;
-  } = {}
+  } = {},
+  source?: PDFDocument
 ): Promise<{ bytes: Uint8Array; plan: BookletSheetPlan[]; paddedCount: number; blankPagesAdded: number }> {
-  const src = await openForPages(bytes);
+  const src = source ?? (await openForPages(bytes));
   const sourceCount = src.getPageCount();
   const { paddedCount, sides } = computeBookletImposition(sourceCount);
   const out = await PDFDocument.create();
