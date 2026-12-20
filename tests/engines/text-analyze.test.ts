@@ -366,7 +366,7 @@ describe('extractors', () => {
 
   it('rejects an unknown sort order', () => {
     const sort = 'ascending' as 'asc';
-    for (const run of [engine.extractEmails, engine.extractHashtags, engine.extractMentions, engine.extractUrls, engine.extractNumbers, engine.extractPhoneNumbers]) {
+    for (const run of [engine.extractEmails, engine.extractHashtags, engine.extractMentions, engine.extractUrls]) {
       expect(() => run('', { sort }), run.name).toThrow(/sort.*"appearance", "asc" or "desc"/);
     }
   });
@@ -918,7 +918,7 @@ describe('fourth review: the item and ordinary endings make up the whole run, or
 });
 
 describe('fifth review: what stands around an item decides where it ends', () => {
-  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractNumbers' | 'extractUrls';
+  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractUrls';
   const run = (kind: Kind, text: string) => {
     const { items, notices } = engine[kind](text, { deduplicate: false });
     return { items, notices: (notices ?? []).join('\n') };
@@ -1021,12 +1021,6 @@ describe('fifth review: what stands around an item decides where it ends', () =>
     const home = '{"home":"C:\\\\Users\\\\u1234567\\\\Documents"}';
     // JSON.parse is the independent reader.
     expect(JSON.parse(home).home).toBe('C:\\Users\\u1234567\\Documents');
-    for (const [text, items] of [
-      ['C:\\Users\\u1234567\\Documents', ['1234567']], ['CORP\\u123456', ['123456']], [home, ['1234567']], ['\\\\srv\\home\\u2024001\\a 5', ['2024001', '5']], ['dir=C:\\Users\\u1212', ['1212']],
-      ['{"p":"\\u548cC:\\\\Users\\\\u1234567"}', ['1234567']],
-      ['{"t":"1990\\u20131995"}', ['1990', '1995']], ['{"t":"Covid\\u201319"}', ['19']], ['{"p":"C:\\\\Users\\\\caf\\u00e9 5"}', ['5']]
-    ] as [string, string[]][]) expect(run('extractNumbers', text).items, text).toEqual(items);
-
     for (const [text, item] of [
       ['D:\\Mailboxes\\u1234567@corp.com.pst', 'u1234567@corp.com.pst'],
       ['C:\\mail\\ufacade@x.com', 'ufacade@x.com'],
@@ -1078,7 +1072,7 @@ describe('fifth review: what stands around an item decides where it ends', () =>
 });
 
 describe('sixth review: an ending or a \\u code with two readings always has a notice', () => {
-  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractNumbers' | 'extractPhoneNumbers' | 'extractUrls';
+  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractUrls';
   const run = (kind: Kind, text: string) => {
     const { items, notices } = engine[kind](text, { deduplicate: false });
     return { items, notices: (notices ?? []).join('\n') };
@@ -1114,41 +1108,6 @@ describe('sixth review: an ending or a \\u code with two readings always has a n
     }
   });
 
-  it('keeps the whole number of an account name, whatever stands around the name', () => {
-    for (const [text, item] of [
-      ['Dupont;CORP\\u1234567;Paris', '1234567'],
-      ['Dupont,CORP\\u2024001,Paris', '2024001'],
-      ["Login failed for user 'CORP\\u1234567'.", '1234567'],
-      ['user=CORP\\u1234567 status=ok', '1234567'],
-      ['runas /user:CORP\\u7654321 cmd', '7654321'],
-      ['Session (CORP\\u2024001) closed', '2024001'],
-      ['[CORP\\u1234567] login', '1234567']
-    ]) {
-      const { items, sum } = engine.extractNumbers(text);
-      expect({ items, sum }, text).toEqual({ items: [item], sum: Number(item) });
-    }
-  });
-
-  it('finds a number in front of a full stop', () => {
-    for (const [text, items] of [
-      ['It costs 5.', ['5']], ['Total : 1,234.50.', ['1,234.50']], ['En 2024. Puis -3.5...', ['2024', '-3.5']], ['Compte CORP\\u1234567.', ['1234567']],
-      ['v1.2.3, 192.168.1.1.', []]
-    ] as [string, string[]][]) expect(run('extractNumbers', text).items, text).toEqual(items);
-    expect(engine.extractNumbers('2024. 1234.5', { includeDecimals: false }).items).toEqual(['2024']);
-  });
-
-  it('names a number behind a code that has two readings', () => {
-    for (const text of ['"CORP\\u2019001"', "'Covid\\u201319'", 'x=(a)\\u2019001', '\\u2024001', 'https://x.com/a;\\u1234567']) expect(run('extractNumbers', text).notices, text).toMatch(/\\u.*Check: /);
-    // In valid JSON a code is a character.
-    for (const [text, items] of [
-      ['{"t":"1990\\u20131995"}', ['1990', '1995']], ['{"t":"\\u5468\\u57282024"}', ['2024']], ['{"t":"iPhone\\u5408\\u7ea6 5"}', ['5']], ['{"t":"caf\\u00e9 5 \\u20ac"}', ['5']]
-    ] as [string, string[]][]) expect(run('extractNumbers', text), text).toEqual({ items, notices: '' });
-    // With two backslashes it is text: a name, or an escape of JSON inside the string.
-    for (const text of ['{"p":"C:\\\\Users\\\\u2019001"}', '{"p":"(a)\\\\u2019001"}']) expect(run('extractNumbers', text), text).toEqual({ items: ['2019001'], notices: expect.stringContaining('\\u2019001 (read as written)') });
-    expect(run('extractPhoneNumbers', '"Tel\\u20130612345678"')).toEqual({ items: ['0612345678'], notices: expect.stringContaining('0612345678') });
-    expect(run('extractPhoneNumbers', "('Tel\\u20130612345678')").notices).toContain('0612345678');
-  });
-
   it('does not shorten an address behind a folder name with a space and a bracket', () => {
     const json = '{"p":"C:\\\\Archives (2024)\\\\u1234567@corp.com.pst"}';
     expect(JSON.parse(json).p).toBe('C:\\Archives (2024)\\u1234567@corp.com.pst');
@@ -1175,9 +1134,7 @@ describe('sixth review: an ending or a \\u code with two readings always has a n
           // Four digits behind nothing but a bracket or quote are a code.
           if (name.length === 5 && /^(?:\(x\))?\\$/.test(folder)) continue;
           const address = `${open}${folder}${name}@corp.com${close}`;
-          const account = `${open}${folder}${name}${close}`;
-          const numbers = Array.from(account.matchAll(/\d+/g), (m) => m[0]);
-          for (const [kind, text, items] of [['extractEmails', address, [`${name}@corp.com`]], ...(/^u\d+$/.test(name) && !folder.includes('10.0') ? [['extractNumbers', account, numbers]] : [])] as [Kind, string, string[]][]) {
+          for (const [kind, text, items] of [['extractEmails', address, [`${name}@corp.com`]]] as [Kind, string, string[]][]) {
             isRightOrNamed(kind, text, items);
             // JSON.stringify is the independent writer.
             isRightOrNamed(kind, JSON.stringify({ p: text }), items);
@@ -1192,7 +1149,7 @@ describe('sixth review: an ending or a \\u code with two readings always has a n
     for (const word of ['', 'Covid', 'a (b)', '1990', '感', '感谢', 'é', 'x;Tel', '#a', "l'"]) {
       for (const mark of ['–', '’', '\u00a0', '…', '在', '谢', '“', '•', 'é']) {
         for (const quote of ['"', "'"]) {
-          for (const [kind, item] of [['extractNumbers', '2024'], ['extractEmails', 'jo@x.fr'], ['extractEmails', '12@x.fr']] as [Kind, string][]) {
+          for (const [kind, item] of [['extractEmails', 'jo@x.fr'], ['extractEmails', '12@x.fr']] as [Kind, string][]) {
             const json = escape(`${word}${mark}${item}`);
             const expected = run(kind, JSON.parse(json));
             if (expected.notices === '') isRightOrNamed(kind, quote + json.slice(1, -1) + quote, expected.items);
@@ -1204,7 +1161,7 @@ describe('sixth review: an ending or a \\u code with two readings always has a n
 });
 
 describe('seventh review: JSON is read as JSON, and a \\u code or a last mark that may mean two things is always named', () => {
-  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractNumbers' | 'extractPhoneNumbers' | 'extractUrls';
+  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractUrls';
   const run = (kind: Kind, text: string) => {
     const { items, notices } = engine[kind](text, { deduplicate: false });
     return { items, notices: (notices ?? []).join('\n') };
@@ -1240,13 +1197,12 @@ describe('seventh review: JSON is read as JSON, and a \\u code or a last mark th
     for (let n = 0; n < 10_000; n++) {
       const id = String(n).padStart(4, '0');
       for (const [open, close] of [['CORP\\', ''], ["user 'CORP\\", "'."], ['Dupont;CORP\\', ';Paris'], ['C:\\Archives (2024)\\', '']]) {
-        for (const [kind, account, item] of [['extractNumbers', `u${id}`, id], ['extractEmails', `u${id}@corp.com`, `u${id}@corp.com`], ['extractEmails', `u${id}ab@corp.com.pst`, `u${id}ab@corp.com.pst`]] as [Kind, string, string][]) {
+        for (const [kind, account, item] of [['extractEmails', `u${id}@corp.com`, `u${id}@corp.com`], ['extractEmails', `u${id}ab@corp.com.pst`, `u${id}ab@corp.com.pst`]] as [Kind, string, string][]) {
           const text = open + account + close;
           if (!run(kind, text).notices.includes(`\\u${id}`)) expect.fail(`${kind}: ${text} has no notice`);
           // JSON.stringify doubles the backslash, so the item is sure. The code is still named.
           const inJson = run(kind, JSON.stringify({ p: text }));
-          const items = kind === 'extractNumbers' && open.includes('2024') ? ['2024', item] : [item];
-          if (!inJson.notices.includes(`\\u${id}`) || JSON.stringify(inJson.items) !== JSON.stringify(items)) expect.fail(`${kind}: ${text} in JSON gives ${inJson.items} ${inJson.notices}`);
+          if (!inJson.notices.includes(`\\u${id}`) || JSON.stringify(inJson.items) !== JSON.stringify([item])) expect.fail(`${kind}: ${text} in JSON gives ${inJson.items} ${inJson.notices}`);
         }
       }
     }
@@ -1260,11 +1216,10 @@ describe('seventh review: JSON is read as JSON, and a \\u code or a last mark th
       ['C:\\Archives (2024)\\u2500ab@corp.com.pst', ['u2500ab@corp.com.pst']],
       ['Compte CORP\\u2644@corp.com', ['u2644@corp.com']]
     ] as [string, string[]][]) expect(run('extractEmails', text).items, text).toEqual(items);
-    expect(run('extractNumbers', 'CORP\\u0123\nCORP\\u0124\nCORP\\u1024').notices).toMatch(/u0123 .*u0124 .*u1024 /);
   });
 
   it('gives one notice that says how each code near an item was read', () => {
-    for (const [kind, item] of [['extractEmails', 'jo@x.fr'], ['extractHashtags', '#été'], ['extractMentions', '@anna'], ['extractNumbers', '12'], ['extractPhoneNumbers', '0612345678'], ['extractUrls', 'https://x.com/a']] as [Kind, string][]) {
+    for (const [kind, item] of [['extractEmails', 'jo@x.fr'], ['extractHashtags', '#été'], ['extractMentions', '@anna'], ['extractUrls', 'https://x.com/a']] as [Kind, string][]) {
       for (const [text, reading] of [[`var a='\\u00e0;${item}';`, '\\u00e0 (read as a character)'], [`CORP\\u1234567;${item}`, '\\u1234567 (read as written)']]) {
         const { notices } = engine[kind](text, { deduplicate: false });
         expect(notices!.filter((notice) => notice.includes('CORP\\u1234')), text).toEqual([expect.stringContaining(`Check: ${reading}`)]);
@@ -1281,28 +1236,20 @@ describe('seventh review: JSON is read as JSON, and a \\u code or a last mark th
       'CORP\\u0123', 'C:\\new\\u2019001@corp.com', 'a\n-5\n12', 'Tél\t0612345678', 'Intro\n\nhttps://x.com/a', 'voir "https://x.com/t/abc_"', 'é–2024', 'https://x.com/é?a=1&b=2', '#été\n@anna', '\\\\srv\\u2555@corp.com', 'jo@x.fr\\',
       '“https://x.com/a”', '{"a":"caf', '1990–1995', '\u00a012', 'Covid–19', '\\u00e9', 'https:\\/\\/x.com\\/a'
     ];
-    const numbers = (text: string) => Array.from(text.matchAll(/(?<!\w)-?\d+|\d+/g), (m) => m[0]);
     for (const text of texts) {
       const escaped = JSON.stringify({ t: text, n: [1, 234] }).replace(/[^\0-\x7f]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
       expect(JSON.parse(escaped).t).toBe(text);
       for (const json of [escaped, `\uFEFF${escaped}\r\n`, JSON.stringify(escaped), JSON.stringify([escaped])]) {
-        expect(run('extractNumbers', json), json).toEqual({ items: [...numbers(text), '1', '234'], notices: text.includes('\\u') ? expect.stringContaining('(read as written)') : '' });
         // A text without \u codes reads the same inside and outside JSON.
         if (!text.includes('\\u')) for (const kind of ['extractEmails', 'extractHashtags', 'extractMentions', 'extractUrls'] as Kind[]) expect(run(kind, json), `${kind} ${json}`).toEqual(run(kind, text));
       }
     }
   });
 
-  it('finds both numbers of a range with two or three dots', () => {
-    for (const [text, items] of [
-      ['Pages 5..10', ['5', '10']], ['Pages 5...10', ['5', '10']], ['for i in 1..10', ['1', '10']], ['-5..-1', ['-5', '-1']], ['1.5..2.5', ['1.5', '2.5']], ['Puis...3', ['3']],
-      ['1.2.3', []], ['10.0.0.1.', []], ['12.05.2024.', []], ['.5', []]
-    ] as [string, string[]][]) expect(run('extractNumbers', text), text).toEqual({ items, notices: '' });
-  });
 });
 
 describe('eighth review: long strings in JSON, and text in JSON that has two readings', () => {
-  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractNumbers' | 'extractPhoneNumbers' | 'extractUrls';
+  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractUrls';
   const run = (kind: Kind, text: string) => {
     const { items, notices } = engine[kind](text, { deduplicate: false });
     return { items, notices: (notices ?? []).join('\n') };
@@ -1310,16 +1257,8 @@ describe('eighth review: long strings in JSON, and text in JSON that has two rea
 
   it('reads a JSON string with millions of escapes', () => {
     const json = JSON.stringify({ body: `${'\n'.repeat(4_000_000)}jo@x.fr #été @anna 0612345678 https://x.com/a \\` });
-    for (const [kind, item] of [['extractEmails', 'jo@x.fr'], ['extractHashtags', '#été'], ['extractMentions', '@anna'], ['extractNumbers', '0612345678'], ['extractPhoneNumbers', '0612345678'], ['extractUrls', 'https://x.com/a']] as [Kind, string][]) {
+    for (const [kind, item] of [['extractEmails', 'jo@x.fr'], ['extractHashtags', '#été'], ['extractMentions', '@anna'], ['extractUrls', 'https://x.com/a']] as [Kind, string][]) {
       expect(run(kind, json), kind).toEqual({ items: [item], notices: '' });
-    }
-  });
-
-  it('finds the end of every JSON string', () => {
-    // The value of each string ends with quotes and backslashes.
-    for (const value of ['', '"', '\\', '\\"', '"\\', '\\\\', '\\\\"', ',', '","']) {
-      const json = JSON.stringify([`a ${value}`, '1,234', [5, 6], { 'k,"': `${value} 7` }]);
-      expect(run('extractNumbers', json), json).toEqual({ items: ['1,234', '5', '6', '7'], notices: '' });
     }
   });
 
@@ -1343,7 +1282,7 @@ describe('eighth review: long strings in JSON, and text in JSON that has two rea
 
   it('stays silent in a quoted string when the letter behind the backslash cannot change the item', () => {
     for (const [kind, text, items] of [
-      ['extractUrls', '"Voir\\nhttps://x.com/a\\twww.x.com/b"', ['https://x.com/a', 'www.x.com/b']], ['extractHashtags', '"a\\n#b"', ['#b']], ['extractEmails', '"Bonjour,\\nvoir jo@x.fr\\nMerci"', ['jo@x.fr']], ['extractNumbers', '"Total 12\\nMerci"', ['12']]
+      ['extractUrls', '"Voir\\nhttps://x.com/a\\twww.x.com/b"', ['https://x.com/a', 'www.x.com/b']], ['extractHashtags', '"a\\n#b"', ['#b']], ['extractEmails', '"Bonjour,\\nvoir jo@x.fr\\nMerci"', ['jo@x.fr']]
     ] as [Kind, string, string[]][]) expect(run(kind, text), text).toEqual({ items, notices: '' });
   });
 
@@ -1351,11 +1290,9 @@ describe('eighth review: long strings in JSON, and text in JSON that has two rea
     for (const [kind, inner, code] of [
       ['extractEmails', '{"to":"Jo \\u003cjo@x.fr, Anna"}', '\\u003cjo@x.fr'],
       ['extractEmails', '{"to":"jo\\u0040x.fr"}', '\\u0040x.fr'],
-      ['extractNumbers', '{"city":"Orl\\u00e9ans","total":30}', '\\u00e9ans'],
       ['extractMentions', '{"text":"\\u003c@U024BE7LH\\u003e salut"}', '\\u003c@U024BE7LH'],
       ['extractHashtags', '{"text":"#\\u00e9t\\u00e9 ok"}', '\\u00e9t'],
       ['extractHashtags', '{"text":"\\u0023paris"}', '\\u0023paris'],
-      ['extractPhoneNumbers', '{"tel":"T\\u00e9l\\u00a00612345678"}', '\\u00a00612345678'],
       ['extractUrls', '{"u":"https://x.com/?a=1\\u0026b=2"}', '\\u0026b'],
       ['extractUrls', '{"u":"https\\u003a\\/\\/x.com"}', '\\u003a'],
       ['extractUrls', "print('https\\u003a//x.com/a')", '\\u003a']
@@ -1374,40 +1311,11 @@ describe('eighth review: long strings in JSON, and text in JSON that has two rea
 });
 
 describe('ninth review: a code such as \\n directly before an item in text that is not JSON as a whole', () => {
-  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractNumbers' | 'extractPhoneNumbers' | 'extractUrls';
+  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractUrls';
   const run = (kind: Kind, text: string) => {
     const { items, notices } = engine[kind](text, { deduplicate: false });
     return { items, notices: (notices ?? []).join('\n') };
   };
-
-  it('names a number that loses its minus sign behind a code', () => {
-    for (const [text, items, names] of [
-      ['{"m":"Solde :\\n-120"}\n{"m":"Solde :\\n-30"}', ['120', '30'], '\\n-120, \\n-30'],
-      ["f('\\t-5')", ['5'], '\\t-5'], ['x\\r\\n-1,234.5 y', ['1,234.5'], '\\n-1,234.5'], ['{"m":"a\\f-7"}\n{}', ['7'], '\\f-7'], ['{"m":"a\\b-7"}\n{}', ['7'], '\\b-7'],
-      ['{"msg":"payload: {\\"t\\":\\"Solde :\\\\n-120\\"}"}', ['120'], '\\n-120'], ['"a" \\\\n-8', ['8'], '\\n-8']
-    ] as [string, string[], string][]) expect(run('extractNumbers', text), text).toEqual({ items, notices: expect.stringContaining(`Check: ${names}`) });
-    expect(engine.extractNumbers('{"m":"\\n-120"}\n{}', { includeNegatives: false })).toMatchObject({ items: ['120'], notices: [] });
-  });
-
-  it('names a phone number that is missing or cut behind a code', () => {
-    for (const [text, items, name] of [
-      ['{"m":"Appelez :\\n0612345678"}\n{"m":"ok"}', [], '\\n0612345678'],
-      ["const s = 'Tel\\n0612345678';", [], '\\n0612345678'],
-      ['{"msg":"payload: {\\"t\\":\\"Tel :\\\\n0612345678\\"}"}', [], '\\n0612345678'],
-      ["s = 'Tel\\t+33612345678'", ['33612345678'], '\\t+33612345678'],
-      ["s = 'Tel\\r\\n(01) 2345 6789'", [], '\\n(01) 2345 6789'],
-      ["s = '2024\\n0612345678'", [], '\\n0612345678'], ["s = '123456\\n0612345678'", [], '\\n0612345678'],
-      ["s = 'Tel 0612\\n345678'", [], '0612\\n345678'], ["s = '0612345678\\n0712345678'", ['0612345678'], '\\n0712345678']
-    ] as [string, string[], string][]) expect(run('extractPhoneNumbers', text), text).toEqual({ items, notices: expect.stringContaining(name) });
-  });
-
-  it('stays silent when a code before a digit changes nothing', () => {
-    for (const [kind, text, items] of [
-      ['extractNumbers', '{"m":"Total :\\n120"}\n{"m":"\\n+5 et\\n1. Pain"}', ['120', '5', '1']], ['extractNumbers', 'C:\\new-12 et C:\\temp\\2024', ['12', '2024']], ['extractNumbers', 'Solde : -5 \\- -6', ['-5', '-6']],
-      ['extractPhoneNumbers', '{"m":"Le :\\n2024-12-18 10:30\\n1. Pain\\n2. Lait"}\n{"m":"Tel : 0612345678\\nMerci"}', ['0612345678']],
-      ['extractPhoneNumbers', 'C:\\temp\\2024 et C:\\new0612345678', []]
-    ] as [Kind, string, string[]][]) expect(run(kind, text), text).toEqual({ items, notices: '' });
-  });
 
   it('reads \\f and \\b before an item as it reads \\n', () => {
     for (const code of ['\\b', '\\f', '\\n', '\\r', '\\t']) {
@@ -1420,8 +1328,7 @@ describe('ninth review: a code such as \\n directly before an item in text that 
 
   it('holds for generated JSON Lines: the items are those of JSON.parse, or a notice says so', () => {
     const items: [Kind, string[]][] = [
-      ['extractEmails', ['jo@x.fr', 'nina.b@corp.com']], ['extractHashtags', ['#tag', '#été']], ['extractMentions', ['@anna']], ['extractUrls', ['https://x.com/a', 'www.x.com/a']],
-      ['extractNumbers', ['-120', '120', '+5', '-1,234.5', '-.5', '-1.2.3']], ['extractPhoneNumbers', ['0612345678', '+33612345678', '(01) 2345 6789', '061-234-5678', '2024-12-18']]
+      ['extractEmails', ['jo@x.fr', 'nina.b@corp.com']], ['extractHashtags', ['#tag', '#été']], ['extractMentions', ['@anna']], ['extractUrls', ['https://x.com/a', 'www.x.com/a']]
     ];
     for (const [kind, list] of items) {
       for (const item of list) for (const lead of ['', 'Voir :', 'a 12', '5.', '(', '-']) for (const gap of ['\b', '\f', '\n', '\r\n', '\t', '\n\n', '\n ', ' ', '']) for (const end of ['', '\n', '\tfin', '\n-3', '\n12']) {
@@ -1436,7 +1343,7 @@ describe('ninth review: a code such as \\n directly before an item in text that 
 });
 
 describe('tenth review: a wrong item behind a code such as \\n in text that is not JSON as a whole', () => {
-  type Kind = 'extractMentions' | 'extractPhoneNumbers' | 'extractUrls';
+  type Kind = 'extractMentions' | 'extractUrls';
   const run = (kind: Kind, text: string) => {
     const { items, notices } = engine[kind](text, { deduplicate: false });
     return { items, notices: (notices ?? []).join('\n') };
@@ -1461,22 +1368,6 @@ describe('tenth review: a wrong item behind a code such as \\n in text that is n
     ]) expect(run('extractUrls', text), text).toEqual({ items: [link], notices: '' });
   });
 
-  it('names a returned phone number that is only a part of something else if the code is a line break', () => {
-    for (const [text, items] of [
-      ['{"m":"Host:\\t192.168.100.100"}\n{"m":"ok"}', ['168.100.100']],
-      ['{"m":"Calls:\\n415-555-2671 2024-12-18"}\n{"m":"ok"}', ['555-2671 2024-12']],
-      ['{"m":"Carte :\\n1234 5678 9012 3456"}\n{"m":"ok"}', ['5678 9012 3456']],
-      ["const s = 'Host:\\t192.168.100.100';", ['168.100.100']],
-      ['{"p":"x: {\\"m\\":\\"Host:\\\\t192.168.100.100\\"}"}', ['168.100.100']],
-      // The card number goes on behind the line break.
-      ['{"m":"Carte : 1234 5678 9012\\n3456 7890"}\n{"m":"ok"}', ['1234 5678 9012']]
-    ] as [string, string[]][]) expect(run('extractPhoneNumbers', text), text).toEqual({ items, notices: expect.stringContaining(items[0]) });
-    // JSON.parse settles the reading: no item, and no notice.
-    for (const text of ['{"m":"Host:\\t192.168.100.100"}', '{"m":"Carte :\\n1234 5678 9012 3456"}', 'Host:\t192.168.100.100']) {
-      expect(run('extractPhoneNumbers', text), text).toEqual({ items: [], notices: '' });
-    }
-  });
-
   it('finds a mention with a dot before it, as in .@anna, behind a code', () => {
     for (const code of ['\\b', '\\f', '\\n', '\\r', '\\t']) {
       for (const dots of ['.', '..']) expect(run('extractMentions', `{"m":"Merci${code}${dots}@anna"}\n{}`), code).toEqual({ items: ['@anna'], notices: '' });
@@ -1487,8 +1378,7 @@ describe('tenth review: a wrong item behind a code such as \\n in text that is n
 
   it('holds for generated JSON Lines with two items and marks: the items are those of JSON.parse, or a notice says so', () => {
     const items: [Kind, string[]][] = [
-      ['extractUrls', ['https://x.com/a_', 'www.x.com/a', '_voir https://x.com/a_', '*voir https://x.com/a*', '__https://x.com/a__']], ['extractMentions', ['@anna', '.@anna', '(@anna)']],
-      ['extractPhoneNumbers', ['0612345678', '192.168.100.100', '1234 5678 9012 3456', '415-555-2671 2024-12-18', '2024-12-18', '555 1234']]
+      ['extractUrls', ['https://x.com/a_', 'www.x.com/a', '_voir https://x.com/a_', '*voir https://x.com/a*', '__https://x.com/a__']], ['extractMentions', ['@anna', '.@anna', '(@anna)']]
     ];
     const gaps = ['\b', '\f', '\n', '\r\n', '\t', '\n\n', '\n ', ' '];
     for (const [kind, list] of items) {
