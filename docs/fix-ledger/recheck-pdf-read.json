@@ -255,7 +255,7 @@
     "finding": "Signs of LaTeX mathematics fonts came back as letters or digits without a warning: n ≠ 5 as n 6 = 5, ⌊n/2⌋ as bn/2 c",
     "status": "engine-fixed",
     "test": "warns when pdf.js does not know the name /%s, so that its code comes back",
-    "note": "Common cause with /a12: pdf.js does not know the glyph name (/negationslash, /floorleft, /mapsto, /epsilon1) and gives the code. The engine now asks pdf.js itself which characters it gives for the names of a font, with one small PDF made in memory for each file read. This replaces the lists of names with a number and of digit names. A name that only numbers the letter (/a65, /g36) still does not speak against a usual code. Checked against the list in pdf.js: 4,098 known names give no warning, 48 unknown names of the LaTeX fonts always do, both in the PDF and inside a Type 1 file. The text stays as it is."
+    "note": "Common cause with /a12: pdf.js does not know the glyph name (/negationslash, /floorleft, /mapsto, /epsilon1) and gives the code. The engine now asks pdf.js itself which characters it gives for the names of a font, with one small PDF made in memory for each file read. This replaces the lists of names with a number and of digit names. At first a name that only numbers the letter (/H11005, /g36) still did not speak against a usual code: see the finding on the MathematicalPi fonts. Checked against the list in pdf.js: 4,098 known names give no warning, 48 unknown names of the LaTeX fonts always do, both in the PDF and inside a Type 1 file. The text stays as it is."
   },
   {
     "finding": "LaTeX bitmap fonts with names in small hexadecimal letters (/x0c) lost fi without a warning",
@@ -286,5 +286,23 @@
     "status": "known-limit",
     "test": null,
     "note": "pdf.js then does not use the names inside the file and gives the characters of a standard encoding. ff and fi can be lost without a warning, although their names in the file are known. Seen only with generated font files that have no letters in them."
+  },
+  {
+    "finding": "Signs of the MathematicalPi fonts came back as digits or commas without a warning: n = 12 as n 5 12, P < 0.05 as P , 0.05, 5 µg as 5 m g",
+    "status": "engine-fixed",
+    "test": "warns when the sign in \"%s\" has the name /%s, which pdf.js does not know",
+    "note": "The names (/H11005) counted as names that only number the letter. A shown code whose name gives no character in pdf.js is now unidentified, whatever the name looks like; the rule about names with a number is gone. Two cases are left: a variant of the letter with this code (/a.sc), and TeX bitmap (Type 3) fonts, which name each drawing after its code (/a65), for the signs that all TeX fonts have at their usual codes. Also covers /g55 at the code 37 (T came back as 7) and /C0 at the code C0 (minus). 229 existing files, 4,211 pages: no page has a new warning, all results are the same. Only 6 fonts in them have names in the PDF and no map to characters, so this says little about rare fonts. The text stays as it is."
+  },
+  {
+    "finding": "A correct page has a warning when the names only number the letters and the codes happen to be the usual ones, such as /g55, /char65 or /xE9",
+    "status": "known-limit",
+    "test": "warns when the sign in \"%s\" has the name /%s, which pdf.js does not know",
+    "note": "Accepted on purpose; before, these pages had no warning. The file looks the same as one whose signs are numbered, where the text is wrong, so only a warning is safe. Seen only in generated files. A font with a map to characters is not concerned."
+  },
+  {
+    "finding": "Names in the PDF such as /C211 that pdf.js reads as the number of a character",
+    "status": "known-limit",
+    "test": null,
+    "note": "pdf.js gives the character with the number 211, an O with acute accent. A symbol font that numbers its signs this way means another sign (the copyright sign in the fonts of some journals), and there is no warning. The name gives a character here, and the same kind of name is right in text fonts (/GE9, /c65)."
   }
 ]

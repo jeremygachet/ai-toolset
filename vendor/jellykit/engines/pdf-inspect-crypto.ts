@@ -1150,8 +1150,14 @@ function readCompactNames(data: DataView): Map<number, string> {
 
 /** Names whose number pdf.js takes for the character, such as /G41 and /c65. It does so only for names in the PDF, not for those inside a font file. */
 const NUMBER_READ_BY_PDFJS = /^[CGcg][0-9A-F]{2,4}$/i;
-/** A name that ends in a number, such as /a12, /x0c and /glyph1F, and what stands before the number. */
-const NAME_WITH_NUMBER = /^(\D*)(\d[0-9A-F]*)$/i;
+/** The signs that have their usual codes in all fonts of TeX. */
+const USUAL_IN_TEX = /[ !#-&(-;=?-[\]a-z'`]/;
+
+/** True when a name only repeats the code of its letter, such as /a65 and /x41 for the code 65. */
+function repeatsCode(name: string, code: number): boolean {
+  const number = /^\D*(\d[0-9A-F]*)$/i.exec(name)?.[1] ?? '';
+  return Number(number || NaN) === code || parseInt(number, 16) === code;
+}
 
 /**
  * True when letters were given the numbers 33, 34, 35 and so on (or numbers from a
@@ -1276,51 +1282,38 @@ async function askCharacters(encodings: Array<{ names: Map<number, string>; base
  */
 async function findUnidentifiedCodes(fonts: SimpleFont[]): Promise<Map<SimpleFont, Set<number>>> {
   const named = fonts.filter((font) => font.names.size);
-  // What a longer name begins with: /a in /a.sc, /epsilon in /epsilon1.
-  const stems = named.map(({ names }) => new Map([...names].map(([code, name]) => [code, name.split('.')[0] === name ? name.replace(/\d.*$/, '') : name.split('.')[0]])));
+  // A variant such as /a.sc or /one.oldstyle is asked about without its ending too.
+  const stems = named.map(({ names }) => new Map([...names].filter(([, name]) => name.includes('.')).map(([code, name]) => [code, name.split('.')[0]])));
   const answers = named.length ? await askCharacters([...named, ...stems.map((names) => ({ names }))]) : [];
   const result = new Map(fonts.map((font) => [font, new Set(font.unidentified)]));
   named.forEach((font, index) => {
     const found = result.get(font)!;
     const [characters, stemCharacters] = [answers[index], answers[named.length + index]];
-    const shared = new Map<string, number>();
-    for (const name of font.names.values()) {
-      const before = NAME_WITH_NUMBER.exec(name)?.[1];
-      if (before !== undefined) shared.set(before, (shared.get(before) ?? 0) + 1);
-    }
-    const numbered: Array<{ code: number; value: number; repeatsCode: boolean }> = [];
+    const numbered: Array<{ code: number; value: number; repeated: boolean }> = [];
     for (const [code, name] of font.names) {
       const own = font.ownNames.has(code);
+      const isPrintable = (value: number) => value >= 0x20 && (value < 0x7f || (value > 0xa0 && own));
       const takesNumber = NUMBER_READ_BY_PDFJS.test(name);
       const character = takesNumber && !own ? undefined : characters.get(code);
-      if (character !== undefined && !takesNumber) {
+      const repeated = repeatsCode(name, code);
+      if (character === undefined) {
+        // pdf.js then gives the code, whatever the name is. That is right in two cases only: the name is a variant
+        // of the letter with this code, or a bitmap font of TeX names its drawings after their codes (/a65).
+        const usual = String.fromCharCode(code);
+        const stem = stemCharacters.get(code);
+        if (stem !== undefined && isPrintable(code) && stem.toLowerCase() === usual.toLowerCase()) continue;
+        if (font.isType3 && repeated && USUAL_IN_TEX.test(usual)) numbered.push({ code, value: code, repeated });
+        else found.add(code);
+      } else if (takesNumber) {
+        const value = character.codePointAt(0)!;
+        numbered.push({ code, value, repeated });
+        if (!isPrintable(value)) found.add(code);
+      } else if (!own && character.length > 1) {
         // Inside a font file pdf.js does not read names for two letters (/T_h), and it cuts long character numbers (/u1D49C).
-        if (!own && character.length > 1) found.add(code);
-        continue;
-      }
-
-      const isPrintable = (value: number) => value >= 0x20 && (value < 0x7f || (value > 0xa0 && own));
-      const stem = stemCharacters.get(code);
-      if (character === undefined && stem !== undefined && name.includes('.')) {
-        // A variant such as /a.sc or /one.oldstyle: pdf.js gives the code, which is right when it is the usual one.
-        if (!isPrintable(code) || stem.toLowerCase() !== String.fromCharCode(code).toLowerCase()) found.add(code);
-        continue;
-      }
-      const [, before = '', number = ''] = NAME_WITH_NUMBER.exec(name) ?? [];
-      const repeatsCode = Number(number || NaN) === code || parseInt(number, 16) === code || name.endsWith(code.toString(16).toUpperCase().padStart(2, '0'));
-      // A name that only numbers the letter does not speak against its code. Any other name means a sign that pdf.js does not know.
-      const onlyNumbers = number !== '' && (before.length < 2 || (stem === undefined && shared.get(before)! > 1));
-      if (character === undefined && !onlyNumbers && !repeatsCode) {
         found.add(code);
-        continue;
       }
-      const value = character?.codePointAt(0) ?? code;
-      numbered.push({ code, value, repeatsCode });
-      // TeX draws its letters in fonts of this kind. Only these signs have their usual codes in all its encodings.
-      const isUsual = character === undefined && font.isType3 ? /[ !#-&(-;=?-[\]a-z'`]/.test(String.fromCharCode(value)) : isPrintable(value);
-      if (!isUsual) found.add(code);
     }
-    if (areNumberedInOrder(numbered.map(({ value }) => value)) && (numbered.length > 2 || numbered.some((entry) => !entry.repeatsCode))) {
+    if (areNumberedInOrder(numbered.map(({ value }) => value)) && (numbered.length > 2 || numbered.some((entry) => !entry.repeated))) {
       for (const { code } of numbered) found.add(code);
     }
   });

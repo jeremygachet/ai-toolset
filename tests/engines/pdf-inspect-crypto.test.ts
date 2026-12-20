@@ -783,8 +783,7 @@ describe('simple fonts without a map to characters', () => {
     ['every sign of the keyboard', 'a!z', '', 4, { ...usual('a!z'), codes: Array.from({ length: 95 }, (_, i) => 0x20 + i) }],
     ['a complete font', 'a!z', '', 4, { ...usual('a!z'), codes: Array.from({ length: 256 }, (_, i) => i) }],
     ['an encoding with the name of every letter', 'Total', '/Encoding << /Differences [33 /T /o /t /a /l] >>', 4, inOrder('Total')],
-    ['an encoding that a font of text uses', 'Total', '/Encoding /WinAnsiEncoding', 32, { ...usual('Total'), codes: [1, 2, 3, 4, 5] }],
-    ['glyph numbers as names, with the usual codes', 'Total', '/Encoding << /Differences [84 /g55 97 /g68 108 /g79 111 /g82 116 /g87] >>', 32, usual('Total')]
+    ['an encoding that a font of text uses', 'Total', '/Encoding /WinAnsiEncoding', 32, { ...usual('Total'), codes: [1, 2, 3, 4, 5] }]
   ])('gives no warning for %s', async (_name, text, encoding, flags, { codes, hex }) => {
     for (const kind of ['mac', 'mac-trimmed', 'symbol'] as const) {
       expect(await first(pdf([show(hex)], simple('TrueType', encoding), flags, 'FontFile2', trueType(codes, kind)))).toMatchObject({ text, ...silent });
@@ -855,6 +854,36 @@ describe('simple fonts without a map to characters', () => {
     }
     // The code decides only about the signs that the page shows.
     expect(await first(pdf([show('41')], simple('Type1'), 4, 'FontFile', type1(names)))).toMatchObject({ text: 'A', ...silent });
+  });
+  it.each<[string, string, number, string, string]>([
+    // MathematicalPi numbers its signs: H11005 is the equals sign, H11006 plus-minus, H11021 less than, H9262 mu.
+    ['n = 12', 'H11005', 0x35, 'n 5 12', '='],
+    ['12 \u00b1 4', 'H11006', 0x36, '12 6 4', '\u00b1'],
+    ['P < 0.05', 'H11021', 0x2c, 'P , 0.05', '<'],
+    ['5 \u00b5g', 'H9262', 0x6d, '5 mg', '\u00b5'],
+    // The number ends in the code, but is not the code.
+    ['1 < 2', 'H11021', 0x21, '1 ! 2', '<'],
+    // Glyph numbers as codes: T has the number 55 in Arial.
+    ['Two', 'g55', 0x37, '7wo', 'T'],
+    // The code happens to be right, but the file looks the same as one with numbered signs.
+    ['Two', 'g55', 0x54, 'Two', 'T'],
+    // Elsevier's AdvP fonts: C0 is the minus sign.
+    ['9 \u2212 5', 'C0', 0xc0, '9 \xc0 5', '\u2212']
+  ])('warns when the sign in "%s" has the name /%s, which pdf.js does not know', async (printed, name, code, text, sign) => {
+    const shown = [...printed].map((c) => (c === sign ? code : c.charCodeAt(0)));
+    const letters = [...new Set(shown)].filter((c) => c !== code);
+    const names: Array<[number, string]> = [...letters.map((c): [number, string] => [c, `uni${c.toString(16).toUpperCase().padStart(4, '0')}`]), [code, name]];
+    const hex = Buffer.from(shown).toString('hex');
+    const differences = `/Encoding << /Differences [${names.map(([c, n]) => `${c} /${n}`).join(' ')}] >>`;
+    const drawings = `<< /Type /Font /Subtype /Type3 /FontBBox [0 0 500 700] /FontMatrix [0.001 0 0 0.001 0 0] /FirstChar 0 /LastChar 255 /Widths [${Array(256).fill(500).join(' ')}] /Resources << >> /CharProcs << ${names.map(([, n]) => `/${n} 6 0 R`).join(' ')} >> ${differences} >>`;
+    const own = [pdf([show(hex)], simple('Type1', differences)), pdf([show(hex)], simple('TrueType', differences), 32, 'FontFile2', trueType([...letters, code]))];
+    if (name !== 'g55') own.push(pdf([show(hex)], drawings));
+    for (const bytes of own) expect(await first(bytes)).toMatchObject({ text, ...warned });
+    for (const bytes of [pdf([show(hex)], simple('Type1'), 4, 'FontFile', type1(names)), pdf([show(hex)], simple('Type1'), 4, 'FontFile3 6 0 R /X', cff(names))]) {
+      expect(await first(bytes)).toMatchObject(warned);
+      expect((await engine.inspectPdfWords(bytes)).warnings).toHaveLength(1);
+      expect((await engine.comparePdfText(bytes, bytes)).warnings).toHaveLength(2);
+    }
   });
   it.each<[string, number, string]>([
     ['lessequal', 0x14, '\u2264'],
