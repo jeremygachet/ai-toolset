@@ -17,10 +17,7 @@ import {
   calculateTip,
   calculateVat,
   compareUnitPrices,
-  formatIndianNumber,
-  formatMoney,
-  roundMoney,
-  scheduleToCsv
+  roundMoney
 } from '../../vendor/jellykit/engines/finance-calculators';
 
 const bad = (value: string) => value as never;
@@ -48,14 +45,6 @@ describe('roundMoney', () => {
 
   it.each([NaN, Infinity, -Infinity])('refuses %d instead of returning 0', (value) => {
     expect(() => roundMoney(value)).toThrow(/not a finite number/);
-    expect(() => formatMoney(value)).toThrow(/not a finite number/);
-    expect(() => formatIndianNumber(value)).toThrow(/not a finite number/);
-  });
-
-  it('formatting rounds the same way and never shows a negative zero', () => {
-    expect(formatMoney(10.075)).toBe('$10.08');
-    expect(formatMoney(-0.001)).toBe('$0.00');
-    expect(formatIndianNumber(1234567.075)).toBe('\u20b912,34,567.08');
   });
 
   it('refuses an amount too large to hold the requested decimals', () => {
@@ -142,7 +131,7 @@ describe('calculateLoan', () => {
     expect(calculateLoan({ ...loan, decimals: 0 }).totalInterest).toBe(1323);
     const four = calculateLoan({ ...loan, decimals: 4 });
     expect(four.periodicPayment).toBe(188.7123);
-    expect(scheduleToCsv(four.monthlySchedule, undefined, 4).split('\n')[1]).toContain('188.7123');
+    expect(four.monthlySchedule[0].contributionOrPayment).toBe(188.7123);
     expect(() => calculateLoan({ ...loan, decimals: 7 })).toThrow(/decimals/);
   });
 });

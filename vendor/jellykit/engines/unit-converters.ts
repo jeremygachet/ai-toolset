@@ -2,10 +2,11 @@ import {
   decimalToFraction,
   fractionToDecimalString,
   fractionToNumber,
+  gcdBigInt,
   numberToFraction,
   simplifyFraction,
   type FractionValue
-} from './math-calculators';
+} from './exact';
 
 export type UnitFamilyId =
   | 'length'
@@ -28,12 +29,6 @@ export interface UnitDefinition {
   /** Exact factor as [numerator, denominator] where toBaseFactor is a rounded quotient. */
   toBaseRatio?: readonly [number, number];
   standard?: 'si' | 'iec' | 'imperial' | 'metric' | 'scientific';
-}
-
-export interface UnitConversionRow {
-  unit: UnitDefinition;
-  value: number;
-  formatted: string;
 }
 
 export interface UnitFamilySpec {
@@ -296,55 +291,6 @@ export function convertUnitExact(
     denominator: base.denominator * to.numerator * to.offset.denominator
   });
   return { value: fractionToNumber(result), exact: fractionToDecimalString(result) };
-}
-
-export function convertUnitValue(
-  value: number,
-  family: UnitFamilyId,
-  fromUnitId: string,
-  toUnitId: string
-): number {
-  return convertUnitExact(value, family, fromUnitId, toUnitId).value;
-}
-
-export function convertToAllUnits(
-  value: number,
-  family: UnitFamilyId,
-  fromUnitId: string,
-  decimals: number | 'auto' = 'auto'
-): UnitConversionRow[] {
-  const spec = UNIT_FAMILIES[family];
-  return spec.units.map((unit) => {
-    const converted = convertUnitValue(value, family, fromUnitId, unit.id);
-    return {
-      unit,
-      value: converted,
-      formatted: formatPrecisionNumber(converted, decimals)
-    };
-  });
-}
-
-export function describeUnitFormula(family: UnitFamilyId, fromUnitId: string, toUnitId: string): string {
-  const fromUnit = getUnitDefinition(family, fromUnitId);
-  const toUnit = getUnitDefinition(family, toUnitId);
-  if (fromUnitId === toUnitId) {
-    return `1 ${fromUnit.symbol} = 1 ${toUnit.symbol}`;
-  }
-  if (family === 'temperature') {
-    if (fromUnitId === 'C' && toUnitId === 'F') return '°F = (°C × 9/5) + 32';
-    if (fromUnitId === 'F' && toUnitId === 'C') return '°C = (°F − 32) × 5/9';
-    if (fromUnitId === 'C' && toUnitId === 'K') return 'K = °C + 273.15';
-    if (fromUnitId === 'K' && toUnitId === 'C') return '°C = K − 273.15';
-    const sample = convertUnitValue(0, 'temperature', fromUnitId, toUnitId);
-    return `0 ${fromUnit.symbol} = ${formatPrecisionNumber(sample)} ${toUnit.symbol}`;
-  }
-  const ratio = convertUnitValue(1, family, fromUnitId, toUnitId);
-  return `1 ${fromUnit.symbol} = ${formatPrecisionNumber(ratio)} ${toUnit.symbol}`;
-}
-
-export function isBelowAbsoluteZero(value: number, unitId: string): boolean {
-  if (!Number.isFinite(value)) return false;
-  return toExactBase(numberToFraction(value), getExactScale('temperature', unitId)).numerator < 0n;
 }
 
 // ============================================================================
@@ -624,22 +570,10 @@ function requireNormalNumbers(input: string, ...results: number[]): void {
   }
 }
 
-export function gcdInt(a: number, b: number): number {
-  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b)) throw new Error('gcdInt requires whole numbers.');
-  let x = Math.abs(a);
-  let y = Math.abs(b);
-  while (y !== 0) {
-    const t = y;
-    y = x % y;
-    x = t;
-  }
-  return x || 1;
-}
-
 export function formatAspectRatio(width: number, height: number): string {
   requireWholePixels(width, height);
   if (width <= 0 || height <= 0) return '0:0';
-  const g = gcdInt(width, height);
+  const g = Number(gcdBigInt(BigInt(width), BigInt(height)));
   return `${width / g}:${height / g}`;
 }
 
@@ -791,24 +725,3 @@ export function calculateResolutionMetrics(
     })
   };
 }
-
-export interface M51ToolSpec {
-  slug: string;
-  mode: 'unit' | 'base' | 'dpi' | 'resolution';
-  family?: UnitFamilyId;
-  allowFamilySwitch?: boolean;
-}
-
-export const M51_TOOL_SPECS: Record<string, M51ToolSpec> = {
-  'unit-converter': { slug: 'unit-converter', mode: 'unit', family: 'length', allowFamilySwitch: true },
-  'length-converter': { slug: 'length-converter', mode: 'unit', family: 'length' },
-  'weight-converter': { slug: 'weight-converter', mode: 'unit', family: 'weight' },
-  'temperature-converter': { slug: 'temperature-converter', mode: 'unit', family: 'temperature' },
-  'area-converter': { slug: 'area-converter', mode: 'unit', family: 'area' },
-  'volume-converter': { slug: 'volume-converter', mode: 'unit', family: 'volume' },
-  'speed-converter': { slug: 'speed-converter', mode: 'unit', family: 'speed' },
-  'bytes-converter': { slug: 'bytes-converter', mode: 'unit', family: 'bytes' },
-  'number-base-converter': { slug: 'number-base-converter', mode: 'base' },
-  'dpi-calculator': { slug: 'dpi-calculator', mode: 'dpi' },
-  'resolution-calculator': { slug: 'resolution-calculator', mode: 'resolution' }
-};

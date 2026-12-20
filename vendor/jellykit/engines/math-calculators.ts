@@ -1,7 +1,19 @@
 /**
- * M5.2 Math, Health & Scientific Calculators Engine
+ * M5.2 Math & Scientific Calculators Engine
  * 100% client-side, deterministic, recursive-descent expression engine (zero dynamic code execution).
  */
+
+import {
+  bitLength,
+  checkRange,
+  decimalToFraction,
+  fractionToDecimalString,
+  fractionToNumber,
+  gcdBigInt,
+  numberToFraction,
+  simplifyFraction,
+  type FractionValue
+} from './exact';
 
 export type AngleMode = 'DEG' | 'RAD';
 
@@ -15,52 +27,6 @@ export interface ExpressionEvalResult {
   /** Exact result as a decimal or a fraction n/d; null when the result is rounded or the text would be long. */
   exact: string | null;
   warnings: string[];
-}
-
-export interface BmiResult {
-  bmi: number;
-  category: 'Underweight' | 'Normal weight' | 'Overweight' | 'Obesity Class I' | 'Obesity Class II' | 'Obesity Class III';
-  healthyMinKg: number;
-  healthyMaxKg: number;
-  healthyMinLb: number;
-  healthyMaxLb: number;
-  bmiPrime: number;
-  ponderalIndex: number;
-  heightMeters: number;
-  weightKg: number;
-}
-
-export type BiologicalSex = 'male' | 'female';
-export type ActivityLevelId = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
-
-export const ACTIVITY_LEVELS: readonly { id: ActivityLevelId; label: string; factor: number; desc: string }[] = [
-  { id: 'sedentary', label: 'Sedentary', factor: 1.2, desc: 'Desk job, little or no formal exercise' },
-  { id: 'light', label: 'Lightly Active', factor: 1.375, desc: 'Light exercise 1–3 days/week' },
-  { id: 'moderate', label: 'Moderately Active', factor: 1.55, desc: 'Moderate exercise 3–5 days/week' },
-  { id: 'active', label: 'Very Active', factor: 1.725, desc: 'Hard exercise 6–7 days/week' },
-  { id: 'very_active', label: 'Extra Active', factor: 1.9, desc: 'Physical job or twice-daily training' }
-] as const;
-
-export interface CalorieResult {
-  bmr: number;
-  tdee: number;
-  mildLoss: number;
-  standardLoss: number;
-  extremeLoss: number;
-  mildGain: number;
-  standardGain: number;
-  macrosBalanced: { proteinG: number; carbsG: number; fatG: number };
-}
-
-export interface PaceResult {
-  distanceKm: number;
-  distanceMiles: number;
-  totalSeconds: number;
-  paceSecPerKm: number;
-  paceSecPerMile: number;
-  speedKph: number;
-  speedMph: number;
-  splits: Array<{ label: string; distanceKm: number; timeFormatted: string }>;
 }
 
 export interface PercentageResult {
@@ -144,11 +110,6 @@ export interface FactorialResult {
   trailingZeros: number;
   scientific: string;
   doubleFactorial: string;
-}
-
-export interface FractionValue {
-  numerator: bigint;
-  denominator: bigint;
 }
 
 export interface FractionCalcResult {
@@ -235,25 +196,6 @@ export interface QuadraticResult {
   warnings: string[];
 }
 
-export interface AverageStatsResult {
-  count: number;
-  sum: number;
-  mean: number;
-  median: number;
-  modes: number[];
-  min: number;
-  max: number;
-  range: number;
-  geometricMean: number | null;
-  harmonicMean: number | null;
-  popStdDev: number;
-  /** null for a single value, where it is undefined. */
-  sampleStdDev: number | null;
-  popVariance: number;
-  sampleVariance: number | null;
-  sorted: number[];
-}
-
 export interface WeightedAverageRow {
   label: string;
   value: number;
@@ -267,14 +209,6 @@ export interface WeightedAverageResult {
   weightedSum: number;
   rowCount: number;
   contributions: Array<{ label: string; value: number; weight: number; weightPct: number; contribution: number }>;
-}
-
-export interface NumberToWordsResult {
-  input: string;
-  cardinal: string;
-  titleCase: string;
-  ordinal: string | null;
-  digitCount: number;
 }
 
 export interface RomanNumeralResult {
@@ -311,42 +245,6 @@ export function formatCleanNumber(value: number, maxDecimals = 10): string {
   return String(Object.is(rounded, -0) ? 0 : rounded);
 }
 
-export function formatDurationSeconds(totalSeconds: number): string {
-  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return '00:00';
-  const rounded = Math.round(totalSeconds);
-  const hours = Math.floor(rounded / 3600);
-  const minutes = Math.floor((rounded % 3600) / 60);
-  const seconds = rounded % 60;
-  const mm = String(minutes).padStart(2, '0');
-  const ss = String(seconds).padStart(2, '0');
-  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
-}
-
-export function gcdNumber(a: number, b: number): number {
-  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b)) {
-    throw new Error('gcdNumber requires whole numbers up to 2^53.');
-  }
-  let x = Math.abs(a);
-  let y = Math.abs(b);
-  while (y !== 0) {
-    const t = y;
-    y = x % y;
-    x = t;
-  }
-  return x || 1;
-}
-
-export function gcdBigInt(a: bigint, b: bigint): bigint {
-  let x = a < 0n ? -a : a;
-  let y = b < 0n ? -b : b;
-  while (y !== 0n) {
-    const t = y;
-    y = x % y;
-    x = t;
-  }
-  return x;
-}
-
 export function lcmBigInt(a: bigint, b: bigint): bigint {
   if (a === 0n || b === 0n) return 0n;
   const absA = a < 0n ? -a : a;
@@ -367,74 +265,6 @@ const ROUNDED_STEP_WARNING =
 const ROUNDED_WHOLE_WARNING =
   'A rounded result was used as a whole number: if its true value is not exactly whole, the calculation is not valid.';
 const INEXACT_VALUE_WARNING = 'The result is above 2^53 and not exact: only about 15 significant digits are reliable.';
-
-function bitLength(n: bigint): number {
-  const hex = (n < 0n ? -n : n).toString(16);
-  return hex.length * 4 - 4 + (32 - Math.clz32(parseInt(hex[0], 16)));
-}
-
-/** Reads a decimal such as "-12.5" or "1.5e-3" without rounding. */
-export function decimalToFraction(raw: string): FractionValue {
-  const match = /^([+-]?)(\d*)\.?(\d*)(?:[eE]([+-]?\d+))?$/.exec(raw.trim());
-  if (!match || !(match[2] || match[3])) throw new Error(`"${raw}" is not a valid decimal number.`);
-  const exponent = Number(match[4] ?? 0);
-  if (Math.abs(exponent) > 1000) throw new Error(`The exponent of "${raw}" is out of range.`);
-  const digits = BigInt(match[2] + match[3]) * (match[1] === '-' ? -1n : 1n);
-  const shift = exponent - match[3].length;
-  return shift >= 0
-    ? { numerator: digits * 10n ** BigInt(shift), denominator: 1n }
-    : simplifyFraction({ numerator: digits, denominator: 10n ** BigInt(-shift) });
-}
-
-/** The decimal number as it is written, so 0.1 becomes 1/10. */
-export function numberToFraction(value: number): FractionValue {
-  if (!Number.isFinite(value)) throw new Error('Input must be a finite number.');
-  return Number.isInteger(value) && Math.abs(value) < 1e21
-    ? { numerator: BigInt(value), denominator: 1n }
-    : decimalToFraction(String(value));
-}
-
-function checkRange(value: number, isZero: boolean): number {
-  if (Number.isNaN(value)) throw new Error('The result is not a real number.');
-  if (!Number.isFinite(value)) throw new Error('The result is too large for a number (limit about 1.8e308).');
-  if (value === 0 && !isZero) throw new Error('The result is too small for a number (limit about 5e-324).');
-  return value === 0 ? 0 : value;
-}
-
-/** Nearest double. Throws when the value is outside the range of a double. */
-export function fractionToNumber({ numerator, denominator }: FractionValue): number {
-  const n = numerator < 0n ? -numerator : numerator;
-  // 66 or more quotient bits; the lowest one records a remainder so that rounding stays correct
-  const shift = Math.max(0, 66 + bitLength(denominator) - bitLength(n));
-  const scaled = n << BigInt(shift);
-  const quotient = scaled / denominator;
-  const rounded = Number(scaled % denominator === 0n ? quotient : quotient | 1n);
-  const half = Math.floor(shift / 2);
-  const value = rounded * 2 ** -half * 2 ** -(shift - half);
-  return checkRange(numerator < 0n ? -value : value, numerator === 0n);
-}
-
-/** All digits of a fraction whose decimal form ends, otherwise null. */
-export function fractionToDecimalString(fraction: FractionValue): string | null {
-  const { numerator, denominator } = simplifyFraction(fraction);
-  let rest = denominator;
-  let twos = 0;
-  let fives = 0;
-  while (rest % 2n === 0n) {
-    rest /= 2n;
-    twos++;
-  }
-  while (rest % 5n === 0n) {
-    rest /= 5n;
-    fives++;
-  }
-  if (rest !== 1n) return null;
-  const places = Math.max(twos, fives);
-  const abs = numerator < 0n ? -numerator : numerator;
-  const digits = ((abs * 10n ** BigInt(places)) / denominator).toString().padStart(places + 1, '0');
-  const text = places === 0 ? digits : `${digits.slice(0, -places)}.${digits.slice(-places)}`;
-  return numerator < 0n ? `-${text}` : text;
-}
 
 /** Whole numbers in full; decimals and fractions only while they stay readable. */
 function shortExactText(fraction: FractionValue): string | null {
@@ -1357,139 +1187,6 @@ export function evaluateExpression(
 }
 
 // ============================================================================
-// 2. HEALTH & FITNESS CALCULATORS (BMI, CALORIE, PACE)
-// ============================================================================
-
-export function calculateBmi(weightKg: number, heightCm: number): BmiResult {
-  if (!Number.isFinite(weightKg) || weightKg <= 0 || weightKg > 700) {
-    throw new Error('Weight must be between 0.1 and 700 kg.');
-  }
-  if (!Number.isFinite(heightCm) || heightCm <= 30 || heightCm > 300) {
-    throw new Error('Height must be between 30 and 300 cm.');
-  }
-  const heightMeters = heightCm / 100;
-  const bmi = weightKg / (heightMeters * heightMeters);
-  let category: BmiResult['category'] = 'Normal weight';
-  if (bmi < 18.5) category = 'Underweight';
-  else if (bmi < 25) category = 'Normal weight';
-  else if (bmi < 30) category = 'Overweight';
-  else if (bmi < 35) category = 'Obesity Class I';
-  else if (bmi < 40) category = 'Obesity Class II';
-  else category = 'Obesity Class III';
-
-  const healthyMinKg = 18.5 * heightMeters * heightMeters;
-  const healthyMaxKg = 24.9 * heightMeters * heightMeters;
-  return {
-    bmi,
-    category,
-    healthyMinKg,
-    healthyMaxKg,
-    healthyMinLb: healthyMinKg * 2.20462262185,
-    healthyMaxLb: healthyMaxKg * 2.20462262185,
-    bmiPrime: bmi / 25,
-    ponderalIndex: weightKg / Math.pow(heightMeters, 3),
-    heightMeters,
-    weightKg
-  };
-}
-
-export function calculateCalories(params: {
-  sex: BiologicalSex;
-  age: number;
-  weightKg: number;
-  heightCm: number;
-  activity: ActivityLevelId;
-}): CalorieResult {
-  const { sex, age, weightKg, heightCm, activity } = params;
-  if (!Number.isFinite(age) || age < 10 || age > 120) {
-    throw new Error('Age must be between 10 and 120 years.');
-  }
-  if (!Number.isFinite(weightKg) || weightKg <= 0 || weightKg > 700) {
-    throw new Error('Weight must be greater than 0.');
-  }
-  if (!Number.isFinite(heightCm) || heightCm <= 30 || heightCm > 300) {
-    throw new Error('Height must be between 30 and 300 cm.');
-  }
-  const base = 10 * weightKg + 6.25 * heightCm - 5 * age;
-  const bmr = sex === 'male' ? base + 5 : base - 161;
-  const factor = ACTIVITY_LEVELS.find((a) => a.id === activity)?.factor ?? 1.55;
-  const tdee = bmr * factor;
-
-  const proteinCalories = tdee * 0.3;
-  const carbsCalories = tdee * 0.4;
-  const fatCalories = tdee * 0.3;
-
-  return {
-    bmr,
-    tdee,
-    mildLoss: Math.max(1200, tdee - 250),
-    standardLoss: Math.max(1200, tdee - 500),
-    extremeLoss: Math.max(1200, tdee - 1000),
-    mildGain: tdee + 250,
-    standardGain: tdee + 500,
-    macrosBalanced: {
-      proteinG: Math.round(proteinCalories / 4),
-      carbsG: Math.round(carbsCalories / 4),
-      fatG: Math.round(fatCalories / 9)
-    }
-  };
-}
-
-export function calculatePace(params: {
-  mode: 'pace' | 'time' | 'distance';
-  distanceKm?: number;
-  totalSeconds?: number;
-  paceSecPerKm?: number;
-}): PaceResult {
-  let distanceKm = params.distanceKm ?? 0;
-  let totalSeconds = params.totalSeconds ?? 0;
-  let paceSecPerKm = params.paceSecPerKm ?? 0;
-
-  if (params.mode === 'pace') {
-    if (!Number.isFinite(distanceKm) || distanceKm <= 0) throw new Error('Distance must be greater than 0.');
-    if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) throw new Error('Duration must be greater than 0.');
-    paceSecPerKm = totalSeconds / distanceKm;
-  } else if (params.mode === 'time') {
-    if (!Number.isFinite(distanceKm) || distanceKm <= 0) throw new Error('Distance must be greater than 0.');
-    if (!Number.isFinite(paceSecPerKm) || paceSecPerKm <= 0) throw new Error('Pace must be greater than 0.');
-    totalSeconds = distanceKm * paceSecPerKm;
-  } else {
-    if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) throw new Error('Duration must be greater than 0.');
-    if (!Number.isFinite(paceSecPerKm) || paceSecPerKm <= 0) throw new Error('Pace must be greater than 0.');
-    distanceKm = totalSeconds / paceSecPerKm;
-  }
-
-  const distanceMiles = distanceKm * 0.621371192237;
-  const paceSecPerMile = paceSecPerKm * 1.609344;
-  const speedKph = 3600 / paceSecPerKm;
-  const speedMph = speedKph * 0.621371192237;
-
-  const raceTargets = [
-    { label: '1 km', distanceKm: 1 },
-    { label: '1 mile', distanceKm: 1.609344 },
-    { label: '5K', distanceKm: 5 },
-    { label: '10K', distanceKm: 10 },
-    { label: 'Half Marathon (21.1 km)', distanceKm: 21.0975 },
-    { label: 'Marathon (42.2 km)', distanceKm: 42.195 }
-  ];
-
-  return {
-    distanceKm,
-    distanceMiles,
-    totalSeconds,
-    paceSecPerKm,
-    paceSecPerMile,
-    speedKph,
-    speedMph,
-    splits: raceTargets.map((r) => ({
-      label: r.label,
-      distanceKm: r.distanceKm,
-      timeFormatted: formatDurationSeconds(r.distanceKm * paceSecPerKm)
-    }))
-  };
-}
-
-// ============================================================================
 // 3. PERCENTAGE, RATIO, ASPECT RATIO & PROPORTION
 // ============================================================================
 
@@ -1859,18 +1556,6 @@ export function parseFractionString(raw: string): FractionValue {
   throw new Error(`Invalid fraction format "${s}". Use a/b, w a/b, or decimal.`);
 }
 
-export function simplifyFraction(frac: FractionValue): FractionValue {
-  if (frac.denominator === 0n) throw new Error('Denominator cannot be 0.');
-  let num = frac.numerator;
-  let den = frac.denominator;
-  if (den < 0n) {
-    num = -num;
-    den = -den;
-  }
-  const g = gcdBigInt(num, den);
-  return { numerator: num / g, denominator: den / g };
-}
-
 export function formatMixedFraction(frac: FractionValue): string {
   const s = simplifyFraction(frac);
   if (s.denominator === 1n) return s.numerator.toString();
@@ -1940,9 +1625,8 @@ function couldBeOneNumber(left: string, right: string): boolean {
 
 /**
  * Splits at spaces, commas and semicolons. Throws when a comma or a space could also be part of a number.
- * allowsDecimals: one number such as "12,5" would be a valid list too, so a list with commas only can be ambiguous.
  */
-function splitNumberList(raw: string, allowsDecimals: boolean): string[] {
+function splitNumberList(raw: string): string[] {
   const text = raw.trim();
   // Any other white space counts too: one number per line, as pasted from a spreadsheet
   const hasMoreThanSpaces = /[,;]|[^\S ]/.test(text);
@@ -1957,13 +1641,10 @@ function splitNumberList(raw: string, allowsDecimals: boolean): string[] {
   const pieces = text.split(/[\s;]+/).filter((piece) => /[^,]/.test(piece));
   for (const piece of pieces) {
     const parts = piece.split(',');
-    const hasOneComma = parts.filter(Boolean).length === 2;
     for (let i = 1; i < parts.length; i++) {
       const [left, right] = [parts[i - 1], parts[i]];
       if (!/\d$/.test(left) || !/^\d/.test(right)) continue;
-      // In 12,05 the 0 shows a decimal comma, unless all numbers are padded: 01,02,03
-      const isDecimal = hasOneComma ? couldBeOneNumber(left, right) : /^0\d/.test(right) && !/^[+-]?0\d/.test(left);
-      if (pieces.length > 1 || (allowsDecimals && isDecimal)) {
+      if (pieces.length > 1) {
         throw new Error(`"${left},${right}" could be one number or two: write decimals with a decimal point, and put a space after every comma that separates numbers.`);
       }
     }
@@ -1972,7 +1653,7 @@ function splitNumberList(raw: string, allowsDecimals: boolean): string[] {
 }
 
 export function parseBigIntList(raw: string): bigint[] {
-  const tokens = splitNumberList(raw, false);
+  const tokens = splitNumberList(raw);
   if (tokens.length === 0) throw new Error('Enter at least two integers.');
   const values: bigint[] = [];
   for (const t of tokens) {
@@ -2427,82 +2108,8 @@ export function solveQuadratic(a: number, b: number, c: number): QuadraticResult
 }
 
 // ============================================================================
-// 5. STATISTICS: AVERAGE & WEIGHTED AVERAGE
+// 5. WEIGHTED AVERAGE
 // ============================================================================
-
-export function parseNumberList(raw: string): number[] {
-  const tokens = splitNumberList(raw, true);
-  if (tokens.length === 0) throw new Error('Enter at least one number.');
-  const nums: number[] = [];
-  for (const t of tokens) {
-    const n = Number(t);
-    if (!Number.isFinite(n)) throw new Error(`"${t}" is not a valid number.`);
-    nums.push(n);
-  }
-  return nums;
-}
-
-export function calculateAverageStats(rawInput: string): AverageStatsResult {
-  const nums = parseNumberList(rawInput);
-  const sorted = [...nums].sort((a, b) => a - b);
-  const count = nums.length;
-  const sum = nums.reduce((acc, v) => acc + v, 0);
-  const mean = sum / count;
-
-  const mid = Math.floor(count / 2);
-  const median = count % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
-
-  const freq = new Map<number, number>();
-  let maxFreq = 0;
-  for (const n of nums) {
-    const next = (freq.get(n) ?? 0) + 1;
-    freq.set(n, next);
-    if (next > maxFreq) maxFreq = next;
-  }
-  const modes =
-    maxFreq > 1
-      ? Array.from(freq.entries())
-          .filter(([, f]) => f === maxFreq)
-          .map(([val]) => val)
-          .sort((a, b) => a - b)
-      : [];
-
-  const min = sorted[0];
-  const max = sorted[count - 1];
-  const range = max - min;
-
-  const geometricMean = nums.every((n) => n > 0)
-    ? Math.exp(nums.reduce((acc, n) => acc + Math.log(n), 0) / count)
-    : null;
-
-  const harmonicMean = nums.every((n) => n > 0)
-    ? count / nums.reduce((acc, n) => acc + 1 / n, 0)
-    : null;
-
-  const sqDiffSum = nums.reduce((acc, n) => acc + Math.pow(n - mean, 2), 0);
-  const popVariance = sqDiffSum / count;
-  checkRange(sum, true);
-  checkRange(sqDiffSum, true);
-  const sampleVariance = count > 1 ? sqDiffSum / (count - 1) : null;
-
-  return {
-    count,
-    sum,
-    mean,
-    median,
-    modes,
-    min,
-    max,
-    range,
-    geometricMean,
-    harmonicMean,
-    popStdDev: Math.sqrt(popVariance),
-    sampleStdDev: sampleVariance === null ? null : Math.sqrt(sampleVariance),
-    popVariance,
-    sampleVariance,
-    sorted
-  };
-}
 
 export function calculateWeightedAverage(rows: WeightedAverageRow[]): WeightedAverageResult {
   if (rows.length === 0) throw new Error('Add at least one value and weight row.');
@@ -2550,145 +2157,8 @@ export function calculateWeightedAverage(rows: WeightedAverageRow[]): WeightedAv
 }
 
 // ============================================================================
-// 6. NUMBER TO WORDS & ROMAN NUMERALS
+// 6. ROMAN NUMERALS
 // ============================================================================
-
-const ONES = [
-  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
-  'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'
-];
-const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
-const SCALE_WORDS = [
-  '', 'thousand', 'million', 'billion', 'trillion', 'quadrillion',
-  'quintillion', 'sextillion', 'septillion', 'octillion', 'nonillion', 'decillion'
-];
-
-const ORDINAL_MAP: Record<string, string> = {
-  zero: 'zeroth',
-  one: 'first',
-  two: 'second',
-  three: 'third',
-  four: 'fourth',
-  five: 'fifth',
-  six: 'sixth',
-  seven: 'seventh',
-  eight: 'eighth',
-  nine: 'ninth',
-  ten: 'tenth',
-  eleven: 'eleventh',
-  twelve: 'twelfth',
-  twenty: 'twentieth',
-  thirty: 'thirtieth',
-  forty: 'fortieth',
-  fifty: 'fiftieth',
-  sixty: 'sixtieth',
-  seventy: 'seventieth',
-  eighty: 'eightieth',
-  ninety: 'ninetieth'
-};
-
-function threeDigitsToWords(n: number): string {
-  const parts: string[] = [];
-  const hundreds = Math.floor(n / 100);
-  const rem = n % 100;
-  if (hundreds > 0) {
-    parts.push(`${ONES[hundreds]} hundred`);
-  }
-  if (rem > 0) {
-    if (rem < 20) {
-      parts.push(ONES[rem]);
-    } else {
-      const ten = Math.floor(rem / 10);
-      const unit = rem % 10;
-      parts.push(unit > 0 ? `${TENS[ten]}-${ONES[unit]}` : TENS[ten]);
-    }
-  }
-  return parts.join(' ');
-}
-
-function integerDigitsToWords(digits: string): string {
-  const clean = digits.replace(/^0+/, '') || '0';
-  if (clean === '0') return 'zero';
-
-  const groups: string[] = [];
-  for (let end = clean.length; end > 0; end -= 3) {
-    const start = Math.max(0, end - 3);
-    groups.push(clean.slice(start, end));
-  }
-  if (groups.length > SCALE_WORDS.length) {
-    throw new Error(`Number exceeds supported scale (${SCALE_WORDS[SCALE_WORDS.length - 1]}).`);
-  }
-
-  const parts: string[] = [];
-  for (let i = groups.length - 1; i >= 0; i--) {
-    const num = Number(groups[i]);
-    if (num === 0) continue;
-    const chunk = threeDigitsToWords(num);
-    const scale = SCALE_WORDS[i];
-    parts.push(scale ? `${chunk} ${scale}` : chunk);
-  }
-  return parts.join(' ');
-}
-
-function toOrdinalWords(cardinal: string): string {
-  const tokens = cardinal.split(' ');
-  const last = tokens[tokens.length - 1];
-  if (last.includes('-')) {
-    const [prefix, unit] = last.split('-');
-    tokens[tokens.length - 1] = `${prefix}-${ORDINAL_MAP[unit] ?? `${unit}th`}`;
-    return tokens.join(' ');
-  }
-  if (ORDINAL_MAP[last]) {
-    tokens[tokens.length - 1] = ORDINAL_MAP[last];
-    return tokens.join(' ');
-  }
-  if (last.endsWith('y')) {
-    tokens[tokens.length - 1] = `${last.slice(0, -1)}ieth`;
-    return tokens.join(' ');
-  }
-  tokens[tokens.length - 1] = `${last}th`;
-  return tokens.join(' ');
-}
-
-export function convertNumberToWords(rawInput: string): NumberToWordsResult {
-  const input = rawInput.trim();
-  if (input.includes(',') && !/^[+-]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(input)) {
-    throw new Error(`"${input}": a comma can only group thousands, such as 1,234,567. Write decimals with a decimal point.`);
-  }
-  const trimmed = input.replace(/,/g, '');
-  if (!trimmed) throw new Error('Enter a number to convert to words.');
-  const match = trimmed.match(/^([+-]?)(\d+)(?:\.(\d+))?$/);
-  if (!match) {
-    throw new Error('Enter a valid integer or decimal number (e.g. 1234 or -42.5).');
-  }
-
-  const isNegative = match[1] === '-';
-  const intDigits = match[2];
-  const decDigits = match[3] ?? '';
-
-  const intWords = integerDigitsToWords(intDigits);
-  const signPrefix = isNegative && (intWords !== 'zero' || decDigits.replace(/0/g, '') !== '') ? 'negative ' : '';
-
-  let cardinal = `${signPrefix}${intWords}`;
-  if (decDigits.length > 0) {
-    const decWords = decDigits
-      .split('')
-      .map((d) => ONES[Number(d)])
-      .join(' ');
-    cardinal += ` point ${decWords}`;
-  }
-
-  const ordinal = decDigits.length === 0 && !isNegative ? toOrdinalWords(intWords) : null;
-  const titleCase = cardinal.replace(/\b\w/g, (c) => c.toUpperCase());
-
-  return {
-    input: trimmed,
-    cardinal,
-    titleCase,
-    ordinal,
-    digitCount: intDigits.length + decDigits.length
-  };
-}
 
 const STANDARD_ROMAN_PAIRS: ReadonlyArray<[number, string]> = [
   [1000, 'M'],

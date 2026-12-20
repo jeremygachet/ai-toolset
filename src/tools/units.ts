@@ -1,13 +1,11 @@
 import { type Family, type Field, ToolError } from '../lib/operation';
+import { tidy } from './values';
 
 // Engines load only when an operation runs, so that the list stays fast.
 const engine = () => import('../../vendor/jellykit/engines/unit-converters');
 
 const wholePixels: Field = { type: 'integer', minimum: 1 };
 const positive: Field = { type: 'number', exclusiveMinimum: 0 };
-
-/** Removes the noise of binary fractions: 0.30000000000000004 becomes 0.3. Whole numbers up to 2^53 stay as they are. */
-const tidy = (value: number) => (Number.isSafeInteger(value) ? value : Number(value.toPrecision(15)));
 
 /** US and imperial measures differ, so their names say which one is meant. */
 const VOLUMES: Record<string, string> = { tsp_us: 'tsp', tbsp_us: 'tbsp', fl_oz_us: 'fl_oz', cup_us: 'cup', pt_us: 'pt', qt_us: 'qt', gal_us: 'gal', gal_imp: 'imp_gal' };
