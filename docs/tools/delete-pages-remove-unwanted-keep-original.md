@@ -1,0 +1,105 @@
+---
+title: "Delete pages from PDF without changing the original"
+description: "Remove one or more pages from a PDF and save the rest in a new file. The original is kept, and you see a list of the pages deleted."
+lang: en
+---
+
+[Français](../fr/outils/delete-pages-supprimer-pages-inutiles.md)
+
+# Delete pages from PDF without changing the original
+
+`delete_pages` creates a copy of a PDF without the pages you name. For example, removing pages 5 and 6 from a 6-page contract gives a new 4-page file. The original document is not changed, so you can always go back to it.
+
+`delete_pages` is a tool of [Toolset](../toolset.md), in the [PDF pages](../toolset.md#pdf-pages) family. It runs on your computer, in Claude Code.
+
+## When should you use `delete_pages`?
+
+- Remove blank pages from a scanned document when you know their numbers.
+- Take out a cover page or the terms and conditions before sending.
+- Lighten a meeting handout by keeping only the essentials.
+
+## How do you run `delete_pages` in Claude Code?
+
+Describe what you want, and Claude picks the tool:
+
+```text
+/toolset remove pages 5 and 6 from C:/Documents/contrat.pdf into C:/Documents/court.pdf
+/toolset delete the last page of C:/Documents/annexe.pdf and save the result in C:/Documents/annexe-a.pdf
+```
+
+Or call this tool directly by its name:
+
+```text
+/toolset delete_pages C:/Documents/contrat.pdf 5-6 C:/Documents/court.pdf
+```
+
+## Which parameters does `delete_pages` take?
+
+| Parameter | Value | Required | Description |
+|---|---|---|---|
+| `path` | text | Yes | The full path of the starting PDF. |
+| `pages` | text | Yes | The pages to remove: `"1-3,5,8-last"`, `odd` (odd pages) or `even` (even pages). Each page is named only once. |
+| `output_path` | text | Yes | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. |
+
+You do not have to write these names: Claude fills them in from your sentence. If a required value is missing, it asks you for it.
+
+## Example with `delete_pages`
+
+You ask: "Remove pages 5 and 6 from the contract."
+
+Parameters sent:
+
+```json
+{
+  "path": "C:/Documents/contrat.pdf",
+  "pages": "5-6",
+  "output_path": "C:/Documents/contrat-court.pdf"
+}
+```
+
+Answer of the tool:
+
+```json
+{
+  "operation": "delete_pages",
+  "result": {
+    "page_count": 4,
+    "deleted_pages": "5-6"
+  },
+  "outputs": [
+    "C:/Documents/contrat-court.pdf"
+  ],
+  "warnings": [
+    "The new file does not keep bookmarks, attached files, links between pages, or properties such as title and author. Form fields keep their look but can no longer be filled in. Signatures are no longer valid. \"contrat.pdf\" has a title or author."
+  ]
+}
+```
+
+The new file has 4 pages left. The original contract keeps its 6 pages.
+
+## Good to know
+
+- Numbers always refer to the original document, even if you remove several pages at once.
+- The tool refuses to delete all the pages, or a page named twice, as in `1-3,2`.
+- It does not detect blank pages: you give their numbers.
+- The copy loses bookmarks, attachments and properties. Signatures are no longer valid.
+
+## Frequently asked questions
+
+### How do I delete a page from a PDF without editing software?
+
+Give Claude the file path and the page number after `/toolset`. A new PDF is created without that page, in the location you choose.
+
+### Is it better to delete or extract pages?
+
+Choose the shorter list. To remove 2 pages out of 50, use `delete_pages`. To keep 2 pages out of 50, use `extract_pages`.
+
+## Related tools
+
+- [Extract pages from PDF, including odd and even pages](extract-pages-keep-selected-ranges-odd-even.md): `extract_pages`
+- [Insert a blank page and rearrange a PDF page by page](arrange-pages-rebuild-insert-blank-rotate.md): `arrange_pages`
+- [PDF page count, paper size and orientation](page-sizes-pdf-count-format-orientation.md): `page_sizes`
+
+---
+
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-118-tools)

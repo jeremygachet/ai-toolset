@@ -1,0 +1,812 @@
+{
+  "merge_pdfs": {
+    "slug": "combine-files-select-pages",
+    "title": "Merge PDF files into one, choosing pages from each file",
+    "description": "Merge several PDFs into one new file, in the order you choose, with a page selection for each. Your original files stay on your computer.",
+    "answer": "`merge_pdfs` joins at least two PDFs into a new file, in the order you give them. You can keep all the pages or choose some from each file. For example, a 6-page contract and a 2-page annex make an 8-page PDF. The source files do not change.",
+    "uses": [
+      "Send a contract and its annexes as a single file.",
+      "Gather the month's invoices for the accounts.",
+      "Compile a folder from a few pages of several documents."
+    ],
+    "requests": [
+      "merge contrat.pdf and annexe.pdf from C:/Documents into C:/Documents/tout.pdf",
+      "combine pages 1 to 3 of C:/Documents/contrat.pdf and all of C:/Documents/annexe.pdf into C:/Documents/extrait-complet.pdf"
+    ],
+    "parameters": {
+      "paths": "The full paths of the PDFs, in the order you want. At least two are needed.",
+      "page_ranges": "The pages to take from each file, with one value per file: `\"1-3,5\"`, `\"last-1\"` for the reverse order, `\"all\"`, `\"odd\"` (odd pages) or `\"even\"` (even pages). Default: all pages.",
+      "output_path": "The full path of the new PDF. The name ends with `.pdf`, and an existing file is never replaced."
+    },
+    "limits": [
+      "The new file loses bookmarks, attachments, links between pages, and properties such as the title and author.",
+      "Form fields keep their look but can no longer be filled in. Electronic signatures are no longer valid.",
+      "An encrypted PDF is refused, even if it opens without a password. The tool names the file concerned."
+    ],
+    "faq": [
+      {
+        "q": "How do I merge only some pages from several PDFs?",
+        "a": "Give the pages you want for each file, for example \"pages 1 to 3 of the first and all of the second\". The tool then expects one selection per file, using `all` for a whole file."
+      },
+      {
+        "q": "What size of PDF can I merge?",
+        "a": "Each file read can be up to 100 MiB, or 104,857,600 bytes. A larger file is refused. The calculation also stops if it runs longer than 60 seconds."
+      },
+      {
+        "q": "Do different page sizes cause a problem?",
+        "a": "No, each page keeps its own size: an A4 page and a Letter page can follow each other. To give them the same size, run `resize_pages` on the result afterwards."
+      }
+    ],
+    "direct": "merge_pdfs C:/Documents/contrat.pdf C:/Documents/annexe.pdf C:/Documents/tout.pdf",
+    "example": {
+      "request": "You ask: \"Combine the contract and its annex into a single PDF.\"",
+      "explanation": "The new file has 8 pages: the 6 pages of the contract, then the 2 pages of the annex. The warning reminds you that the title and author of the source files are not carried over.",
+      "args": {
+        "paths": [
+          "C:/Documents/contrat.pdf",
+          "C:/Documents/annexe.pdf"
+        ],
+        "output_path": "C:/Documents/contrat-complet.pdf"
+      }
+    },
+    "related": [
+      "split_pdf",
+      "interleave_pdfs",
+      "resize_pages"
+    ]
+  },
+  "split_pdf": {
+    "slug": "cut-into-separate-files",
+    "title": "Split PDF into multiple files by page or page range",
+    "description": "Cut a PDF into several files: one per page, one every 2 or 10 pages, or by your ranges such as 1-3 and 4-6. The original file stays intact.",
+    "answer": "`split_pdf` cuts a PDF into several new files: one per page, one every N pages, or one for each range you give. A 6-page contract cut every 2 pages gives 3 files, named after the original with a number and the pages they contain.",
+    "uses": [
+      "Separate a batch of scanned documents in a row, when each has the same number of pages.",
+      "Isolate each chapter or article of a long document.",
+      "Get one file per page to sort payslips or certificates."
+    ],
+    "requests": [
+      "split C:/Documents/contrat.pdf every 2 pages, into C:/Documents",
+      "split C:/Documents/contrat.pdf into two files, pages 1 to 3 and 4 to 6, in C:/Documents/dossier",
+      "make one file per page from C:/Documents/annexe.pdf, in C:/Documents"
+    ],
+    "parameters": {
+      "path": "The full path of the PDF to split.",
+      "split_mode": "How to split: `ranges` follows your page ranges, `every_n` cuts at regular intervals, `single_pages` makes one file per page.",
+      "page_ranges": "Only with `ranges`, and required in that case: one range per new file, such as `[\"1-2\",\"3,5-last\"]`. A comma stays inside the same file.",
+      "pages_per_file": "Only with `every_n`, and required in that case: the number of pages in each file. The last one may have fewer.",
+      "output_path": "The full path of a folder that already exists. The new files are created there."
+    },
+    "limits": [
+      "The tool chooses the file names. If one of them already exists in the folder, it creates none of them.",
+      "With ranges, it flags pages left out and pages used more than once.",
+      "The new files lose bookmarks, attachments and properties. Forms can no longer be filled in and signatures are no longer valid."
+    ],
+    "faq": [
+      {
+        "q": "How do I split a PDF into two?",
+        "a": "Give two ranges, for example \"pages 1 to 3 and 4 to 6\". You get one file for each range, and the tool warns you if a page is in neither."
+      },
+      {
+        "q": "Can I split a PDF by file size in MB?",
+        "a": "No, `split_pdf` only counts pages. To see what makes a file heavy, use `analyze_file_size`, then choose the pages to split."
+      }
+    ],
+    "direct": "split_pdf C:/Documents/contrat.pdf every_n 2 C:/Documents",
+    "example": {
+      "request": "You ask: \"Split the contract every 2 pages.\"",
+      "explanation": "The 6-page contract gives 3 files of 2 pages each. Their names show the pages they contain.",
+      "args": {
+        "path": "C:/Documents/contrat.pdf",
+        "split_mode": "every_n",
+        "pages_per_file": 2,
+        "output_path": "C:/Documents"
+      }
+    },
+    "related": [
+      "extract_pages",
+      "merge_pdfs",
+      "analyze_file_size"
+    ]
+  },
+  "extract_pages": {
+    "slug": "keep-selected-ranges-odd-even",
+    "title": "Extract pages from PDF, including odd and even pages",
+    "description": "Keep only the useful pages of a PDF, such as 3-4, the even or odd pages, in the order you give. The original document does not change.",
+    "answer": "`extract_pages` copies the chosen pages of a PDF into a new file. You give page numbers, ranges, or the even or odd pages, and the tool follows your order. For example, \"3-4\" in a 6-page contract gives a 2-page PDF, and the contract stays intact.",
+    "uses": [
+      "Send a client only the two pages that concern them, not the whole document.",
+      "Recover the odd pages of a double-sided scanned document.",
+      "Pull an appendix or a table out of a long report."
+    ],
+    "requests": [
+      "extract pages 3 and 4 of C:/Documents/contrat.pdf into C:/Documents/prix.pdf",
+      "keep the odd pages of C:/Documents/contrat.pdf in C:/Documents/impaires.pdf"
+    ],
+    "parameters": {
+      "path": "The full path of the starting PDF.",
+      "pages": "The pages to keep: `\"1-3,5,8-last\"`, `all`, `odd` (odd pages) or `even` (even pages). The first page is number 1. The order and any repeats are kept, and `5-3` runs backwards.",
+      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced."
+    },
+    "limits": [
+      "The numbers refer to the position in the file, not the numbers printed at the bottom of the pages.",
+      "The new file loses bookmarks, attachments, links between pages and properties such as the author.",
+      "A form field keeps its look but can no longer be edited. An electronic signature is no longer valid."
+    ],
+    "faq": [
+      {
+        "q": "How do I extract a single page from a PDF?",
+        "a": "Give its number, for example \"extract page 5\". The word `last` means the last page, so you do not have to count the pages."
+      },
+      {
+        "q": "What happens if I ask for a page that does not exist?",
+        "a": "The tool refuses and reminds you how many pages the document has. It does not create an incomplete file."
+      }
+    ],
+    "direct": "extract_pages C:/Documents/contrat.pdf 3-4 C:/Documents/prix.pdf",
+    "example": {
+      "request": "You ask: \"Extract pages 3 and 4 from the contract.\"",
+      "explanation": "The new PDF has 2 pages: pages 3 and 4 of the contract, which cover the price and the notice period.",
+      "args": {
+        "path": "C:/Documents/contrat.pdf",
+        "pages": "3-4",
+        "output_path": "C:/Documents/prix-et-preavis.pdf"
+      }
+    },
+    "related": [
+      "delete_pages",
+      "split_pdf",
+      "extract_text"
+    ]
+  },
+  "delete_pages": {
+    "slug": "remove-unwanted-keep-original",
+    "title": "Delete pages from PDF without changing the original",
+    "description": "Remove one or more pages from a PDF and save the rest in a new file. The original is kept, and you see a list of the pages deleted.",
+    "answer": "`delete_pages` creates a copy of a PDF without the pages you name. For example, removing pages 5 and 6 from a 6-page contract gives a new 4-page file. The original document is not changed, so you can always go back to it.",
+    "uses": [
+      "Remove blank pages from a scanned document when you know their numbers.",
+      "Take out a cover page or the terms and conditions before sending.",
+      "Lighten a meeting handout by keeping only the essentials."
+    ],
+    "requests": [
+      "remove pages 5 and 6 from C:/Documents/contrat.pdf into C:/Documents/court.pdf",
+      "delete the last page of C:/Documents/annexe.pdf and save the result in C:/Documents/annexe-a.pdf"
+    ],
+    "parameters": {
+      "path": "The full path of the starting PDF.",
+      "pages": "The pages to remove: `\"1-3,5,8-last\"`, `odd` (odd pages) or `even` (even pages). Each page is named only once.",
+      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced."
+    },
+    "limits": [
+      "Numbers always refer to the original document, even if you remove several pages at once.",
+      "The tool refuses to delete all the pages, or a page named twice, as in `1-3,2`.",
+      "It does not detect blank pages: you give their numbers.",
+      "The copy loses bookmarks, attachments and properties. Signatures are no longer valid."
+    ],
+    "faq": [
+      {
+        "q": "How do I delete a page from a PDF without editing software?",
+        "a": "Give Claude the file path and the page number after `/toolset`. A new PDF is created without that page, in the location you choose."
+      },
+      {
+        "q": "Is it better to delete or extract pages?",
+        "a": "Choose the shorter list. To remove 2 pages out of 50, use `delete_pages`. To keep 2 pages out of 50, use `extract_pages`."
+      }
+    ],
+    "direct": "delete_pages C:/Documents/contrat.pdf 5-6 C:/Documents/court.pdf",
+    "example": {
+      "request": "You ask: \"Remove pages 5 and 6 from the contract.\"",
+      "explanation": "The new file has 4 pages left. The original contract keeps its 6 pages.",
+      "args": {
+        "path": "C:/Documents/contrat.pdf",
+        "pages": "5-6",
+        "output_path": "C:/Documents/contrat-court.pdf"
+      }
+    },
+    "related": [
+      "extract_pages",
+      "arrange_pages",
+      "page_sizes"
+    ]
+  },
+  "reorder_pages": {
+    "slug": "change-order-reverse",
+    "title": "Reorder or reverse the pages of a PDF",
+    "description": "Move pages within a PDF using an order such as 6,1-5, or reverse the whole document. No page can be left out or repeated by mistake.",
+    "answer": "`reorder_pages` saves a PDF with its pages in a different order. You write the order you want, such as \"6,1-5\" to put the sixth page first, or `reverse` to reverse everything. Each page must be named once: the tool refuses an order that leaves one out.",
+    "uses": [
+      "Put a scanned document back in order, from last page to first.",
+      "Move a summary or signature page to the start of a file.",
+      "Correct two swapped pages before sending."
+    ],
+    "requests": [
+      "reverse the page order of C:/Documents/versos.pdf into C:/Documents/ordre.pdf",
+      "put page 6 of C:/Documents/contrat.pdf first and save it to C:/Documents/signatures-devant.pdf"
+    ],
+    "parameters": {
+      "path": "The full path of the starting PDF.",
+      "order": "The new order, where each page of the document appears only once: `\"5,1-4\"`, or `reverse` to reverse it. A range such as `5-3` runs backwards.",
+      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced."
+    },
+    "limits": [
+      "The order must cover the whole document. To keep only part of it, use `extract_pages`, which also accepts a free order.",
+      "The printed page numbers do not change.",
+      "The new file loses bookmarks, attachments, links between pages and properties. Signatures are no longer valid."
+    ],
+    "faq": [
+      {
+        "q": "How do I move a page within a PDF?",
+        "a": "Write the full new order. To place page 5 after page 1 in a 6-page document, the order is `1,5,2-4,6`. Claude can write it for you from your sentence."
+      },
+      {
+        "q": "How do I reverse a scanned PDF that is back to front?",
+        "a": "Ask Claude to reverse the page order: it uses the value `reverse`. If each page is also upside down, turn them 180 degrees afterwards with `rotate_pages`."
+      }
+    ],
+    "direct": "reorder_pages C:/Documents/contrat.pdf 6,1-5 C:/Documents/signatures-devant.pdf",
+    "example": {
+      "request": "You ask: \"Put page 6 of the contract first.\"",
+      "explanation": "The signature page opens the new file, followed by pages 1 to 5. `original_pages` gives the old number of each page, in the new order.",
+      "args": {
+        "path": "C:/Documents/contrat.pdf",
+        "order": "6,1-5",
+        "output_path": "C:/Documents/signatures-devant.pdf"
+      }
+    },
+    "related": [
+      "arrange_pages",
+      "rotate_pages",
+      "extract_pages"
+    ]
+  },
+  "arrange_pages": {
+    "slug": "rebuild-insert-blank-rotate",
+    "title": "Insert a blank page and rearrange a PDF page by page",
+    "description": "Rebuild a PDF from a plan in one go: page order, rotation of some pages, blank pages added, pages repeated or left out.",
+    "answer": "`arrange_pages` builds a new PDF by following a list, page after page. Each item is a page from the original, rotated if you ask, or a blank page. For example, \"page 1, blank page, page 2 rotated\" turns a 2-page annex into a 3-page document.",
+    "uses": [
+      "Add a blank page after the cover, so the text starts on a right-hand page.",
+      "Change the order, rotate one page and remove another in a single pass.",
+      "Repeat a separator page between two parts."
+    ],
+    "requests": [
+      "add a blank after page 1 of C:/Documents/annexe.pdf, into C:/Documents/a.pdf",
+      "using C:/Documents/contrat.pdf, make C:/Documents/essai.pdf: page 3, blank page, then page 1 rotated right"
+    ],
+    "direct": "arrange_pages C:/Documents/annexe.pdf [1, blank, 2] C:/Documents/annexe-recto.pdf",
+    "parameters": {
+      "path": "The full path of the starting PDF.",
+      "page_plan": "The pages of the new file, in order. Each item is either `page`, its number in the original, with `rotate` if needed, or `blank` set to `true` on its own, for a blank page. `rotate` turns clockwise.",
+      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced."
+    },
+    "limits": [
+      "A blank page takes the size of page 1 of the original.",
+      "Pages missing from the plan are not carried over. The response lists them in `pages_left_out`: check it before you send the file.",
+      "The new file loses bookmarks, attachments, links between pages and properties. Form fields can no longer be filled in and signatures are no longer valid."
+    ],
+    "faq": [
+      {
+        "q": "How do I add a blank page to a PDF?",
+        "a": "Tell Claude which page to put it after, and which pages to keep. `arrange_pages` creates a new file with the blank page in the right place."
+      },
+      {
+        "q": "Can I mix the pages of two different PDFs?",
+        "a": "Not directly: `arrange_pages` reads only one file. First combine the two documents with `merge_pdfs`, then rebuild the result."
+      }
+    ],
+    "example": {
+      "request": "You ask: \"In the annex, add a blank page after page 1 and turn page 2 to the right.\"",
+      "explanation": "The new file has 3 pages: page 1, a blank page and page 2 turned a quarter turn. No page of the annex has been left out or repeated.",
+      "args": {
+        "path": "C:/Documents/annexe.pdf",
+        "page_plan": [
+          {
+            "page": 1
+          },
+          {
+            "blank": true
+          },
+          {
+            "page": 2,
+            "rotate": 90
+          }
+        ],
+        "output_path": "C:/Documents/annexe-recto.pdf"
+      }
+    },
+    "related": [
+      "reorder_pages",
+      "duplicate_pages",
+      "merge_pdfs"
+    ]
+  },
+  "duplicate_pages": {
+    "slug": "repeat-copies-whole-document",
+    "title": "Duplicate PDF pages or repeat an entire PDF in one file",
+    "description": "Repeat a whole PDF from 2 to 20 times, or choose how many copies of each page you want. Handy for printing several copies in one print run.",
+    "answer": "`duplicate_pages` repeats pages inside a new PDF. You can repeat the whole document from 2 to 20 times, or give a number of copies for each page. A 2-page annex repeated 3 times gives a 6-page file, original included.",
+    "uses": [
+      "Prepare a print file with several copies of a voucher or form.",
+      "Double only the page to be signed in a contract.",
+      "Repeat an exercise sheet before putting several on each sheet of paper."
+    ],
+    "requests": [
+      "repeat C:/Documents/annexe.pdf 3 times into C:/Documents/annexe-x3.pdf",
+      "in C:/Documents/annexe.pdf, make page 1 two copies and page 2 one copy, into C:/Documents/copies.pdf"
+    ],
+    "parameters": {
+      "path": "The full path of the starting PDF.",
+      "repeat_count": "The total number of times the whole document appears, from 2 to 20, counting the first one. Give `repeat_count` or `page_copies`, not both.",
+      "page_copies": "The number of copies of each page, in order, from 1 to 20: `[2,1,1]` doubles the first page of a 3-page document. You need one number for each page.",
+      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced."
+    },
+    "limits": [
+      "The numbers are totals, not additions: 3 gives three copies, not three more.",
+      "With `page_copies`, the copies of the same page follow one another: page 1, page 1, page 2.",
+      "The new file loses bookmarks, attachments and properties. Signatures are no longer valid."
+    ],
+    "faq": [
+      {
+        "q": "How do I print the same page twice on one sheet?",
+        "a": "First double the page with `duplicate_pages`, then place 2 pages per sheet with `tile_pages_on_sheets`. Claude can chain the two tools if you give it the result you want."
+      },
+      {
+        "q": "How do I duplicate a single page of a PDF?",
+        "a": "Tell Claude which page to double. Claude fills in a number for each page: in a 4-page document, `[1,1,2,1]` doubles the third and keeps the others once."
+      }
+    ],
+    "direct": "duplicate_pages C:/Documents/annexe.pdf 3 C:/Documents/annexe-x3.pdf",
+    "example": {
+      "request": "You ask: \"I want the annex in 3 copies in one file.\"",
+      "explanation": "The annex has 2 pages, so the new file has 6. The copies follow one another in full: pages 1 and 2, then 1 and 2, then 1 and 2.",
+      "args": {
+        "path": "C:/Documents/annexe.pdf",
+        "repeat_count": 3,
+        "output_path": "C:/Documents/annexe-x3.pdf"
+      }
+    },
+    "related": [
+      "tile_pages_on_sheets",
+      "arrange_pages",
+      "merge_pdfs"
+    ]
+  },
+  "rotate_pages": {
+    "slug": "turn-clockwise-degrees-save",
+    "title": "Rotate PDF pages and save the rotation in a new file",
+    "description": "Turn one page or a whole PDF by 90, 180 or 270 degrees and keep the rotation in a new file. The bookmarks and links in the document are kept.",
+    "answer": "`rotate_pages` turns pages of a PDF by 90, 180 or 270 degrees and saves the result as a new file. Rotation runs clockwise and is added to the page's existing rotation. For example, 180 degrees turns a scanned page that is upside down the right way up.",
+    "uses": [
+      "Straighten scanned pages that are sideways or upside down.",
+      "Show a table in landscape without tilting your head.",
+      "Make a rotation permanent, as a viewer often forgets it when closed."
+    ],
+    "requests": [
+      "turn page 2 of C:/Documents/contrat.pdf to the right into C:/Documents/p2.pdf",
+      "turn all pages of C:/Documents/versos.pdf 180 degrees into C:/Documents/versos-droits.pdf"
+    ],
+    "parameters": {
+      "path": "The full path of the starting PDF.",
+      "degrees": "The angle, clockwise: `90` to the right, `270` to the left, `180` for a half turn. It is added to the current rotation.",
+      "pages": "The pages to turn, such as `\"1-3,5\"`, `odd` (odd pages) or `even` (even pages), each named once. Default: all pages.",
+      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced."
+    },
+    "limits": [
+      "Only quarter turns are possible: the tool does not straighten a page tilted by a few degrees.",
+      "Without page numbers, the whole document turns, and the response says so.",
+      "The electronic signature of a signed file is no longer valid in the copy."
+    ],
+    "faq": [
+      {
+        "q": "How do I rotate a PDF to the left?",
+        "a": "Ask for a quarter turn to the left: the tool uses 270 degrees, because it always counts clockwise."
+      },
+      {
+        "q": "Does rotation reduce the quality of the pages?",
+        "a": "No, images and text are not recalculated. The tool only changes the display direction saved in the page."
+      }
+    ],
+    "direct": "rotate_pages C:/Documents/contrat.pdf 90 2 C:/Documents/droit.pdf",
+    "example": {
+      "request": "You ask: \"Turn page 2 of the contract a quarter turn to the right.\"",
+      "explanation": "Only page 2 has turned. The other 5 pages keep their orientation.",
+      "args": {
+        "path": "C:/Documents/contrat.pdf",
+        "degrees": 90,
+        "pages": "2",
+        "output_path": "C:/Documents/contrat-page-2-tournee.pdf"
+      }
+    },
+    "related": [
+      "arrange_pages",
+      "page_sizes",
+      "reorder_pages"
+    ]
+  },
+  "interleave_pdfs": {
+    "slug": "scan-double-sided-alternate",
+    "title": "Interleave two PDFs to merge double-sided scans",
+    "description": "Join scanned front and back sides held in two separate PDFs, one page from each in turn, even if the backs are in reverse order.",
+    "answer": "`interleave_pdfs` takes one page from each PDF in turn and joins them into a new file. It is mainly useful after a two-pass scan, with a scanner that reads only one side. Three fronts and three backs give a 6-page document in the right order.",
+    "uses": [
+      "Rebuild a double-sided document scanned one side at a time.",
+      "Put scanned backs back in order, running from last page to first.",
+      "Place each page's translation straight after the original."
+    ],
+    "requests": [
+      "alternate C:/Documents/rectos.pdf, reversed versos.pdf into C:/Documents/r.pdf",
+      "alternate the pages of C:/Documents/contrat.pdf and C:/Documents/contrat-v2.pdf, in the same order, into C:/Documents/face-a-face.pdf"
+    ],
+    "parameters": {
+      "path": "The full path of the PDF whose page comes first, usually the fronts.",
+      "path_b": "The full path of the second PDF, usually the backs.",
+      "reverse_b": "`true` if the second PDF starts with its last page, as when you turn the stack over to scan the backs. `false` if both files are in the same order.",
+      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced."
+    },
+    "limits": [
+      "The tool always alternates one page from each file, and only two files at a time.",
+      "If one file has more pages than the other, the extra pages go at the end and a warning says so. This is often a sign that the scanner skipped a page.",
+      "The new file loses bookmarks, attachments and properties. Signatures are no longer valid."
+    ],
+    "faq": [
+      {
+        "q": "How do I scan double-sided with a single-sided scanner?",
+        "a": "First scan all the fronts, turn the stack over, then scan all the backs into a second PDF. `interleave_pdfs` then puts the pages back in order."
+      },
+      {
+        "q": "How do I know if the backs are in reverse order?",
+        "a": "Open the second PDF: if its first page is the back of the last sheet, it is reversed and `reverse_b` is `true`. This is the case when the stack was turned over as one block."
+      }
+    ],
+    "direct": "interleave_pdfs C:/Documents/rectos.pdf C:/Documents/versos.pdf true C:/Documents/recto-verso.pdf",
+    "example": {
+      "request": "You ask: \"I scanned the fronts, then turned the stack over for the backs. Put them together in the right order.\"",
+      "explanation": "The first file contains pages 1, 3 and 5, the second contains pages 6, 4 and 2. The new PDF has 6 pages, from 1 to 6 in order.",
+      "args": {
+        "path": "C:/Documents/rectos.pdf",
+        "path_b": "C:/Documents/versos.pdf",
+        "reverse_b": true,
+        "output_path": "C:/Documents/recto-verso.pdf"
+      }
+    },
+    "related": [
+      "merge_pdfs",
+      "reorder_pages",
+      "rotate_pages"
+    ]
+  },
+  "crop_pages": {
+    "slug": "trim-edges-remove-borders",
+    "title": "Crop PDF page edges in mm, inches or points",
+    "description": "Trim the edges of a PDF in millimetres, inches or points, on all pages or some of them, and read the new page size in the response.",
+    "answer": "`crop_pages` trims the edges of PDF pages, with a measurement for each side: top, right, bottom and left. Removing 10 mm from each side of an A4 page gives a page of 190 × 277 mm. The cut part is hidden, but it stays in the file.",
+    "uses": [
+      "Reduce large white margins to read more comfortably on a tablet.",
+      "Hide a black edge left by a scanner.",
+      "Remove crop marks before displaying on screen."
+    ],
+    "requests": [
+      "trim 10 mm from each edge of C:/Documents/contrat.pdf into C:/Documents/net.pdf",
+      "trim 2 cm from the top of page 1 of C:/Documents/rapport.pdf and nothing else, into C:/Documents/rapport-rogne.pdf"
+    ],
+    "parameters": {
+      "path": "The full path of the starting PDF.",
+      "top": "The height to cut from the top of the page, as it appears on screen. `0` to cut nothing.",
+      "right": "The width to cut from the right.",
+      "bottom": "The height to cut from the bottom.",
+      "left": "The width to cut from the left.",
+      "unit": "The unit for the four measurements: `mm`, `in` (inch, 25.4 mm) or `pt` (point, 1/72 of an inch).",
+      "pages": "The pages to trim, such as `\"1-3,5\"`, `odd` (odd pages) or `even` (even pages), each named once. Default: all pages.",
+      "keep_page_box": "`true` shrinks only the visible area and keeps the original size stored in the page. Default: `false`, where both shrink.",
+      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced."
+    },
+    "limits": [
+      "What is cut is only hidden. Never trim a page to hide confidential information: it can be recovered.",
+      "The tool does not find margins by itself: you give the measurement for each side.",
+      "The electronic signature of a signed file is no longer valid in the copy."
+    ],
+    "faq": [
+      {
+        "q": "Does trimming a PDF reduce its file size?",
+        "a": "No, because the hidden content stays in the file. To see what makes a document heavy, use `analyze_file_size`."
+      },
+      {
+        "q": "What is the difference between trimming and resizing a PDF?",
+        "a": "Trimming cuts the edges and keeps the text at its size. Resizing changes the page format and scales all its content: that is the job of `resize_pages`."
+      }
+    ],
+    "direct": "crop_pages C:/Documents/contrat.pdf 10 10 10 10 mm C:/Documents/net.pdf",
+    "example": {
+      "request": "You ask: \"Trim 10 mm from each side of the contract.\"",
+      "explanation": "The 6 pages go from 210 × 297 mm to 190 × 277 mm. The text keeps its size.",
+      "args": {
+        "path": "C:/Documents/contrat.pdf",
+        "top": 10,
+        "right": 10,
+        "bottom": 10,
+        "left": 10,
+        "unit": "mm",
+        "output_path": "C:/Documents/contrat-rogne.pdf"
+      }
+    },
+    "related": [
+      "add_margins",
+      "resize_pages",
+      "page_sizes"
+    ]
+  },
+  "add_margins": {
+    "slug": "binding-gutter-extra-space",
+    "title": "Add margins to PDF pages, for example for binding",
+    "description": "Enlarge PDF pages with a different margin on each side, in mm or inches, in white or colour. The content keeps its original size.",
+    "answer": "`add_margins` adds space around PDF pages, with a measurement for each side. The pages grow and their content keeps its size. For example, 15 mm added to the left of an A4 page gives a page of 225 × 297 mm, with room for binding.",
+    "uses": [
+      "Leave space on the left for punch holes or binding.",
+      "Create a free column on the right to annotate text by hand.",
+      "Frame a page with a coloured background."
+    ],
+    "requests": [
+      "add 15 mm to the left of C:/Documents/contrat.pdf into C:/Documents/relie.pdf",
+      "add 4 cm to the right of C:/Documents/contrat.pdf for my notes, nothing else, into C:/Documents/notes.pdf"
+    ],
+    "parameters": {
+      "path": "The full path of the starting PDF.",
+      "top": "The space to add at the top. `0` to add nothing.",
+      "right": "The space to add on the right.",
+      "bottom": "The space to add at the bottom.",
+      "left": "The space to add on the left.",
+      "unit": "The unit for the four measurements: `mm`, `in` (inch, 25.4 mm) or `pt` (point, 1/72 of an inch).",
+      "pages": "The pages to enlarge, such as `\"1-3,5\"`, `odd` (odd pages) or `even` (even pages), each named once. Default: all pages.",
+      "background_color": "The colour of the margins, in `#RRGGBB` format, such as `#F2F2F2` for a light grey. Default: white.",
+      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced."
+    },
+    "limits": [
+      "The final page is larger than the starting paper. To print on A4, follow up with `resize_pages`.",
+      "The changed pages lose their links and comments. The file loses its bookmarks, attachments and properties, and signatures are no longer valid.",
+      "A page with form fields is refused. Flatten the form first with `flatten_form_fields`."
+    ],
+    "faq": [
+      {
+        "q": "How do I add a binding margin and stay on A4?",
+        "a": "Add the margin first, then bring the result back to A4 with `resize_pages`. With 15 mm more on the left, the content is reduced to about 93% of its size."
+      },
+      {
+        "q": "How do I put the binding margin on the right side for double-sided printing?",
+        "a": "Do two passes: the left margin on the odd pages (`odd`), then the right margin on the even pages (`even`) of the first result."
+      }
+    ],
+    "direct": "add_margins C:/Documents/contrat.pdf 0 0 0 15 mm C:/Documents/relie.pdf",
+    "example": {
+      "request": "You ask: \"Add 15 mm to the left of the contract for binding.\"",
+      "explanation": "The 6 pages go from 210 to 225 mm wide. The new 15 mm strip is white, and the text has not shrunk.",
+      "args": {
+        "path": "C:/Documents/contrat.pdf",
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 15,
+        "unit": "mm",
+        "output_path": "C:/Documents/contrat-relie.pdf"
+      }
+    },
+    "related": [
+      "crop_pages",
+      "resize_pages",
+      "flatten_form_fields"
+    ]
+  },
+  "resize_pages": {
+    "slug": "change-paper-size-a4-letter",
+    "title": "Change PDF page size to A4, A5, A3 or Letter",
+    "description": "Change the page size of a PDF: from Letter to A4, from A4 to A5, or to a custom size. The content is scaled without being distorted.",
+    "answer": "`resize_pages` sets all pages of a PDF to the same size: A3, A4, A5, Letter, Legal, Tabloid, or a size in mm, inches or points. By default, the content is scaled up or down without distortion and centred. A US Letter page of 215.9 × 279.4 mm thus becomes an A4 page of 210 × 297 mm.",
+    "uses": [
+      "Print a US Letter document on A4 paper.",
+      "Reduce an A4 document to A5 for a small notebook or an insert.",
+      "Give the same size to all the pages of a merged file."
+    ],
+    "requests": [
+      "convert C:/Documents/lettre-us.pdf to A4, saved as C:/Documents/lettre-a4.pdf",
+      "make C:/Documents/contrat.pdf A5, saved as C:/Documents/contrat-a5.pdf",
+      "make C:/Documents/rapport.pdf pages of 200 x 200 mm, into C:/Documents/carre.pdf"
+    ],
+    "parameters": {
+      "path": "The full path of the starting PDF.",
+      "page_size": "The size you want. `Letter`, `Legal` and `Tabloid` are US sizes. `custom` is for a free size, with `width`, `height` and `unit`.",
+      "width": "The width of the pages, only with `custom` and required in that case. At least 12.7 mm.",
+      "height": "The height of the pages, only with `custom` and required in that case. At least 12.7 mm.",
+      "unit": "The unit of `width` and `height`, only with `custom`: `mm`, `in` (inch) or `pt` (point, 1/72 of an inch).",
+      "orientation": "`portrait`, `landscape` or `auto`. Default: `auto`, each page keeps its own direction; a `custom` size keeps its width and height.",
+      "fit": "How the content is placed. `contain` keeps the whole page visible, with white edges if needed. `cover` fills the page and cuts off what sticks out. `stretch` fills the page by distorting it. Default: `contain`.",
+      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced."
+    },
+    "limits": [
+      "All pages change: the tool does not let you choose some of them.",
+      "The new file loses links, comments, bookmarks, attachments and properties. Signatures are no longer valid.",
+      "A document with form fields is refused. Flatten it first with `flatten_form_fields`."
+    ],
+    "faq": [
+      {
+        "q": "What is the difference between A4 and Letter?",
+        "a": "An A4 page measures 210 × 297 mm. A Letter page measures 215.9 × 279.4 mm: it is a little wider and shorter. Letter is the standard format in the United States."
+      },
+      {
+        "q": "Can I convert a portrait PDF to landscape?",
+        "a": "Yes, with `orientation` set to `landscape`, but the content is then reduced and surrounded by white, without being turned. To turn the page along with its content, use `rotate_pages`."
+      }
+    ],
+    "direct": "resize_pages C:/Documents/lettre-us.pdf A4 C:/Documents/lettre-a4.pdf",
+    "example": {
+      "request": "You ask: \"Change this US letter to A4.\"",
+      "explanation": "The page is now 210 × 297 mm. Its content is reduced to about 97% and centred, with a white strip of about 1.3 cm at the top and bottom.",
+      "args": {
+        "path": "C:/Documents/lettre-us.pdf",
+        "page_size": "A4",
+        "output_path": "C:/Documents/lettre-a4.pdf"
+      }
+    },
+    "related": [
+      "page_sizes",
+      "add_margins",
+      "tile_pages_on_sheets"
+    ]
+  },
+  "tile_pages_on_sheets": {
+    "slug": "n-up-printing-paper-saving",
+    "title": "Put 2, 4, 6 or 9 PDF pages on one sheet to save paper",
+    "description": "Place several pages of a PDF on one A4 or Letter sheet to save paper, with margins, space between pages and optional borders.",
+    "answer": "`tile_pages_on_sheets` shrinks the pages of a PDF and places 2, 4, 6 or 9 of them on each A4 or Letter sheet. The result is a new PDF, ready to print. A 6-page contract at 2 pages per sheet gives 3 A4 pages in landscape.",
+    "uses": [
+      "Print a long document using less paper.",
+      "Hand out the slides of a presentation, 6 to a sheet.",
+      "Make a sheet of thumbnails to proofread a layout at a glance."
+    ],
+    "requests": [
+      "2 pages per A4 sheet for C:/Documents/contrat.pdf, into C:/Documents/eco.pdf",
+      "put 4 pages per A4 sheet of C:/Documents/rapport.pdf, with a frame around each, into C:/Documents/rapport-4.pdf"
+    ],
+    "parameters": {
+      "path": "The full path of the starting PDF.",
+      "pages_per_sheet": "The number of pages on each sheet.",
+      "sheet_size": "The size of the sheet.",
+      "orientation": "The direction of the sheet: `portrait`, `landscape` or `auto`. Default: `auto`, landscape for 2 and 6 pages, portrait for 4 and 9.",
+      "margin_pt": "The margin around the sheet, in points. Default: 18 points, or 6.35 mm.",
+      "gutter_pt": "The space between pages, in points. Default: 10 points, or about 3.5 mm.",
+      "draw_borders": "`true` draws a grey frame where each page sits. Default: `false`.",
+      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced."
+    },
+    "limits": [
+      "Pages run from left to right, then from top to bottom. This is not a booklet to fold: for that, use `make_booklet`.",
+      "With the default margins, an A4 page is reduced to about 66% of its size at 2 per sheet, and to 46% at 4 per sheet.",
+      "The new file loses links, comments, bookmarks and properties. A document with form fields is refused until it is flattened."
+    ],
+    "faq": [
+      {
+        "q": "How do I print 2 A4 pages on one A4 sheet?",
+        "a": "Ask for 2 pages per A4 sheet, and print the resulting file at its actual size. Each page is reduced to about two-thirds, and the sheet is in landscape."
+      },
+      {
+        "q": "Can I put 3 or 8 pages on each sheet?",
+        "a": "No, the tool only accepts 2, 4, 6 or 9 pages per sheet. Any other value is refused."
+      }
+    ],
+    "direct": "tile_pages_on_sheets C:/Documents/contrat.pdf 2 A4 C:/Documents/eco.pdf",
+    "example": {
+      "request": "You ask: \"Put the contract on A4 sheets, 2 pages per sheet.\"",
+      "explanation": "The 6 pages fit on 3 A4 sheets in landscape, with no empty slot. If you print double-sided, you need 2 sheets of paper.",
+      "args": {
+        "path": "C:/Documents/contrat.pdf",
+        "pages_per_sheet": 2,
+        "sheet_size": "A4",
+        "output_path": "C:/Documents/contrat-2-par-feuille.pdf"
+      }
+    },
+    "related": [
+      "make_booklet",
+      "duplicate_pages",
+      "resize_pages"
+    ]
+  },
+  "make_booklet": {
+    "slug": "fold-print-double-sided-brochure",
+    "title": "Print a PDF as a folded booklet, double-sided",
+    "description": "Arrange a PDF's pages in booklet order: 2 pages per side of an A4 or Letter sheet, blank pages added if needed, printed double-sided.",
+    "answer": "`make_booklet` prepares a PDF to print double-sided and then fold in half to form a booklet. It places two pages per side and adds blank pages to reach a multiple of 4. A 6-page document makes an 8-page booklet, on 2 sheets of paper.",
+    "uses": [
+      "Print a programme, guide or small catalogue at A5 on A4 paper.",
+      "Mock up a brochure before the final print.",
+      "Fold a small-format notice instead of stapling A4 sheets."
+    ],
+    "requests": [
+      "make an A4 booklet with C:/Documents/contrat.pdf, into C:/Documents/livret.pdf",
+      "prepare C:/Documents/rapport.pdf as a booklet on A4 sheets, with a fold line, into C:/Documents/brochure.pdf"
+    ],
+    "parameters": {
+      "path": "The full path of the starting PDF, with its pages in normal reading order.",
+      "sheet_size": "The size of the sheet before folding. A folded A4 sheet gives an A5 booklet.",
+      "margin_pt": "The margin around the sheet, in points. Default: 12 points, or about 4.2 mm.",
+      "draw_fold_line": "`true` draws a grey line where the fold goes. Default: `false`.",
+      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced."
+    },
+    "limits": [
+      "Print double-sided, flipping on the short edge. With the long edge, every other side is upside down.",
+      "All the sheets are meant to be stacked, then folded together down the middle.",
+      "The order suits left-to-right reading.",
+      "The new file loses links, comments, bookmarks and properties. A document with form fields is refused until it is flattened."
+    ],
+    "faq": [
+      {
+        "q": "Why must a booklet have a number of pages that is a multiple of 4?",
+        "a": "Because a sheet folded in half makes 4 pages: two on the front and two on the back. If any are missing, `make_booklet` adds blank pages at the end."
+      },
+      {
+        "q": "Should a booklet be printed on the long edge or the short edge?",
+        "a": "Choose the short edge in the printer settings. The sheets are in landscape, and this choice keeps the back the same way up as the front."
+      }
+    ],
+    "direct": "make_booklet C:/Documents/contrat.pdf A4 C:/Documents/livret.pdf",
+    "example": {
+      "request": "You ask: \"Make an A4 booklet with the contract.\"",
+      "explanation": "You need 2 sheets of paper and 2 blank pages. `sides_left_right` shows what is printed on each side: the first side has page 1 on the right, which serves as the cover once the sheet is folded.",
+      "args": {
+        "path": "C:/Documents/contrat.pdf",
+        "sheet_size": "A4",
+        "output_path": "C:/Documents/livret.pdf"
+      }
+    },
+    "related": [
+      "tile_pages_on_sheets",
+      "page_sizes",
+      "resize_pages"
+    ]
+  },
+  "flatten_form_fields": {
+    "slug": "lock-filled-answers-read-only",
+    "title": "Flatten a filled PDF form so its answers can't be changed",
+    "description": "Turn the filled fields of a PDF form into fixed page content: answers stay visible and the fields can no longer be changed.",
+    "answer": "`flatten_form_fields` flattens a PDF form: the value of each field is drawn onto the page, then the field is removed. The result reads as before, but you can no longer click in a box to change the answer. The copy is a new file, and the original form stays editable.",
+    "uses": [
+      "Send a completed form without answers being changed by mistake.",
+      "Archive a registration or request in its final state.",
+      "Prepare a form before changing its size or putting several pages on a sheet."
+    ],
+    "requests": [
+      "flatten the form C:/Documents/formulaire.pdf into C:/Documents/inscription.pdf",
+      "flatten C:/Documents/formulaire.pdf so the answers can no longer be changed, into C:/Documents/formulaire-final.pdf"
+    ],
+    "parameters": {
+      "path": "The full path of the PDF form, already filled in.",
+      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced."
+    },
+    "limits": [
+      "Flattening is not protecting: editing software can still change the page itself.",
+      "Hidden fields, passwords and empty signature fields are not drawn. The tool gives their name and the reason.",
+      "Comments stay as comments. An electronic signature is no longer valid in the copy."
+    ],
+    "faq": [
+      {
+        "q": "How do I make a PDF form non-editable?",
+        "a": "Flatten it: the answers become fixed content and the fields disappear. Keep the original if you may need to correct it later, because the operation cannot be undone in the copy."
+      },
+      {
+        "q": "Can this tool fill in a PDF form?",
+        "a": "No, it only locks the values already entered. Fill in the form in your PDF reader, save it, then run `flatten_form_fields`."
+      }
+    ],
+    "direct": "flatten_form_fields C:/Documents/formulaire.pdf C:/Documents/inscription.pdf",
+    "example": {
+      "request": "You ask: \"Flatten this form so nobody changes the answers.\"",
+      "explanation": "The form had one field, filled in with \"Marie Leroy\". That name is now part of the page, and no field was left out.",
+      "args": {
+        "path": "C:/Documents/formulaire.pdf",
+        "output_path": "C:/Documents/formulaire-fige.pdf"
+      }
+    },
+    "related": [
+      "show_structure",
+      "resize_pages",
+      "tile_pages_on_sheets"
+    ]
+  }
+}

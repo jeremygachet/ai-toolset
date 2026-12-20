@@ -1,0 +1,434 @@
+{
+  "random_numbers": {
+    "slug": "draw-values-range-unique",
+    "title": "Random number generator between two limits",
+    "description": "Draw 1 to 500 random numbers between a minimum and a maximum, whole or decimal, with or without repeats, sorted if you wish.",
+    "answer": "`random_numbers` draws random numbers between a minimum and a maximum, both included. You choose how many, up to 500, the number of decimals, the sort order and whether repeats are allowed. For example, it can pick 5 case files to check out of 200. The numbers come from the computer's random generator, not from the language model.",
+    "uses": [
+      "Choose a sample of files, invoices or lines to check.",
+      "Draw winning numbers without repeats for a raffle.",
+      "Create test values for a spreadsheet or a program."
+    ],
+    "requests": [
+      "draw 5 different numbers between 1 and 200, sorted",
+      "give me one random number between 1 and 100",
+      "draw 4 numbers with 2 decimals between 0 and 1"
+    ],
+    "parameters": {
+      "min": "The smallest possible number. It can come up.",
+      "max": "The largest possible number. It can come up.",
+      "count": "How many numbers, from 1 to 500. Default: 1.",
+      "decimals": "The number of decimals, from 0 to 6. Default: 0, so whole numbers.",
+      "unique": "`true` to never draw the same number twice. Default: `false`.",
+      "sort": "The order of the list: `none` for the draw order, `asc` from smallest to largest, `desc` from largest to smallest. Default: `none`."
+    },
+    "limits": [
+      "A draw cannot be replayed: there is no seed to give. Keep the answer if you need to justify it.",
+      "With `unique`, the number requested cannot exceed the number of possible values.",
+      "If a limit has decimals, `decimals` must allow at least as many."
+    ],
+    "faq": [
+      {
+        "q": "How do I draw random numbers without repeats?",
+        "a": "Ask for \"different\" numbers: Claude sets `unique` to `true`. If the request is impossible, such as 11 different numbers between 1 and 10, the tool refuses rather than repeat a value."
+      },
+      {
+        "q": "Why not just ask an AI for a random number?",
+        "a": "Because a language model writes a plausible number without really drawing one: some values may come up more often. Here, a program draws the number, and each value has the same chance."
+      }
+    ],
+    "direct": "random_numbers 1 200 count=5 unique=true sort=asc",
+    "example": {
+      "request": "You ask: \"Draw 5 different numbers between 1 and 200, sorted\"",
+      "explanation": "In this test, the numbers 33, 76, 79, 125 and 194 came up. A new call gives different numbers.",
+      "args": {
+        "min": 1,
+        "max": 200,
+        "count": 5,
+        "unique": true,
+        "sort": "asc"
+      },
+      "result": {
+        "numbers": [
+          33,
+          76,
+          79,
+          125,
+          194
+        ]
+      }
+    },
+    "related": [
+      "pick_items",
+      "roll_dice",
+      "statistics"
+    ]
+  },
+  "roll_dice": {
+    "slug": "tabletop-rpg-notation-bonus",
+    "title": "Roll dice for tabletop RPGs: d20, 2d6, 3d8+4",
+    "description": "Roll 1 to 200 dice of 2 to 10,000 sides with role-playing notation. See each die, the bonus, the total and the lowest and highest possible.",
+    "answer": "`roll_dice` rolls dice from role-playing notation such as d20, 2d6 or 3d6+2. For 3d6+2, it rolls three six-sided dice, adds 2 and gives a total between 5 and 20. The answer shows each die, the bonus, the total and the possible limits.",
+    "uses": [
+      "Play a role-playing game without dice to hand.",
+      "Roll a large number of dice at once, for example 10d6 of damage.",
+      "Illustrate probabilities with a d100 or an unusual die size."
+    ],
+    "requests": [
+      "roll 3d6+2",
+      "roll a d20 with a bonus of 5",
+      "make a percentile roll, d100"
+    ],
+    "parameters": {
+      "notation": "The number of dice, the letter d, the number of sides, then an optional bonus or penalty. Examples: `d20`, `2d6`, `3d8+4`, `1d20-1`."
+    },
+    "limits": [
+      "One call accepts a single group of dice. For 2d6+1d4, Claude makes two rolls and adds them.",
+      "Advantage, reroll or keep notations, such as 2d20kh1, are not recognised.",
+      "A roll covers 1 to 200 dice, with 2 to 10,000 sides."
+    ],
+    "faq": [
+      {
+        "q": "What does 3d6+2 mean?",
+        "a": "It means: roll three six-sided dice, add them up, then add 2. The result runs from 5 (three 1s) to 20 (three 6s). Without a number before the d, such as d20, you roll a single die."
+      },
+      {
+        "q": "How do I roll a d20 with advantage?",
+        "a": "Roll `2d20` and keep the higher of the two numbers in `rolls`, without looking at the total. With disadvantage, keep the lower. Then add your bonus by hand or ask Claude to do it."
+      },
+      {
+        "q": "What is the average of 2d6?",
+        "a": "The average is 7, as a six-sided die averages 3.5. It is also the most common total: 6 of the 36 combinations give 7."
+      }
+    ],
+    "direct": "roll_dice 3d6+2",
+    "example": {
+      "request": "You ask: \"Roll 3d6+2\"",
+      "explanation": "In this test, the dice show 1, 6 and 6, a total of 13, then 15 with the bonus. A new call gives a different roll.",
+      "args": {
+        "notation": "3d6+2"
+      },
+      "result": {
+        "notation": "3d6+2",
+        "rolls": [
+          1,
+          6,
+          6
+        ],
+        "modifier": 2,
+        "total": 15,
+        "lowest_possible": 5,
+        "highest_possible": 20
+      }
+    },
+    "related": [
+      "random_numbers",
+      "pick_items",
+      "statistics"
+    ]
+  },
+  "pick_items": {
+    "slug": "draw-lots-shuffle-list",
+    "title": "Random picker from a list of names, or shuffle a list",
+    "description": "Pick one or more items at random from a list, or shuffle the whole list to set a running order. Each line has the same chance.",
+    "answer": "`pick_items` picks one or more items at random from a list you give: first names, teams, ideas or tasks. With Alice, Bruno, Chloé and David, it can select one person, or shuffle the four names to set an order of turns. Each line in the list has the same chance of being drawn.",
+    "uses": [
+      "Choose who leads the meeting or starts a game.",
+      "Set a random order of presentations.",
+      "Pick the winners of an internal contest from those who signed up."
+    ],
+    "requests": [
+      "pick one person at random from Alice, Bruno, Chloé and David",
+      "shuffle this list to set a running order: Alice, Bruno, Chloé, David",
+      "choose 2 different winners from Alice, Bruno, Chloé and David"
+    ],
+    "parameters": {
+      "items": "The list of items. An empty item is refused.",
+      "count": "The number of items to draw, from 1 to 200. Default: 1. Give the total number of items to shuffle the list.",
+      "allow_repeats": "`true` so that an item can come up more than once. Default: `false`."
+    },
+    "limits": [
+      "A name written twice in the list has twice the chance. The tool warns when this is the case.",
+      "Without repeats, you cannot draw more items than the list contains.",
+      "The draw is not recorded. For a contest with rules, keep a record and follow the planned procedure."
+    ],
+    "faq": [
+      {
+        "q": "How do I shuffle a list of names at random?",
+        "a": "Ask for as many names as the list contains. `pick_items` returns all of them, each once, in a random order."
+      },
+      {
+        "q": "How do I form teams at random?",
+        "a": "Shuffle the whole list first, then cut it into groups of the size you want. For 12 people and 3 teams, the first 4 names form the first team, the next 4 the second, and so on. Claude can do this split."
+      }
+    ],
+    "direct": "pick_items Alice,Bruno,Chloé,David 1",
+    "example": {
+      "request": "You ask: \"Pick one person at random from Alice, Bruno, Chloé and David\"",
+      "explanation": "David was picked from the four names. A new call may give another.",
+      "args": {
+        "items": [
+          "Alice",
+          "Bruno",
+          "Chloé",
+          "David"
+        ],
+        "count": 1
+      },
+      "result": {
+        "drawn": 1,
+        "from": 4
+      },
+      "content": {
+        "picked": [
+          "David"
+        ]
+      }
+    },
+    "related": [
+      "random_numbers",
+      "roll_dice",
+      "random_names"
+    ]
+  },
+  "random_names": {
+    "slug": "fictional-people-test-data",
+    "title": "Fake name generator for mockups, demos and test data",
+    "description": "Create up to 100 invented people's names, with or without surname and handle, to fill a mockup, demo or test data set.",
+    "answer": "`random_names` invents people's names, such as Avery Kowalski or Nadia Bennett, by pairing at random a first name and a surname from a short international list. You can ask for up to 100, choose feminine, masculine or neutral first names, and add a handle such as @milo.gallagher486.",
+    "uses": [
+      "Fill a mockup, a demo or a screenshot without showing real customers.",
+      "Set up fictional accounts to test a form.",
+      "Find a character name quickly for an exercise or a story."
+    ],
+    "requests": [
+      "invent 3 people's names for a mockup",
+      "give me 5 neutral first names, without surnames",
+      "create 3 fictional users with their handles"
+    ],
+    "parameters": {
+      "count": "The number of names, from 1 to 100. Default: 1.",
+      "style": "The type of first names: `feminine`, `masculine`, `neutral` or `any`. Default: `any`.",
+      "include_last_name": "`false` to get first names only. Default: `true`.",
+      "include_handle": "`true` to add a handle to each name. Default: `false`."
+    },
+    "limits": [
+      "The list is short: 60 first names and 24 surnames. A name can therefore recur in a long series.",
+      "The names are international and do not make up a French sample.",
+      "An invented name may belong to a real person, and a handle may already be taken."
+    ],
+    "faq": [
+      {
+        "q": "How do I create fictional data with names and emails?",
+        "a": "First ask for the names, then ask Claude to write the addresses with a domain reserved for examples, such as `example.com`. `random_names` only creates names and handles."
+      },
+      {
+        "q": "Can I get French names?",
+        "a": "Not with a setting: the tool has only an international list. For French names, give your own list to `pick_items`, which will draw from it at random."
+      }
+    ],
+    "direct": "random_names 3",
+    "example": {
+      "request": "You ask: \"Invent 3 people's names for a mockup\"",
+      "explanation": "Three invented names, ready to copy. A new call gives others.",
+      "args": {
+        "count": 3
+      },
+      "result": {
+        "names": [
+          "Avery Kowalski",
+          "Lucas Sterling",
+          "Nadia Bennett"
+        ]
+      }
+    },
+    "related": [
+      "pick_items",
+      "uuid",
+      "random_numbers"
+    ]
+  },
+  "random_colors": {
+    "slug": "colour-palette-hex-rgb-hsl",
+    "title": "Random colour generator: pastel, vivid or dark",
+    "description": "Get up to 24 random colours with their hex, RGB and HSL codes. Choose a pastel, vivid or dark tone, or a range of shades of a single hue.",
+    "answer": "`random_colors` draws random colours and gives each one's hex, RGB and HSL codes, such as #ECA7DF, rgb(236, 167, 223) and hsl(311, 65%, 79%). You can ask for up to 24 colours and choose a style: pastel, vivid, dark, or a single hue from darkest to lightest.",
+    "uses": [
+      "Look for a palette idea for a poster, a website or a slide deck.",
+      "Give each category in a mockup its own colour.",
+      "Get the shades of one colour, from dark to light."
+    ],
+    "requests": [
+      "draw 3 random pastel colours",
+      "give me 5 shades of one colour",
+      "suggest 4 dark colours"
+    ],
+    "parameters": {
+      "count": "The number of colours, from 1 to 24. Default: 1.",
+      "mode": "The style: `random` (all), `pastel` (light), `vibrant` (bright), `dark` (dark) or `monochrome` (one hue, from darkest to lightest). Default: `random`."
+    },
+    "limits": [
+      "Colours are drawn one at a time: the tool does not check that they go well together, or that the contrast is enough to read text.",
+      "You cannot set the starting hue for the `monochrome` mode."
+    ],
+    "faq": [
+      {
+        "q": "What is the difference between HEX, RGB and HSL codes?",
+        "a": "They describe the same colour in three ways. HEX and RGB give the amounts of red, green and blue. HSL gives the hue, the saturation and the lightness, which helps you lighten or darken a colour."
+      },
+      {
+        "q": "What is a pastel colour?",
+        "a": "It is a light, soft colour. In this tool, the `pastel` mode draws a lightness between 75 and 90% and a saturation between 55 and 85%, with any hue."
+      }
+    ],
+    "direct": "random_colors 3 pastel",
+    "example": {
+      "request": "You ask: \"Draw 3 random pastel colours\"",
+      "explanation": "In this test, the colours are a pink, a pale yellow and a lavender blue. A new call draws others.",
+      "args": {
+        "count": 3,
+        "mode": "pastel"
+      },
+      "result": {
+        "colors": [
+          {
+            "hex": "#ECA7DF",
+            "rgb": "rgb(236, 167, 223)",
+            "hsl": "hsl(311, 65%, 79%)"
+          },
+          {
+            "hex": "#F2F7B6",
+            "rgb": "rgb(242, 247, 182)",
+            "hsl": "hsl(64, 80%, 84%)"
+          },
+          {
+            "hex": "#D5D3F8",
+            "rgb": "rgb(213, 211, 248)",
+            "hsl": "hsl(243, 71%, 90%)"
+          }
+        ]
+      }
+    },
+    "related": [
+      "random_numbers",
+      "convert_number_base"
+    ]
+  },
+  "uuid": {
+    "slug": "unique-identifiers-v4-v7",
+    "title": "UUID generator for v4 and v7 unique identifiers",
+    "description": "Create up to 500 UUID identifiers at once, random (v4) or sorted by creation date (v7), with or without hyphens, in uppercase or as a URN.",
+    "answer": "`uuid` creates unique identifiers in UUID format, such as 8cc7ac65-c632-4d54-a92f-d8b1bc68520b. It makes v4 UUIDs, which are entirely random, v7 UUIDs, which sort in the order they were created, and the nil UUID, filled with zeros. You can ask for up to 500 and choose how they are presented.",
+    "uses": [
+      "Give a key to database rows or import files.",
+      "Prepare identifiers for tests or API documentation.",
+      "Name a file or resource with no practical risk of duplicates."
+    ],
+    "requests": [
+      "create 2 v4 UUIDs",
+      "give me 10 v7 UUIDs for a table",
+      "generate an uppercase UUID"
+    ],
+    "parameters": {
+      "version": "`v4` for a random identifier, `v7` for one that starts with the creation date, `nil` for the UUID filled with zeros. Default: `v4`.",
+      "count": "The number of identifiers, from 1 to 500. Default: 1.",
+      "format": "The presentation: `standard`, `uppercase`, `no_hyphens`, `braces` (in curly brackets) or `urn` (with `urn:uuid:` in front). Default: `standard`."
+    },
+    "limits": [
+      "A v7 UUID reveals when it was created. Choose v4 if this information must stay hidden.",
+      "A UUID identifies, it does not protect access. Do not use it as a password.",
+      "Versions 1, 3, 5 and 6 are not offered.",
+      "With the `urn` format, 500 identifiers exceed the size of an answer. The tool then says how many to ask for."
+    ],
+    "faq": [
+      {
+        "q": "Should I choose a UUID v4 or v7 for a database?",
+        "a": "Choose v7 if the order of creation matters to you: its values increase over time, which often helps indexes. Choose v4 if the identifier should reveal nothing about its date."
+      },
+      {
+        "q": "Can two UUIDs be identical?",
+        "a": "In theory yes, in practice almost never. A v4 UUID contains 122 random bits, which makes a duplicate extremely unlikely."
+      }
+    ],
+    "direct": "uuid v4 2",
+    "example": {
+      "request": "You ask: \"Create 2 v4 UUIDs\"",
+      "explanation": "Two different identifiers, from a test run. A new call creates others: do not copy these ones.",
+      "args": {
+        "version": "v4",
+        "count": 2
+      },
+      "result": {
+        "uuids": [
+          "8cc7ac65-c632-4d54-a92f-d8b1bc68520b",
+          "3ac4c1ed-233a-4ea0-8e3a-5b6263dad00b"
+        ]
+      }
+    },
+    "related": [
+      "nanoid",
+      "hash_text",
+      "random_names"
+    ]
+  },
+  "nanoid": {
+    "slug": "short-unique-ids-url-safe",
+    "title": "NanoID generator for short, unique IDs",
+    "description": "Create compact random identifiers for links, codes or references: length from 1 to 128, and an alphabet you choose, including one with no 0/O or 1/l.",
+    "answer": "`nanoid` creates short random identifiers that can be used in a web address, such as SxeJZHVMUu2y4tuZOxLzZ. By default, each has 21 characters taken from letters, digits, the hyphen and the underscore. You can change the length and the alphabet, for example to avoid characters that look alike.",
+    "uses": [
+      "Create share links or short file names.",
+      "Give easy-to-copy references, with no confusion between 0 and O.",
+      "Replace a UUID when 36 characters are too long."
+    ],
+    "requests": [
+      "create 3 codes of 10 characters with no look-alike characters",
+      "generate 2 NanoIDs",
+      "create 5 identifiers of 12 characters with lowercase letters only"
+    ],
+    "parameters": {
+      "count": "The number of identifiers, from 1 to 500. Default: 1.",
+      "size": "The number of characters in each, from 1 to 128. Default: 21.",
+      "alphabet": "The characters allowed: `url_safe` (letters, digits, _ and -), `alphanumeric` (letters and digits), `no_lookalikes` (without look-alike characters), `hex_lower` and `hex_upper` (hexadecimal), `lowercase` (lowercase letters), `numbers` (digits) or `custom` (your own list). Default: `url_safe`.",
+      "custom_alphabet": "Your list of at least 2 different ASCII characters. It is required with `alphabet` set to `custom`, and refused otherwise."
+    },
+    "limits": [
+      "The shorter an identifier, the higher the risk of a duplicate. The tool warns if the same value comes up twice in one call, but it does not know your existing identifiers.",
+      "The codes appear in your conversation. For a password, use a password manager instead.",
+      "A long series of long identifiers may exceed the size of an answer. The tool then says how many to ask for."
+    ],
+    "faq": [
+      {
+        "q": "What is the difference between a NanoID and a UUID?",
+        "a": "A NanoID is shorter: 21 characters instead of 36, for comparable randomness (126 bits against 122 for a v4 UUID). The UUID has the advantage of a standard format, recognised by many databases."
+      },
+      {
+        "q": "Which length should I choose for a NanoID?",
+        "a": "Keep 21 characters if nothing requires you to shorten it. Check `entropy_bits` to compare: 10 characters from the default alphabet give 60 bits, against 126 for 21 characters. For a short code, check for duplicates before you save it."
+      }
+    ],
+    "direct": "nanoid 3 10 no_lookalikes",
+    "example": {
+      "request": "You ask: \"Create 3 codes of 10 characters with no look-alike characters\"",
+      "explanation": "Three codes from a test run, with no 0, O, 1, I or l. A new call creates others.",
+      "args": {
+        "count": 3,
+        "size": 10,
+        "alphabet": "no_lookalikes"
+      },
+      "result": {
+        "ids": [
+          "mBXHQYJgaU",
+          "FVXjbNnehr",
+          "ARCnRbarrP"
+        ],
+        "entropy_bits": 56.1
+      }
+    },
+    "related": [
+      "uuid",
+      "random_numbers",
+      "hash_text"
+    ]
+  }
+}

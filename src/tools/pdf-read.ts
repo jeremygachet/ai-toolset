@@ -228,12 +228,12 @@ const example = { path: 'C:/dossier/rapport.pdf' };
 const onlyPath = { fields: { path: pdfPath }, required: ['path'], example, slow: true };
 
 export const pdfRead: Family = {
-  id: 'pdf-lecture',
-  title: 'Lire un PDF',
+  id: 'pdf-read',
+  title: 'Reading a PDF',
   operations: [
     {
       name: 'extract_text',
-      title: "Lire le texte d'un PDF, ou de certaines pages",
+      title: 'Read the text of a PDF, or of some of its pages, with the page number of each page',
       fields: { path: pdfPath, pages: pagesField },
       required: ['path'],
       savable: true,
@@ -254,7 +254,7 @@ export const pdfRead: Family = {
     },
     {
       name: 'count_words',
-      title: "Compter les mots et les caractères d'un PDF",
+      title: 'Count the words and characters of a PDF, with a word count for each page',
       ...onlyPath,
       async run({ path }, context) {
         const bytes = await context.readFile(path);
@@ -281,7 +281,7 @@ export const pdfRead: Family = {
     },
     {
       name: 'compare_text',
-      title: 'Comparer le texte de deux PDF : lignes ajoutées et supprimées',
+      title: 'Compare the text of two PDFs and list the lines added and removed, with their page numbers',
       fields: { path: { ...pdfPath, description: 'Absolute path of the first or older PDF.' }, path_b: { ...pdfPath, description: 'Absolute path of the second or newer PDF.' } },
       required: ['path', 'path_b'],
       savable: true,
@@ -319,7 +319,7 @@ export const pdfRead: Family = {
     },
     {
       name: 'page_sizes',
-      title: "Nombre de pages d'un PDF, format, orientation et rotation",
+      title: 'Find the number of pages of a PDF, with their paper format, orientation and rotation',
       fields: { path: pdfPath, pages: pagesField },
       required: ['path'],
       slow: true,
@@ -335,7 +335,7 @@ export const pdfRead: Family = {
     },
     {
       name: 'list_fonts',
-      title: "Polices d'un PDF, et si elles sont incorporées",
+      title: 'List the fonts used in a PDF, with their type and pages, and whether each is embedded in the file',
       ...onlyPath,
       savable: true,
       async run({ path }, context) {
@@ -346,7 +346,7 @@ export const pdfRead: Family = {
     },
     {
       name: 'list_color_spaces',
-      title: "Espaces de couleur d'un PDF : gris, RVB, CMJN, tons directs",
+      title: 'Find the colour spaces of a PDF, page by page: RGB, CMYK, greyscale or spot colours',
       ...onlyPath,
       savable: true,
       async run({ path }, context) {
@@ -357,7 +357,7 @@ export const pdfRead: Family = {
     },
     {
       name: 'analyze_file_size',
-      title: "Ce qui prend de la place dans un PDF : images, polices, contenu",
+      title: 'Break down the weight of a PDF into images, fonts, attachments and page content, in bytes and percent',
       ...onlyPath,
       async run({ path }, context) {
         const bytes = await context.readFile(path);
@@ -367,7 +367,7 @@ export const pdfRead: Family = {
     },
     {
       name: 'show_structure',
-      title: "Signets, formulaire, balisage et pièces jointes d'un PDF",
+      title: "Show a PDF's bookmark titles, form fields, accessibility tagging and attached files, without changing it",
       ...onlyPath,
       savable: true,
       async run({ path }, context) {
@@ -378,7 +378,7 @@ export const pdfRead: Family = {
     },
     {
       name: 'show_version',
-      title: "Version d'un PDF, et s'il est protégé",
+      title: 'Read the PDF format version (1.4, 1.7, 2.0) and check whether the file is encrypted or cut short',
       ...onlyPath,
       async run({ path }, context) {
         const bytes = await context.readFile(path);
@@ -388,7 +388,7 @@ export const pdfRead: Family = {
     },
     {
       name: 'inspect_all',
-      title: "Fiche complète d'un PDF : pages, propriétés, polices, couleurs, poids, pièces jointes",
+      title: "Get a PDF's full details in one call: author, dates, pages, fonts, colours, size and attachments",
       ...onlyPath,
       savable: true,
       async run({ path }, context) {

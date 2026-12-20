@@ -1,0 +1,105 @@
+---
+title: "Supprimer des pages d'un PDF sans toucher à l'original"
+description: "Retire une ou plusieurs pages d'un PDF et enregistre le reste dans un nouveau fichier. L'original est conservé, et tu vois la liste des pages supprimées."
+lang: fr
+---
+
+[English](../../tools/delete-pages-remove-unwanted-keep-original.md)
+
+# Supprimer des pages d'un PDF sans toucher à l'original
+
+`delete_pages` crée une copie d'un PDF sans les pages que tu désignes. Par exemple, retirer les pages 5 et 6 d'un contrat de 6 pages donne un nouveau fichier de 4 pages. Le document d'origine n'est pas modifié : tu peux toujours y revenir.
+
+Outil `delete_pages` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+
+## Quand utiliser `delete_pages` ?
+
+- Retirer les pages blanches d'un document numérisé, quand tu connais leurs numéros.
+- Enlever une page de garde ou des conditions générales avant un envoi.
+- Alléger un support de réunion en gardant l'essentiel.
+
+## Comment lancer `delete_pages` dans Claude Code ?
+
+Décris ce que tu veux, et Claude choisit l'outil :
+
+```text
+/toolset enlève les pages 5 et 6 de C:/Documents/contrat.pdf dans C:/Documents/court.pdf
+/toolset supprime la dernière page de C:/Documents/annexe.pdf et enregistre le résultat dans C:/Documents/annexe-a.pdf
+```
+
+Ou appelle cet outil directement par son nom :
+
+```text
+/toolset delete_pages C:/Documents/contrat.pdf 5-6 C:/Documents/court.pdf
+```
+
+## Quels paramètres donner à `delete_pages` ?
+
+| Paramètre | Valeur | Obligatoire | Description |
+|---|---|---|---|
+| `path` | texte | Oui | Le chemin complet du PDF de départ. |
+| `pages` | texte | Oui | Les pages à retirer : `"1-3,5,8-last"`, `odd` (impaires) ou `even` (paires). Chaque page est nommée une seule fois. |
+| `output_path` | texte | Oui | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. |
+
+Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+
+## Exemple avec `delete_pages`
+
+Tu demandes : « Enlève les pages 5 et 6 du contrat. »
+
+Paramètres envoyés :
+
+```json
+{
+  "path": "C:/Documents/contrat.pdf",
+  "pages": "5-6",
+  "output_path": "C:/Documents/contrat-court.pdf"
+}
+```
+
+Réponse de l'outil :
+
+```json
+{
+  "operation": "delete_pages",
+  "result": {
+    "page_count": 4,
+    "deleted_pages": "5-6"
+  },
+  "outputs": [
+    "C:/Documents/contrat-court.pdf"
+  ],
+  "warnings": [
+    "The new file does not keep bookmarks, attached files, links between pages, or properties such as title and author. Form fields keep their look but can no longer be filled in. Signatures are no longer valid. \"contrat.pdf\" has a title or author."
+  ]
+}
+```
+
+Il reste 4 pages dans le nouveau fichier. Le contrat d'origine garde ses 6 pages.
+
+## À savoir
+
+- Les numéros sont toujours ceux du document de départ, même si tu retires plusieurs pages d'un coup.
+- L'outil refuse de supprimer toutes les pages, ou une page nommée deux fois, comme dans `1-3,2`.
+- Il ne repère pas les pages blanches : c'est toi qui donnes leurs numéros.
+- La copie perd les signets, les pièces jointes et les propriétés. Les signatures ne sont plus valides.
+
+## Questions fréquentes
+
+### Comment supprimer une page d'un PDF sans logiciel d'édition ?
+
+Donne à Claude le chemin du fichier et le numéro de la page après `/toolset`. Un nouveau PDF est créé sans cette page, à l'endroit que tu indiques.
+
+### Vaut-il mieux supprimer ou extraire des pages ?
+
+Choisis la liste la plus courte. Pour enlever 2 pages sur 50, utilise `delete_pages`. Pour garder 2 pages sur 50, utilise `extract_pages`.
+
+## Outils proches
+
+- [Extraire des pages d'un PDF dans un nouveau fichier](extract-pages-extraire-pages-choisies.md) : `extract_pages`
+- [Insérer une page blanche et recomposer un PDF page par page](arrange-pages-composer-inserer-page-blanche.md) : `arrange_pages`
+- [Connaître le nombre de pages et le format d'un PDF](page-sizes-nombre-pages-dimensions.md) : `page_sizes`
+
+---
+
+Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-118-outils)

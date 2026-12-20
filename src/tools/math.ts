@@ -81,12 +81,12 @@ function shorten(list: number[], name: string, warnings: string[]): number[] {
 const DETAIL_LIMIT = 100;
 
 export const math: Family = {
-  id: 'maths',
-  title: 'Calculs et statistiques',
+  id: 'math',
+  title: 'Calculations and statistics',
   operations: [
     {
       name: 'evaluate_expression',
-      title: 'Calculer une formule : + - * / ^, parenthèses, racines, logarithmes, trigonométrie',
+      title: 'Calculate a formula with + - * / ^, brackets, roots, logarithms and trigonometry',
       fields: {
         expression: {
           type: 'string',
@@ -118,7 +118,7 @@ export const math: Family = {
     },
     {
       name: 'percentage',
-      title: 'Calculer un pourcentage : 15 % de 240, la part de 36 sur 240, ou le total dont 36 fait 15 %',
+      title: 'Calculate a percentage: 15% of 240, 36 as a share of 240, or the total of which 36 is 15%',
       fields: { percent: number, part: number, whole: number },
       required: [],
       hint: 'exactly 2 of the 3',
@@ -148,7 +148,7 @@ export const math: Family = {
     },
     {
       name: 'percentage_change',
-      title: "Calculer l'évolution en pourcentage entre deux valeurs",
+      title: 'Calculate the percentage change between two values, with the difference and the multiplier',
       fields: { from: number, to: number },
       required: ['from', 'to'],
       example: { from: 80, to: 100 },
@@ -166,7 +166,7 @@ export const math: Family = {
     },
     {
       name: 'aspect_ratio',
-      title: "Trouver le format d'une image ou d'un écran (16:9) et changer sa taille sans la déformer",
+      title: 'Calculate the aspect ratio of an image or screen, then the missing size to resize it without distortion',
       fields: { width: positive, height: positive, target_width: positive, target_height: positive },
       required: ['width', 'height'],
       hint: 'at most 1 target',
@@ -191,7 +191,7 @@ export const math: Family = {
     },
     {
       name: 'simplify_or_split_ratio',
-      title: 'Simplifier un rapport entre deux nombres, ou partager un total selon ce rapport',
+      title: 'Simplify a ratio between two numbers, and split a total into shares that follow that ratio',
       fields: { a: positive, b: positive, total_to_split: positive },
       required: ['a', 'b'],
       example: { a: 4, b: 6, total_to_split: 100 },
@@ -211,7 +211,7 @@ export const math: Family = {
     },
     {
       name: 'solve_proportion',
-      title: 'Faire une règle de trois : trouver le terme qui manque dans a/b = c/d',
+      title: 'Solve a rule of three a/b = c/d by finding the missing value from the other three',
       fields: { solve_for: { type: 'string', enum: ['a', 'b', 'c', 'd'] }, a: number, b: number, c: number, d: number },
       required: ['solve_for'],
       hint: 'a/b=c/d; give the 3 other terms',
@@ -230,7 +230,7 @@ export const math: Family = {
     },
     {
       name: 'power',
-      title: "Calculer une puissance, avec tous les chiffres quand c'est possible",
+      title: 'Calculate a power, keeping every digit when possible, with a negative or decimal exponent',
       fields: { base: number, exponent: number },
       required: ['base', 'exponent'],
       example: { base: 2, exponent: 10 },
@@ -240,7 +240,7 @@ export const math: Family = {
     },
     {
       name: 'factorial',
-      title: 'Calculer une factorielle exacte, de 0 à 1000',
+      title: 'Calculate the factorial of a whole number from 0 to 1000, with all its digits and trailing zeros',
       fields: { n: { type: 'integer', minimum: 0, maximum: 1000 } },
       required: ['n'],
       example: { n: 20 },
@@ -251,7 +251,7 @@ export const math: Family = {
     },
     {
       name: 'fraction_arithmetic',
-      title: 'Additionner, soustraire, multiplier ou diviser deux fractions',
+      title: 'Add, subtract, multiply or divide two fractions, mixed or decimal numbers, with a simplified result',
       fields: {
         left: { type: 'string', maxLength: 200, description: 'Such as 1/2, 1 1/2 or 0.75.' },
         operator: { type: 'string', enum: ['+', '-', '*', '/'] },
@@ -277,7 +277,7 @@ export const math: Family = {
     },
     {
       name: 'gcd_lcm',
-      title: 'Trouver le PGCD et le PPCM de plusieurs nombres entiers',
+      title: 'Calculate the GCD and LCM of a list of whole numbers, and say whether they are relatively prime',
       fields: {
         integers: { type: 'array', items: { type: ['integer', 'string'] }, minItems: 2, maxItems: 100, card: '[int/str]', description: 'Above 2^53, between quotes.' }
       },
@@ -298,7 +298,7 @@ export const math: Family = {
     },
     {
       name: 'logarithm',
-      title: 'Calculer un logarithme dans une base au choix, ou le logarithme népérien (base e)',
+      title: 'Calculate the logarithm of a positive number in base 10, base 2, base e (ln) or any other base',
       fields: {
         value: positive,
         base: { type: ['number', 'string'], card: 'num|"e"', description: 'A number, or "e" for the natural logarithm.' }
@@ -315,7 +315,7 @@ export const math: Family = {
     },
     {
       name: 'modulo',
-      title: 'Faire une division avec reste, aussi avec des décimales ou des nombres négatifs',
+      title: 'Calculate the quotient and remainder of a division, including with decimals or negative numbers',
       fields: { dividend: numberOrText, divisor: numberOrText },
       required: ['dividend', 'divisor'],
       example: { dividend: '-7', divisor: '3' },
@@ -340,7 +340,7 @@ export const math: Family = {
     },
     {
       name: 'check_prime_and_factor',
-      title: 'Dire si un nombre entier est premier et le décomposer en facteurs premiers (24 chiffres au plus)',
+      title: 'Check whether a whole number is prime, and if not, break it into its prime factors',
       fields: { integer: numberOrText },
       required: ['integer'],
       slow: true,
@@ -367,7 +367,7 @@ export const math: Family = {
     },
     {
       name: 'solve_quadratic',
-      title: 'Résoudre une équation du second degré : ax² + bx + c = 0',
+      title: 'Solve a quadratic equation ax² + bx + c = 0, giving the discriminant, the roots and the vertex',
       fields: { a: number, b: number, c: number },
       required: ['a', 'b', 'c'],
       hint: 'ax^2+bx+c=0',
@@ -394,7 +394,7 @@ export const math: Family = {
     },
     {
       name: 'roman_numeral',
-      title: 'Convertir un nombre en chiffres romains, ou des chiffres romains en nombre',
+      title: 'Convert Roman numerals into a number, or a number into Roman numerals, in either direction',
       fields: { value: { type: ['integer', 'string'], description: 'Such as 1994 or MCMXCIV.' } },
       required: ['value'],
       example: { value: 'MCMXCIV' },
@@ -415,7 +415,7 @@ export const math: Family = {
     },
     {
       name: 'statistics',
-      title: 'Décrire une série de nombres : moyenne, médiane, écart-type, quartiles, valeurs atypiques',
+      title: 'Describe a list of numbers: mean, median, standard deviation, quartiles and outliers, in one call',
       fields: { values },
       required: ['values'],
       example: { values: [2, 4, 4, 4, 5, 5, 7, 9] },
@@ -460,7 +460,7 @@ export const math: Family = {
     },
     {
       name: 'percentile',
-      title: "Trouver un percentile d'une série, ou le rang d'une valeur dans la série",
+      title: 'Find the percentile of a list of numbers, or the rank of a value within that list',
       fields: {
         values,
         percentile: { type: 'number', minimum: 0, maximum: 100 },
@@ -504,7 +504,7 @@ export const math: Family = {
     },
     {
       name: 'weighted_average',
-      title: 'Calculer une moyenne pondérée, comme des notes avec des coefficients',
+      title: 'Calculate a weighted average, where each value counts according to its coefficient or weight',
       fields: {
         items: {
           type: 'array',

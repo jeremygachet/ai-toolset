@@ -5,7 +5,7 @@ import { allFields, card, ToolError } from './lib/operation';
 import { families } from './tools/index';
 
 const USAGE = `Usage:
-  list [family ...]            the tools, in French
+  list [family ...]            the tools
   show <operation> [...]       fields and an example
   run < request.json           {"operation":"...","args":{...}}; reads only in the current folder, creates no file
   run-approved < request.json  the same, also for files elsewhere and for new files`;

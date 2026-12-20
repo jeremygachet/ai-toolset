@@ -1,0 +1,387 @@
+{
+  "extract_text": {
+    "slug": "extraire-texte-pages",
+    "title": "Extraire le texte d'un PDF, en entier ou page par page",
+    "summary": "Lire le texte d'un PDF, ou de certaines pages",
+    "description": "Récupère le texte d'un PDF ou de quelques pages, avec le numéro de chaque page, et enregistre-le au besoin dans un fichier. Les pages scannées sont signalées.",
+    "answer": "`extract_text` lit le texte enregistré dans un PDF, pour tout le document ou pour les pages choisies. Il le donne tel quel, sans le résumer ni le corriger. Par exemple, la page 4 d'un contrat peut donner « Le préavis est de 45 jours. » Une page scannée n'a pas de texte à lire, et l'outil le dit.",
+    "uses": [
+      "Retrouver une clause dans un contrat sans le relire en entier.",
+      "Copier le texte d'un rapport dans un fichier pour le réutiliser.",
+      "Donner à Claude le contenu exact d'une page avant de lui poser une question."
+    ],
+    "requests": [
+      "extrais le texte de la page 4 de C:/Documents/contrat.pdf",
+      "enregistre tout le texte de C:/Documents/contrat.pdf dans C:/Documents/contrat.txt"
+    ],
+    "parameters": {
+      "path": "Le chemin complet du PDF à lire.",
+      "pages": "Les pages à lire : `\"1-3,5,8-last\"`, `odd` (impaires) ou `even` (paires). Par défaut : toutes les pages."
+    },
+    "example": {
+      "request": "Tu demandes : « Que dit la page 4 du contrat ? »",
+      "explanation": "L'outil rend le texte de la page 4, avec ses retours à la ligne. Le préavis du contrat est de 45 jours."
+    },
+    "limits": [
+      "Il n'y a pas de reconnaissance de caractères (OCR) : une page scannée est une image, et l'outil n'y trouve aucun mot.",
+      "Les images et la mise en page ne sont pas rendues. Avec plusieurs pages, une ligne comme `--- Page 1 ---` précède chacune.",
+      "Au-delà de 20 000 caractères, la réponse est trop longue et l'outil la refuse. Demande moins de pages, ou un enregistrement dans un fichier.",
+      "Le PDF est lu sur ton ordinateur, mais le texte demandé arrive dans la conversation avec Claude. Il n'y est pas affiché si tu l'enregistres dans un fichier."
+    ],
+    "faq": [
+      {
+        "q": "Pourquoi l'extraction de texte d'un PDF ne donne-t-elle rien ?",
+        "a": "Le plus souvent, le PDF vient d'un scanner : ses pages sont des images, sans texte enregistré. L'outil signale ces pages. Il faut d'abord passer le document dans un logiciel d'OCR."
+      },
+      {
+        "q": "Comment convertir un PDF en fichier texte ?",
+        "a": "Demande à Claude d'enregistrer le texte dans un nouveau fichier `.txt` et donne son chemin. L'outil écrit tout le texte, même s'il est trop long pour s'afficher dans la conversation."
+      }
+    ]
+  },
+  "count_words": {
+    "slug": "compter-mots-caracteres",
+    "title": "Compter les mots d'un PDF, au total et par page",
+    "summary": "Compter les mots et les caractères d'un PDF",
+    "description": "Compte les mots et les caractères d'un PDF, avec ou sans espaces, et donne le nombre de mots de chaque page. Utile pour un devis de traduction.",
+    "answer": "`count_words` compte les mots et les caractères de tout le texte d'un PDF, en-têtes et pieds de page compris. Il donne le total, les caractères avec et sans espaces, et les mots de chaque page. Un court contrat de 6 pages peut ainsi contenir 47 mots et 235 caractères.",
+    "uses": [
+      "Préparer un devis de traduction ou de relecture au mot.",
+      "Vérifier qu'un dossier respecte une limite de mots ou de caractères.",
+      "Repérer les pages presque vides d'un long document."
+    ],
+    "requests": [
+      "combien de mots dans C:/Documents/contrat.pdf ?",
+      "compte les caractères sans espaces de C:/Documents/rapport.pdf"
+    ],
+    "parameters": {
+      "path": "Le chemin complet du PDF. Le document est compté en entier."
+    },
+    "example": {
+      "request": "Tu demandes : « Combien de mots dans ce contrat ? »",
+      "explanation": "Le contrat contient 47 mots. `words_by_page` donne le compte de chaque page dans l'ordre : 8 sur la première, 4 sur la dernière."
+    },
+    "limits": [
+      "Un mot est ce qui se trouve entre deux espaces : « 1 234,50 » compte pour deux mots, et un point d'interrogation précédé d'un espace compte pour un.",
+      "Les caractères comptés comprennent les espaces et les retours à la ligne. Le résultat peut donc différer un peu de celui d'un traitement de texte.",
+      "Une page scannée compte pour zéro mot, car elle n'a pas de texte. Un avertissement donne son numéro."
+    ],
+    "faq": [
+      {
+        "q": "Pourquoi le nombre de mots n'est-il pas le même que dans Word ?",
+        "a": "Parce que les règles diffèrent. `count_words` prend tout le texte des pages, avec les en-têtes, les pieds de page et les numéros, et coupe les mots aux espaces."
+      },
+      {
+        "q": "Peut-on compter les mots de quelques pages seulement ?",
+        "a": "Oui, en lisant le détail par page dans `words_by_page` et en additionnant les pages voulues. Ce détail est donné pour les documents de 2 à 1 000 pages."
+      }
+    ]
+  },
+  "compare_text": {
+    "slug": "comparer-deux-versions",
+    "title": "Comparer deux PDF et trouver les lignes modifiées",
+    "summary": "Comparer le texte de deux PDF : lignes ajoutées et supprimées",
+    "description": "Compare le texte de deux versions d'un PDF et liste les lignes supprimées et ajoutées, avec leur page. Pour relire un contrat ou un devis renvoyé.",
+    "answer": "`compare_text` compare le texte de deux PDF ligne par ligne et donne chaque différence avec son numéro de page. Entre deux versions d'un contrat, il montre par exemple que « 1200 euros HT » est devenu « 1350 euros HT » à la page 3. Il ne compare ni les images ni la mise en page.",
+    "uses": [
+      "Vérifier ce qu'un partenaire a changé dans un contrat avant de le signer.",
+      "Comparer deux versions d'un devis ou de conditions générales.",
+      "Contrôler qu'un PDF exporté à nouveau contient toujours le même texte."
+    ],
+    "requests": [
+      "compare C:/Documents/contrat.pdf et C:/Documents/contrat-v2.pdf",
+      "quelles lignes changent entre C:/Documents/contrat.pdf et C:/Documents/contrat-v2.pdf ? Enregistre la liste dans C:/Documents/ecarts.json"
+    ],
+    "parameters": {
+      "path": "Le chemin complet du premier PDF, en général la version la plus ancienne.",
+      "path_b": "Le chemin complet du second PDF, en général la version la plus récente."
+    },
+    "example": {
+      "request": "Tu demandes : « Qu'est-ce qui a changé entre ces deux contrats ? »",
+      "explanation": "Une seule ligne a changé, à la page 3 : le prix passe de 1200 à 1350 euros HT. L'ancienne ligne est dans `removed`, la nouvelle dans `added`."
+    },
+    "limits": [
+      "Seul le texte compte. Une image, un logo ou une signature dessinée qui change n'est pas signalé.",
+      "Une ligne modifiée compte comme une ligne supprimée et une ligne ajoutée. Un paragraphe dont les coupures de ligne ont bougé peut donc apparaître en entier.",
+      "Si l'un des fichiers n'a aucun texte, comme un scan, la comparaison est refusée au lieu de conclure qu'ils sont identiques."
+    ],
+    "faq": [
+      {
+        "q": "Comment savoir si deux contrats PDF sont identiques ?",
+        "a": "Regarde `same_text` : `true` veut dire que le texte est le même, ligne par ligne. Pour savoir si les deux fichiers sont identiques à l'octet près, compare leurs empreintes avec `checksum_file`."
+      },
+      {
+        "q": "Peut-on comparer un PDF signé et scanné avec l'original ?",
+        "a": "Non, pas directement, car un scan ne contient pas de texte. Il faut d'abord le passer dans un logiciel d'OCR, dont les erreurs de lecture apparaîtront aussi comme des différences."
+      }
+    ]
+  },
+  "page_sizes": {
+    "slug": "nombre-pages-dimensions",
+    "title": "Connaître le nombre de pages et le format d'un PDF",
+    "summary": "Nombre de pages d'un PDF, format, orientation et rotation",
+    "description": "Trouve le nombre de pages d'un PDF, leur format (A4, Letter…), leur orientation et leurs dimensions en mm, même quand le document mélange plusieurs formats.",
+    "answer": "`page_sizes` donne le nombre de pages d'un PDF et leurs dimensions en millimètres et en points, avec le nom du format quand il est courant. Les pages de même taille sont regroupées. Dans un rapport de 4 pages, il montre par exemple que la page 3 est en A4 paysage et les autres en portrait.",
+    "uses": [
+      "Vérifier le format d'un document avant de l'envoyer à un imprimeur.",
+      "Repérer la page Letter ou paysage qui gêne l'impression d'un dossier.",
+      "Compter les pages d'un PDF sans l'ouvrir."
+    ],
+    "requests": [
+      "combien de pages et quel format pour C:/Documents/rapport.pdf ?",
+      "quelle est la taille de la page 1 de C:/Documents/lettre-us.pdf ?"
+    ],
+    "parameters": {
+      "path": "Le chemin complet du PDF.",
+      "pages": "Les pages à mesurer : `\"1-3,5,8-last\"`, `odd` (impaires) ou `even` (paires). Par défaut : toutes les pages. Le nombre total de pages est toujours donné."
+    },
+    "example": {
+      "request": "Tu demandes : « Toutes les pages de ce rapport ont-elles le même format ? »",
+      "explanation": "Les 4 pages sont au format A4, mais la page 3 est en paysage (`landscape`) et les autres en portrait."
+    },
+    "limits": [
+      "Les dimensions sont celles de la page affichée, après rotation et rognage. Si une page est rognée, `before_crop` donne aussi sa taille d'origine.",
+      "Un nom comme A4 accepte un écart de 2 mm. `other` veut dire que le format n'a pas de nom connu de l'outil.",
+      "`rotation` est l'angle enregistré dans la page, en degrés."
+    ],
+    "faq": [
+      {
+        "q": "Comment savoir si un PDF est au format A4 ?",
+        "a": "Regarde `format` : il vaut `A4` pour une page de 210 × 297 mm. Si ce n'est pas le cas, `resize_pages` peut mettre le document en A4."
+      },
+      {
+        "q": "Pourquoi les tailles de page d'un PDF sont-elles en points ?",
+        "a": "Le point est l'unité habituelle du format PDF : il vaut 1/72 de pouce, soit environ 0,35 mm. Une page A4 mesure environ 595 × 842 points. L'outil donne les deux unités."
+      }
+    ]
+  },
+  "list_fonts": {
+    "slug": "polices-incorporees",
+    "title": "Voir les polices d'un PDF et si elles sont incorporées",
+    "summary": "Polices d'un PDF, et si elles sont incorporées",
+    "description": "Liste les polices utilisées dans un PDF, leur type et leurs pages, et repère celles qui ne sont pas incorporées avant un envoi à l'imprimeur.",
+    "answer": "`list_fonts` dresse la liste des polices d'un PDF, avec leur type, les pages où elles servent et leur présence dans le fichier. Une police non incorporée peut être remplacée par une autre sur un ordinateur qui ne l'a pas. Par exemple, il signale qu'une police Helvetica n'est pas incorporée et sert aux pages 1 à 6.",
+    "uses": [
+      "Contrôler un document avant de l'envoyer à un imprimeur qui demande des polices incorporées.",
+      "Comprendre pourquoi un PDF s'affiche autrement sur un autre ordinateur.",
+      "Retrouver la police employée dans une plaquette."
+    ],
+    "requests": [
+      "quelles polices dans C:/Documents/contrat.pdf, et sont-elles incorporées ?",
+      "liste les polices de C:/Documents/rapport.pdf avec leurs pages"
+    ],
+    "parameters": {
+      "path": "Le chemin complet du PDF. Toutes ses pages sont examinées."
+    },
+    "example": {
+      "request": "Tu demandes : « Les polices de ce contrat sont-elles incorporées ? »",
+      "explanation": "Non. Le contrat utilise une seule police, Helvetica, et elle n'est pas dans le fichier (`embedded` vaut `false`)."
+    },
+    "limits": [
+      "Les polices qui servent seulement dans des champs de formulaire ou des commentaires ne sont pas listées.",
+      "Un texte numérisé ou transformé en dessin n'a pas de police : elle n'apparaît donc pas.",
+      "L'outil constate, mais n'incorpore pas les polices manquantes. Cela se fait à l'export, dans le logiciel d'origine."
+    ],
+    "faq": [
+      {
+        "q": "Que veut dire « police incorporée » dans un PDF ?",
+        "a": "Les dessins des lettres sont enregistrés dans le fichier. Le document s'affiche alors de la même façon partout, même si la police n'est pas installée."
+      },
+      {
+        "q": "Que signifie `subset` dans la liste des polices ?",
+        "a": "`subset` indique que seuls les caractères utilisés dans le document sont incorporés, pas la police entière. C'est courant, et cela allège le fichier."
+      }
+    ]
+  },
+  "list_color_spaces": {
+    "slug": "verifier-couleurs-cmjn-rvb",
+    "title": "Vérifier si un PDF est en CMJN ou en RVB",
+    "summary": "Espaces de couleur d'un PDF : gris, RVB, CMJN, tons directs",
+    "description": "Trouve les espaces de couleur d'un PDF, page par page : RVB, CMJN, niveaux de gris ou tons directs. Un contrôle simple avant l'impression.",
+    "answer": "`list_color_spaces` indique comment les couleurs d'un PDF sont enregistrées : RVB pour l'écran (`DeviceRGB`), CMJN pour l'impression (`DeviceCMYK`), gris ou tons directs, avec les pages concernées. Dans un rapport, il peut montrer un bandeau en CMJN à la page 1 alors que le texte est en RVB.",
+    "uses": [
+      "Vérifier un fichier avant de l'envoyer à un imprimeur qui demande du CMJN.",
+      "Trouver la page qui contient encore une image en RVB.",
+      "Confirmer qu'un document est entièrement en niveaux de gris."
+    ],
+    "requests": [
+      "C:/Documents/rapport.pdf est-il en CMJN ou en RVB ?",
+      "quelles pages de C:/Documents/rapport.pdf contiennent du RVB ?"
+    ],
+    "parameters": {
+      "path": "Le chemin complet du PDF. Toutes ses pages sont examinées."
+    },
+    "example": {
+      "request": "Tu demandes : « Ce rapport est-il prêt pour une impression en CMJN ? »",
+      "explanation": "Pas encore : le document mélange deux modes. Le CMJN (`DeviceCMYK`) sert seulement à la page 1, et le RVB (`DeviceRGB`) est présent sur les 4 pages."
+    },
+    "limits": [
+      "`Page Resource` veut dire que la page déclare un espace de couleur, sans preuve qu'elle l'utilise.",
+      "Ce qu'une page dessine sans choisir de couleur est noir, et n'est pas listé. Les commentaires et les champs de formulaire ne sont pas lus.",
+      "L'outil ne convertit pas les couleurs et ne mesure pas la quantité d'encre."
+    ],
+    "faq": [
+      {
+        "q": "Quelle est la différence entre RVB et CMJN ?",
+        "a": "Le RVB mélange des lumières rouge, verte et bleue pour un écran. Le CMJN mélange des encres cyan, magenta, jaune et noire pour l'impression. Certaines couleurs vives du RVB ne peuvent pas être imprimées à l'identique."
+      },
+      {
+        "q": "Comment convertir un PDF de RVB en CMJN ?",
+        "a": "Ce n'est pas possible avec cet outil, qui fait seulement le contrôle. La conversion se fait dans le logiciel de mise en page, avec le profil de couleur que l'imprimeur demande."
+      }
+    ]
+  },
+  "analyze_file_size": {
+    "slug": "pdf-trop-lourd-analyser-poids",
+    "title": "PDF trop lourd : trouver ce qui prend de la place",
+    "summary": "Ce qui prend de la place dans un PDF : images, polices, contenu",
+    "description": "Découvre ce qui pèse dans un PDF : images, polices, pièces jointes ou contenu des pages, en octets et en pourcentage du fichier, avant de l'alléger.",
+    "answer": "`analyze_file_size` répartit le poids d'un PDF entre ses images, ses polices, ses pièces jointes, le contenu des pages et la structure du fichier. Chaque part est donnée en octets et en pourcentage. Tu vois ainsi si un fichier trop lourd pour un e-mail le doit à ses photos ou à autre chose.",
+    "uses": [
+      "Comprendre pourquoi un PDF dépasse la limite d'envoi d'une messagerie.",
+      "Décider s'il faut réduire les images ou retirer une pièce jointe oubliée.",
+      "Comparer le poids des polices et du contenu dans un modèle de document."
+    ],
+    "requests": [
+      "qu'est-ce qui prend de la place dans C:/Documents/rapport.pdf ?",
+      "quel pourcentage du poids de C:/Documents/contrat.pdf vient des polices ?"
+    ],
+    "parameters": {
+      "path": "Le chemin complet du PDF à analyser."
+    },
+    "example": {
+      "request": "Tu demandes : « Pourquoi ce rapport est-il si lourd ? »",
+      "explanation": "Les images occupent 62,6 % du fichier : 7 272 octets sur 11 625. La pièce jointe (`Embedded Files`) compte pour 1,8 % seulement."
+    },
+    "limits": [
+      "L'outil mesure, mais ne compresse pas le fichier.",
+      "Quand `is_approximate` vaut `true`, des objets sont rangés par groupes compressés dans le fichier et mesurés décompressés. Le total des parts peut alors dépasser la taille du fichier, et un avertissement le dit.",
+      "Les images sont comptées ensemble : l'outil ne dit pas laquelle est la plus lourde."
+    ],
+    "faq": [
+      {
+        "q": "Comment réduire la taille d'un PDF ?",
+        "a": "Commence par trouver la part la plus lourde. Si ce sont les images, exporte de nouveau le document avec une résolution plus basse. Si ce sont des pages inutiles, retire-les avec `delete_pages`. `analyze_file_size` ne modifie pas le fichier."
+      },
+      {
+        "q": "Que désigne « Header, XRef & Trailer » dans le résultat ?",
+        "a": "C'est la partie technique du PDF : son en-tête, la table qui situe chaque objet et la fin du fichier. Elle pèse beaucoup, en proportion, dans un très petit document."
+      }
+    ]
+  },
+  "show_structure": {
+    "slug": "signets-pieces-jointes-balisage",
+    "title": "Lister les signets d'un PDF, ses champs et pièces jointes",
+    "summary": "Signets, formulaire, balisage et pièces jointes d'un PDF",
+    "description": "Affiche les titres des signets d'un PDF, compte ses champs de formulaire et indique s'il est balisé pour l'accessibilité ou s'il contient des pièces jointes.",
+    "answer": "`show_structure` décrit ce qu'un PDF contient en plus de ses pages : signets, champs de formulaire, balisage et pièces jointes. Pour un rapport de 4 pages, il donne par exemple trois signets principaux, « Résumé », « Ventes » et « Conclusion », et signale un fichier joint. Il ne modifie rien.",
+    "uses": [
+      "Lire le plan d'un long document par ses signets.",
+      "Savoir si un PDF est un formulaire à remplir ou une simple page imprimée.",
+      "Vérifier ce qu'une fusion ou un découpage ferait perdre."
+    ],
+    "requests": [
+      "quels sont les signets de C:/Documents/rapport.pdf ?",
+      "combien de champs à remplir dans C:/Documents/formulaire.pdf ?"
+    ],
+    "parameters": {
+      "path": "Le chemin complet du PDF."
+    },
+    "example": {
+      "request": "Tu demandes : « Ce rapport a-t-il un sommaire et des fichiers joints ? »",
+      "explanation": "Oui : il a trois signets principaux, un signet de niveau inférieur et au moins un fichier joint. Il n'a pas de champ à remplir et n'est pas balisé."
+    },
+    "limits": [
+      "Seuls les titres des signets principaux sont donnés. Ceux des niveaux inférieurs sont comptés.",
+      "`is_tagged` indique que le fichier se déclare balisé, pas que son balisage est bon. Ce n'est pas un contrôle d'accessibilité.",
+      "L'outil dit s'il y a des pièces jointes, sans les nommer. Leur liste est dans `inspect_all`."
+    ],
+    "faq": [
+      {
+        "q": "Qu'est-ce qu'un PDF balisé ?",
+        "a": "C'est un PDF qui décrit le rôle de ses contenus : titres, paragraphes, listes, images. Un lecteur d'écran s'en sert pour lire le document dans le bon ordre."
+      },
+      {
+        "q": "Comment savoir si un PDF contient une pièce jointe ?",
+        "a": "Regarde `has_attached_files` : `true` veut dire qu'au moins un fichier est joint au document. C'est par exemple le cas d'une facture Factur-X, qui contient un fichier XML."
+      }
+    ]
+  },
+  "show_version": {
+    "slug": "version-fichier-protege",
+    "title": "Connaître la version d'un PDF et savoir s'il est protégé",
+    "summary": "Version d'un PDF, et s'il est protégé",
+    "description": "Lis la version d'un fichier PDF (1.4, 1.7, 2.0), vérifie s'il est chiffré, s'il semble coupé et s'il est préparé pour un affichage rapide sur le web.",
+    "answer": "`show_version` lit la version du format PDF d'un fichier et dit s'il est chiffré, c'est-à-dire protégé. Il contrôle aussi la marque de fin et donne la taille en octets. Par exemple, un contrat peut être en version 1.7, non chiffré, avec un poids de 4 037 octets.",
+    "uses": [
+      "Vérifier qu'un fichier respecte la version demandée par un portail ou un imprimeur.",
+      "Savoir pourquoi un autre outil refuse un PDF : chiffrement ou fichier coupé.",
+      "Contrôler un téléchargement qui semble incomplet."
+    ],
+    "requests": [
+      "quelle est la version de C:/Documents/contrat.pdf ?",
+      "C:/Documents/contrat.pdf est-il protégé ?"
+    ],
+    "parameters": {
+      "path": "Le chemin complet du PDF. Un fichier protégé par un mot de passe est accepté, et ce mot de passe n'est pas demandé."
+    },
+    "example": {
+      "request": "Tu demandes : « Ce contrat est-il protégé, et quelle est sa version ? »",
+      "explanation": "Le fichier est en version 1.7 et n'est pas chiffré. Sa marque de fin est présente."
+    },
+    "limits": [
+      "`is_encrypted` peut valoir `true` pour un fichier qui s'ouvre sans mot de passe, mais dont l'impression ou la copie est limitée.",
+      "`header_version` est la version écrite au début du fichier. `effective_version` est celle qui compte, car un PDF peut en déclarer une plus récente à l'intérieur.",
+      "L'outil ne contrôle pas la conformité à PDF/A, et ne retire aucune protection."
+    ],
+    "faq": [
+      {
+        "q": "Quelle est la dernière version du format PDF ?",
+        "a": "C'est PDF 2.0, décrit par la norme ISO 32000-2. La version 1.7, décrite par la norme ISO 32000-1, reste très courante."
+      },
+      {
+        "q": "Que veut dire « linéarisé » pour un PDF ?",
+        "a": "Un PDF linéarisé est organisé pour afficher sa première page dans un navigateur avant la fin du téléchargement. `is_linearized` indique si c'est le cas."
+      }
+    ]
+  },
+  "inspect_all": {
+    "slug": "metadonnees-proprietes-completes",
+    "title": "Lire les métadonnées d'un PDF : auteur, dates, polices, poids",
+    "summary": "Fiche complète d'un PDF : pages, propriétés, polices, couleurs, poids, pièces jointes",
+    "description": "Obtiens la fiche complète d'un PDF en un appel : auteur, titre, dates, pages, version, polices, couleurs, poids et liste des pièces jointes.",
+    "answer": "`inspect_all` réunit en une seule réponse les informations d'un PDF, sans donner son texte : titre, auteur, dates, pages, version, polices, couleurs, poids, signets et pièces jointes. Pour une annexe de 2 pages, il montre par exemple que l'auteur est « Exemple SARL » et le format A4.",
+    "uses": [
+      "Voir quelles informations un document révèle avant de le publier : auteur, logiciel, dates.",
+      "Faire le premier contrôle d'un fichier reçu.",
+      "Lister les pièces jointes d'un PDF, avec leur nom et leur taille."
+    ],
+    "requests": [
+      "qui est l'auteur de C:/Documents/annexe.pdf, et quand a-t-il été créé ?",
+      "donne-moi la fiche complète de C:/Documents/rapport.pdf avec ses pièces jointes"
+    ],
+    "parameters": {
+      "path": "Le chemin complet du PDF."
+    },
+    "example": {
+      "request": "Tu demandes : « Que sait-on de ce fichier annexe.pdf ? »",
+      "explanation": "L'annexe a 2 pages A4. Son auteur est Exemple SARL, et elle date du 1er décembre 2026. Elle n'est pas chiffrée, n'a pas de pièce jointe et utilise une police non incorporée."
+    },
+    "limits": [
+      "Le titre, l'auteur et les dates sont ceux que le fichier déclare. Chacun peut les modifier : ce ne sont pas des preuves.",
+      "Les dates sont en heure universelle (UTC). Il faut ajouter une ou deux heures pour l'heure de Paris.",
+      "Un PDF chiffré est refusé, même s'il s'ouvre sans mot de passe. Pour le savoir, utilise `show_version`.",
+      "Le contenu des pièces jointes n'est jamais affiché. Au-delà de 20 formats de page différents, la liste est coupée : utilise alors `page_sizes`."
+    ],
+    "faq": [
+      {
+        "q": "Comment trouver l'auteur d'un PDF ?",
+        "a": "Regarde `properties` dans la réponse : le champ `author` y figure si le fichier le contient. Il reprend souvent le nom réglé dans le logiciel de création, qui n'est pas toujours celui de la personne qui a écrit le texte."
+      },
+      {
+        "q": "Comment supprimer les métadonnées d'un PDF ?",
+        "a": "`inspect_all` les montre, mais ne les efface pas. Une copie faite avec `extract_pages` sur toutes les pages ne reprend ni le titre ni l'auteur, mais elle perd aussi les signets et les pièces jointes. Vérifie ensuite le résultat avec `inspect_all`."
+      }
+    ]
+  }
+}

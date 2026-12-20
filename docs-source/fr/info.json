@@ -1,0 +1,17 @@
+{
+  "updated": "20 décembre 2026",
+  "families": {
+    "math": "Calculs et statistiques",
+    "finance": "Argent, prêts et épargne",
+    "units": "Unités et écrans",
+    "dates": "Dates, durées et fuseaux horaires",
+    "random": "Tirages et identifiants",
+    "encoding": "Empreintes et encodages de texte",
+    "text": "Compter et analyser un texte",
+    "csv": "Tableaux CSV",
+    "json": "JSON",
+    "pdf-pages": "Pages de PDF",
+    "pdf-read": "Lire un PDF",
+    "files": "Empreintes et doublons de fichiers"
+  }
+}

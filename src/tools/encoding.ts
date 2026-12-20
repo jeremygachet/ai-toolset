@@ -97,12 +97,12 @@ const JWT_DATES = { iat: 'issued_at', nbf: 'valid_from', exp: 'expires_at' } as 
 const MAX_INSPECTED = 120;
 
 export const encoding: Family = {
-  id: 'encodage',
-  title: 'Empreintes et encodages de texte',
+  id: 'encoding',
+  title: 'Text hashes and encodings',
   operations: [
     {
       name: 'convert_encoding',
-      title: 'Encoder ou décoder un texte : Base64, URL, HTML, hexadécimal, binaire, Morse...',
+      title: 'Encode or decode text in Base64, URL, HTML, hexadecimal, binary, Morse and more',
       source: 'text',
       savable: true,
       slow: true,
@@ -171,7 +171,7 @@ export const encoding: Family = {
     },
     {
       name: 'hash_text',
-      title: "Calculer l'empreinte d'un texte : SHA-256, MD5...",
+      title: 'Calculate the hash of a text with SHA-256, MD5 and other algorithms',
       fields: {
         text: { type: 'string', description: 'Exactly this text, as UTF-8. No line break is added. For a file, use checksum_file.' },
         algorithm: { type: 'string', enum: ['md5', 'sha1', 'sha256', 'sha384', 'sha512'] },
@@ -188,7 +188,7 @@ export const encoding: Family = {
     },
     {
       name: 'decode_jwt',
-      title: "Lire le contenu d'un jeton JWT, sans vérifier sa signature",
+      title: "Read a JWT token's contents without verifying its signature",
       fields: { token: { type: 'string', minLength: 1 } },
       required: ['token'],
       hint: 'signature not checked',
@@ -219,7 +219,7 @@ export const encoding: Family = {
     },
     {
       name: 'inspect_unicode',
-      title: "Détailler chaque caractère d'un texte court, même invisible",
+      title: 'Break down each character of a short text, even invisible ones',
       fields: { text: { type: 'string', minLength: 1, description: `At most ${MAX_INSPECTED} characters.` } },
       required: ['text'],
       hint: `up to ${MAX_INSPECTED} characters`,

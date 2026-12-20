@@ -1,0 +1,469 @@
+{
+  "extract_text": {
+    "slug": "read-pdf-pages",
+    "title": "Extract text from a PDF, all pages or page by page",
+    "description": "Get the text of a PDF, or of a few pages, with each page number, and save it to a file if needed. Scanned pages are flagged.",
+    "answer": "`extract_text` reads the text stored in a PDF, for the whole document or for chosen pages. It returns the text as it is, without summarising or correcting it. For example, page 4 of a contract may give \"Le préavis est de 45 jours.\" (French). A scanned page has no text to read, and the tool says so.",
+    "uses": [
+      "Find a clause in a contract without reading the whole thing.",
+      "Copy the text of a report into a file to reuse it.",
+      "Give Claude the exact content of a page before asking it a question."
+    ],
+    "requests": [
+      "extract the text of page 4 of C:/Documents/contrat.pdf",
+      "save all the text of C:/Documents/contrat.pdf in C:/Documents/contrat.txt"
+    ],
+    "parameters": {
+      "path": "The full path of the PDF to read.",
+      "pages": "The pages to read: `\"1-3,5,8-last\"`, `odd` (odd pages) or `even` (even pages). Default: all pages."
+    },
+    "limits": [
+      "There is no optical character recognition (OCR): a scanned page is an image, and the tool finds no words on it.",
+      "Images and layout are not rendered. With several pages, a line such as `--- Page 1 ---` comes before each one.",
+      "Above 20,000 characters, the answer is too long and the tool refuses it. Ask for fewer pages, or save the text to a file.",
+      "The PDF is read on your computer, but the text you ask for appears in the conversation with Claude. It is not shown there if you save it to a file."
+    ],
+    "faq": [
+      {
+        "q": "Why does extracting text from a PDF return nothing?",
+        "a": "Most often the PDF comes from a scanner: its pages are images, with no text stored. The tool flags these pages. First run the document through OCR software."
+      },
+      {
+        "q": "How do I convert a PDF to a text file?",
+        "a": "Ask Claude to save the text in a new `.txt` file and give you its path. The tool writes all the text, even if it is too long to show in the conversation."
+      }
+    ],
+    "direct": "extract_text C:/Documents/contrat.pdf 4",
+    "example": {
+      "request": "You ask: \"What does page 4 of the contract say?\"",
+      "explanation": "The tool returns the text of page 4, with its line breaks, including \"Le préavis du contrat est de 45 jours.\" (French).",
+      "args": {
+        "path": "C:/Documents/contrat.pdf",
+        "pages": "4"
+      }
+    },
+    "related": [
+      "count_words",
+      "compare_text",
+      "extract_items"
+    ]
+  },
+  "count_words": {
+    "slug": "pdf-length-characters-per-page",
+    "title": "Count words in a PDF, total and per page",
+    "description": "Count the words and characters in a PDF, with or without spaces, and get the word count of each page. Useful for a translation quote.",
+    "answer": "`count_words` counts the words and characters in all the text of a PDF, including headers and footers. It gives the total, the characters with and without spaces, and the words on each page. A short 6-page contract may thus contain 47 words and 235 characters.",
+    "uses": [
+      "Prepare a translation or proofreading quote by the word.",
+      "Check that a file meets a word or character limit.",
+      "Spot the almost empty pages of a long document."
+    ],
+    "requests": [
+      "how many words are in C:/Documents/contrat.pdf?",
+      "count the characters without spaces in C:/Documents/rapport.pdf"
+    ],
+    "parameters": {
+      "path": "The full path of the PDF. The whole document is counted."
+    },
+    "limits": [
+      "A word is whatever sits between two spaces: \"1 234,50\" (a French-style number) counts as two words, and a question mark preceded by a space counts as one.",
+      "The characters counted include spaces and line breaks. The result may therefore differ a little from a word processor's count.",
+      "A scanned page counts as zero words, as it has no text. A warning gives its number."
+    ],
+    "faq": [
+      {
+        "q": "Why is the word count not the same as in Word?",
+        "a": "Because the counting rules differ. `count_words` takes all the text on the pages, including headers, footers and page numbers, and splits words at spaces."
+      },
+      {
+        "q": "Can I count the words of a few pages only?",
+        "a": "Yes: read the detail for each page in `words_by_page` and add up the pages you want. This detail is given for documents of 2 to 1,000 pages."
+      }
+    ],
+    "direct": "count_words C:/Documents/contrat.pdf",
+    "example": {
+      "request": "You ask: \"How many words are in this contract?\"",
+      "explanation": "The contract has 47 words. `words_by_page` gives the count for each page in order: 8 on the first, 4 on the last.",
+      "args": {
+        "path": "C:/Documents/contrat.pdf"
+      }
+    },
+    "related": [
+      "extract_text",
+      "count_text",
+      "estimate_reading_time"
+    ]
+  },
+  "compare_text": {
+    "slug": "pdf-changed-lines-versions",
+    "title": "Compare two PDFs and find the lines that changed",
+    "description": "Compare the text of two versions of a PDF and list the lines removed and added, with their page. For reviewing a contract or quote that has come back.",
+    "answer": "`compare_text` compares the text of two PDFs line by line and gives each difference with its page number. Between two versions of a contract, it may show that \"1200 euros HT\" (excluding tax) became \"1350 euros HT\" on page 3. It does not compare images or layout.",
+    "uses": [
+      "Check what a partner has changed in a contract before signing it.",
+      "Compare two versions of a quote or of terms and conditions.",
+      "Check that a PDF exported again still has the same text."
+    ],
+    "requests": [
+      "compare C:/Documents/contrat.pdf and C:/Documents/contrat-v2.pdf",
+      "which lines change between C:/Documents/contrat.pdf and C:/Documents/contrat-v2.pdf? Save the list in C:/Documents/ecarts.json"
+    ],
+    "parameters": {
+      "path": "The full path of the first PDF, usually the older version.",
+      "path_b": "The full path of the second PDF, usually the newer version."
+    },
+    "limits": [
+      "Only text counts. An image, a logo or a drawn signature that changes is not reported.",
+      "A changed line counts as one removed line and one added line. A paragraph whose line breaks have moved may therefore appear in full.",
+      "If either file has no text, such as a scan, the comparison is refused rather than concluding that the files are identical."
+    ],
+    "faq": [
+      {
+        "q": "How do I know whether two PDF contracts are identical?",
+        "a": "Check `same_text`: `true` means the text is the same, line by line. To know whether the two files are identical byte for byte, compare their checksums with `checksum_file`."
+      },
+      {
+        "q": "Can I compare a signed, scanned PDF with the original?",
+        "a": "Not directly, as a scan contains no text. You first need to run it through OCR software, and its reading errors will also appear as differences."
+      }
+    ],
+    "direct": "compare_text C:/Documents/contrat.pdf C:/Documents/contrat-v2.pdf",
+    "example": {
+      "request": "You ask: \"What has changed between these two contracts?\"",
+      "explanation": "Only one line has changed, on page 3: the price goes from 1200 to 1350 euros HT (excluding tax). The old line is in `removed`, the new one in `added`.",
+      "args": {
+        "path": "C:/Documents/contrat.pdf",
+        "path_b": "C:/Documents/contrat-v2.pdf"
+      }
+    },
+    "related": [
+      "extract_text",
+      "checksum_file",
+      "compare_json"
+    ]
+  },
+  "page_sizes": {
+    "slug": "pdf-count-format-orientation",
+    "title": "PDF page count, paper size and orientation",
+    "description": "Find how many pages a PDF has, their paper format (A4, Letter...), orientation and size in mm, even when the document mixes several formats.",
+    "answer": "`page_sizes` gives the number of pages in a PDF and their size in millimetres and points, with the name of the format when it is common. Pages of the same size are grouped together. In a 4-page report, for example, it shows that page 3 is A4 landscape and the others are portrait.",
+    "uses": [
+      "Check the format of a document before sending it to a printer.",
+      "Spot the Letter or landscape page that disrupts printing of a file.",
+      "Count the pages of a PDF without opening it."
+    ],
+    "requests": [
+      "how many pages and what format for C:/Documents/rapport.pdf?",
+      "what is the size of page 1 of C:/Documents/lettre-us.pdf?"
+    ],
+    "parameters": {
+      "path": "The full path of the PDF.",
+      "pages": "The pages to measure: `\"1-3,5,8-last\"`, `odd` (odd pages) or `even` (even pages). Default: all pages. The total number of pages is always given."
+    },
+    "limits": [
+      "The sizes are those of the page as displayed, after rotation and cropping. If a page is cropped, `before_crop` also gives its original size.",
+      "A name such as A4 allows a margin of 2 mm. `other` means the format has no name known to the tool.",
+      "`rotation` is the angle stored in the page, in degrees."
+    ],
+    "faq": [
+      {
+        "q": "How can I tell whether a PDF is A4?",
+        "a": "Check `format`: it is `A4` for a page of 210 × 297 mm. If it is not, `resize_pages` can set the document to A4."
+      },
+      {
+        "q": "Why are PDF page sizes given in points?",
+        "a": "The point is the usual unit of the PDF format: it is 1/72 of an inch, or about 0.35 mm. An A4 page measures about 595 × 842 points. The tool gives both units."
+      }
+    ],
+    "direct": "page_sizes C:/Documents/rapport.pdf",
+    "example": {
+      "request": "You ask: \"Do all the pages of this report have the same format?\"",
+      "explanation": "All 4 pages are A4, but page 3 is landscape (`landscape`) and the others are portrait.",
+      "args": {
+        "path": "C:/Documents/rapport.pdf"
+      }
+    },
+    "related": [
+      "resize_pages",
+      "rotate_pages",
+      "inspect_all"
+    ]
+  },
+  "list_fonts": {
+    "slug": "pdf-typefaces-embedded-check",
+    "title": "Check the fonts in a PDF and whether they are embedded",
+    "description": "List the fonts used in a PDF, their type and their pages, and spot those not embedded before sending the file to a printer.",
+    "answer": "`list_fonts` lists the fonts in a PDF, with their type, the pages where they are used and whether they are in the file. A font that is not embedded may be replaced by another on a computer that does not have it. For example, it reports that a Helvetica font is not embedded and is used on pages 1 to 6.",
+    "uses": [
+      "Check a document before sending it to a printer that asks for embedded fonts.",
+      "Understand why a PDF looks different on another computer.",
+      "Find the font used in a brochure."
+    ],
+    "requests": [
+      "which fonts are in C:/Documents/contrat.pdf, and are they embedded?",
+      "list the fonts of C:/Documents/rapport.pdf with their pages"
+    ],
+    "parameters": {
+      "path": "The full path of the PDF. All its pages are examined."
+    },
+    "limits": [
+      "Fonts used only in form fields or comments are not listed.",
+      "A scanned text, or text turned into a drawing, has no font, so none appears.",
+      "The tool checks but does not embed missing fonts. This is done when exporting, in the original software."
+    ],
+    "faq": [
+      {
+        "q": "What does \"embedded font\" mean in a PDF?",
+        "a": "The drawings of the letters are stored in the file. The document then looks the same everywhere, even if the font is not installed."
+      },
+      {
+        "q": "What does `subset` mean in the list of fonts?",
+        "a": "`subset` means only the characters used in the document are embedded, not the whole font. This is common, and it keeps the file lighter."
+      }
+    ],
+    "direct": "list_fonts C:/Documents/contrat.pdf",
+    "example": {
+      "request": "You ask: \"Are the fonts in this contract embedded?\"",
+      "explanation": "No. The contract uses a single font, Helvetica, and it is not in the file (`embedded` is `false`).",
+      "args": {
+        "path": "C:/Documents/contrat.pdf"
+      }
+    },
+    "related": [
+      "list_color_spaces",
+      "analyze_file_size",
+      "inspect_all"
+    ]
+  },
+  "list_color_spaces": {
+    "slug": "pdf-colour-mode-cmyk-rgb",
+    "title": "Check whether a PDF is in CMYK or RGB colour",
+    "description": "Find the colour spaces of a PDF, page by page: RGB, CMYK, greyscale or spot colours. A simple check before printing.",
+    "answer": "`list_color_spaces` shows how the colours of a PDF are stored: RGB for screens (`DeviceRGB`), CMYK for print (`DeviceCMYK`), grey or spot colours, with the pages concerned. In a report, it may show a CMYK banner on page 1 while the text is in RGB.",
+    "uses": [
+      "Check a file before sending it to a printer that asks for CMYK.",
+      "Find the page that still has an RGB image.",
+      "Confirm that a document is entirely in greyscale."
+    ],
+    "requests": [
+      "is C:/Documents/rapport.pdf in CMYK or RGB?",
+      "which pages of C:/Documents/rapport.pdf contain RGB?"
+    ],
+    "parameters": {
+      "path": "The full path of the PDF. All its pages are examined."
+    },
+    "limits": [
+      "`Page Resource` means that the page declares a colour space, with no proof that it uses it.",
+      "What a page draws without choosing a colour is black, and is not listed. Comments and form fields are not read.",
+      "The tool does not convert colours or measure how much ink is used."
+    ],
+    "faq": [
+      {
+        "q": "What is the difference between RGB and CMYK?",
+        "a": "RGB mixes red, green and blue light for a screen. CMYK mixes cyan, magenta, yellow and black inks for printing. Some bright RGB colours cannot be printed exactly as they appear."
+      },
+      {
+        "q": "How do I convert a PDF from RGB to CMYK?",
+        "a": "This tool cannot do that, as it only checks. The conversion is done in the layout software, with the colour profile the printer asks for."
+      }
+    ],
+    "direct": "list_color_spaces C:/Documents/rapport.pdf",
+    "example": {
+      "request": "You ask: \"Is this report ready for printing in CMYK?\"",
+      "explanation": "Not yet: the document mixes two modes. CMYK (`DeviceCMYK`) is used only on page 1, and RGB (`DeviceRGB`) is present on all 4 pages.",
+      "args": {
+        "path": "C:/Documents/rapport.pdf"
+      }
+    },
+    "related": [
+      "list_fonts",
+      "page_sizes",
+      "inspect_all"
+    ]
+  },
+  "analyze_file_size": {
+    "slug": "pdf-too-heavy-what-weighs",
+    "title": "PDF too large? Find what takes up the most space",
+    "description": "Find what weighs down a PDF: images, fonts, attachments or page content, in bytes and as a share of the file, before reducing it.",
+    "answer": "`analyze_file_size` shares the weight of a PDF between its images, fonts, attachments, page content and file structure. Each part is given in bytes and as a percentage. So you can see whether a file that is too heavy for an email is heavy because of its photos or for another reason.",
+    "uses": [
+      "Understand why a PDF exceeds an email attachment limit.",
+      "Decide whether to reduce the images or remove a forgotten attachment.",
+      "Compare the weight of fonts and content in a document template."
+    ],
+    "requests": [
+      "what takes up space in C:/Documents/rapport.pdf?",
+      "what percentage of the weight of C:/Documents/contrat.pdf comes from fonts?"
+    ],
+    "parameters": {
+      "path": "The full path of the PDF to analyse."
+    },
+    "limits": [
+      "The tool measures but does not compress the file.",
+      "When `is_approximate` is `true`, some objects are stored in compressed groups in the file and measured uncompressed. The parts may then add up to more than the file size, and a warning says so.",
+      "Images are counted together: the tool does not say which one is the heaviest."
+    ],
+    "faq": [
+      {
+        "q": "How do I reduce the size of a PDF?",
+        "a": "Start by finding the heaviest part. If it is the images, export the document again at a lower resolution. If it is unneeded pages, remove them with `delete_pages`. `analyze_file_size` does not change the file."
+      },
+      {
+        "q": "What does \"Header, XRef & Trailer\" refer to in the result?",
+        "a": "It is the technical part of the PDF: its header, the table that locates each object, and the end of the file. In a very small document it weighs a lot, in proportion."
+      }
+    ],
+    "direct": "analyze_file_size C:/Documents/rapport.pdf",
+    "example": {
+      "request": "You ask: \"Why is this report so heavy?\"",
+      "explanation": "Images take up 62.6% of the file: 7,272 bytes out of 11,625. The attachment (`Embedded Files`) accounts for only 1.8%.",
+      "args": {
+        "path": "C:/Documents/rapport.pdf"
+      }
+    },
+    "related": [
+      "list_fonts",
+      "show_structure",
+      "delete_pages"
+    ]
+  },
+  "show_structure": {
+    "slug": "pdf-bookmarks-attachments-tags",
+    "title": "List PDF bookmarks, form fields, tags and attachments",
+    "description": "Show the bookmark titles of a PDF, count its form fields, and check whether it is tagged for accessibility or contains attachments.",
+    "answer": "`show_structure` describes what a PDF contains besides its pages: bookmarks, form fields, tagging and attachments. For a 4-page report, it gives for example three main bookmarks, \"Résumé\" (Summary), \"Ventes\" (Sales) and \"Conclusion\", and flags an attached file. It changes nothing.",
+    "uses": [
+      "Read the outline of a long document through its bookmarks.",
+      "Find out whether a PDF is a form to fill in or a plain printed page.",
+      "Check what a merge or a split would lose."
+    ],
+    "requests": [
+      "what are the bookmarks of C:/Documents/rapport.pdf?",
+      "how many fields to fill in are there in C:/Documents/formulaire.pdf?"
+    ],
+    "parameters": {
+      "path": "The full path of the PDF."
+    },
+    "limits": [
+      "Only the titles of the main bookmarks are given. Lower-level bookmarks are counted.",
+      "`is_tagged` means the file declares itself as tagged, not that its tagging is good. It is not an accessibility check.",
+      "The tool says whether there are attachments, without naming them. Their list is in `inspect_all`."
+    ],
+    "faq": [
+      {
+        "q": "What is a tagged PDF?",
+        "a": "It is a PDF that describes the role of its content: headings, paragraphs, lists and images. A screen reader uses this to read the document in the right order."
+      },
+      {
+        "q": "How do I know whether a PDF contains an attachment?",
+        "a": "Check `has_attached_files`: `true` means at least one file is attached to the document. For example, a Factur-X invoice, the e-invoicing format used in France, contains an XML file."
+      }
+    ],
+    "direct": "show_structure C:/Documents/rapport.pdf",
+    "example": {
+      "request": "You ask: \"Does this report have a table of contents and attached files?\"",
+      "explanation": "Yes: it has three main bookmarks, one lower-level bookmark and at least one attached file. It has no field to fill in and is not tagged.",
+      "args": {
+        "path": "C:/Documents/rapport.pdf"
+      }
+    },
+    "related": [
+      "inspect_all",
+      "flatten_form_fields",
+      "extract_text"
+    ]
+  },
+  "show_version": {
+    "slug": "pdf-format-encryption-check",
+    "title": "Check a PDF's version and whether it is password-protected",
+    "description": "Read the PDF format version (1.4, 1.7, 2.0), check whether the file is encrypted, looks cut off, and is set up for fast display on the web.",
+    "answer": "`show_version` reads the PDF format version of a file and says whether it is encrypted, meaning protected. It also checks the end-of-file marker and gives the size in bytes. For example, a contract may be version 1.7, unencrypted, weighing 4,037 bytes.",
+    "uses": [
+      "Check that a file meets the version required by a portal or a printer.",
+      "Find out why another tool refuses a PDF: encryption or a cut-off file.",
+      "Check a download that seems incomplete."
+    ],
+    "requests": [
+      "what version is C:/Documents/contrat.pdf?",
+      "is C:/Documents/contrat.pdf password-protected?"
+    ],
+    "parameters": {
+      "path": "The full path of the PDF. A file protected by a password is accepted, and the tool does not ask for that password."
+    },
+    "limits": [
+      "`is_encrypted` can be `true` for a file that opens without a password but whose printing or copying is restricted.",
+      "`header_version` is the version written at the start of the file. `effective_version` is the one that counts, as a PDF can declare a more recent version inside.",
+      "The tool does not check PDF/A compliance, and does not remove any protection."
+    ],
+    "faq": [
+      {
+        "q": "What is the latest version of the PDF format?",
+        "a": "It is PDF 2.0, described in the ISO 32000-2 standard. Version 1.7, described in ISO 32000-1, is still very common."
+      },
+      {
+        "q": "What does \"linearised\" mean for a PDF?",
+        "a": "A linearised PDF is organised so that its first page can be shown in a browser before the download is complete. `is_linearized` shows whether it is."
+      }
+    ],
+    "direct": "show_version C:/Documents/contrat.pdf",
+    "example": {
+      "request": "You ask: \"Is this contract protected, and what version is it?\"",
+      "explanation": "The file is version 1.7 and is not encrypted. Its end-of-file marker is present.",
+      "args": {
+        "path": "C:/Documents/contrat.pdf"
+      }
+    },
+    "related": [
+      "inspect_all",
+      "show_structure",
+      "checksum_file"
+    ]
+  },
+  "inspect_all": {
+    "slug": "pdf-metadata-author-dates",
+    "title": "Read PDF metadata: author, dates, fonts, size, attachments",
+    "description": "Get the full record of a PDF in a single call: author, title, dates, pages, version, fonts, colours, size and list of attachments.",
+    "answer": "`inspect_all` gathers in one answer a PDF's information, without giving its text: title, author, dates, pages, version, fonts, colours, size, bookmarks and attachments. For a 2-page appendix, it shows for example that the author is \"Exemple SARL\" and the format is A4.",
+    "uses": [
+      "See what information a document reveals before publishing it: author, software, dates.",
+      "Do the first check of a file you have received.",
+      "List the attachments of a PDF, with their name and size."
+    ],
+    "requests": [
+      "who is the author of C:/Documents/annexe.pdf, and when was it created?",
+      "give me the full record of C:/Documents/rapport.pdf with its attachments"
+    ],
+    "parameters": {
+      "path": "The full path of the PDF."
+    },
+    "limits": [
+      "The title, author and dates are those the file declares. Anyone can change them, so they are not proof.",
+      "Dates are in Coordinated Universal Time (UTC). Add one or two hours to get Paris time.",
+      "An encrypted PDF is refused, even if it opens without a password. To check, use `show_version`.",
+      "The content of attachments is never shown. Beyond 20 different page formats, the list is cut: use `page_sizes` instead."
+    ],
+    "faq": [
+      {
+        "q": "How do I find the author of a PDF?",
+        "a": "Look at `properties` in the answer: the `author` field appears there if the file contains it. It often reflects the name set in the creating software, which is not always the name of the person who wrote the text."
+      },
+      {
+        "q": "How do I remove the metadata from a PDF?",
+        "a": "`inspect_all` shows them but does not erase them. A copy made with `extract_pages` on all the pages drops the title and author, but it also loses the bookmarks and attachments. Then check the result with `inspect_all`."
+      }
+    ],
+    "direct": "inspect_all C:/Documents/annexe.pdf",
+    "example": {
+      "request": "You ask: \"What do we know about this file, annexe.pdf?\"",
+      "explanation": "The appendix has 2 A4 pages. Its author is Exemple SARL, and it is dated 1 December 2026. It is not encrypted, has no attachment and uses a font that is not embedded.",
+      "args": {
+        "path": "C:/Documents/annexe.pdf"
+      }
+    },
+    "related": [
+      "show_structure",
+      "show_version",
+      "page_sizes"
+    ]
+  }
+}

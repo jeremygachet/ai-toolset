@@ -1,0 +1,541 @@
+{
+  "format_json": {
+    "slug": "indent-minify-sort-keys",
+    "title": "Format or minify JSON and sort its keys",
+    "description": "Indent JSON to make it easy to read, minify it onto one line, or sort its keys. Values are kept exactly as written, even very large numbers.",
+    "answer": "`format_json` rewrites JSON with readable indentation, or on a single line to make it shorter. It can also sort keys in ascending or descending order. Values do not change: `2.50` stays `2.50`, and a 20-digit identifier keeps all its digits.",
+    "uses": [
+      "Make an API response that arrives on a single line easy to read.",
+      "Minify JSON before putting it in a request or an environment variable.",
+      "Sort the keys of two configuration files so you can compare them side by side."
+    ],
+    "requests": [
+      "format C:/Documents/produit-ancien.json with 2 spaces",
+      "put C:/Documents/commandes.json on a single line",
+      "sort the keys of C:/Documents/produit-ancien.json alphabetically, with 4 spaces"
+    ],
+    "parameters": {
+      "indent": "The indent step for each level: `2` or `4` spaces, `tab` for a tab character, `none` for compact JSON on one line.",
+      "sort_keys": "Sorts the keys: `asc` for ascending order, `desc` for descending order. By default, the original order is kept.",
+      "sort_depth": "Only with `sort_keys`: `all` sorts every level, `top` only the first one. Default: `all`.",
+      "trailing_newline": "`true` to end with a line break, as some code projects require. Default: `false`."
+    },
+    "limits": [
+      "The JSON must be valid: the tool does not repair an extra comma, a comment or a repeated key. It stops and gives the line and column.",
+      "Sorting follows character codes: uppercase letters come before lowercase ones, and accented letters come after z.",
+      "Only keys are sorted. The order of items in a list never changes."
+    ],
+    "faq": [
+      {
+        "q": "What is the difference between formatted and minified JSON?",
+        "a": "Only the layout changes: minified JSON has no spaces or line breaks between values. Programs read both in exactly the same way. The first is made for reading, the second to take up less space."
+      },
+      {
+        "q": "Why do some tools change the end of my large JSON identifiers?",
+        "a": "Because they read numbers with limited precision. In JavaScript, integers are no longer all exact above 9,007,199,254,740,991. `format_json` copies each number exactly as it is written."
+      }
+    ],
+    "direct": "format_json C:/Documents/produit-ancien.json 2",
+    "example": {
+      "request": "You ask: \"Format C:/Documents/produit-ancien.json with 2 spaces and sort the keys.\"",
+      "explanation": "The JSON now spans several lines and its keys follow alphabetical order: actif, nom, prix, stock. In the raw response, `\\n` marks each line break.",
+      "args": {
+        "path": "C:/Documents/produit-ancien.json",
+        "indent": "2",
+        "sort_keys": "asc"
+      }
+    },
+    "related": [
+      "validate_syntax",
+      "compare_json",
+      "format_layout"
+    ]
+  },
+  "validate_syntax": {
+    "slug": "json-error-line-column",
+    "title": "Validate JSON and find the syntax error",
+    "description": "Checks whether JSON is valid and gives the line and column of the first error. It also flags repeated keys, which many programs silently ignore.",
+    "answer": "`validate_syntax` says whether a text is valid JSON. If not, it gives the line and column of the first error, with the passage concerned. For example, `\"prix\": 12,5` is refused, because JSON writes decimals with a dot: 12.5. If the JSON is valid, it counts the keys and levels, and finds duplicate keys.",
+    "uses": [
+      "Understand why an application refuses a configuration file.",
+      "Check a JSON file edited by hand before sending it to an API.",
+      "Spot a key written twice, whose value would be lost without any warning."
+    ],
+    "requests": [
+      "check that C:/Documents/commandes.json is valid JSON",
+      "where is the error in this JSON: {\"nom\":\"Café\",\"prix\":12,5}",
+      "check C:/Documents/produit-ancien.json while accepting comments"
+    ],
+    "parameters": {
+      "allow_comments": "`true` to accept `//` and `/* */` comments, which some configuration files use. Default: `false`.",
+      "allow_trailing_commas": "`true` to accept a comma after the last item of a list or an object. Default: `false`."
+    },
+    "limits": [
+      "The tool gives the first error only. Fix it, then run the check again.",
+      "The position is where reading fails. The cause can be just before it, such as a missing comma or quotation mark.",
+      "It checks the writing, not the meaning. To check required fields and their types, use `validate_schema`."
+    ],
+    "faq": [
+      {
+        "q": "What are the most common errors in JSON?",
+        "a": "A comma after the last item, single quotes instead of double ones, an unquoted key, a comment, and a decimal comma. The standard JSON format rejects all of these."
+      },
+      {
+        "q": "Can you put comments in a JSON file?",
+        "a": "No, the standard format forbids them. Some software accepts a variant with comments, often called JSONC. With `allow_comments`, the tool checks this type of file."
+      },
+      {
+        "q": "Is JSON with the same key twice valid?",
+        "a": "Yes for the syntax, but it is risky: most programs keep only the last value. The tool therefore reports that the JSON is valid, and gives the line and column of each repetition."
+      }
+    ],
+    "direct": "validate_syntax C:/Documents/commandes.json",
+    "example": {
+      "request": "You ask: \"Where is the error in this JSON?\" followed by the pasted text.",
+      "explanation": "The error is on line 3, column 14, at the 5 after the comma. The price must be written 12.5, with a dot.",
+      "args": {
+        "text": "{\n  \"nom\": \"Café\",\n  \"prix\": 12,5\n}"
+      }
+    },
+    "related": [
+      "format_json",
+      "validate_schema",
+      "validate_csv"
+    ]
+  },
+  "query_path": {
+    "slug": "extract-values-jsonpath",
+    "title": "Extract data from JSON with JSONPath",
+    "description": "Pulls exact values out of JSON with a JSONPath expression: one field, every item in a list, or the items that match a condition.",
+    "answer": "`query_path` extracts values from JSON using a JSONPath expression, a path language standardised by RFC 9535. For example, `$[?(@.total > 10)].client.nom` returns the names of the clients whose order exceeds 10. The result is a JSON list, with the number of values found.",
+    "uses": [
+      "Pull a few fields out of a long API response without reading all of it.",
+      "List every value of the same field, at whatever level it appears.",
+      "Test a JSONPath expression before using it in an automation tool."
+    ],
+    "requests": [
+      "list the cities in C:/Documents/commandes.json",
+      "which clients have a total above 10 in C:/Documents/commandes.json?",
+      "apply the JSONPath $[0].articles to C:/Documents/commandes.json"
+    ],
+    "parameters": {
+      "json_path": "The JSONPath expression. `$` is the root, `.nom` a field, `[0]` a list item, `[*]` every item, `..nom` a field at every level and `[?(@.prix < 30)]` a filter.",
+      "indent": "How the result is laid out: `2` or `4` spaces, `tab`, or `none` for a single line. Default: `2`."
+    },
+    "limits": [
+      "Text is never equal to a number: the filter `@.total > 10` does not find `\"12\"` written in quotation marks.",
+      "Functions such as `length()` are not supported.",
+      "Upper and lower case letters and accents count in names. If nothing matches, the answer is an empty list with a warning.",
+      "A JSON document that contains a number too large to keep exactly is refused, so that a rounded value is never returned."
+    ],
+    "faq": [
+      {
+        "q": "What is the difference between one dot and two dots in JSONPath?",
+        "a": "`$.ville` looks for the city field at the root only. `$..ville` looks for it at every level of the document."
+      },
+      {
+        "q": "How do I write a field name that contains a space in JSONPath?",
+        "a": "Put it in square brackets and single quotes: `$['prix total']`. This form also suits names that contain a dot."
+      },
+      {
+        "q": "How do I filter on two conditions in JSONPath?",
+        "a": "Join them with `&&` (and) or `||` (or) inside the filter. For example, `$[?(@.client.nom == 'Durand' && @.total > 10)].id` gives the IDs of Durand's orders over 10."
+      }
+    ],
+    "direct": "query_path C:/Documents/commandes.json $..ville",
+    "example": {
+      "request": "You ask: \"Which clients have a total above 10 in C:/Documents/commandes.json?\"",
+      "explanation": "Only one order exceeds 10: Durand's, at 12.5.",
+      "args": {
+        "path": "C:/Documents/commandes.json",
+        "json_path": "$[?(@.total > 10)].client.nom"
+      }
+    },
+    "related": [
+      "flatten_json",
+      "json_to_csv",
+      "sort_filter"
+    ]
+  },
+  "flatten_json": {
+    "slug": "nested-keys-dot-paths",
+    "title": "Flatten nested JSON into dot-separated keys",
+    "description": "Turns multi-level JSON into one flat object, with keys such as client.adresse.ville. Lists are numbered and the separator can be changed.",
+    "answer": "`flatten_json` turns multi-level JSON into a single object whose every key holds the full path to its value. For example, `{\"client\":{\"nom\":\"Durand\"}}` becomes `{\"client.nom\":\"Durand\"}`. List items are numbered from 0: `articles.0`, `articles.1`.",
+    "uses": [
+      "Prepare translations or settings for a tool that needs keys on one level only.",
+      "See every field in a document and its path at a glance.",
+      "Find a value in deep JSON with a simple text search."
+    ],
+    "requests": [
+      "flatten C:/Documents/commandes.json",
+      "flatten C:/Documents/commandes.json with / between the key names"
+    ],
+    "parameters": {
+      "key_separator": "The text placed between the names in a path. Change it if keys already contain a dot. Default: `.`.",
+      "indent": "The indent of the result's lines: `2`, `4`, `tab` or `none` for a single line. Default: `2`."
+    },
+    "limits": [
+      "If a key that contains other fields already has the separator in its name, the tool stops, because the result would be ambiguous. Then choose another separator, such as `/`.",
+      "Empty objects and lists are kept as they are: `{}` and `[]`.",
+      "The document must be an object or a list, not a single value."
+    ],
+    "faq": [
+      {
+        "q": "What is a flattened JSON used for?",
+        "a": "For working with tools that only know a list of keys and values, such as some translation or configuration files. Each value keeps its full path, so the document can be rebuilt."
+      },
+      {
+        "q": "Should I flatten JSON before converting it to CSV?",
+        "a": "No. `json_to_csv` flattens nested objects itself and creates one row per item. Flattening a whole list first would give a single object, so only one row."
+      }
+    ],
+    "direct": "flatten_json C:/Documents/commandes.json",
+    "example": {
+      "request": "You ask: \"Flatten this JSON:\" followed by the pasted text.",
+      "explanation": "The three levels become four simple keys. The city is under `client.adresse.ville`, and the items carry the numbers 0 and 1.",
+      "args": {
+        "text": "{\"client\":{\"nom\":\"Durand\",\"adresse\":{\"ville\":\"Lyon\"}},\"articles\":[\"stylo\",\"cahier\"]}"
+      }
+    },
+    "related": [
+      "unflatten_json",
+      "query_path",
+      "json_to_csv"
+    ]
+  },
+  "unflatten_json": {
+    "slug": "dot-keys-to-nested-objects",
+    "title": "Rebuild nested JSON from dot-separated keys",
+    "description": "Turns flat keys such as client.nom and articles.0 into nested objects and lists. It is the reverse of flattening a JSON document.",
+    "answer": "`unflatten_json` rebuilds multi-level JSON from an object whose keys are paths. For example, `{\"client.nom\":\"Durand\"}` becomes `{\"client\":{\"nom\":\"Durand\"}}` again. When the keys are numbered 0, 1, 2 without gaps, they become a list again. It is the reverse of `flatten_json`.",
+    "uses": [
+      "Recover the structure of a translation file saved with dotted keys.",
+      "Build the body of an API request from a table of fields and values.",
+      "Get back the original document after editing its flattened version."
+    ],
+    "requests": [
+      "restore the structure of {\"client.nom\":\"Durand\",\"client.ville\":\"Lyon\"}",
+      "rebuild the nested JSON of {\"a/b\":1,\"a/c\":2}, with / as the separator"
+    ],
+    "parameters": {
+      "key_separator": "The text that separates the levels in the keys. It must be the one used to flatten the document. Default: `.`.",
+      "indent": "The indent of the result's lines: `2`, `4`, `tab` or `none`. Default: `2`."
+    },
+    "limits": [
+      "Numbered keys that do not start at 0 form an object, not a list: `ventes.2026` gives `{\"ventes\":{\"2026\":…}}`, with a warning.",
+      "A list with a gap, such as `a.0` followed by `a.2`, is refused. The tool reports the missing position.",
+      "A key cannot be both a value and a parent: `a` and `a.b` together cause an error."
+    ],
+    "faq": [
+      {
+        "q": "Do you always get the original JSON back after flattening it?",
+        "a": "Almost always, if the separator is the same. The exception is an object whose keys were 0, 1, 2 and so on: it comes back as a list. The tool names the lists it creates, so you can check them."
+      },
+      {
+        "q": "What if my keys contain a dot that is not a level?",
+        "a": "Use another separator for the levels, for example `/`, and say so in your request. The dot then remains an ordinary part of the name."
+      }
+    ],
+    "direct": "unflatten_json {\"client.nom\":\"Durand\",\"client.ville\":\"Lyon\"}",
+    "example": {
+      "request": "You ask: \"Rebuild the nested structure of this JSON:\" followed by the dotted keys.",
+      "explanation": "The client gets their name and address back in nested objects. The keys `articles.0` and `articles.1` form a list again.",
+      "args": {
+        "text": "{\"client.nom\":\"Durand\",\"client.adresse.ville\":\"Lyon\",\"articles.0\":\"stylo\",\"articles.1\":\"cahier\"}"
+      }
+    },
+    "related": [
+      "flatten_json",
+      "format_json",
+      "validate_syntax"
+    ]
+  },
+  "escape_string": {
+    "slug": "json-text-quotes-backslashes",
+    "title": "Escape text for JSON strings: quotes and newlines",
+    "description": "Prepares text to go inside a JSON string. Quotation marks, backslashes, tabs and line breaks are escaped.",
+    "answer": "`escape_string` turns ordinary text into a form that can sit inside a JSON string without breaking it. A quotation mark becomes `\\\"`, a backslash becomes `\\\\` and a line break becomes `\\n`. For example, the path `C:\\Temp` is written `C:\\\\Temp` in JSON.",
+    "uses": [
+      "Put a multi-line message into the body of an API request.",
+      "Write a Windows path in a JSON configuration file.",
+      "Insert HTML, SQL or code into a JSON value."
+    ],
+    "requests": [
+      "escape this text for JSON: He said \"yes\"",
+      "escape C:/Documents/compte-rendu.txt for JSON, with the quotation marks around it"
+    ],
+    "parameters": {
+      "wrap_quotes": "`true` to add quotation marks at the start and end, giving a complete JSON value. Default: `false`."
+    },
+    "limits": [
+      "Accents, the € sign and emojis do not change: JSON accepts them as they are in UTF-8.",
+      "Do not escape a text that is already escaped, or every `\\` will be doubled.",
+      "A line break at the end of the file is escaped too, and the tool reports it."
+    ],
+    "faq": [
+      {
+        "q": "Which characters must be escaped in a JSON string?",
+        "a": "The double quotation mark, the backslash and control characters, such as the tab and the line break. The forward slash `/` and the apostrophe do not need to be escaped."
+      },
+      {
+        "q": "How do I write a line break in JSON?",
+        "a": "With the two characters `\\n` inside the string. A real line break between quotation marks makes the JSON invalid."
+      }
+    ],
+    "direct": "escape_string C:/Documents/compte-rendu.txt",
+    "example": {
+      "request": "You ask: \"Escape this text for JSON, with quotation marks around it:\" followed by two lines of text.",
+      "explanation": "The result is a JSON value ready to paste. The raw response is itself in JSON, so the `\\` signs appear twice there; Claude shows you the plain text.",
+      "args": {
+        "text": "Il dit : \"Oui\"\nDossier : C:\\Temp",
+        "wrap_quotes": true
+      }
+    },
+    "related": [
+      "unescape_string",
+      "convert_encoding",
+      "validate_syntax"
+    ]
+  },
+  "unescape_string": {
+    "slug": "decode-escaped-text-unicode",
+    "title": "Decode an escaped JSON string into readable text",
+    "description": "Makes readable a text full of \\n, escaped quotation marks and codes such as \\u00e9, copied from a log, an API or a JSON file.",
+    "answer": "`unescape_string` recovers the normal text of an escaped JSON string. `\\n` turns back into line breaks, `\\\"` into quotation marks, and Unicode codes into letters: `caf\\u00e9` gives \"café\". Quotation marks placed around the text, if there are any, are removed.",
+    "uses": [
+      "Read an error message copied from a log, written on one line with `\\n`.",
+      "Retrieve a long text stored in a JSON field.",
+      "Understand codes such as `\\u00e9` or `\\u20ac` in an export."
+    ],
+    "requests": [
+      "decode this JSON string: Bonjour\\nvoici le caf\\u00e9",
+      "make this message readable: \"Erreur \\\"disque plein\\\"\\nFichier C:\\\\Temp\\\\a.log\""
+    ],
+    "parameters": {},
+    "limits": [
+      "The tool decodes a string, not a whole JSON document. To extract a field from a document, use `query_path`.",
+      "An unknown JSON escape sequence, such as `\\q`, or an unescaped quotation mark in the middle of the text causes an error that gives its position.",
+      "Only one level is decoded per call. A text escaped twice needs two passes."
+    ],
+    "faq": [
+      {
+        "q": "What does \\u00e9 mean in a text?",
+        "a": "It is the Unicode code for the letter \"é\", written with plain characters. Likewise, `\\u00e0` is \"à\" and `\\u20ac` is the \"€\" sign."
+      },
+      {
+        "q": "Why do I see double backslashes in a JSON?",
+        "a": "Because the backslash announces a special character, so it must be doubled to be read as itself. `C:\\\\Temp` in JSON stands for the path `C:\\Temp`."
+      }
+    ],
+    "direct": "unescape_string \"caf\\u00e9 \\u00e0 3 \\u20ac\"",
+    "example": {
+      "request": "You ask: \"Decode this JSON string:\" followed by `Ligne 1\\nLigne 2 : \\\"caf\\u00e9\\\"`",
+      "explanation": "The text has two lines, and the second contains the word \"café\" in quotation marks. In the blocks above, which are in JSON, every `\\` of the original text is written twice.",
+      "args": {
+        "text": "Ligne 1\\nLigne 2 : \\\"caf\\u00e9\\\""
+      }
+    },
+    "related": [
+      "escape_string",
+      "convert_encoding",
+      "inspect_unicode"
+    ]
+  },
+  "infer_typescript": {
+    "slug": "json-to-interfaces-types",
+    "title": "Generate TypeScript interfaces from JSON",
+    "description": "Creates the TypeScript interfaces or types of a sample JSON document. Nested objects, lists, optional fields and null values are all handled.",
+    "answer": "`infer_typescript` writes the TypeScript types that match a sample JSON document. Each nested object gets its own interface. For example, `{\"id\":1,\"tags\":[\"dev\"]}` gives an interface with `id: number` and `tags: string[]`. In a list of objects, a field missing from some items becomes optional, with a `?`.",
+    "uses": [
+      "Type the response of an API whose documentation gives no types.",
+      "Start a TypeScript project from an existing data file.",
+      "See the structure of an unknown JSON document in a short form."
+    ],
+    "requests": [
+      "create the TypeScript interfaces of C:/Documents/commandes.json",
+      "generate a TypeScript type named Produit from C:/Documents/produit-ancien.json"
+    ],
+    "parameters": {
+      "root_name": "The name of the main type, with no spaces or dashes. Nested types derive from it. Default: `Root`.",
+      "declaration_style": "`interface` or `type`, depending on your project's habits. Default: `interface`.",
+      "optional_nullables": "`true` to also add a `?` to fields that can be `null`. Default: `false`."
+    },
+    "limits": [
+      "The types come from this example only. An optional field missing from the example does not appear: give a varied sample.",
+      "A date stays a `string`, because JSON has no date type. An empty list gives `unknown[]`.",
+      "A field that is always `null` in the example gets the type `null`, to be completed by hand."
+    ],
+    "faq": [
+      {
+        "q": "Should I choose interface or type in TypeScript?",
+        "a": "To describe a simple object, both work. `interface` can be extended by several declarations; `type` also lets you name unions. Follow your project's convention."
+      },
+      {
+        "q": "Do TypeScript types check the data received from an API?",
+        "a": "No. They disappear at compilation and check nothing at run time. To check real data, create a schema with `infer_schema`, then use `validate_schema`."
+      }
+    ],
+    "direct": "infer_typescript C:/Documents/commandes.json Commandes",
+    "example": {
+      "request": "You ask: \"Create the TypeScript interfaces of C:/Documents/commandes.json, with Commandes as the main name.\"",
+      "explanation": "The tool creates one interface for an item in the list, another for its client, and the type `Commandes` for the whole list.",
+      "args": {
+        "path": "C:/Documents/commandes.json",
+        "root_name": "Commandes"
+      }
+    },
+    "related": [
+      "infer_schema",
+      "validate_schema",
+      "format_json"
+    ]
+  },
+  "compare_json": {
+    "slug": "diff-two-files-changes",
+    "title": "Compare two JSON files and see the differences",
+    "description": "Lists the fields added, removed or changed between two JSON documents, with their path, old value and new value, ignoring key order.",
+    "answer": "`compare_json` compares two JSON documents and lists the added, removed or changed values, with their exact path. It compares the data, not the text: key order, spaces and writing `1.0` or `1` do not matter. For example, it reports that `$.prix` went from 12.5 to 13.",
+    "uses": [
+      "See what changed between two versions of a configuration file.",
+      "Compare the response of an API before and after an update.",
+      "Check that an export and an import contain the same data."
+    ],
+    "requests": [
+      "compare C:/Documents/produit-ancien.json and C:/Documents/produit-nouveau.json",
+      "are {\"a\":[1,2]} and {\"a\":[2,1]} equal if the order of the lists is ignored?"
+    ],
+    "parameters": {
+      "ignore_array_order": "`true` so that two lists with the same items in a different order are equal. Default: `false`, lists are compared position by position."
+    },
+    "limits": [
+      "The first document is the old one, the second the new one. If you swap them, additions become removals.",
+      "An item inserted at the start of a list shifts all the following ones: the tool may then report many changes for a single addition.",
+      "With `ignore_array_order`, the positions shown are those of the sorted lists, not those of your files."
+    ],
+    "faq": [
+      {
+        "q": "Does key order matter when comparing two JSON documents?",
+        "a": "No. A JSON object is a set of keys with no order, so `{\"a\":1,\"b\":2}` and `{\"b\":2,\"a\":1}` are identical. The order of a list does matter by default."
+      },
+      {
+        "q": "Is a null field equal to a missing field?",
+        "a": "No. If the field is `null` on one side and does not exist on the other, the tool reports it as added or removed."
+      },
+      {
+        "q": "Are the number 1 and the text \"1\" treated as identical?",
+        "a": "No. The tool reports a type change (`type_changed`), with both values. This is useful when an API starts returning a number as text."
+      }
+    ],
+    "direct": "compare_json C:/Documents/produit-ancien.json C:/Documents/produit-nouveau.json",
+    "example": {
+      "request": "You ask: \"What changed between C:/Documents/produit-ancien.json and C:/Documents/produit-nouveau.json?\"",
+      "explanation": "There are three differences: the field `actif` has gone, the price goes from 12.5 to 13, and a third value, 3, is added to the `stock` list.",
+      "args": {
+        "path": "C:/Documents/produit-ancien.json",
+        "path_b": "C:/Documents/produit-nouveau.json"
+      }
+    },
+    "related": [
+      "format_json",
+      "validate_schema",
+      "compare_text"
+    ]
+  },
+  "validate_schema": {
+    "slug": "check-data-json-rules",
+    "title": "Validate JSON data against a JSON Schema",
+    "description": "Checks JSON data against a draft-07 or 2020-12 schema: required fields, types, allowed values and formats, with the path of each error.",
+    "answer": "`validate_schema` checks that JSON data follows a JSON Schema, in the draft-07 or 2020-12 version. It lists each error with its path and the rule concerned. For example, if the schema requires the field `actif` and the document lacks it, the tool says the data is not valid and names that field.",
+    "uses": [
+      "Check a file before sending it to an API that publishes its schema.",
+      "Test a schema you are writing, with one correct example and one wrong one.",
+      "Check configuration files written by several people."
+    ],
+    "requests": [
+      "validate C:/Documents/produit-nouveau.json with C:/Documents/produit-schema.json",
+      "check {\"age\":\"x\"} with the 2020-12 schema {\"properties\":{\"age\":{\"type\":\"integer\"}}}"
+    ],
+    "parameters": {
+      "draft": "The version of JSON Schema. Required if the schema does not name it in `$schema`. If both are given, they must agree."
+    },
+    "limits": [
+      "The data comes first, the schema second.",
+      "A schema that points to a web address with `$ref` is refused, because the tool downloads nothing.",
+      "An unknown rule, such as `typ` instead of `type`, stops the check: the tool does not answer \"valid\" if the schema was not applied in full.",
+      "Formats such as `email` and `date` are really checked, whereas other programs may ignore them."
+    ],
+    "faq": [
+      {
+        "q": "What is the difference between draft-07 and 2020-12?",
+        "a": "They are two versions of the JSON Schema standard. In 2020-12, reusable definitions go in `$defs` instead of `definitions`, and fixed-position lists use `prefixItems`. Use the version named in the `$schema` field of your schema."
+      },
+      {
+        "q": "Why is an extra field not reported as an error?",
+        "a": "Because a schema allows additional fields by default. To forbid them, add `\"additionalProperties\": false` to the object concerned."
+      }
+    ],
+    "direct": "validate_schema C:/Documents/produit-nouveau.json C:/Documents/produit-schema.json",
+    "example": {
+      "request": "You ask: \"Check C:/Documents/produit-nouveau.json against the schema C:/Documents/produit-schema.json.\"",
+      "explanation": "The data has one error: the required field `actif` is missing from the root of the document. The name and the price follow the schema.",
+      "args": {
+        "path": "C:/Documents/produit-nouveau.json",
+        "path_b": "C:/Documents/produit-schema.json"
+      }
+    },
+    "related": [
+      "infer_schema",
+      "validate_syntax",
+      "compare_json"
+    ]
+  },
+  "infer_schema": {
+    "slug": "generate-from-sample-data",
+    "title": "Generate a JSON Schema from an example",
+    "description": "Creates a JSON Schema draft-07 or 2020-12 from sample data: types, required fields, and email, date, URL or UUID formats.",
+    "answer": "`infer_schema` writes a JSON Schema from a sample JSON document. It notes the type of each field, makes required those that are always present, and recognises the email, URL, UUID and date formats. For example, `{\"id\":1}` gives an object whose `id` field is a required integer.",
+    "uses": [
+      "Get a first version of a schema without writing it by hand.",
+      "Document the format of a file exchanged with a partner.",
+      "Then check new files against a correct example, with `validate_schema`."
+    ],
+    "requests": [
+      "create a 2020-12 JSON Schema from C:/Documents/commandes.json",
+      "generate a draft-07 schema for {\"id\":1,\"email\":\"ada@exemple.fr\"}"
+    ],
+    "parameters": {
+      "draft": "The JSON Schema version to produce: `2020-12` for a new project, `draft-07` if your software only reads this older version."
+    },
+    "limits": [
+      "A single example does not show what is optional. Give a list of several items: a field missing from one item will not be required.",
+      "The tool does not guess minimum values, lengths or lists of allowed values. Add them yourself.",
+      "A date in DD/MM/YYYY is described as plain text. The `date` format expects YYYY-MM-DD.",
+      "Additional fields remain allowed in the schema created."
+    ],
+    "faq": [
+      {
+        "q": "What is a JSON Schema for?",
+        "a": "To describe the expected shape of JSON data: fields, types and rules. A program can then automatically refuse incorrect data, and a team has a precise description of the format."
+      },
+      {
+        "q": "How do I make a field optional in a JSON Schema?",
+        "a": "Remove its name from the `required` list of the object. The field stays described in `properties`: if it is present, its type is still checked."
+      }
+    ],
+    "direct": "infer_schema C:/Documents/commandes.json 2020-12",
+    "example": {
+      "request": "You ask: \"Create a 2020-12 schema from this example:\" followed by a customer record.",
+      "explanation": "The schema describes three required fields: an integer, a text in email format and a text in date format.",
+      "args": {
+        "text": "{\"id\":1,\"email\":\"contact@exemple.fr\",\"inscrit\":\"2026-12-03\"}",
+        "draft": "2020-12"
+      }
+    },
+    "related": [
+      "validate_schema",
+      "infer_typescript",
+      "csv_to_json"
+    ]
+  }
+}

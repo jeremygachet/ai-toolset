@@ -1,0 +1,167 @@
+# Toolset
+
+> Toolset est un skill pour Claude Code qui ajoute 118 outils locaux : calculs, finance, unités, dates, tirages, encodages, textes, CSV, JSON et PDF. L'utilisateur le lance avec `/toolset`. Les calculs sont faits par un programme Node.js sur son ordinateur. Version 0.1.0, 20 décembre 2026.
+
+- Il ne se déclenche jamais seul : Claude ne peut pas le lancer de lui-même.
+- `/toolset` suivi d'une demande laisse Claude choisir l'outil. `/toolset vat 1200 20 add` lance un seul outil.
+- Il faut Claude Code et Node.js 24 ou plus récent.
+- Un fichier existant n'est jamais remplacé.
+- Les PDF scannés et les fichiers Excel ne sont pas lus directement.
+
+## Guide
+
+- [Installer et utiliser Toolset](docs/fr/toolset.md): installation, exemples, sécurité, liste complète et questions fréquentes
+
+## Calculs et statistiques
+
+- [Calculer une formule : puissances, racines, sinus, logarithmes](docs/fr/outils/evaluate-expression-calculer-formule-mathematique.md): Écris une formule avec parenthèses, puissances, racines ou fonctions trigonométriques : un programme local la calcule et précise les conventions appliquées.
+- [Calculer un pourcentage, une part ou le total d'origine](docs/fr/outils/percentage-calculer-pourcentage-montant-total.md): Trouve 15 % d'un montant, le pourcentage que représente une part ou le total de départ. Donne deux valeurs, l'outil calcule la troisième.
+- [Calculer un taux d'évolution : hausse ou baisse en pourcentage](docs/fr/outils/percentage-change-taux-evolution-hausse-baisse.md): Compare une valeur de départ et une valeur d'arrivée : évolution en pourcentage, écart et coefficient multiplicateur. Exemple : de 80 à 100, +25 %.
+- [Trouver le format d'une image (16:9, 4:3) et la redimensionner](docs/fr/outils/aspect-ratio-format-image-ecran-redimensionner.md): Calcule le rapport largeur sur hauteur d'une image, d'une vidéo ou d'un écran, puis la dimension qui manque pour changer de taille sans déformer.
+- [Simplifier un rapport et partager un montant selon ce rapport](docs/fr/outils/simplify-or-split-ratio-simplifier-rapport-partager-total.md): Réduis un rapport comme 12:18 à 2:3, puis partage une somme, un volume ou un temps en deux parts qui respectent ces proportions.
+- [Faire une règle de trois : trouver la valeur qui manque](docs/fr/outils/solve-proportion-regle-de-trois.md): Résous une règle de trois a/b = c/d : recette pour 6 personnes, prix proportionnel ou échelle d'un plan. Donne trois valeurs, l'outil trouve la quatrième.
+- [Calculer une puissance exacte, comme 2 puissance 64](docs/fr/outils/power-calculer-puissance-exposant.md): Élève un nombre à une puissance positive, négative ou décimale et garde tous les chiffres quand c'est possible : 2^64 donne 18446744073709551616.
+- [Calculer une factorielle exacte (n!), jusqu'à 1000!](docs/fr/outils/factorial-nombre-ordres-possibles.md): Calcule la factorielle d'un nombre entier de 0 à 1000 avec tous ses chiffres, le nombre de chiffres et le nombre de zéros à la fin.
+- [Additionner, soustraire, multiplier et diviser des fractions](docs/fr/outils/fraction-arithmetic-additionner-diviser-fractions.md): Calcule avec deux fractions, nombres mixtes ou décimaux : résultat simplifié, nombre mixte et valeur décimale. Exemple : 1/2 + 1/3 = 5/6.
+- [Calculer le PGCD et le PPCM de deux nombres ou plus](docs/fr/outils/gcd-lcm-calculer-pgcd-ppcm.md): Trouve le plus grand diviseur commun et le plus petit multiple commun de 2 à 100 nombres entiers, et sache s'ils sont premiers entre eux.
+- [Calculer un logarithme : log, ln ou base 2](docs/fr/outils/logarithm-calculer-log-ln-log2.md): Calcule le logarithme d'un nombre positif en base 10, en base 2, en base e ou dans une autre base. Exemple : log de 1000 en base 10 = 3.
+- [Calculer un modulo : quotient et reste d'une division](docs/fr/outils/modulo-reste-division-euclidienne.md): Donne le quotient et le reste d'une division, même avec des décimales ou des nombres négatifs, selon les conventions d'Excel, Python, JavaScript et C.
+- [Nombre premier ou non ? Décomposer en facteurs premiers](docs/fr/outils/check-prime-and-factor-nombre-premier-decomposition-facteurs.md): Vérifie si un nombre entier est premier, jusqu'à 24 chiffres, et décompose-le en facteurs premiers, avec ses diviseurs et les nombres premiers voisins.
+- [Résoudre une équation du second degré avec le discriminant](docs/fr/outils/solve-quadratic-equation-second-degre-discriminant.md): Résous ax² + bx + c = 0 : discriminant, racines réelles ou complexes et sommet de la parabole. Exemple : x² - 3x + 2 = 0 a pour solutions 1 et 2.
+- [Convertir des chiffres romains en nombre, et l'inverse](docs/fr/outils/roman-numeral-convertir-chiffres-romains.md): Lis une date en chiffres romains ou écris un nombre en chiffres romains, de 1 à 3 999 999. Exemple : MCMXCIV = 1994 et 2026 = MMXXVI.
+- [Calculer moyenne, médiane, écart-type et quartiles d'une série](docs/fr/outils/statistics-moyenne-mediane-ecart-type.md): Décris une série de nombres en un appel : moyenne, médiane, mode, écart-type, variance, quartiles et valeurs atypiques, avec les conventions d'Excel précisées.
+- [Calculer un percentile (P90, P95) ou le rang d'une valeur](docs/fr/outils/percentile-centile-rang-serie.md): Trouve la valeur du 90e ou du 95e centile d'une série, ou la place d'un résultat parmi les autres. Méthode d'Excel CENTILE.INCLURE par défaut.
+- [Calculer une moyenne pondérée avec des coefficients](docs/fr/outils/weighted-average-moyenne-ponderee-notes-coefficients.md): Calcule ta moyenne avec des notes et des coefficients, ou un prix moyen selon les quantités. Le poids de chaque ligne est détaillé si tu la nommes.
+
+## Argent, prêts et épargne
+
+- [Calculer la mensualité d'un prêt et son tableau d'amortissement](docs/fr/outils/loan-mensualite-pret-tableau-amortissement.md): Calcule la mensualité, les intérêts et le coût total d'un prêt à taux fixe, avec un tableau par année ou par échéance et l'effet d'un versement en plus.
+- [Calculer la mensualité d'un prêt immobilier avec apport](docs/fr/outils/mortgage-simulation-pret-immobilier-mensualite.md): Simule un achat immobilier : montant emprunté, mensualité, intérêts, et total par mois avec taxe foncière, assurance et charges si tu les donnes.
+- [Calculer des intérêts composés, avec ou sans versement mensuel](docs/fr/outils/compound-interest-calculer-interets-composes-epargne.md): Calcule le capital final d'une épargne à intérêts composés : capitalisation annuelle, mensuelle ou quotidienne, versements de fin de mois et tableau par année.
+- [Calculer des intérêts simples : formule, total et par an](docs/fr/outils/simple-interest-calculer-interets-simples.md): Calcule des intérêts simples sur un capital, sans intérêts sur les intérêts : montant dû, total et intérêts par an, pour des années ou quelques mois.
+- [Calculer la valeur future d'un versement mensuel programmé](docs/fr/outils/recurring-investment-versement-mensuel-programme.md): Simule un versement fixe au début de chaque mois à un rendement supposé constant : valeur finale, total versé, gain et hausse annuelle possible du versement.
+- [Combien épargner par mois pour atteindre une somme ?](docs/fr/outils/savings-goal-combien-epargner-par-mois.md): Trouve le versement mensuel nécessaire pour atteindre un objectif d'épargne à une date donnée, avec l'épargne déjà disponible et un taux d'intérêt facultatif.
+- [Calculer un taux de croissance annuel moyen (TCAM)](docs/fr/outils/cagr-taux-croissance-annuel-moyen-tcam.md): Calcule le TCAM entre une valeur de départ et une valeur d'arrivée : taux moyen par an, croissance totale, gain et nombre d'années pour doubler.
+- [Calculer l'effet de l'inflation sur un prix et une somme](docs/fr/outils/inflation-pouvoir-achat-prix-futur.md): Estime un prix futur et la perte de pouvoir d'achat d'une somme avec un taux d'inflation annuel que tu choisis. Exemple : 1 000 €, 3 %, 10 ans.
+- [Règle de 72 : en combien d'années un capital double](docs/fr/outils/doubling-time-regle-de-72-doubler-capital.md): Trouve le temps exact pour doubler une somme à un taux donné, ou le taux pour la doubler en un nombre d'années, à côté de l'estimation de la règle de 72.
+- [Calculer un prix après remise, même avec deux remises](docs/fr/outils/discount-calculer-remise-prix-solde.md): Calcule un prix soldé et l'économie faite, avec une seconde remise sur le prix déjà réduit et une taxe en plus si le prix de départ est hors taxes.
+- [Calculer la TVA : passer du HT au TTC ou du TTC au HT](docs/fr/outils/vat-calculer-tva-ht-ttc.md): Ajoute ou retire la TVA d'un montant : prix HT, TVA et prix TTC arrondis au centime. Exemple : 120 € TTC à 20 % donnent 100 € HT et 20 € de TVA.
+- [Calculer un pourboire et la part de chacun au restaurant](docs/fr/outils/tip-calculer-pourboire-par-personne.md): Calcule le pourboire, le total et la part par personne, avec un arrondi à l'euro et une taxe en plus pour les additions américaines affichées hors taxe.
+- [Partager une addition en parts égales entre amis](docs/fr/outils/split-bill-partager-addition-parts-egales.md): Divise une note entre 1 et 200 personnes, avec frais, taxe ou pourboire en plus, et arrondis chaque part à 1 ou à 0,50 pour payer plus simplement.
+- [Comparer des prix au kilo, au litre ou à l'unité](docs/fr/outils/compare-unit-prices-comparer-prix-kilo-litre.md): Compare 2 à 50 produits de tailles différentes : prix au poids, au volume, à la longueur ou à la pièce, le moins cher et l'écart en pourcentage.
+- [Calculer la consommation et le coût d'un appareil électrique](docs/fr/outils/electricity-cost-consommation-electrique-appareil-kwh.md): Convertis des watts et des heures d'usage en kWh et en euros par mois et par an, avec le prix du kWh de ton contrat. Exemple : radiateur de 1 500 W.
+- [Calculer le coût en carburant d'un trajet en voiture](docs/fr/outils/fuel-cost-cout-carburant-trajet-voiture.md): Estime les litres et le budget carburant d'un trajet selon la distance, la consommation aux 100 km et le prix au litre, aller simple ou aller-retour.
+
+## Unités et écrans
+
+- [Convertir des unités : km, kg, litres, °C, Go dans Claude Code](docs/fr/outils/convert-unit-convertir-unites-mesure.md): Convertis longueurs, poids, volumes, surfaces, vitesses, températures et octets avec un calcul exact, en local, directement dans Claude Code.
+- [Convertir un nombre en binaire, décimal ou hexadécimal](docs/fr/outils/convert-number-base-convertir-binaire-decimal-hexadecimal.md): Change un nombre de base, de 2 à 36 : binaire, octal, décimal, hexadécimal. Conversion exacte en local dans Claude Code, même pour de très grands nombres.
+- [Calculer la densité de pixels (PPI) d'un écran](docs/fr/outils/screen-ppi-calculer-densite-pixels-ecran.md): Calcule le PPI d'un écran à partir de sa définition et de sa diagonale : densité, taille d'un pixel, format et dimensions en centimètres.
+- [Calculer la taille d'impression d'une image en pixels](docs/fr/outils/image-print-size-taille-impression-image.md): Trouve la taille maximale d'impression d'une image selon sa définition en pixels et la résolution voulue (300 DPI, 150 DPI) en pouces et en centimètres.
+
+## Dates, durées et fuseaux horaires
+
+- [Ajouter des jours ou des mois à une date, calculer une échéance](docs/fr/outils/add-to-date-ajouter-jours-mois-echeance.md): Trouve la date dans 30 jours, dans 3 mois ou il y a 6 semaines, avec le jour de la semaine. Les fins de mois et les années bissextiles sont gérées.
+- [Calculer un âge exact à partir d'une date de naissance](docs/fr/outils/calculate-age-age-exact-date-naissance.md): Donne l'âge en années, mois et jours à la date de ton choix, le nombre de jours vécus, le jour de naissance et le temps avant le prochain anniversaire.
+- [Calculer le nombre de jours entre deux dates](docs/fr/outils/date-difference-nombre-jours-entre-dates.md): Compte les jours, semaines, mois et années entre deux dates, avec ou sans le dernier jour, et sépare les jours de semaine des week-ends.
+- [Calculer les jours ouvrés entre deux dates, fériés déduits](docs/fr/outils/count-working-days-jours-ouvres-feries.md): Compte les jours travaillés d'une période en retirant tes jours de repos et les jours fériés que tu indiques. Convient aux jours ouvrés et aux jours ouvrables.
+- [Trouver le numéro de semaine d'une date (norme ISO)](docs/fr/outils/iso-week-info-numero-semaine-trimestre.md): Donne le numéro de semaine d'une date comme sur les calendriers français, avec son lundi, son dimanche, le jour de l'année et le trimestre.
+- [Calculer la durée entre deux heures, même sur deux jours](docs/fr/outils/duration-between-calculer-heures-ecoulees.md): Donne le temps réel écoulé entre deux dates avec heure, en heures et minutes, en tenant compte du passage à l'heure d'été ou d'hiver.
+- [Additionner des heures et des minutes : total et décimales](docs/fr/outils/add-subtract-durations-additionner-heures-minutes.md): Fais la somme de plusieurs durées, retire les pauses et obtiens le total en heures, minutes, secondes et en heures décimales, même au-delà de 24 h.
+- [Convertir une heure entre deux fuseaux horaires](docs/fr/outils/convert-time-zone-convertir-decalage-horaire.md): Trouve l'heure locale d'un rendez-vous dans une autre ville, à la bonne date, avec le décalage réel de ce jour-là et l'heure d'été ou d'hiver.
+- [Quelle heure est-il à Montréal, Tokyo ou La Réunion ?](docs/fr/outils/time-in-zones-heure-actuelle-plusieurs-villes.md): Affiche en une fois l'heure de plusieurs villes du monde, maintenant ou à un moment précis, avec la date locale et le décalage UTC de chacune.
+- [Convertir une date en ISO 8601 et en timestamp Unix](docs/fr/outils/format-datetime-date-iso-8601-heure-unix.md): Écris une date et une heure sous toutes les formes techniques : UTC, heure locale avec décalage, secondes et millisecondes Unix, semaine ISO, RFC 2822.
+- [Convertir un timestamp Unix en date lisible](docs/fr/outils/unix-timestamp-to-date-lire-heure-unix.md): Transforme une heure Unix en secondes, millisecondes, microsecondes ou nanosecondes en date UTC, sans perdre de chiffres et sans confondre les unités.
+- [Écrire un écart de temps en mots : « dans 15 jours »](docs/fr/outils/relative-time-ecart-temps-en-mots.md): Transforme l'écart entre deux moments en expression naturelle, en français ou dans une autre langue, avec la valeur exacte en secondes à côté.
+
+## Tirages et identifiants
+
+- [Générateur de nombres aléatoires entre deux bornes](docs/fr/outils/random-numbers-tirer-nombres-hasard.md): Tire de 1 à 500 nombres au hasard entre un minimum et un maximum, entiers ou décimaux, avec ou sans doublon, triés si tu le veux.
+- [Lancer des dés : d20, 2d6, 3d8+4 pour le jeu de rôle](docs/fr/outils/roll-dice-lancer-des-jeu-de-role.md): Lance de 1 à 200 dés de 2 à 10 000 faces avec la notation du jeu de rôle. Tu vois chaque dé, le bonus, le total et les valeurs extrêmes.
+- [Tirage au sort dans une liste de noms, ou liste mélangée](docs/fr/outils/pick-items-tirage-au-sort-liste.md): Tire au sort un ou plusieurs éléments d'une liste, ou mélange toute la liste pour fixer un ordre de passage. Chaque ligne a la même chance.
+- [Générer des noms fictifs pour des tests ou des maquettes](docs/fr/outils/random-names-noms-fictifs-personnes.md): Crée jusqu'à 100 noms de personnes inventés, avec ou sans nom de famille et pseudo, pour remplir une maquette, une démo ou des données d'essai.
+- [Générer des couleurs aléatoires : pastel, vives, sombres](docs/fr/outils/random-colors-couleurs-aleatoires-hex.md): Obtiens jusqu'à 24 couleurs au hasard avec leurs codes hexadécimal, RGB et HSL. Choisis un ton pastel, vif, sombre ou un dégradé d'une seule teinte.
+- [Générer des UUID v4 ou v7 dans Claude Code](docs/fr/outils/uuid-generer-identifiant-unique-v4-v7.md): Crée jusqu'à 500 identifiants UUID d'un coup, au hasard (v4) ou classés par date de création (v7), avec ou sans tirets, en majuscules ou en URN.
+- [Créer des identifiants courts et uniques avec NanoID](docs/fr/outils/nanoid-identifiants-courts-url.md): Crée des identifiants aléatoires compacts pour des liens, codes ou références : longueur de 1 à 128 et alphabet au choix, dont un sans 0/O ni 1/l.
+
+## Empreintes et encodages de texte
+
+- [Encoder et décoder en Base64, URL, HTML, hexa ou Morse](docs/fr/outils/convert-encoding-encoder-decoder-base64-url-html.md): Encode ou décode un texte dans 13 formats : Base64, Base32, URL, entités HTML, hexadécimal, binaire, Unicode, Morse, ROT13. Les accents sont conservés.
+- [Calculer l'empreinte SHA-256 ou MD5 d'un texte](docs/fr/outils/hash-text-empreinte-sha256-md5-texte.md): Calcule l'empreinte exacte d'un texte en SHA-256, SHA-384, SHA-512, SHA-1 ou MD5, en hexadécimal ou en Base64, et signale un espace oublié.
+- [Décoder un JWT : lire l'en-tête, le contenu et les dates](docs/fr/outils/decode-jwt-lire-jeton-json-web-token.md): Affiche l'en-tête et le contenu d'un jeton JWT, avec ses dates de création et d'expiration lisibles. La signature n'est pas vérifiée, et l'outil le rappelle.
+- [Identifier un caractère Unicode, même invisible](docs/fr/outils/inspect-unicode-caracteres-invisibles-code-point.md): Donne pour chaque caractère d'un texte court son numéro Unicode, ses octets UTF-8 et son entité HTML. Utile pour repérer un espace insécable.
+
+## Compter et analyser un texte
+
+- [Compter les mots et les caractères d'un texte ou d'un fichier](docs/fr/outils/count-text-compter-mots-caracteres-texte.md): Compte les mots, caractères avec ou sans espaces, lignes, phrases ou paragraphes d'un texte collé ou d'un fichier, avec la règle de comptage utilisée.
+- [Calculer le temps de lecture d'un texte ou d'un discours](docs/fr/outils/estimate-reading-time-temps-lecture-discours.md): Estime la durée d'un texte lu en silence ou prononcé à voix haute, à 200 et 130 mots par minute ou à la vitesse que tu choisis.
+- [Analyser un texte : mots fréquents, phrases, vocabulaire](docs/fr/outils/analyze-text-statistiques-vocabulaire-lisibilite.md): Dresse le bilan d'un texte : mots les plus fréquents, longueur des phrases, variété du vocabulaire et temps de lecture. Score de Flesch en anglais.
+- [Trouver les mots répétés dans un texte](docs/fr/outils/find-duplicate-words-reperer-mots-repetes.md): Liste les mots qui reviennent dans un texte, avec leur nombre et leur part du total. Écarte les mots courts pour voir les vraies répétitions.
+- [Repérer les expressions répétées dans un document](docs/fr/outils/find-repeated-phrases-detecter-expressions-redondantes.md): Trouve les suites de 2 à 10 mots qui reviennent dans un texte : formules toutes faites, copier-coller oubliés ou expressions à varier.
+- [Extraire les adresses e-mail et les liens d'un texte](docs/fr/outils/extract-items-extraire-emails-liens-hashtags.md): Relève toutes les adresses e-mail, les liens, les hashtags ou les mentions d'un texte ou d'un fichier, sans doublon, et les enregistre dans une liste.
+- [Voir les espaces insécables et caractères invisibles](docs/fr/outils/show-whitespace-afficher-espaces-insecables-tabulations.md): Rend visibles les espaces, tabulations, retours à la ligne et caractères cachés d'un texte ou d'un fichier, et compte chaque type.
+
+## Tableaux CSV
+
+- [Analyser un fichier CSV : types, cellules vides, moyenne](docs/fr/outils/analyze-columns-analyser-fichier-csv-statistiques.md): Dresse le bilan d'un CSV : nombre de lignes, type de chaque colonne, cellules vides, lignes en double, minimum, maximum, moyenne et médiane.
+- [Vérifier un fichier CSV et trouver les lignes mal formées](docs/fr/outils/validate-csv-verifier-fichier-erreurs-lignes.md): Contrôle la structure d'un CSV avant un import : nombre de champs par ligne, guillemets mal fermés, en-têtes en double et cellules vides.
+- [Nettoyer un fichier CSV : espaces en trop, lignes vides, N/A](docs/fr/outils/clean-cells-nettoyer-espaces-lignes-vides.md): Retire les espaces en trop et les lignes vides d'un CSV, vide les cellules N/A ou null, et met le texte en majuscules ou en minuscules si tu le veux.
+- [Convertir un CSV virgule en point-virgule, ou en TSV](docs/fr/outils/change-delimiter-convertir-virgule-point-virgule-tsv.md): Change le séparateur d'un fichier CSV : virgule, point-virgule, tabulation ou barre verticale. Les cellules qui contiennent le séparateur restent intactes.
+- [Mettre des guillemets dans un CSV ou l'afficher en tableau](docs/fr/outils/format-layout-guillemets-tableau-aligne.md): Réécris un CSV avec des guillemets partout, seulement là où il en faut, ou en tableau de texte aligné, facile à lire dans un message ou un terminal.
+- [Supprimer les doublons d'un fichier CSV](docs/fr/outils/handle-duplicates-supprimer-doublons-csv.md): Supprime, isole ou marque les lignes en double d'un CSV, sur toutes les colonnes ou sur celles que tu choisis, comme l'adresse e-mail d'un contact.
+- [Remplir les cellules vides d'un CSV ou supprimer ces lignes](docs/fr/outils/fill-or-drop-missing-remplir-cellules-vides.md): Complète les valeurs manquantes d'un CSV par une valeur fixe, la moyenne, la médiane ou la cellule voisine, ou retire les lignes incomplètes.
+- [Trier et filtrer un fichier CSV par colonne](docs/fr/outils/sort-filter-trier-filtrer-lignes-csv.md): Garde les lignes d'un CSV qui répondent à une condition (contient, égal, supérieur à) et trie-les par texte, nombre ou date, avec les décimales à virgule.
+- [Fusionner des colonnes CSV : nom et prénom, adresse, date](docs/fr/outils/merge-columns-fusionner-colonnes-csv.md): Réunis deux colonnes ou plus d'un CSV dans une nouvelle, avec le séparateur de ton choix : nom complet, adresse sur une ligne, date AAAA-MM-JJ.
+- [Séparer une colonne CSV en plusieurs : nom, date, référence](docs/fr/outils/split-column-separer-colonne-csv.md): Découpe une colonne d'un CSV en 2 à 12 colonnes selon un espace, une barre, un tiret ou une expression régulière, et nomme chaque partie.
+- [Convertir un CSV en JSON sans perdre les zéros des codes](docs/fr/outils/csv-to-json-convertir-tableau-objets.md): Transforme un CSV en JSON : liste d'objets, listes simples, objet à clés ou NDJSON. Les codes postaux et les références gardent leurs zéros au début.
+- [Convertir un JSON imbriqué en CSV pour Excel](docs/fr/outils/json-to-csv-convertir-donnees-excel.md): Transforme un JSON, par exemple la réponse d'une API, en tableau CSV. Les objets imbriqués deviennent des colonnes comme client.nom et client.ville.
+
+## JSON
+
+- [Formater ou minifier un JSON et trier ses clés](docs/fr/outils/format-json-formater-minifier-trier-cles.md): Indente un JSON pour le lire, compacte-le sur une ligne ou trie ses clés. Les valeurs restent écrites à l'identique, même les très grands nombres.
+- [Valider un JSON et trouver l'erreur de syntaxe](docs/fr/outils/validate-syntax-valider-json-trouver-erreur.md): Vérifie si un JSON est correct et donne la ligne et la colonne de la première erreur. Signale aussi les clés répétées, que beaucoup de programmes ignorent.
+- [Extraire des données d'un JSON avec JSONPath](docs/fr/outils/query-path-extraire-donnees-jsonpath.md): Récupère des valeurs précises dans un JSON avec une expression JSONPath : un champ, tous les éléments d'une liste ou ceux qui remplissent une condition.
+- [Aplatir un JSON imbriqué en clés séparées par des points](docs/fr/outils/flatten-json-aplatir-objet-imbrique.md): Transforme un JSON à plusieurs niveaux en un objet plat, avec des clés comme client.adresse.ville. Les listes sont numérotées et le séparateur se change.
+- [Reconstruire un JSON imbriqué à partir de clés à points](docs/fr/outils/unflatten-json-reconstruire-json-imbrique.md): Transforme des clés plates comme client.nom et articles.0 en objets et en listes imbriqués. C'est l'opération inverse de l'aplatissement d'un JSON.
+- [Échapper un texte pour JSON : guillemets, retours à la ligne](docs/fr/outils/escape-string-echapper-texte-guillemets.md): Prépare un texte pour le placer dans une chaîne JSON : guillemets, barres obliques inverses, tabulations et retours à la ligne sont échappés.
+- [Décoder une chaîne JSON échappée en texte lisible](docs/fr/outils/unescape-string-decoder-chaine-echappee.md): Rends lisible un texte rempli de \n, de guillemets échappés et de codes comme \u00e9, copié d'un journal, d'une API ou d'un fichier JSON.
+- [Générer des interfaces TypeScript à partir d'un JSON](docs/fr/outils/infer-typescript-generer-interfaces-types.md): Crée les interfaces ou les types TypeScript d'un exemple JSON : objets imbriqués, listes, champs facultatifs et valeurs null sont pris en compte.
+- [Comparer deux fichiers JSON et voir les différences](docs/fr/outils/compare-json-comparer-deux-json-differences.md): Liste les champs ajoutés, supprimés ou modifiés entre deux JSON, avec leur chemin, l'ancienne valeur et la nouvelle, sans tenir compte de l'ordre des clés.
+- [Valider un JSON avec un schéma JSON Schema](docs/fr/outils/validate-schema-verifier-donnees-schema.md): Contrôle des données JSON avec un schéma draft-07 ou 2020-12 : champs obligatoires, types, valeurs permises et formats, avec le chemin de chaque erreur.
+- [Générer un schéma JSON Schema à partir d'un exemple](docs/fr/outils/infer-schema-generer-schema-depuis-exemple.md): Crée un schéma JSON Schema draft-07 ou 2020-12 à partir d'un exemple de données : types, champs obligatoires et formats e-mail, date, URL ou UUID.
+
+## Pages de PDF
+
+- [Fusionner des PDF en un seul fichier dans Claude Code](docs/fr/outils/merge-pdfs-fusionner-plusieurs-fichiers.md): Réunis plusieurs PDF dans un nouveau fichier, dans l'ordre de ton choix et avec une sélection de pages pour chacun. Les fichiers restent sur ton ordinateur.
+- [Diviser un PDF en plusieurs fichiers, par page ou par plage](docs/fr/outils/split-pdf-couper-fichier-plusieurs.md): Coupe un PDF en plusieurs fichiers : un par page, un toutes les 2 ou 10 pages, ou selon tes plages comme 1-3 et 4-6. Le fichier d'origine reste intact.
+- [Extraire des pages d'un PDF dans un nouveau fichier](docs/fr/outils/extract-pages-extraire-pages-choisies.md): Garde seulement les pages utiles d'un PDF, comme 3-4, les paires ou les impaires, dans l'ordre que tu donnes. Le document d'origine ne change pas.
+- [Supprimer des pages d'un PDF sans toucher à l'original](docs/fr/outils/delete-pages-supprimer-pages-inutiles.md): Retire une ou plusieurs pages d'un PDF et enregistre le reste dans un nouveau fichier. L'original est conservé, et tu vois la liste des pages supprimées.
+- [Changer l'ordre des pages d'un PDF ou l'inverser](docs/fr/outils/reorder-pages-changer-ordre-inverser.md): Déplace des pages dans un PDF avec un ordre comme 6,1-5, ou inverse tout le document. Aucune page ne peut être oubliée ou doublée par erreur.
+- [Insérer une page blanche et recomposer un PDF page par page](docs/fr/outils/arrange-pages-composer-inserer-page-blanche.md): Recompose un PDF selon un plan : ordre des pages, rotation de certaines, pages blanches ajoutées, pages répétées ou laissées de côté, en une seule fois.
+- [Dupliquer une page ou tout un PDF dans le même fichier](docs/fr/outils/duplicate-pages-repeter-document-pages.md): Répète un PDF entier de 2 à 20 fois, ou choisis le nombre d'exemplaires de chaque page. Pratique pour imprimer plusieurs copies en un seul lancement.
+- [Faire pivoter un PDF et enregistrer la rotation](docs/fr/outils/rotate-pages-tourner-page-droite-gauche.md): Tourne une page ou tout un PDF de 90, 180 ou 270 degrés et garde la rotation dans un nouveau fichier. Les signets et les liens du document sont conservés.
+- [Scan recto verso : alterner les pages de deux PDF](docs/fr/outils/interleave-pdfs-alterner-recto-verso-scanne.md): Réunis les rectos et les versos numérisés dans deux PDF séparés, une page de chaque à tour de rôle, même si les versos sont dans l'ordre inverse.
+- [Rogner un PDF : couper les bords des pages en mm](docs/fr/outils/crop-pages-rogner-marges-bords.md): Coupe les bords d'un PDF en millimètres, en pouces ou en points, sur toutes les pages ou quelques-unes, et lis la nouvelle taille des pages dans la réponse.
+- [Ajouter des marges à un PDF, par exemple pour la reliure](docs/fr/outils/add-margins-ajouter-marge-reliure.md): Agrandis les pages d'un PDF avec une marge différente de chaque côté, en mm ou en pouces, blanche ou en couleur. Le contenu garde sa taille d'origine.
+- [Convertir un PDF en A4, A5, A3 ou Letter](docs/fr/outils/resize-pages-convertir-format-a4-letter.md): Change le format des pages d'un PDF : de Letter à A4, d'A4 à A5 ou vers une taille sur mesure. Le contenu est mis à l'échelle sans être déformé.
+- [Mettre 2, 4, 6 ou 9 pages par feuille dans un PDF](docs/fr/outils/tile-pages-on-sheets-plusieurs-pages-par-feuille.md): Place plusieurs pages d'un PDF sur une même feuille A4 ou Letter pour économiser du papier, avec marges, espace entre les pages et cadres au choix.
+- [Créer un livret à partir d'un PDF, à imprimer et à plier](docs/fr/outils/make-booklet-creer-livret-imprimer.md): Place les pages d'un PDF dans l'ordre d'un livret : 2 pages par côté de feuille A4 ou Letter, pages blanches ajoutées si besoin, impression recto verso.
+- [Aplatir un formulaire PDF pour le rendre non modifiable](docs/fr/outils/flatten-form-fields-aplatir-formulaire-rempli.md): Transforme les champs remplis d'un formulaire PDF en contenu fixe de la page : les réponses restent visibles et les champs ne peuvent plus être changés.
+
+## Lire un PDF
+
+- [Extraire le texte d'un PDF, en entier ou page par page](docs/fr/outils/extract-text-extraire-texte-pages.md): Récupère le texte d'un PDF ou de quelques pages, avec le numéro de chaque page, et enregistre-le au besoin dans un fichier. Les pages scannées sont signalées.
+- [Compter les mots d'un PDF, au total et par page](docs/fr/outils/count-words-compter-mots-caracteres.md): Compte les mots et les caractères d'un PDF, avec ou sans espaces, et donne le nombre de mots de chaque page. Utile pour un devis de traduction.
+- [Comparer deux PDF et trouver les lignes modifiées](docs/fr/outils/compare-text-comparer-deux-versions.md): Compare le texte de deux versions d'un PDF et liste les lignes supprimées et ajoutées, avec leur page. Pour relire un contrat ou un devis renvoyé.
+- [Connaître le nombre de pages et le format d'un PDF](docs/fr/outils/page-sizes-nombre-pages-dimensions.md): Trouve le nombre de pages d'un PDF, leur format (A4, Letter…), leur orientation et leurs dimensions en mm, même quand le document mélange plusieurs formats.
+- [Voir les polices d'un PDF et si elles sont incorporées](docs/fr/outils/list-fonts-polices-incorporees.md): Liste les polices utilisées dans un PDF, leur type et leurs pages, et repère celles qui ne sont pas incorporées avant un envoi à l'imprimeur.
+- [Vérifier si un PDF est en CMJN ou en RVB](docs/fr/outils/list-color-spaces-verifier-couleurs-cmjn-rvb.md): Trouve les espaces de couleur d'un PDF, page par page : RVB, CMJN, niveaux de gris ou tons directs. Un contrôle simple avant l'impression.
+- [PDF trop lourd : trouver ce qui prend de la place](docs/fr/outils/analyze-file-size-pdf-trop-lourd-analyser-poids.md): Découvre ce qui pèse dans un PDF : images, polices, pièces jointes ou contenu des pages, en octets et en pourcentage du fichier, avant de l'alléger.
+- [Lister les signets d'un PDF, ses champs et pièces jointes](docs/fr/outils/show-structure-signets-pieces-jointes-balisage.md): Affiche les titres des signets d'un PDF, compte ses champs de formulaire et indique s'il est balisé pour l'accessibilité ou s'il contient des pièces jointes.
+- [Connaître la version d'un PDF et savoir s'il est protégé](docs/fr/outils/show-version-version-fichier-protege.md): Lis la version d'un fichier PDF (1.4, 1.7, 2.0), vérifie s'il est chiffré, s'il semble coupé et s'il est préparé pour un affichage rapide sur le web.
+- [Lire les métadonnées d'un PDF : auteur, dates, polices, poids](docs/fr/outils/inspect-all-metadonnees-proprietes-completes.md): Obtiens la fiche complète d'un PDF en un appel : auteur, titre, dates, pages, version, polices, couleurs, poids et liste des pièces jointes.
+
+## Empreintes et doublons de fichiers
+
+- [Vérifier l'empreinte SHA-256 ou MD5 d'un fichier](docs/fr/outils/checksum-file-verifier-empreinte-sha256-md5.md): Calcule l'empreinte SHA-256, SHA-512, SHA-1 ou MD5 d'un fichier et compare-la à celle publiée par l'éditeur pour contrôler un téléchargement.
+- [Trouver les fichiers en double dans un dossier](docs/fr/outils/find-duplicate-files-trouver-fichiers-en-double.md): Repère les fichiers au contenu identique dans un ou plusieurs dossiers, même sous des noms différents, et calcule la place à récupérer. Rien n'est effacé.

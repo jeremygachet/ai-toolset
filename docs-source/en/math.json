@@ -1,0 +1,942 @@
+{
+  "evaluate_expression": {
+    "slug": "math-formula-calculator",
+    "title": "Formula calculator: powers, roots, sine and logarithms",
+    "description": "Write a formula with brackets, powers, roots or trigonometric functions. A local tool calculates it and states the conventions it applies.",
+    "answer": "`evaluate_expression` calculates a formula written on one line: the four operations, powers, brackets, roots, logarithms and trigonometry. For example, 2 + 3 × 4² gives 50, because the power is worked out before the multiplication, and the addition comes last. The tool flags the conventions that change the result, such as the unit of angles.",
+    "uses": [
+      "Check a multi-step calculation before putting it in a quote or a report.",
+      "Calculate a length or an angle with `sqrt`, `sin`, `cos` or `tan`.",
+      "Count combinations: `ncr(49, 5)` gives 1,906,884 draws of 5 numbers from 49."
+    ],
+    "requests": [
+      "calculate (1250 + 340) * 1.2 / 12",
+      "what is the square root of 3² + 4²?",
+      "calculate sin(30) + log(1000) with the angle in degrees"
+    ],
+    "parameters": {
+      "expression": "The formula, up to 500 characters. Write decimals with a point and thousands without a separator. Operators: `+ - * / ^`, `!` for the factorial and `%` for the remainder of a division. Functions: `sqrt`, `cbrt`, `root(x, n)`, `ln`, `log`, `log2`, `exp`, `abs`, `round`, `min`, `max`, `ncr`, `npr`, `sin`, `cos`, `tan` and their inverses. Constants: `pi`, `e`, `tau`, `phi`.",
+      "angle_mode": "The unit of angles: `degrees` for degrees, `radians` for radians. It is required as soon as the formula contains `sin`, `cos`, `tan` or their inverses."
+    },
+    "limits": [
+      "`%` is the remainder of a division, not a percentage: 17 % 5 gives 2. For 10%, the formula contains `10/100`.",
+      "`1.250` is read as one and a quarter, never as one thousand two hundred and fifty.",
+      "Chained powers are read from right to left: `2^3^2` is 512."
+    ],
+    "faq": [
+      {
+        "q": "Why does -2^2 give -4 and not 4?",
+        "a": "Because the power is worked out before the minus sign: -2^2 is read as -(2^2), so -4. To square -2, write (-2)^2, which gives 4. Excel reads -2^2 differently and gives 4: the tool flags this for you."
+      },
+      {
+        "q": "How do I add 20% to a price in a formula?",
+        "a": "Multiply the price by (1 + 20/100). For €80, `80 * (1 + 20/100)` gives 96. Do not write `80 + 20%`: the tool rejects this sign as a percentage."
+      },
+      {
+        "q": "Why does sin(30) sometimes give a negative result?",
+        "a": "Because the calculator reads 30 as radians: the result is then about -0.988. In degrees, sin(30) is 0.5. `evaluate_expression` refuses to choose and asks for the unit of the angle."
+      }
+    ],
+    "direct": "evaluate_expression 2 + 3 * 4^2",
+    "example": {
+      "request": "You ask: \"Calculate sin(30) + log(1000), with the angle in degrees.\"",
+      "explanation": "The sine of 30 degrees is 0.5 and the decimal logarithm of 1,000 is 3, so the sum is 3.5. The answer reminds you that the angle is in degrees and that `log` is base 10.",
+      "args": {
+        "expression": "sin(30) + log(1000)",
+        "angle_mode": "degrees"
+      }
+    },
+    "related": [
+      "power",
+      "logarithm",
+      "percentage"
+    ]
+  },
+  "percentage": {
+    "slug": "percent-part-whole-calculator",
+    "title": "Percentage calculator: find the percent, part or total",
+    "description": "Find 15% of an amount, the percentage a part represents, or the original total. Give two values and the tool calculates the third.",
+    "answer": "`percentage` links three values: a percentage, a part and a total. Give it two of them and it calculates the third. For example, 15% of 240 is 36, 36 out of 240 is 15%, and 36 is 15% of 240. The answer also gives the total plus the part (276) and the total minus the part (204).",
+    "uses": [
+      "Calculate a commission, a deposit or a deduction on an amount.",
+      "Work out what share of the budget or sales an item represents.",
+      "Find a total from a known part, for example a price before discount."
+    ],
+    "requests": [
+      "what is 15% of 240?",
+      "45 out of 180 is what percentage?",
+      "€50 is 20% of what amount?"
+    ],
+    "parameters": {
+      "percent": "The percentage: 15 means 15%.",
+      "part": "The part, that is the amount that matches the percentage.",
+      "whole": "The total the percentage applies to. It cannot be 0 when you are looking for the percentage."
+    },
+    "limits": [
+      "Exactly two of the three values are needed. With only one, or with all three, the tool refuses the calculation.",
+      "The tool does not compare a before and an after: for a change, use `percentage_change`."
+    ],
+    "faq": [
+      {
+        "q": "How do I take 15% off an amount?",
+        "a": "Calculate 15% of the amount, then subtract that part. For 240, the part is 36 and 204 is left. The tool gives this value directly in `whole_minus_part`."
+      },
+      {
+        "q": "How do I find the original price after a discount?",
+        "a": "Divide the price paid by the share that remains. After a 15% discount, 85% of the price remains: €68 paid corresponds to €80 originally. Ask: \"68 is 85% of what amount?\""
+      }
+    ],
+    "direct": "percentage percent 15 whole 240",
+    "example": {
+      "request": "You ask: \"45 customers out of 180 answered. What percentage is that?\"",
+      "explanation": "45 customers out of 180 is 25%. The last two values are the total plus the part (225) and the total minus the part (135); they are mostly useful for prices.",
+      "args": {
+        "part": 45,
+        "whole": 180
+      }
+    },
+    "related": [
+      "percentage_change",
+      "discount",
+      "vat"
+    ]
+  },
+  "percentage_change": {
+    "slug": "increase-decrease-percent-calculator",
+    "title": "Percentage change calculator: increase or decrease",
+    "description": "Compare a starting value and an ending value: percentage change, difference and multiplier. Example: from 80 to 100 is a rise of 25%.",
+    "answer": "`percentage_change` measures the change between a starting value and an ending value. It gives the rise or fall in percentage, the difference and the multiplier. For example, going from 80 to 100 is a rise of 25%, which is 20 more and a multiplier of 1.25. A fall is shown with a minus sign.",
+    "uses": [
+      "Compare revenue for one month or year with another.",
+      "Measure a rise in rent, prices or salary.",
+      "Track a technical indicator, such as response time before and after a change."
+    ],
+    "requests": [
+      "from 48,000 to 54,000, what is the percentage change?",
+      "a price goes from €850 to €680, what is the percentage drop?"
+    ],
+    "parameters": {
+      "from": "The starting value, the one being compared. It cannot be 0.",
+      "to": "The ending value."
+    },
+    "limits": [
+      "From 0, no percentage change exists: the tool refuses the calculation.",
+      "If the starting value is negative, the percentage is calculated on its absolute value, and the tool warns you.",
+      "The result covers the whole period. For an average rate per year, use `cagr`."
+    ],
+    "faq": [
+      {
+        "q": "Why does a 20% rise followed by a 20% fall not bring you back to the start?",
+        "a": "Because the two percentages do not apply to the same value. 100 up 20% is 120, and 20% of 120 is 24, leaving 96. To go from 120 back to 100, the fall is about 16.7%."
+      },
+      {
+        "q": "What is the difference between a percentage and percentage points?",
+        "a": "Points measure the gap between two rates; the percentage measures their change. A rate going from 5% to 7% gains 2 points, but it increases by 40%. The tool gives both: 40 in `change_percent` and 2 in `absolute_change`."
+      }
+    ],
+    "direct": "percentage_change 80 100",
+    "example": {
+      "request": "You ask: \"My sales go from €48,000 to €54,000. What is the change?\"",
+      "explanation": "Sales rise by 12.5%, which is €6,000 more. Multiplying 48,000 by 1.125 gives 54,000, as expected.",
+      "args": {
+        "from": 48000,
+        "to": 54000
+      }
+    },
+    "related": [
+      "percentage",
+      "cagr",
+      "inflation"
+    ]
+  },
+  "aspect_ratio": {
+    "slug": "image-screen-format-resize",
+    "title": "Aspect ratio calculator: 16:9, 4:3, and image resizing",
+    "description": "Work out the width-to-height ratio of an image, video or screen, then the missing dimension to resize it without stretching it.",
+    "answer": "`aspect_ratio` finds the aspect ratio of an image, video or screen from its width and height. For example, 1920 × 1080 is 16:9. If you give a new width, the tool calculates the height that keeps the proportions: for a width of 1280 pixels, it is 720 pixels.",
+    "uses": [
+      "Prepare an image for a website or presentation without stretching it.",
+      "Check that a video is 16:9 or 9:16 before you publish it.",
+      "Write a layout rule that reserves the space for an image."
+    ],
+    "requests": [
+      "what is the aspect ratio of a 4000 x 3000 image?",
+      "resize 1920 x 1080 to a width of 1280: what height?"
+    ],
+    "parameters": {
+      "width": "The starting width, in pixels or in another unit.",
+      "height": "The starting height, in the same unit as the width.",
+      "target_width": "The new width you want. The tool calculates the height. Do not give it together with `target_height`.",
+      "target_height": "The new height you want. The tool calculates the width. Do not give it together with `target_width`."
+    },
+    "limits": [
+      "The tool does the calculation; it does not change the image file.",
+      "The new size is not rounded to the pixel. The tool flags it when it has decimals.",
+      "The starting dimensions have at most 3 decimal places."
+    ],
+    "faq": [
+      {
+        "q": "What height for a 16:9 image 1080 pixels wide?",
+        "a": "607.5 pixels, so 607 or 608 once rounded. For a vertical 9:16 video, a width of 1080 pixels gives a height of 1920 pixels."
+      },
+      {
+        "q": "Is a 1366 × 768 screen 16:9?",
+        "a": "Almost. Its exact ratio is 683:384, about 1.779, while 16:9 is about 1.778. The tool therefore reports \"16:9 Widescreen (approximate)\"."
+      }
+    ],
+    "direct": "aspect_ratio 1920 1080 1280",
+    "example": {
+      "request": "You ask: \"My photo is 4000 × 3000 pixels. What height for a width of 1200?\"",
+      "explanation": "The photo is 4:3, in landscape mode. With a width of 1200 pixels, it must be 900 pixels high.",
+      "args": {
+        "width": 4000,
+        "height": 3000,
+        "target_width": 1200
+      }
+    },
+    "related": [
+      "screen_ppi",
+      "image_print_size",
+      "solve_proportion"
+    ]
+  },
+  "simplify_or_split_ratio": {
+    "slug": "reduce-and-divide-amount",
+    "title": "Ratio calculator: simplify a ratio or split a total",
+    "description": "Reduce a ratio such as 12:18 to 2:3, then split an amount, a volume or a time into two parts that keep those proportions.",
+    "answer": "`simplify_or_split_ratio` simplifies a ratio between two numbers and can split a total in those proportions. For example, 4:6 simplifies to 2:3, which is 40% and 60%. With a total of 100, the two shares are 40 and 60. The tool accepts decimals too: 1.5:2 becomes 3:4.",
+    "uses": [
+      "Split a bill between two people according to their incomes.",
+      "Prepare a mix, for example a concentrate to dilute.",
+      "State a ratio between two quantities clearly, such as 150 sales for 100 returns."
+    ],
+    "requests": [
+      "simplify the ratio 12:18",
+      "split €1,500 according to a 2:3 ratio"
+    ],
+    "parameters": {
+      "a": "The first number of the ratio, greater than 0.",
+      "b": "The second number of the ratio, greater than 0.",
+      "total_to_split": "The total to share according to the ratio. Without it, the tool only simplifies."
+    },
+    "limits": [
+      "The split is only between two parts.",
+      "The parts are not rounded: 100 split in 1:2 gives 33.3333333333333 and 66.6666666666667. Round them to the cent yourself."
+    ],
+    "faq": [
+      {
+        "q": "How do I prepare a 1:4 dilution?",
+        "a": "Mix 1 part of product with 4 parts of water, so 5 parts in total. For 5 litres of mix, you need 1 litre of product and 4 litres of water. Check the label: some instructions write 1:4 for 1 part out of a total of 4."
+      },
+      {
+        "q": "Does the ratio 2:3 mean two thirds?",
+        "a": "No, not of the total. In a 2:3 ratio, the first part is two fifths of the total, or 40%. Two thirds is the size of the first part compared with the second."
+      }
+    ],
+    "direct": "simplify_or_split_ratio 4 6 100",
+    "example": {
+      "request": "You ask: \"Split €1,500 between two partners according to a 2:3 ratio.\"",
+      "explanation": "The first partner receives €600 (40%) and the second €900 (60%).",
+      "args": {
+        "a": 2,
+        "b": 3,
+        "total_to_split": 1500
+      }
+    },
+    "related": [
+      "solve_proportion",
+      "percentage",
+      "split_bill"
+    ]
+  },
+  "solve_proportion": {
+    "slug": "rule-of-three-calculator",
+    "title": "Rule of three calculator: find the missing value",
+    "description": "Solve a rule of three a/b = c/d: recipe for 6 people, proportional price or map scale. Give three values, and the tool finds the fourth.",
+    "answer": "`solve_proportion` solves a rule of three: it finds the missing value in the equation a/b = c/d from the other three. For example, if a recipe for 4 people needs 300 g of flour, 6 people need 450 g. The answer shows the full equation, so you can check the order of the values.",
+    "uses": [
+      "Scale the quantities of a recipe or an order.",
+      "Work out a price in proportion to a quantity, a weight or a duration.",
+      "Convert a distance measured on a map into the real distance."
+    ],
+    "requests": [
+      "300 g of flour for 4 people, how much for 6?",
+      "3 metres of fabric cost €7.50, how much do 5 metres cost?"
+    ],
+    "parameters": {
+      "solve_for": "The value to find: `a`, `b`, `c` or `d`. Do not give this value; give the other three.",
+      "a": "The top of the first fraction, for example 4 people.",
+      "b": "The bottom of the first fraction, for example 300 g.",
+      "c": "The top of the second fraction, in the same unit as `a`.",
+      "d": "The bottom of the second fraction, in the same unit as `b`."
+    },
+    "limits": [
+      "The calculation only works if the two quantities are proportional: double one gives double the other.",
+      "Keep the same unit on both sides: grams with grams, euros with euros.",
+      "No value placed at the bottom of a fraction can be 0."
+    ],
+    "faq": [
+      {
+        "q": "What is the formula for the rule of three?",
+        "a": "Cross-multiply, then divide: if a/b = c/d, then d = b × c / a. For the flour, 300 × 6 / 4 = 450."
+      },
+      {
+        "q": "How do I work out a real distance using a map scale?",
+        "a": "Multiply the distance on the map by the scale. At 1/25,000, 8 cm on the map is 200,000 cm, which is 2 km on the ground."
+      },
+      {
+        "q": "Does the rule of three work if more people finish faster?",
+        "a": "No, because it is an inverse proportion. If 4 people take 6 days, first work out the total work, 24 days, then divide: 3 people take 8 days."
+      }
+    ],
+    "direct": "solve_proportion d 4 300 6",
+    "example": {
+      "request": "You ask: \"A recipe needs 300 g of flour for 4 people. How much for 6?\"",
+      "explanation": "It needs 450 g of flour for 6 people. The equation reads: 4 people for 300 g, as 6 people for 450 g.",
+      "args": {
+        "solve_for": "d",
+        "a": 4,
+        "b": 300,
+        "c": 6
+      }
+    },
+    "related": [
+      "simplify_or_split_ratio",
+      "percentage",
+      "compare_unit_prices"
+    ]
+  },
+  "power": {
+    "slug": "exponent-calculator-exact-digits",
+    "title": "Exact power calculator, for example 2 to the power of 64",
+    "description": "Raise a number to a positive, negative or decimal power and keep all its digits when possible: 2^64 gives 18446744073709551616.",
+    "answer": "`power` raises a number to a power. It keeps all the digits of the result when possible: 2 to the power of 64 gives 18,446,744,073,709,551,616, without rounding. The exponent can be negative or decimal: 2 to the power of -3 gives 0.125, and 9 to the power of 0.5 gives 3, the square root of 9.",
+    "uses": [
+      "Find how many values a key or identifier of n bits can take.",
+      "Calculate a coefficient over several periods, such as 1.05 to the power of 10.",
+      "Check an exercise on negative or decimal exponents."
+    ],
+    "requests": [
+      "what is 2 to the power of 64?",
+      "calculate 1.5 to the power of 3",
+      "what is 10 to the power of -3?"
+    ],
+    "parameters": {
+      "base": "The number to raise to a power.",
+      "exponent": "The exponent: a whole, negative or decimal number. An exponent of 0.5 gives the square root."
+    },
+    "limits": [
+      "A negative number with a decimal exponent is refused. For a cube root, `evaluate_expression` accepts `cbrt(-8)`, which gives -2.",
+      "Above about 1.8 × 10^308, the tool refuses the calculation instead of giving an infinite result.",
+      "A root that does not come out exactly is rounded to 15 digits."
+    ],
+    "faq": [
+      {
+        "q": "What is a number to the power of 0?",
+        "a": "1: for example, 5 to the power of 0 gives 1. For 0 to the power of 0, the tool also gives 1, a common convention that not all textbooks follow."
+      },
+      {
+        "q": "What does a negative power mean?",
+        "a": "It is the inverse of the positive power. 2 to the power of -3 is 1 divided by 2 to the power of 3, which is 1/8 or 0.125."
+      }
+    ],
+    "direct": "power 2 10",
+    "example": {
+      "request": "You ask: \"How many different values can 64 bits give?\"",
+      "explanation": "64 bits allow 18,446,744,073,709,551,616 values. The number is given in quotes to keep all its digits.",
+      "args": {
+        "base": 2,
+        "exponent": 64
+      }
+    },
+    "related": [
+      "logarithm",
+      "evaluate_expression",
+      "compound_interest"
+    ]
+  },
+  "factorial": {
+    "slug": "count-possible-orderings",
+    "title": "Factorial calculator (n!) up to 1000!, exact digits",
+    "description": "Calculate the factorial of a whole number from 0 to 1000 with all its digits, its number of digits and its trailing zeros.",
+    "answer": "`factorial` calculates the factorial of a whole number: the product of all the whole numbers from 1 up to it. For example, 5! = 5 × 4 × 3 × 2 × 1 = 120. This is the number of ways to order 5 objects. The tool gives all the digits, from 0! to 1000!, without rounding.",
+    "uses": [
+      "Count the possible orders of a list of people, tasks or products.",
+      "Estimate whether a program can try every permutation of a problem.",
+      "Check an exercise on probability or counting."
+    ],
+    "requests": [
+      "calculate the factorial of 25",
+      "in how many ways can you arrange 10 books?"
+    ],
+    "parameters": {
+      "n": "The whole number, from 0 to 1000."
+    },
+    "limits": [
+      "Negative numbers, decimals or numbers above 1000 are refused.",
+      "The factorial counts the orders of all the objects. To choose only a few objects, use `ncr(n, r)` or `npr(n, r)` in `evaluate_expression`."
+    ],
+    "faq": [
+      {
+        "q": "Why is 0! equal to 1?",
+        "a": "Because there is only one way to arrange zero objects: do nothing. This value also keeps the rule n! = n × (n - 1)! true for n = 1."
+      },
+      {
+        "q": "How many possible orders are there for a 52-card deck?",
+        "a": "52!, about 8.07 × 10^67, a number with 68 digits."
+      },
+      {
+        "q": "How many zeros are there at the end of 100!?",
+        "a": "24. The tool gives this number in `trailing_zeros`, so you do not have to count them by hand."
+      }
+    ],
+    "direct": "factorial 20",
+    "example": {
+      "request": "You ask: \"Calculate 25 factorial.\"",
+      "explanation": "25! has 26 digits and ends with 6 zeros. For large results, the tool adds a short form: about 1.55 × 10^25.",
+      "args": {
+        "n": 25
+      }
+    },
+    "related": [
+      "evaluate_expression",
+      "power",
+      "check_prime_and_factor"
+    ]
+  },
+  "fraction_arithmetic": {
+    "slug": "add-subtract-multiply-divide-calculator",
+    "title": "Fraction calculator: add, subtract, multiply or divide",
+    "description": "Calculate with two fractions, mixed or decimal numbers: simplified result, mixed number and decimal value. Example: 1/2 + 1/3 = 5/6.",
+    "answer": "`fraction_arithmetic` adds, subtracts, multiplies or divides two fractions and simplifies the result. For example, 1/2 + 1/3 = 5/6, which is about 0.833. The tool also accepts mixed numbers, such as 1 1/2, and decimals, such as 0.75. When the result is above 1, it also gives it as a mixed number.",
+    "uses": [
+      "Check a fractions exercise and how the result is simplified.",
+      "Add measurements in fractions of an inch, such as 2 1/4 and 2/3.",
+      "Convert a decimal number into a simplified fraction."
+    ],
+    "requests": [
+      "what is 3/4 + 2/3?",
+      "divide 3/4 by 1/8",
+      "what is 2 1/4 - 2/3?"
+    ],
+    "parameters": {
+      "left": "The first number: a fraction (`1/2`), a mixed number with a space (`1 1/2`) or a decimal with a point (`0.75`).",
+      "operator": "The operation: `+` adds, `-` subtracts, `*` multiplies, `/` divides.",
+      "right": "The second number, written like the first. It cannot be 0 in a division."
+    },
+    "limits": [
+      "A calculation covers two numbers. For a series of operations, Claude calls the tool several times.",
+      "The fraction is exact. The decimal value is rounded to 15 digits when it does not end, as with 5/6."
+    ],
+    "faq": [
+      {
+        "q": "How do I divide by a fraction?",
+        "a": "Multiply by the flipped fraction. 3/4 ÷ 1/8 becomes 3/4 × 8/1, which is 6: there are six eighths in three quarters."
+      },
+      {
+        "q": "How do I write 0.375 as a fraction?",
+        "a": "0.375 is 375/1000, which simplifies to 3/8. With the tool, add 0 to 0.375: the result is given as a simplified fraction."
+      }
+    ],
+    "direct": "fraction_arithmetic 1/2 + 1/3",
+    "example": {
+      "request": "You ask: \"What is 3/4 + 2/3?\"",
+      "explanation": "The sum is 17/12, that is 1 whole and 5/12, or about 1.417.",
+      "args": {
+        "left": "3/4",
+        "operator": "+",
+        "right": "2/3"
+      }
+    },
+    "related": [
+      "gcd_lcm",
+      "evaluate_expression",
+      "solve_proportion"
+    ]
+  },
+  "gcd_lcm": {
+    "slug": "greatest-common-divisor-multiple",
+    "title": "GCD and LCM calculator for two or more whole numbers",
+    "description": "Find the greatest common divisor and least common multiple of 2 to 100 whole numbers, and check whether they are relatively prime.",
+    "answer": "`gcd_lcm` calculates the GCD, the greatest common divisor, and the LCM, the least common multiple, of a list of whole numbers. For example, for 48 and 180, the GCD is 12 and the LCM is 720. The tool also says whether the numbers are relatively prime, that is whether their GCD is 1.",
+    "uses": [
+      "Cut a surface into equal squares that are as large as possible, with no offcuts.",
+      "Work out when two regular tasks fall on the same day.",
+      "Simplify a fraction or find a common denominator."
+    ],
+    "requests": [
+      "what are the GCD and LCM of 126 and 90?",
+      "find the LCM of 8, 12 and 20"
+    ],
+    "parameters": {
+      "integers": "The list of whole numbers, from 2 to 100 numbers. A number above 2^53 (about 9 quadrillion) is written in quotes to keep all its digits."
+    },
+    "limits": [
+      "Decimal numbers are refused. For 3.60 m and 2.40 m, count in centimetres.",
+      "The minus sign is ignored. If the list contains 0, the LCM is 0."
+    ],
+    "faq": [
+      {
+        "q": "What is the largest square tile for a room 360 cm by 240 cm?",
+        "a": "A tile 120 cm on each side, because 120 is the GCD of 360 and 240. You need 3 along the length and 2 along the width, with no cutting. The grout joints are not counted."
+      },
+      {
+        "q": "Two tasks repeat every 12 and 18 days: when do they fall together?",
+        "a": "Every 36 days, because 36 is the LCM of 12 and 18, if they started on the same day."
+      },
+      {
+        "q": "What does \"relatively prime\" mean?",
+        "a": "Two numbers are relatively prime when their only common divisor is 1. That is the case for 9 and 16, even though neither is a prime number."
+      }
+    ],
+    "direct": "gcd_lcm 48 180",
+    "example": {
+      "request": "You ask: \"What are the GCD and LCM of 126 and 90?\"",
+      "explanation": "The largest number that divides both 126 and 90 is 18. The smallest number that appears in both times tables is 630. They are not relatively prime.",
+      "args": {
+        "integers": [
+          126,
+          90
+        ]
+      }
+    },
+    "related": [
+      "check_prime_and_factor",
+      "fraction_arithmetic",
+      "modulo"
+    ]
+  },
+  "logarithm": {
+    "slug": "log-ln-base-calculator",
+    "title": "Logarithm calculator: log, ln or any base, such as base 2",
+    "description": "Calculate the logarithm of a positive number in base 10, base 2, base e or another base. Example: log of 1,000 in base 10 = 3.",
+    "answer": "`logarithm` calculates the logarithm of a number in the base of your choice: 10, 2, e or another. The logarithm is the power to which the base must be raised to get the number. For example, the logarithm of 1,000 in base 10 is 3, because 10³ = 1,000. The base \"e\" gives the natural logarithm, written ln.",
+    "uses": [
+      "Find the number of bits needed to number a set of items.",
+      "Work out how many times a quantity must double to reach a value.",
+      "Check a calculation in decibels, pH or exponential growth."
+    ],
+    "requests": [
+      "log of 1000 in base 10",
+      "what is the logarithm of 1024 in base 2?",
+      "calculate ln(10)"
+    ],
+    "parameters": {
+      "value": "The number whose logarithm you want, greater than 0.",
+      "base": "The base: a number greater than 0 and not equal to 1, or `\"e\"` for the natural logarithm."
+    },
+    "limits": [
+      "The base must always be stated: depending on the textbook or software, \"log\" means base 10 or base e.",
+      "The result is given to 15 digits at most."
+    ],
+    "faq": [
+      {
+        "q": "What is the difference between log and ln?",
+        "a": "The base. ln is base e, about 2.718; log is most often base 10. For 10, log gives 1 and ln gives about 2.303."
+      },
+      {
+        "q": "Why can't you calculate the logarithm of 0?",
+        "a": "Because no power gives 0: 10 raised to any number is always greater than 0. Negative numbers pose the same problem. The tool refuses these values."
+      },
+      {
+        "q": "How many bits are needed to number 1,000,000 items?",
+        "a": "20 bits. The logarithm of 1,000,000 in base 2 is about 19.93, which is rounded up."
+      }
+    ],
+    "direct": "logarithm 1000 10",
+    "example": {
+      "request": "You ask: \"How many times must 1 be doubled to reach 1,024?\"",
+      "explanation": "It must be doubled 10 times: 2 to the power of 10 gives 1,024.",
+      "args": {
+        "value": 1024,
+        "base": 2
+      }
+    },
+    "related": [
+      "power",
+      "evaluate_expression",
+      "doubling_time"
+    ]
+  },
+  "modulo": {
+    "slug": "remainder-quotient-division",
+    "title": "Modulo calculator: quotient and remainder of a division",
+    "description": "Get the quotient and remainder of a division, even with decimals or negative numbers, following the conventions of Excel, Python, JavaScript and C.",
+    "answer": "`modulo` divides one number by another and gives the whole-number quotient and the remainder. For example, 17 divided by 5 gives 3 remainder 2. The tool also says whether the division comes out exact. With a negative number, the remainder depends on the convention: for -7 and 3, Python and Excel give 2, while JavaScript and C give -1.",
+    "uses": [
+      "Share items into boxes and find out what is left over.",
+      "Work out whether one number divides exactly into another.",
+      "Understand why two languages give a different remainder with a negative number."
+    ],
+    "requests": [
+      "250 bottles in boxes of 12, how many are left over?",
+      "what is the remainder of 1000 divided by 7?",
+      "calculate -7 modulo 3"
+    ],
+    "parameters": {
+      "dividend": "The number to divide. Above 2^53 (about 9 quadrillion), write it in quotes.",
+      "divisor": "The number you divide by. It cannot be 0."
+    },
+    "limits": [
+      "When the conventions give different remainders, the answer contains them all: `truncated` for JavaScript and C, `floored` for Excel and Python, and a Euclidean remainder that is never negative.",
+      "The quotient is always a whole number: 7.5 divided by 2 gives 3, remainder 1.5."
+    ],
+    "faq": [
+      {
+        "q": "What is -7 modulo 3?",
+        "a": "2 in Python and Excel, -1 in JavaScript and C. Both are correct: -7 = -3 × 3 + 2, and -7 = -2 × 3 - 1. Only the way the quotient is rounded changes."
+      },
+      {
+        "q": "How do I convert 130 minutes into hours and minutes?",
+        "a": "Divide by 60: the quotient gives the hours and the remainder gives the minutes. 130 minutes is 2 hours and 10 minutes."
+      },
+      {
+        "q": "How do I check whether one number divides exactly by another?",
+        "a": "It divides exactly when the remainder is 0. For example, 144 is divisible by 12. The tool shows this with `true` or `false` in `divisible`."
+      }
+    ],
+    "direct": "modulo 17 5",
+    "example": {
+      "request": "You ask: \"I have 250 bottles to put into boxes of 12. How many are left over?\"",
+      "explanation": "You fill 20 boxes and 10 bottles are left over. The division does not come out exact.",
+      "args": {
+        "dividend": 250,
+        "divisor": 12
+      }
+    },
+    "related": [
+      "gcd_lcm",
+      "check_prime_and_factor",
+      "add_subtract_durations"
+    ]
+  },
+  "check_prime_and_factor": {
+    "slug": "divisors-factorization-calculator",
+    "title": "Prime number checker and prime factorization calculator",
+    "description": "Check whether a whole number is prime, up to 24 digits, and break it into prime factors, with its divisors and the nearby primes.",
+    "answer": "`check_prime_and_factor` says whether a whole number is prime and, if it is not, breaks it down into prime factors. For example, 84 = 2² × 3 × 7, so 84 is not prime. The tool also gives the number of divisors and the primes just before and just after, for a number of up to 24 digits.",
+    "uses": [
+      "Check an arithmetic exercise on prime factors.",
+      "Find all the ways to split a group into equal teams, using the list of divisors.",
+      "Choose a prime number close to a given size for a program."
+    ],
+    "requests": [
+      "is 97 a prime number?",
+      "break 360 into prime factors",
+      "what is the first prime after 1,000,000,006?"
+    ],
+    "parameters": {
+      "integer": "The whole number to examine, up to 24 digits. Above 2^53 (about 9 quadrillion), write it in quotes."
+    },
+    "limits": [
+      "The full list of divisors is given up to 10,000,000 and for 128 divisors at most. Beyond that, the tool only gives their number.",
+      "Breaking down a very large number can take time, especially if it has two large factors.",
+      "Do not use these numbers to make an encryption key: they are far too small."
+    ],
+    "faq": [
+      {
+        "q": "Is 1 a prime number?",
+        "a": "No. A prime number has exactly two divisors, 1 and itself, whereas 1 has only one. The smallest prime is 2, and it is the only even one."
+      },
+      {
+        "q": "How do I find the number of divisors of a number?",
+        "a": "Add 1 to each exponent in its prime factorization, then multiply. For 360 = 2³ × 3² × 5, this gives 4 × 3 × 2 = 24 divisors."
+      }
+    ],
+    "direct": "check_prime_and_factor 84",
+    "example": {
+      "request": "You ask: \"Is 91 a prime number?\"",
+      "explanation": "No: 91 = 7 × 13. It has four divisors. The closest prime numbers are 89 and 97.",
+      "args": {
+        "integer": 91
+      }
+    },
+    "related": [
+      "gcd_lcm",
+      "modulo",
+      "factorial"
+    ]
+  },
+  "solve_quadratic": {
+    "slug": "discriminant-roots-calculator",
+    "title": "Quadratic equation solver with discriminant and vertex",
+    "description": "Solve ax² + bx + c = 0: discriminant, real or complex roots and parabola vertex. Example: x² - 3x + 2 = 0 has the solutions 1 and 2.",
+    "answer": "`solve_quadratic` solves a quadratic equation of the form ax² + bx + c = 0. It gives the discriminant, the solutions and the vertex of the parabola. For example, x² - 3x + 2 = 0 has two solutions, 2 and 1, and its discriminant is 1. If there is no real solution, the tool gives the complex solutions.",
+    "uses": [
+      "Check the solutions of a maths exercise.",
+      "Find the vertex of a parabola, so the maximum or minimum of a function.",
+      "Work out when a trajectory or a cost reaches a given value."
+    ],
+    "requests": [
+      "solve 2x² - 4x - 6 = 0",
+      "what are the solutions of x² + 2x + 5 = 0?"
+    ],
+    "parameters": {
+      "a": "The number in front of x². If it is 0, the tool solves the linear equation bx + c = 0.",
+      "b": "The number in front of x, with its sign.",
+      "c": "The constant number, with its sign."
+    },
+    "limits": [
+      "First put everything on one side: 2x² = 4x + 6 becomes 2x² - 4x - 6 = 0.",
+      "The solutions are decimal numbers: the square root of 2 is shown as 1.4142135623731, not √2."
+    ],
+    "faq": [
+      {
+        "q": "What does a negative discriminant mean?",
+        "a": "The equation has no real solution: the parabola does not cross the x-axis. For x² + 2x + 5 = 0, the discriminant is -16 and the two complex solutions are -1 + 2i and -1 - 2i."
+      },
+      {
+        "q": "What is the formula for the discriminant?",
+        "a": "Δ = b² - 4ac. If it is positive there are two solutions, (-b + √Δ) / 2a and (-b - √Δ) / 2a. If it is zero there is only one, -b / 2a: this is the case for x² - 6x + 9 = 0, whose solution is 3."
+      }
+    ],
+    "direct": "solve_quadratic 1 -3 2",
+    "example": {
+      "request": "You ask: \"Solve 2x² - 4x - 6 = 0.\"",
+      "explanation": "The equation has two solutions: 3 and -1. The parabola is at its lowest at x = 1, where it equals -8.",
+      "args": {
+        "a": 2,
+        "b": -4,
+        "c": -6
+      }
+    },
+    "related": [
+      "evaluate_expression",
+      "power",
+      "solve_proportion"
+    ]
+  },
+  "roman_numeral": {
+    "slug": "ancient-numbers-converter",
+    "title": "Roman numeral converter: numbers to letters and back",
+    "description": "Read a date in Roman numerals or write a number in Roman numerals, from 1 to 3,999,999. Example: MCMXCIV = 1994 and 2026 = MMXXVI.",
+    "answer": "`roman_numeral` converts Roman numerals into a number, or a number into Roman numerals. The tool works out the direction by itself: MCMXCIV gives 1994, and 2026 gives MMXXVI. It accepts numbers from 1 to 3,999,999 and refuses incorrect forms, such as IC for 99, giving the correct form instead.",
+    "uses": [
+      "Read a date carved on a building or shown at the end of a film.",
+      "Number a century, a chapter or an appendix.",
+      "Check a Roman numeral before printing or engraving it."
+    ],
+    "requests": [
+      "write 2026 in Roman numerals",
+      "what does MDCCLXXXIX mean?"
+    ],
+    "parameters": {
+      "value": "A whole number, such as `1994`, or Roman numerals, such as `MCMXCIV`. Lower case is accepted."
+    },
+    "limits": [
+      "From 4,000 on, the thousands are written in brackets: 5,000 is written (V). In print, a bar is drawn over the V instead.",
+      "Zero and negative numbers do not exist in Roman numerals and are refused."
+    ],
+    "faq": [
+      {
+        "q": "Should 4 be written IIII or IV?",
+        "a": "IV is the standard form, and the only one the tool accepts. IIII is often seen on clock faces, but that is a separate convention."
+      },
+      {
+        "q": "What year is MDCCLXXXIX?",
+        "a": "1789. M is 1000, DCC is 700, LXXX is 80 and IX is 9."
+      },
+      {
+        "q": "How do you write 49 in Roman numerals?",
+        "a": "XLIX: XL for 40, then IX for 9. The form IL is incorrect, because I is only placed in front of V or X."
+      }
+    ],
+    "direct": "roman_numeral MCMXCIV",
+    "example": {
+      "request": "You ask: \"How do you write 2026 in Roman numerals?\"",
+      "explanation": "2026 is written MMXXVI: two thousands, two tens, then five and one.",
+      "args": {
+        "value": 2026
+      }
+    },
+    "related": [
+      "convert_number_base",
+      "format_datetime",
+      "evaluate_expression"
+    ]
+  },
+  "statistics": {
+    "slug": "mean-median-standard-deviation",
+    "title": "Mean, median, standard deviation and quartiles calculator",
+    "description": "Describe a set of numbers in one call: mean, median, mode, standard deviation, variance, quartiles and outliers, with Excel's conventions stated.",
+    "answer": "`statistics` summarises a list of numbers: sum, mean, median, modes, minimum, maximum, standard deviation, variance, quartiles and outliers. For example, for 2, 4, 4, 4, 5, 5, 7 and 9, the mean is 5, the median 4.5 and the population standard deviation 2. The tool states the calculation method it uses.",
+    "uses": [
+      "Summarise delays, grades or amounts in a report.",
+      "Spot an unusual value in a series of measurements.",
+      "Compare the mean and the median when a few values are very large."
+    ],
+    "requests": [
+      "mean, median and standard deviation of 12, 15, 11, 14, 13 and 42",
+      "is there an outlier in 1,800, 1,950, 2,100, 2,200, 9,500?"
+    ],
+    "parameters": {
+      "values": "The list of numbers to describe, with at least one value."
+    },
+    "limits": [
+      "The tool gives two standard deviations: `sample_std_dev` for a sample (STDEV.S in Excel) and `population_std_dev` for a whole population (STDEV.P in Excel).",
+      "The `modes` list is empty if no value repeats.",
+      "The geometric and harmonic means are missing if a value is zero or negative.",
+      "For a column in a CSV file, use `analyze_columns`."
+    ],
+    "faq": [
+      {
+        "q": "Should you use the mean or the median?",
+        "a": "The median, if a few values are far from the others. For salaries of €1,800, €1,950, €2,100, €2,200 and €9,500, the mean is €3,510, yet four people out of five earn less. The median, €2,100, describes the group better."
+      },
+      {
+        "q": "Which standard deviation should you choose, sample or population?",
+        "a": "Sample, if your values are part of a larger group, such as a survey. Population, if you have all the values, such as the grades of a whole class."
+      },
+      {
+        "q": "How do you know that a value is an outlier?",
+        "a": "The tool applies a common rule: a value is an outlier if it is more than 1.5 times the gap between the quartiles beyond them. This is not proof of an error, only a value to check."
+      }
+    ],
+    "direct": "statistics 2 4 4 4 5 5 7 9",
+    "example": {
+      "request": "You ask: \"Describe this series of delays in days: 12, 15, 11, 14, 13, 42.\"",
+      "explanation": "The mean delay is about 17.8 days, but the median is 13.5 days. The value 42 is flagged as an outlier and pulls the mean upwards.",
+      "args": {
+        "values": [
+          12,
+          15,
+          11,
+          14,
+          13,
+          42
+        ]
+      }
+    },
+    "related": [
+      "percentile",
+      "weighted_average",
+      "analyze_columns"
+    ]
+  },
+  "percentile": {
+    "slug": "rank-score-p90-p95",
+    "title": "Percentile calculator: P90, P95 or the rank of a value",
+    "description": "Find the value at the 90th or 95th percentile of a set, or the rank of a result among the others. Excel's PERCENTILE.INC method is the default.",
+    "answer": "`percentile` works in two directions. It finds the value below which a given percentage of a set falls, or the rank of a value in that set. For example, the 40th percentile of 15, 20, 35, 40 and 50 is 29 with linear interpolation, the method used by Excel's PERCENTILE.INC.",
+    "uses": [
+      "Track the P95 response time of an IT service.",
+      "Place a grade, a salary or a delay among the others.",
+      "Set a threshold that covers 90% of the cases observed."
+    ],
+    "requests": [
+      "40th percentile of 15, 20, 35, 40, 50",
+      "what is the rank of 14 among 8, 10, 11, 12, 12, 14, 15, 17?"
+    ],
+    "parameters": {
+      "values": "The list of numbers in the set. The order does not matter.",
+      "percentile": "The percentile to find, from 0 to 100: 95 for the P95. Do not give it together with `score`.",
+      "score": "A value whose rank in the set you want. Do not give it together with `percentile`.",
+      "method": "What to do when the percentile falls between two values, only with `percentile`. `linear` calculates an in-between value, `nearest_position` takes the nearest, `lower` the one below, `higher` the one above and `midpoint` their midpoint. Default: `linear`."
+    },
+    "limits": [
+      "With few values, a high percentile depends a lot on the method and on the largest value.",
+      "The rank counts values equal to yours as half. Excel's PERCENTRANK.INC counts them differently."
+    ],
+    "faq": [
+      {
+        "q": "What does P95 mean for a response time?",
+        "a": "The P95 is the time that 95% of responses do not exceed. The remaining 5% are slower. This measure shows the slow responses that the average hides."
+      },
+      {
+        "q": "Is the 50th percentile the median?",
+        "a": "Yes. With the linear method, both calculations give the same result: 275 for the ten response times in the example."
+      },
+      {
+        "q": "Why do two programs give different percentiles?",
+        "a": "Because there are several methods when the percentile falls between two values. For 15, 20, 35, 40 and 50, the 40th percentile is 29, 20, 35 or 27.5, depending on the method. The tool states the method it used."
+      }
+    ],
+    "direct": "percentile 15 20 35 40 50 percentile 40",
+    "example": {
+      "request": "You ask: \"Here are ten response times in milliseconds. What is the P90?\"",
+      "explanation": "The P90 is 870 ms: nine responses out of ten are faster. The value is not in the list, because it is calculated between 800 and 1,500.",
+      "args": {
+        "values": [
+          120,
+          135,
+          150,
+          180,
+          240,
+          310,
+          400,
+          520,
+          800,
+          1500
+        ],
+        "percentile": 90
+      }
+    },
+    "related": [
+      "statistics",
+      "analyze_columns",
+      "percentage"
+    ]
+  },
+  "weighted_average": {
+    "slug": "grade-coefficient-calculator",
+    "title": "Weighted average calculator, with grades and coefficients",
+    "description": "Calculate your average from grades and coefficients, or an average price by quantity. Each line's weight is shown in detail when you name it.",
+    "answer": "`weighted_average` calculates an average where each value counts according to its coefficient. For example, 14 with coefficient 4 and 11 with coefficient 2 give an average of 13, while the simple average is 12.5. If you name the lines, the tool also shows the share of each one in the result.",
+    "uses": [
+      "Calculate a term, competition or exam average.",
+      "Find an average price when the quantities bought differ.",
+      "Rate suppliers or candidates, giving more or less weight to each criterion."
+    ],
+    "requests": [
+      "average of 14 with coefficient 4 and 11 with coefficient 2",
+      "my average: Maths 14 coef 4, Français 11 coef 3, Anglais 16 coef 2"
+    ],
+    "parameters": {
+      "items": "The list of lines. For each one, `value` is the value or grade, `weight` its coefficient (0 or more) and `label` an optional name, which adds the line-by-line detail."
+    },
+    "limits": [
+      "The average is not rounded: your school or competition may follow its own rounding rule.",
+      "All values must be on the same scale. Convert a mark out of 10 before mixing it with marks out of 20.",
+      "The detail is given for 100 lines at most."
+    ],
+    "faq": [
+      {
+        "q": "Should the coefficients add up to 100?",
+        "a": "No, only the proportions count. Coefficients of 4 and 2 give the same result as 40 and 20."
+      },
+      {
+        "q": "How do you calculate an average price with different quantities?",
+        "a": "Use the quantities as coefficients. For 100 items at €10 and 300 items at €12, the average price is €11.50, not €11."
+      }
+    ],
+    "direct": "weighted_average 14 coef 4, 11 coef 2",
+    "example": {
+      "request": "You ask: \"My average with Maths 14 coefficient 4, Français 11 coefficient 3 and Anglais 16 coefficient 2?\"",
+      "explanation": "The average is about 13.44. Maths counts for 44.4% of the result and adds 6.22 points.",
+      "args": {
+        "items": [
+          {
+            "value": 14,
+            "weight": 4,
+            "label": "Maths"
+          },
+          {
+            "value": 11,
+            "weight": 3,
+            "label": "Français"
+          },
+          {
+            "value": 16,
+            "weight": 2,
+            "label": "Anglais"
+          }
+        ]
+      }
+    },
+    "related": [
+      "statistics",
+      "percentage",
+      "compare_unit_prices"
+    ]
+  }
+}

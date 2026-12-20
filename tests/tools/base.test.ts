@@ -150,7 +150,7 @@ describe('files', () => {
 
 describe('the list', () => {
   const all = families.flatMap(({ operations }) => operations);
-  it('has no name twice, and a short French title for each tool', () => {
+  it('has no name twice, and a short title for each tool', () => {
     expect(new Set(all.map(({ name }) => name)).size).toBe(all.length);
     for (const { name, title, required, fields } of all) {
       expect(title.length, name).toBeLessThanOrEqual(110);

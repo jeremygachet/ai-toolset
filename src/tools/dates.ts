@@ -37,11 +37,11 @@ const isDateAlone = (value: string) => /^\s*\d{4}-\d{2}-\d{2}\s*$/.test(value);
 
 export const dates: Family = {
   id: 'dates',
-  title: 'Dates, durées et fuseaux horaires',
+  title: 'Dates, durations and time zones',
   operations: [
     {
       name: 'add_to_date',
-      title: 'Ajouter ou retirer des années, mois, semaines ou jours à une date',
+      title: 'Add or subtract years, months, weeks or days from a date',
       fields: { start_date: date, years: amount, months: amount, weeks: amount, days: amount },
       required: ['start_date'],
       hint: 'at least 1 amount, negative to subtract',
@@ -60,7 +60,7 @@ export const dates: Family = {
     },
     {
       name: 'calculate_age',
-      title: 'Âge exact à une date, et prochain anniversaire',
+      title: 'Calculate the exact age at a date, and the next birthday',
       fields: { birth_date: date, as_of_date: date },
       required: ['birth_date', 'as_of_date'],
       example: { birth_date: '1990-01-31', as_of_date: '2026-03-01' },
@@ -89,7 +89,7 @@ export const dates: Family = {
     },
     {
       name: 'date_difference',
-      title: 'Écart entre deux dates, en jours et en années, mois et jours',
+      title: 'Work out the gap between two dates, in days, and in years, months and days',
       fields: { start_date: date, end_date: date },
       required: ['start_date', 'end_date'],
       example: { start_date: '2025-01-31', end_date: '2025-03-01' },
@@ -123,7 +123,7 @@ export const dates: Family = {
     },
     {
       name: 'count_working_days',
-      title: 'Nombre de jours ouvrés entre deux dates, avec vos jours fériés',
+      title: 'Count working days between two dates, with public holidays deducted',
       fields: {
         start_date: date,
         end_date: date,
@@ -170,7 +170,7 @@ export const dates: Family = {
     },
     {
       name: 'iso_week_info',
-      title: "Numéro de semaine d'une date, jour de l'année et trimestre",
+      title: 'Find the week number of a date, following the ISO standard',
       fields: { date },
       required: ['date'],
       example: { date: '2027-01-01' },
@@ -196,7 +196,7 @@ export const dates: Family = {
     },
     {
       name: 'duration_between',
-      title: "Durée écoulée entre deux dates avec heures, changements d'heure compris",
+      title: 'Calculate the time between two times, even across two days',
       fields: { start_datetime: dateTime, end_datetime: dateTime, time_zone: optionalZone },
       required: ['start_datetime', 'end_datetime'],
       hint: 'time_zone if a value has no offset',
@@ -222,7 +222,7 @@ export const dates: Family = {
     },
     {
       name: 'add_subtract_durations',
-      title: 'Additionner et soustraire des durées (heures, minutes, secondes)',
+      title: 'Add or subtract hours and minutes, with the total and decimal hours',
       fields: {
         entries: {
           type: 'array',
@@ -247,7 +247,7 @@ export const dates: Family = {
     },
     {
       name: 'convert_time_zone',
-      title: "Convertir une date et une heure d'un fuseau horaire à un autre",
+      title: 'Convert a date and time from one time zone to another',
       fields: {
         datetime: { ...dateTime, description: 'Local time in from_time_zone, such as 2026-07-01T14:30:00, without offset. For a value ending in Z, remove the Z and use UTC.' },
         from_time_zone: zone,
@@ -271,7 +271,7 @@ export const dates: Family = {
     },
     {
       name: 'time_in_zones',
-      title: "L'heure dans plusieurs villes, maintenant ou à un moment donné",
+      title: 'Show the time in several cities at once, now or at a given moment',
       fields: {
         time_zones: { type: 'array', minItems: 1, items: zone, card: '[Region/City]' },
         at_datetime: { ...dateTime, description: 'With Z or an offset, such as 2026-01-15T12:00:00Z. Default: now.' }
@@ -296,7 +296,7 @@ export const dates: Family = {
     },
     {
       name: 'format_datetime',
-      title: 'Écrire une date et heure en ISO 8601, heure Unix, date de semaine et jour de l’année',
+      title: 'Write a date and time in ISO 8601, Unix time, week date and day of the year',
       fields: { datetime: dateTime, time_zone: { ...zone, description: `${zone.description} Reads a value without offset, and adds the local form.` } },
       required: ['datetime'],
       hint: 'time_zone if no offset; also date to Unix time',
@@ -325,7 +325,7 @@ export const dates: Family = {
     },
     {
       name: 'unix_timestamp_to_date',
-      title: 'Lire une heure Unix (timestamp) comme une date',
+      title: 'Convert a Unix timestamp into a readable date',
       fields: {
         timestamp: { type: 'string', maxLength: 40, card: '"digits"', description: 'Digits as text, with a leading minus before 1970.' },
         unit: { type: 'string', enum: ['seconds', 'milliseconds', 'microseconds', 'nanoseconds'], description: 'A date of today has 10 digits in seconds and 13 in milliseconds.' }
@@ -340,7 +340,7 @@ export const dates: Family = {
     },
     {
       name: 'relative_time',
-      title: 'Dire un écart de temps en mots : « dans 3 jours », « il y a 2 heures »',
+      title: 'Describe a time gap in words: "in 3 days", "2 hours ago"',
       fields: {
         target_datetime: dateTime,
         reference_datetime: { ...dateTime, description: 'The moment that counts as now. ISO 8601, like target_datetime.' },

@@ -109,11 +109,11 @@ const EMPTY_OPERATORS = ['is_empty', 'not_empty'];
 
 const family: Family = {
   id: 'csv',
-  title: 'Tableaux CSV',
+  title: 'CSV tables',
   operations: [
     {
       name: 'analyze_columns',
-      title: 'Décrire un CSV : lignes, types de colonnes, cellules vides, minimum, maximum, moyenne, médiane',
+      title: 'Describe a CSV file: rows, column types, empty cells, minimum, maximum, mean and median',
       ...FROM_TEXT,
       fields: { delimiter, has_header, decimal_separator },
       required: ['delimiter', 'has_header', 'decimal_separator'],
@@ -163,7 +163,7 @@ const family: Family = {
     },
     {
       name: 'validate_csv',
-      title: 'Vérifier un CSV : nombre de champs, guillemets, en-têtes en double, cellules vides',
+      title: "Check a CSV file's structure: field counts, quotes, duplicate headers and empty cells",
       ...FROM_TEXT,
       fields: {
         delimiter,
@@ -207,7 +207,7 @@ const family: Family = {
     },
     {
       name: 'clean_cells',
-      title: 'Nettoyer un CSV : espaces, lignes vides, valeurs nulles, majuscules et minuscules',
+      title: 'Clean a CSV: extra spaces, empty rows, null values, and upper or lower case text',
       ...FROM_TEXT,
       fields: {
         delimiter,
@@ -270,7 +270,7 @@ const family: Family = {
     },
     {
       name: 'change_delimiter',
-      title: "Changer le séparateur d'un CSV : virgule, point-virgule, tabulation (TSV)...",
+      title: "Change a CSV file's separator: comma, semicolon, tab (TSV) and others",
       ...FROM_TEXT,
       fields: { delimiter, to_delimiter, has_header, quote_all: { ...flag, description: 'Default false: only the cells that need quotes get them.' } },
       required: ['delimiter', 'to_delimiter', 'has_header'],
@@ -284,7 +284,7 @@ const family: Family = {
     },
     {
       name: 'format_layout',
-      title: 'Remettre en forme un CSV : guillemets partout ou au minimum, ou tableau aligné à lire',
+      title: 'Reformat a CSV: quote all cells, quote only where needed, or an aligned table to read',
       ...FROM_TEXT,
       fields: {
         delimiter,
@@ -314,7 +314,7 @@ const family: Family = {
     },
     {
       name: 'handle_duplicates',
-      title: "Supprimer, isoler ou marquer les lignes en double d'un CSV",
+      title: 'Remove, isolate or mark duplicate rows in a CSV file',
       ...FROM_TEXT,
       fields: {
         delimiter,
@@ -371,7 +371,7 @@ const family: Family = {
     },
     {
       name: 'fill_or_drop_missing',
-      title: "Remplir les cellules vides d'un CSV (valeur, moyenne, médiane, voisine) ou supprimer ces lignes",
+      title: 'Fill empty CSV cells with a value, mean, median or neighbouring cell, or drop those rows',
       ...FROM_TEXT,
       fields: {
         delimiter,
@@ -428,7 +428,7 @@ const family: Family = {
     },
     {
       name: 'sort_filter',
-      title: "Filtrer et trier les lignes d'un CSV",
+      title: 'Filter and sort the rows of a CSV file',
       ...FROM_TEXT,
       fields: {
         delimiter,
@@ -506,7 +506,7 @@ const family: Family = {
     },
     {
       name: 'merge_columns',
-      title: "Réunir plusieurs colonnes d'un CSV en une nouvelle",
+      title: 'Merge several CSV columns into a new column',
       ...FROM_TEXT,
       fields: {
         delimiter,
@@ -537,7 +537,7 @@ const family: Family = {
     },
     {
       name: 'split_column',
-      title: "Diviser une colonne d'un CSV en plusieurs",
+      title: 'Split one CSV column into several new columns: name, date or reference parts',
       ...FROM_TEXT,
       fields: {
         delimiter,
@@ -576,7 +576,7 @@ const family: Family = {
     },
     {
       name: 'csv_to_json',
-      title: 'Convertir un CSV en JSON',
+      title: 'Convert a CSV file to JSON, keeping the leading zeros of codes',
       ...FROM_TEXT,
       fields: {
         delimiter,
@@ -611,7 +611,7 @@ const family: Family = {
     },
     {
       name: 'json_to_csv',
-      title: 'Convertir un JSON en CSV',
+      title: 'Convert nested JSON to a CSV table, with one row per object and one column per field',
       ...FROM_TEXT,
       fields: {
         to_delimiter,

@@ -64,12 +64,12 @@ async function collect(paths: string[], recursive: boolean, context: Context): P
 }
 
 export const hashFiles: Family = {
-  id: 'fichiers',
-  title: 'Empreintes et doublons de fichiers',
+  id: 'files',
+  title: 'File checksums and duplicates',
   operations: [
     {
       name: 'checksum_file',
-      title: "Calculer l'empreinte d'un fichier (SHA-256, MD5...) et la comparer à celle attendue",
+      title: "Calculate a file's checksum (SHA-256, MD5...) and compare it with the expected value",
       fields: {
         path: { type: 'string', description: 'Absolute path of the file.' },
         algorithm: { type: 'string', enum: ['md5', 'sha1', 'sha256', 'sha384', 'sha512'] },
@@ -87,7 +87,7 @@ export const hashFiles: Family = {
     },
     {
       name: 'find_duplicate_files',
-      title: 'Trouver les fichiers au contenu identique dans des dossiers ou une liste de fichiers',
+      title: 'Find duplicate files in a folder and calculate the space the extra copies use',
       fields: {
         paths: { type: 'array', items: { type: 'string' }, minItems: 1, description: 'Absolute paths of files and folders.' },
         recursive: { type: 'boolean', description: 'Also searches subfolders. Default false.' },

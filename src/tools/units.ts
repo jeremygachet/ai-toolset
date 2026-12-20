@@ -22,12 +22,12 @@ async function engineUnit(category: string, unit: string): Promise<string> {
 }
 
 export const units: Family = {
-  id: 'unites',
-  title: 'Unités et écrans',
+  id: 'units',
+  title: 'Units and screens',
   operations: [
     {
       name: 'convert_unit',
-      title: 'Convertir une longueur, un poids, un volume, une surface, une vitesse, une température ou des octets',
+      title: 'Convert a length, weight, volume, area, speed, temperature or byte value',
       fields: {
         category: { type: 'string', enum: ['length', 'weight', 'volume', 'area', 'speed', 'temperature', 'bytes'] },
         value: { type: 'number' },
@@ -47,7 +47,7 @@ export const units: Family = {
     },
     {
       name: 'convert_number_base',
-      title: 'Changer un nombre de base : binaire, décimal, hexadécimal, 2 à 36',
+      title: 'Convert a number to binary, decimal or hexadecimal, or any base from 2 to 36',
       fields: {
         number: { type: 'string', minLength: 1 },
         from_base: { type: 'integer', minimum: 2, maximum: 36 },
@@ -68,7 +68,7 @@ export const units: Family = {
     },
     {
       name: 'screen_ppi',
-      title: "Densité de pixels d'un écran (PPI)",
+      title: 'Calculate the pixel density (PPI) of a screen from its resolution and diagonal',
       fields: { width_px: wholePixels, height_px: wholePixels, diagonal_inches: positive },
       required: ['width_px', 'height_px', 'diagonal_inches'],
       example: { width_px: 1920, height_px: 1080, diagonal_inches: 24 },
@@ -88,7 +88,7 @@ export const units: Family = {
     },
     {
       name: 'image_print_size',
-      title: "Taille d'impression d'une image",
+      title: 'Calculate the print size of an image from its pixel dimensions',
       fields: { width_px: wholePixels, height_px: wholePixels, target_dpi: positive },
       required: ['width_px', 'height_px', 'target_dpi'],
       example: { width_px: 3000, height_px: 2400, target_dpi: 300 },

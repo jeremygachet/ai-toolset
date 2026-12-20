@@ -1,0 +1,370 @@
+{
+  "count_text": {
+    "slug": "characters-words-sentences-lines",
+    "title": "Count words, characters, lines or paragraphs in text",
+    "description": "Count words, characters with or without spaces, lines, sentences or paragraphs of a pasted text or file, and show the counting rule used.",
+    "answer": "`count_text` counts the words, characters, lines, sentences or paragraphs of a pasted text or a file. \"Bonjour, l'été arrive.\" (a French sentence meaning \"Hello, summer is coming.\") has 3 words and 22 characters, 20 of them without spaces. A program does the count, where a language model often gives an estimate.",
+    "uses": [
+      "Keep within a maximum length: form, summary, announcement or social media post.",
+      "Check the number of characters, spaces included, before handing in an article.",
+      "Find the number of lines and the type of line endings in a file."
+    ],
+    "requests": [
+      "how many words are in C:/Documents/compte-rendu.txt?",
+      "count the characters of \"Bonjour, l'été arrive.\"",
+      "how many paragraphs are in C:/Documents/compte-rendu.txt?"
+    ],
+    "parameters": {
+      "unit": "What to count: `characters`, `words`, `lines`, `sentences` or `paragraphs`.",
+      "paragraph_break": "Only for paragraphs: `blank_line` if a blank line separates them, `newline` if each line break starts one. Default: `blank_line`."
+    },
+    "limits": [
+      "\"porte-monnaie\" (French for purse) counts as 2 words, and \"l'été\" (French for summer) as 1. Microsoft Word may give a different total.",
+      "Line breaks count as characters. `without_spaces` removes spaces, tabs and line breaks.",
+      "The number of sentences is an estimate: the full stop in \"M. Dupont\" and each line break also end a sentence."
+    ],
+    "faq": [
+      {
+        "q": "Why does Word find a different number of words?",
+        "a": "Because the rule for splitting words is different. `count_text` follows the Unicode word-splitting rules, which split hyphenated words and do not count isolated punctuation. If an official limit applies, use the software it requires."
+      },
+      {
+        "q": "Are characters counted with or without spaces?",
+        "a": "In French publishing and the press, characters are usually counted with spaces included. In that case use the `characters` value. The answer also gives `without_spaces` if the instruction is to count without spaces."
+      },
+      {
+        "q": "Does an emoji count as one character?",
+        "a": "Yes in `characters`, which counts the symbols a reader sees. Some sites count differently: `utf16_units` and `utf8_bytes` give two other measures, which are larger for emojis."
+      }
+    ],
+    "direct": "count_text C:/Documents/compte-rendu.txt words",
+    "example": {
+      "request": "You ask: \"How many words are in C:/Documents/compte-rendu.txt?\"",
+      "explanation": "The file contains 32 words, 24 of them different. A word has 5.81 characters on average.",
+      "args": {
+        "path": "C:/Documents/compte-rendu.txt",
+        "unit": "words"
+      }
+    },
+    "related": [
+      "analyze_text",
+      "estimate_reading_time",
+      "count_words"
+    ]
+  },
+  "estimate_reading_time": {
+    "slug": "speech-length-minutes-aloud",
+    "title": "Reading time and speech length calculator",
+    "description": "Estimate how long a text takes to read silently or say aloud, at 200 and 130 words per minute, or at a speed you choose.",
+    "answer": "`estimate_reading_time` estimates the time needed to read a text silently or to say it aloud. It counts the words, then applies a speed: 200 words per minute for reading and 130 for speaking, unless you give another. A 650-word speech lasts about 5 minutes.",
+    "uses": [
+      "Adjust the length of a speech, presentation or voice-over.",
+      "Show a reading time at the top of an article.",
+      "Plan the time needed to reread a document."
+    ],
+    "requests": [
+      "how long to read C:/Documents/compte-rendu.txt?",
+      "how long to say C:/Documents/compte-rendu.txt at 150 words per minute?"
+    ],
+    "parameters": {
+      "reading_wpm": "The silent reading speed, from 40 to 1,000 words per minute. Default: 200.",
+      "speaking_wpm": "The speaking speed, from 40 to 600 words per minute. Default: 130."
+    },
+    "limits": [
+      "This is an estimate: pauses, audience questions, tables and images are not counted.",
+      "The difficulty of the text does not change the calculation. Lower the speed for technical content.",
+      "Durations are rounded up to the next second."
+    ],
+    "faq": [
+      {
+        "q": "How many words are in a 5-minute speech?",
+        "a": "About 650 words at 130 words per minute. At 110 words per minute, a slower pace, plan for around 550 words instead. Read the text aloud to find your own speed."
+      },
+      {
+        "q": "How long does it take to read 1,000 words?",
+        "a": "About 5 minutes silently, at 200 words per minute. Aloud, at 130 words per minute, it takes a little under 8 minutes."
+      }
+    ],
+    "direct": "estimate_reading_time C:/Documents/compte-rendu.txt",
+    "example": {
+      "request": "You ask: \"How long to say C:/Documents/compte-rendu.txt at 150 words per minute?\"",
+      "explanation": "This short text of 32 words takes about 13 seconds to say. Read silently, it takes 10 seconds.",
+      "args": {
+        "path": "C:/Documents/compte-rendu.txt",
+        "speaking_wpm": 150
+      }
+    },
+    "related": [
+      "count_text",
+      "analyze_text",
+      "add_subtract_durations"
+    ]
+  },
+  "analyze_text": {
+    "slug": "vocabulary-readability-frequent-words",
+    "title": "Analyse a text: frequent words, sentences, vocabulary",
+    "description": "Get an overview of a text: most frequent words, sentence length, vocabulary variety and reading time. Flesch scores for English.",
+    "answer": "`analyze_text` gives an overview of a text in one go: number of words, sentences and paragraphs, average sentence length, vocabulary variety, reading time and most frequent words. For \"Le chat dort. Le chien dort.\" (French, \"The cat sleeps. The dog sleeps.\"), it finds 6 words, 4 of them different, so 66.7% distinct words.",
+    "uses": [
+      "Spot the words that dominate an article, a letter or a web page.",
+      "Compare two versions of a text: sentence length and word variety.",
+      "Measure how readable an English text is with Flesch scores."
+    ],
+    "requests": [
+      "analyse the French text C:/Documents/compte-rendu.txt",
+      "what are the most frequent words of C:/Documents/compte-rendu.txt, in French?",
+      "give the readability score of this English text: The cat sat. The dog ran."
+    ],
+    "parameters": {
+      "language": "The language code of the text, such as `fr` or `en`. Readability scores exist only for English.",
+      "reading_wpm": "The silent reading speed, from 40 to 1,000 words per minute. Default: 200.",
+      "speaking_wpm": "The speaking speed, from 40 to 600 words per minute. Default: 130."
+    },
+    "limits": [
+      "Flesch scores are `null` for any language other than English.",
+      "The lists stop at the 20 most frequent words and the 15 most frequent characters, small words such as \"le\" included.",
+      "Upper and lower case are merged for words, but not for characters.",
+      "The number of sentences is an estimate, so the average sentence length is too."
+    ],
+    "faq": [
+      {
+        "q": "How do I measure the readability of a French text?",
+        "a": "Not with a score from this tool: the Flesch formulas it uses are designed for English. For a French text, look at `average_words_per_sentence`: shorter sentences are usually easier to read."
+      },
+      {
+        "q": "What is lexical diversity?",
+        "a": "It is the share of different words in a text. With 4 distinct words out of 6, it is 66.7%. It falls naturally as a text gets longer, so compare only texts of similar length."
+      }
+    ],
+    "direct": "analyze_text C:/Documents/compte-rendu.txt fr",
+    "example": {
+      "request": "You ask: \"Analyse this French text: Le chat dort. Le chien dort.\"",
+      "explanation": "The text has 2 sentences of 3 words each. \"Le\" and \"dort\" each appear twice and make up 33.3% of the words. The readability scores are empty, as the text is in French.",
+      "args": {
+        "text": "Le chat dort. Le chien dort.",
+        "language": "fr"
+      }
+    },
+    "related": [
+      "count_text",
+      "find_duplicate_words",
+      "estimate_reading_time"
+    ]
+  },
+  "find_duplicate_words": {
+    "slug": "repetition-check-style-writing",
+    "title": "Find repeated words in a text, with counts",
+    "description": "List the words that recur in a text, with their count and share of the total. Skips short words so you see the real repeats.",
+    "answer": "`find_duplicate_words` lists the words used more than once in a text, from most to least frequent, with their count and percentage. In \"Le projet avance bien. Le projet est bien suivi.\" (French), it finds \"projet\" and \"bien\", each twice, if you skip words of fewer than 4 letters.",
+    "uses": [
+      "Tighten a letter, article or cover letter before sending it.",
+      "Check where a keyword appears on a web page.",
+      "Spot a writing habit in a long document."
+    ],
+    "requests": [
+      "which words of 4 letters or more repeat in C:/Documents/compte-rendu.txt?",
+      "which words appear at least 3 times in C:/Documents/compte-rendu.txt?"
+    ],
+    "parameters": {
+      "case_sensitive": "`true` to tell \"Projet\" and \"projet\" apart. Default: `false`.",
+      "min_count": "The minimum number of occurrences, from 2. Default: 2.",
+      "min_length": "The minimum number of letters in the word. Default: 1.",
+      "ignore_english_stop_words": "`true` to skip short English words such as `the` or `of`. No useful effect on a French text. Default: `false`.",
+      "cursor": "The position to resume a long list from: the `next_cursor` value of the previous answer."
+    },
+    "limits": [
+      "The tool counts repeated words anywhere in the text, not only those that come one after another.",
+      "It compares written forms: \"projet\" and \"projets\" (French, project and projects) are two words, just as \"été\" and \"l'été\" (French, summer) are.",
+      "It does not judge whether a repetition is a mistake. You choose what to replace."
+    ],
+    "faq": [
+      {
+        "q": "How do I ignore small French words such as \"le\", \"de\" or \"et\"?",
+        "a": "Ask only for words of at least 4 letters: Claude sets `min_length` to 4. The `ignore_english_stop_words` option only knows English words."
+      },
+      {
+        "q": "How do I calculate the density of a keyword?",
+        "a": "Divide the number of times the word appears by the total number of words. This is the `percent` value on each line: a word that appears 2 times in a 9-word text has a density of 22.2%."
+      }
+    ],
+    "direct": "find_duplicate_words C:/Documents/compte-rendu.txt min_length=4",
+    "example": {
+      "request": "You ask: \"Which words of 4 letters or more repeat in this French text: Le projet avance bien. Le projet est bien suivi.\"",
+      "explanation": "The French words \"Bien\" and \"projet\" each appear twice, each making up 22.2% of the text's 9 words.",
+      "args": {
+        "text": "Le projet avance bien. Le projet est bien suivi.",
+        "min_length": 4
+      }
+    },
+    "related": [
+      "find_repeated_phrases",
+      "analyze_text",
+      "count_text"
+    ]
+  },
+  "find_repeated_phrases": {
+    "slug": "redundant-expressions-copied-passages",
+    "title": "Find repeated phrases and expressions in a document",
+    "description": "Find runs of 2 to 10 words that recur in a text: stock phrases, passages pasted twice by mistake, or wording to vary.",
+    "answer": "`find_repeated_phrases` looks for runs of words that appear several times in a text, from 2 to 10 words long. In \"Notre équipe vous accompagne. Notre équipe vous répond.\" (French, \"Our team supports you. Our team answers you.\"), it finds the phrase \"notre équipe vous\", which appears twice. It helps you see repeated wording you might not notice.",
+    "uses": [
+      "Find a passage copied twice in a report or a proposal.",
+      "Vary the openings of sentences on a sales page.",
+      "Pick out the stock phrases in a series of replies or reviews."
+    ],
+    "requests": [
+      "which phrases repeat in C:/Documents/compte-rendu.txt?",
+      "look for runs of 5 words or more repeated in C:/Documents/compte-rendu.txt"
+    ],
+    "parameters": {
+      "min_words": "The minimum length of the phrase, from 2 to 8 words. Default: 2.",
+      "max_words": "The maximum length, up to 10 words and never below `min_words`. Default: 4, or `min_words` if that is larger.",
+      "min_count": "The minimum number of occurrences, from 2. Default: 2.",
+      "case_sensitive": "`true` to tell upper and lower case apart. Default: `false`.",
+      "cross_sentence": "`true` to allow a phrase that runs across two sentences or two lines. Default: `false`.",
+      "cursor": "The position to resume a long list from: the `next_cursor` value of the previous answer."
+    },
+    "limits": [
+      "The parts of a long repeated phrase are listed too. Raise `min_words` to shorten the list.",
+      "Only runs of identical words are found, not rewordings.",
+      "An email address is split at the full stop and at the @ sign, so a fragment of an address may appear in the list.",
+      "A very long text may be refused. Cut it down, or narrow the gap between `min_words` and `max_words`."
+    ],
+    "faq": [
+      {
+        "q": "How do I find a paragraph copied twice in a document?",
+        "a": "Look for long runs, for example of 8 to 10 words. A whole sentence copied twice shows up as several almost identical runs. Then find the passage in your document using one of them."
+      },
+      {
+        "q": "Does this tool detect plagiarism?",
+        "a": "No. It compares a text with itself and does not search the internet or other documents. It only shows repetitions within the text."
+      }
+    ],
+    "direct": "find_repeated_phrases C:/Documents/compte-rendu.txt",
+    "example": {
+      "request": "You ask: \"Which phrases of 3 words repeat in this French text: Notre équipe vous accompagne. Notre équipe vous répond.\"",
+      "explanation": "\"Notre équipe vous\" (French) appears twice. For example, you could change the start of the second sentence.",
+      "args": {
+        "text": "Notre équipe vous accompagne. Notre équipe vous répond.",
+        "min_words": 3,
+        "max_words": 3
+      }
+    },
+    "related": [
+      "find_duplicate_words",
+      "analyze_text",
+      "compare_text"
+    ]
+  },
+  "extract_items": {
+    "slug": "emails-links-hashtags-mentions",
+    "title": "Extract emails, links, hashtags or mentions from text",
+    "description": "Pull every email address, link, hashtag or mention out of a text or file, without duplicates, and save them to a list.",
+    "answer": "`extract_items` finds all the email addresses, links, hashtags or mentions in a text. In a report where marie.leroy@exemple.fr appears twice and support@exemple.fr once, it finds 3 addresses, 2 of them different. The list can be sorted and saved to a new file.",
+    "uses": [
+      "Find the contacts mentioned in a report or a long email thread.",
+      "List the links in a document before checking them.",
+      "Count the hashtags or accounts mentioned in posts."
+    ],
+    "requests": [
+      "pull the email addresses from C:/Documents/compte-rendu.txt, without duplicates",
+      "list all the links in C:/Documents/compte-rendu.txt",
+      "find the mentions in \"Merci @anna_b et @paul.r !\""
+    ],
+    "parameters": {
+      "kind": "What to pull out: `emails` (email addresses), `urls` (links), `hashtags` or `mentions` (accounts preceded by @).",
+      "deduplicate": "`true` to list each item once, with its number of occurrences. Default: `false`.",
+      "sort": "The order: `appearance` (order in the text), `asc` (A to Z) or `desc` (Z to A). Default: `appearance`.",
+      "case_sensitive": "`true` to tell upper and lower case apart. Default: `false`. Refused for links, where upper case always counts.",
+      "include_www": "Only for links: `false` to skip those that start with `www.` without `http`. Default: `true`.",
+      "cursor": "The position to resume a long list from: the `next_cursor` value of the previous answer. Do not give it with `output_path`.",
+      "output_path": "The full path of a new text file for the whole list, one item per line. An existing file is never replaced."
+    },
+    "limits": [
+      "The tool reads addresses without checking that they exist or that links work.",
+      "A link must start with `http://`, `https://` or `www.`. A bare domain, such as exemple.fr, is not picked up.",
+      "An address with an accent before the @ sign is left out and flagged in a note.",
+      "A number such as #123 is picked up with the hashtags."
+    ],
+    "faq": [
+      {
+        "q": "How do I extract email addresses from a PDF?",
+        "a": "In two steps: `extract_text` saves the PDF's text to a file, then `extract_items` finds the addresses in it. Ask for both in the same sentence, and Claude chains them. A scanned PDF with no text will give nothing."
+      },
+      {
+        "q": "How do I remove duplicates from a list of emails?",
+        "a": "Put your list in a text file and ask for the emails \"without duplicates\". Addresses that differ only in upper and lower case are merged, and the tool shows how many times each appears."
+      }
+    ],
+    "direct": "extract_items C:/Documents/compte-rendu.txt emails",
+    "example": {
+      "request": "You ask: \"Pull the email addresses from C:/Documents/compte-rendu.txt, without duplicates\"",
+      "explanation": "The file contains 3 addresses, 2 of them different: that of Marie Leroy, mentioned twice, and that of the support team.",
+      "args": {
+        "path": "C:/Documents/compte-rendu.txt",
+        "kind": "emails",
+        "deduplicate": true
+      }
+    },
+    "related": [
+      "extract_text",
+      "count_text",
+      "handle_duplicates"
+    ]
+  },
+  "show_whitespace": {
+    "slug": "invisible-characters-tabs-line-endings",
+    "title": "Show invisible characters, tabs and non-breaking spaces",
+    "description": "Make the spaces, tabs, line breaks and hidden characters of a text or file visible, and count each type.",
+    "answer": "`show_whitespace` replaces the invisible characters of a text with visible symbols: · for a space, → for a tab, ↵ for a line break, ⍽ for a non-breaking space. Two references \"Réf. A12\" that look identical become Réf.·A12 and Réf.⍽A12, so the difference shows. It also counts each type.",
+    "uses": [
+      "Understand why a search or spreadsheet formula does not find a value that looks present.",
+      "Find trailing spaces at the end of lines in a configuration or code file.",
+      "See whether a file mixes Windows and Linux line endings."
+    ],
+    "requests": [
+      "show the invisible characters in C:/Documents/compte-rendu.txt",
+      "are there non-breaking spaces in C:/Documents/ventes.csv?"
+    ],
+    "parameters": {
+      "show_spaces": "`false` to leave ordinary spaces unmarked. Default: `true`.",
+      "show_tabs": "`false` to leave tabs unmarked. Default: `true`.",
+      "show_line_breaks": "`false` to leave line breaks unmarked. Default: `true`.",
+      "show_nbsp": "`false` to leave non-breaking spaces unmarked. Default: `true`.",
+      "show_zero_width": "`false` to leave zero-width characters unmarked. Default: `true`.",
+      "cursor": "The position to resume a long text from: the `next_cursor` value of the previous answer."
+    },
+    "limits": [
+      "The tool shows the characters, it does not correct anything. The file read is not changed.",
+      "Other hidden characters are shown with their code, such as [U+202F] for the narrow no-break space.",
+      "If the text already contains a symbol such as ·, the tool warns of the risk of confusion."
+    ],
+    "faq": [
+      {
+        "q": "Why do two identical-looking cells not match in Excel?",
+        "a": "Often because of an extra space or a non-breaking space copied from a web page. Paste both values into a request to `show_whitespace` to see the difference, then replace the character responsible."
+      },
+      {
+        "q": "How do I tell whether a file uses Windows or Linux line endings?",
+        "a": "Check the counters: `line_breaks_crlf` counts Windows line endings and `line_breaks_lf` those of Linux and macOS. If both are above zero, the file mixes the two types."
+      },
+      {
+        "q": "What is a zero-width character?",
+        "a": "It is a character that takes up no space on screen, such as U+200B. It often comes from copying and pasting, and can break a search, an identifier or a link. The tool marks it with the symbol ␣."
+      }
+    ],
+    "direct": "show_whitespace C:/Documents/compte-rendu.txt",
+    "example": {
+      "request": "You ask: \"Why are these two lines different?\" with two \"Réf. A12\" references copied from a spreadsheet.",
+      "explanation": "The first line has an ordinary space and one space too many at the end. The second has a non-breaking space, marked ⍽. To a computer, the two texts are different.",
+      "args": {
+        "text": "Réf. A12 \nRéf. A12"
+      }
+    },
+    "related": [
+      "inspect_unicode",
+      "count_text",
+      "clean_cells"
+    ]
+  }
+}

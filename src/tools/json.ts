@@ -40,7 +40,7 @@ export const json: Family = {
   operations: [
     {
       name: 'format_json',
-      title: 'Mettre en forme ou compacter un JSON, et trier ses clés, sans changer les valeurs',
+      title: 'Format or compact JSON and sort its keys, without changing any values',
       ...FROM_TEXT,
       fields: {
         indent: { ...indentField, description: 'Spaces, a tab, or none for one line without spaces.' },
@@ -63,7 +63,7 @@ export const json: Family = {
     },
     {
       name: 'validate_syntax',
-      title: 'Vérifier un JSON et situer la première erreur',
+      title: 'Check JSON syntax and locate the first error',
       ...FROM_TEXT,
       fields: {
         allow_comments: { ...flag, description: 'Accepts // and /* */. Default false.' },
@@ -95,7 +95,7 @@ export const json: Family = {
     },
     {
       name: 'query_path',
-      title: "Extraire des valeurs d'un JSON avec une expression JSONPath",
+      title: 'Extract values from JSON with a JSONPath expression',
       ...FROM_TEXT,
       fields: {
         json_path: { type: 'string', minLength: 1, description: 'Such as $.books[?(@.price < 30)].title. Functions such as length() are not supported.' },
@@ -115,7 +115,7 @@ export const json: Family = {
     },
     {
       name: 'flatten_json',
-      title: 'Aplatir un JSON imbriqué en un seul niveau de clés, comme a.b.0',
+      title: 'Flatten nested JSON into single-level keys such as a.b.0',
       ...FROM_TEXT,
       fields: { key_separator: keySeparator, indent: indentField },
       required: [],
@@ -127,7 +127,7 @@ export const json: Family = {
     },
     {
       name: 'unflatten_json',
-      title: 'Rétablir un JSON imbriqué à partir de clés aplaties, comme a.b.0',
+      title: 'Rebuild nested JSON from flattened keys such as a.b.0',
       ...FROM_TEXT,
       fields: { key_separator: keySeparator, indent: indentField },
       required: [],
@@ -139,7 +139,7 @@ export const json: Family = {
     },
     {
       name: 'escape_string',
-      title: 'Échapper un texte pour le placer dans une chaîne JSON',
+      title: 'Escape text so it can sit inside a JSON string',
       ...FROM_TEXT,
       fields: { wrap_quotes: { ...flag, description: 'Adds the quotes around the text. Default false.' } },
       required: [],
@@ -151,7 +151,7 @@ export const json: Family = {
     },
     {
       name: 'unescape_string',
-      title: "Retrouver le texte d'une chaîne JSON échappée",
+      title: 'Recover readable text from an escaped JSON string',
       ...FROM_TEXT,
       fields: {},
       required: [],
@@ -166,7 +166,7 @@ export const json: Family = {
     },
     {
       name: 'infer_typescript',
-      title: "Créer les types TypeScript d'un exemple JSON",
+      title: 'Create the TypeScript types of a sample JSON document',
       ...FROM_TEXT,
       fields: {
         root_name: { type: 'string', description: 'Name of the main type. Default Root.' },
@@ -186,7 +186,7 @@ export const json: Family = {
     },
     {
       name: 'compare_json',
-      title: 'Comparer deux JSON et lister les différences',
+      title: 'Compare two JSON documents and list the differences',
       ...FROM_TEXT,
       source: 'text2',
       fields: { ignore_array_order: { ...flag, description: 'Default false: lists are compared position by position.' } },
@@ -212,7 +212,7 @@ export const json: Family = {
     },
     {
       name: 'validate_schema',
-      title: 'Vérifier des données JSON avec un schéma JSON Schema',
+      title: 'Check JSON data against a JSON Schema, draft-07 or 2020-12',
       ...FROM_TEXT,
       source: 'text2',
       fields: { draft: { ...draftField, description: 'Required when the schema has no $schema.' } },
@@ -237,7 +237,7 @@ export const json: Family = {
     },
     {
       name: 'infer_schema',
-      title: "Créer un schéma JSON Schema à partir d'un exemple JSON",
+      title: 'Create a JSON Schema from a sample JSON document',
       ...FROM_TEXT,
       fields: { draft: { ...draftField, description: '2020-12 is the recent one.' } },
       required: ['draft'],

@@ -1,0 +1,627 @@
+{
+  "add_to_date": {
+    "slug": "days-months-deadline-expiry",
+    "title": "Add days or months to a date, calculate a deadline",
+    "description": "Find the date 30 days ahead, 3 months ahead or 6 weeks back, with the weekday. Month ends and leap years are handled.",
+    "answer": "`add_to_date` adds or subtracts years, months, weeks or days from a date, and gives the resulting date with its weekday. For example, 20 December 2026 plus 30 days gives Tuesday 19 January 2027. If the target month is too short, the tool uses its last day and says so.",
+    "uses": [
+      "Work out the payment due date of an invoice 30 or 45 days after it is issued.",
+      "Find the end date of a contract, warranty or subscription that lasts several months.",
+      "Look back in time, for example to set a reminder six weeks before an event."
+    ],
+    "requests": [
+      "what day will it be 30 days after 20 December 2026?",
+      "add 6 months to 15 September 2026",
+      "what date falls 6 weeks before 20 December 2026?"
+    ],
+    "parameters": {
+      "start_date": "The start date, in the format YYYY-MM-DD.",
+      "years": "The number of years to add. A negative number subtracts them.",
+      "months": "The number of months to add. A negative number subtracts them.",
+      "weeks": "The number of weeks to add. A negative number subtracts them.",
+      "days": "The number of days to add. A negative number subtracts them. At least one value among `years`, `months`, `weeks` and `days` is required."
+    },
+    "limits": [
+      "Days added are calendar days, with Saturdays, Sundays and public holidays included. To count working days, use `count_working_days`.",
+      "Years and months are added first, then weeks and days.",
+      "The tool does a calendar calculation. It does not apply the rules of a legal deadline or a contract."
+    ],
+    "faq": [
+      {
+        "q": "What is the difference between adding 1 month and adding 30 days?",
+        "a": "A month keeps the same day number, whereas 30 days always moves forward by 30 days. From 1 December 2026, 2 months leads to 1 February 2027, which is 62 days later, not 60."
+      },
+      {
+        "q": "What is 31 January plus one month?",
+        "a": "28 February, or 29 in leap years. As February has no 31st, `add_to_date` picks its last day and mentions it in its answer."
+      }
+    ],
+    "direct": "add_to_date 2026-12-20 days=30",
+    "example": {
+      "request": "You ask: \"What is 30 November 2026 plus 3 months?\"",
+      "explanation": "February 2027 has no 30th, so the tool uses its last day, Sunday 28 February 2027, which is 90 days later.",
+      "args": {
+        "start_date": "2026-11-30",
+        "months": 3
+      }
+    },
+    "related": [
+      "date_difference",
+      "count_working_days",
+      "iso_week_info"
+    ]
+  },
+  "calculate_age": {
+    "slug": "exact-birthday-years-old",
+    "title": "Calculate exact age from a date of birth, and next birthday",
+    "description": "Gives the age in years, months and days on the date you choose, the number of days lived, the weekday of birth and the time until the next birthday.",
+    "answer": "`calculate_age` works out a person's exact age on a given date, in years, months and days. A person born on 17 June 1984 is 42 years, 6 months and 3 days old on 20 December 2026. The tool also gives the total number of days lived, the weekday of birth and the date of the next birthday.",
+    "uses": [
+      "Check a person's age on the date of an enrolment, an exam or a departure.",
+      "Work out the exact length of service of an employee, a company or a piece of equipment from its start date.",
+      "Find out which weekday someone was born on, and how many days remain before their birthday."
+    ],
+    "requests": [
+      "what age is a person born on 17 June 1984 on 20 December 2026?",
+      "born on 3 September 1958, how old will they be on 1 January 2027?"
+    ],
+    "parameters": {
+      "birth_date": "The date of birth, in the format YYYY-MM-DD.",
+      "as_of_date": "The date on which to calculate the age, in the format YYYY-MM-DD. It cannot be before the date of birth. For today's age, Claude uses today's date."
+    },
+    "limits": [
+      "For a birth on 29 February, the birthday is set to 28 February in non-leap years. Some official rules choose a different date.",
+      "If the date asked for is the birthday itself, the next birthday given is the one in the following year."
+    ],
+    "faq": [
+      {
+        "q": "How old is someone born on 29 February?",
+        "a": "The same age as anyone else: only the date of the birthday changes. `calculate_age` places it on 28 February in ordinary years. A person born on 29 February 2000 is therefore 26 years old from 28 February 2026."
+      },
+      {
+        "q": "How can I find the weekday I was born on?",
+        "a": "Give your date of birth to `calculate_age`: the `birth_weekday` field gives the day, in English. For 17 June 1984, it returns `Sunday`."
+      },
+      {
+        "q": "How do I calculate length of service in years and months?",
+        "a": "Use the hiring date as `birth_date` and the date you want as `as_of_date`. The `years`, `months` and `days` fields give the calendar length of service, without allowing for absences or the rules of a French collective agreement (convention collective)."
+      }
+    ],
+    "direct": "calculate_age 1984-06-17 2026-12-20",
+    "example": {
+      "request": "You ask: \"What age is a person born on 17 June 1984 on 20 December 2026?\"",
+      "explanation": "This person, born on a Sunday, is 42 years, 6 months and 3 days old. Their next birthday is 17 June 2027, in 179 days.",
+      "args": {
+        "birth_date": "1984-06-17",
+        "as_of_date": "2026-12-20"
+      }
+    },
+    "related": [
+      "date_difference",
+      "add_to_date",
+      "relative_time"
+    ]
+  },
+  "date_difference": {
+    "slug": "days-between-weeks-months-count",
+    "title": "Count the days between two dates, with weekdays and weekends",
+    "description": "Counts the days, weeks, months and years between two dates, with or without the last day, and separates weekdays from weekends.",
+    "answer": "`date_difference` works out the gap between two dates: total days, complete weeks, and the duration in years, months and days. From 20 December 2026 to 14 July 2027 there are 206 days, which is 6 months and 24 days. The tool also gives the total with both dates included: here, 207 days.",
+    "uses": [
+      "Count the days left before a delivery, a departure or the end of a contract.",
+      "Measure the length of a project or a stay, with or without the last day.",
+      "Split the weekdays from the weekends in a period."
+    ],
+    "requests": [
+      "how many days between 20 December 2026 and 14 July 2027?",
+      "how many months and days from 15 March 2024 to 20 December 2026?"
+    ],
+    "parameters": {
+      "start_date": "The first date, in the format YYYY-MM-DD.",
+      "end_date": "The second date, in the format YYYY-MM-DD. If it is before the first date, the numbers stay positive and `direction` is `backward`."
+    },
+    "limits": [
+      "`total_days`, `weekdays` and `weekend_days` count the first date but not the last. `total_days_inclusive` counts both.",
+      "Public holidays are not removed from the weekdays.",
+      "Times are not taken into account: for a gap in hours and minutes, use `duration_between`."
+    ],
+    "faq": [
+      {
+        "q": "Should I count the first and the last day?",
+        "a": "It depends on what you are measuring. From 20 to 25 December there are 5 nights (`total_days`), but 6 days of presence (`total_days_inclusive`). The tool gives both numbers so you can choose the right one."
+      },
+      {
+        "q": "How many months are there between two dates?",
+        "a": "Look at `years`, `months` and `days` in the answer. From 15 March 2024 to 20 December 2026, the tool finds 2 years, 9 months and 5 days, which is 33 full months and 5 days."
+      }
+    ],
+    "direct": "date_difference 2026-12-20 2027-07-14",
+    "example": {
+      "request": "You ask: \"How many days are there between 20 December 2026 and 14 July 2027?\"",
+      "explanation": "There are 206 days between them, or 207 counting both dates. That is 6 months and 24 days, of which 147 are weekdays.",
+      "args": {
+        "start_date": "2026-12-20",
+        "end_date": "2027-07-14"
+      }
+    },
+    "related": [
+      "count_working_days",
+      "duration_between",
+      "add_to_date"
+    ]
+  },
+  "count_working_days": {
+    "slug": "business-days-public-holidays",
+    "title": "Count working days between two dates, minus public holidays",
+    "description": "Counts working days, removing your days off and listed public holidays. Works for a Monday to Friday week or a Monday to Saturday week.",
+    "answer": "`count_working_days` counts the working days between two dates. You choose the weekly days off and the public holidays to remove. In December 2026, with Saturday and Sunday off and 25 December as a public holiday, it finds 22 working days. If only Sunday is a day off, it finds 26.",
+    "uses": [
+      "Plan a timetable, a workload or the number of days to bill for the month.",
+      "Count days of leave in working days, or in Monday to Saturday working days (jours ouvrables).",
+      "Estimate a delivery time expressed in working days."
+    ],
+    "requests": [
+      "how many working days in December 2026, with 25 December 2026 a holiday?",
+      "working days from 1 May 2026 to 31 May 2026 inclusive, without weekends or the 1st, 8th, 14th and 25th of May",
+      "Monday to Saturday working days (jours ouvrables) from 1 December 2026 to 31 December 2026 inclusive, Sunday off, 25 December 2026 a public holiday"
+    ],
+    "parameters": {
+      "start_date": "The first day of the period, in the format YYYY-MM-DD. It is always counted.",
+      "end_date": "The last day of the period, in the format YYYY-MM-DD. It cannot be before the first day.",
+      "include_end_date": "`true` to count the last day too, `false` to leave it out.",
+      "weekend_days": "The weekly days off, in English: `saturday` and `sunday` for working days, `sunday` alone for Monday to Saturday working days (jours ouvrables).",
+      "holidays": "The public holidays to remove, in the format YYYY-MM-DD. Give `[]` if there are none."
+    },
+    "limits": [
+      "The tool has no list of public holidays. Check the dates you give, or that Claude suggests, especially for Alsace-Moselle, the French overseas departments or another country.",
+      "A public holiday that falls on a day off, or outside the period, changes nothing; the tool points this out.",
+      "Half-days and bridge days (ponts) are not covered. For a bridge day, add its date to `holidays`."
+    ],
+    "faq": [
+      {
+        "q": "What is the difference between jours ouvrés and jours ouvrables?",
+        "a": "In France, jours ouvrés are the days actually worked, most often Monday to Friday. Jours ouvrables are all the days that may legally be worked, generally Monday to Saturday. In both cases, unworked public holidays are removed."
+      },
+      {
+        "q": "How many working days are there in May 2026 in France?",
+        "a": "There are 17, Monday to Friday, if you remove 1, 8, 14 and 25 May. There are 18 if Whit Monday (lundi de Pentecôte), 25 May, is a working day in your company."
+      },
+      {
+        "q": "How do I count working days if I do not work on Wednesdays?",
+        "a": "Set Wednesday as a day off, along with Saturday and Sunday. In `weekend_days`, this gives `wednesday`, `saturday` and `sunday`."
+      }
+    ],
+    "direct": "count_working_days 2026-12-01 2026-12-31 true saturday,sunday 2026-12-25",
+    "example": {
+      "request": "You ask: \"How many working days are there in December 2026, with 25 December 2026 a public holiday?\"",
+      "explanation": "December 2026 has 31 days. Without the 8 weekend days and Friday 25 December, 22 working days remain.",
+      "args": {
+        "start_date": "2026-12-01",
+        "end_date": "2026-12-31",
+        "include_end_date": true,
+        "weekend_days": [
+          "saturday",
+          "sunday"
+        ],
+        "holidays": [
+          "2026-12-25"
+        ]
+      }
+    },
+    "related": [
+      "date_difference",
+      "add_to_date",
+      "iso_week_info"
+    ]
+  },
+  "iso_week_info": {
+    "slug": "quarter-day-of-year-number",
+    "title": "Find the ISO 8601 week number of a date",
+    "description": "Gives the week number of a date as on French calendars, with its Monday and Sunday, the day of the year and the quarter.",
+    "answer": "`iso_week_info` gives the week number of a date under the ISO 8601 standard, the one used on French calendars. 20 December 2026 is a Sunday in week 51, which runs from 14 to 20 December. The tool also gives the day of the year, the quarter and the number of weeks in the year.",
+    "uses": [
+      "Write a timetable or a report by week number.",
+      "Find the Monday and Sunday of a week for a weekly report.",
+      "Sort dates by quarter or by week-year."
+    ],
+    "requests": [
+      "what is the week number of 20 December 2026?",
+      "which week and which quarter is 15 March 2027 in?"
+    ],
+    "parameters": {
+      "date": "The date to place, in the format YYYY-MM-DD."
+    },
+    "limits": [
+      "Weeks start on Monday. The numbers used in the United States follow another rule and can differ.",
+      "The week-year (`week_year`) can differ from the year of the date around 1 January. Keep both together when you note a week.",
+      "The tool starts from a date. It does not look up the dates of a week number directly."
+    ],
+    "faq": [
+      {
+        "q": "Why can 1 January be in week 53?",
+        "a": "Because week 1 is the week that contains the first Thursday of the year. If 1 January falls on a Friday, Saturday or Sunday, it still belongs to the last week of the previous year."
+      },
+      {
+        "q": "Does 2026 have 52 or 53 weeks?",
+        "a": "2026 has 53 weeks: the last one runs from 28 December 2026 to 3 January 2027. 2027 has 52. The `weeks_in_week_year` field gives this number for any year."
+      }
+    ],
+    "direct": "iso_week_info 2026-12-20",
+    "example": {
+      "request": "You ask: \"Which week does 1 January 2027 fall in?\"",
+      "explanation": "Friday 1 January 2027 belongs to week 53 of 2026, which runs from Monday 28 December to Sunday 3 January.",
+      "args": {
+        "date": "2027-01-01"
+      }
+    },
+    "related": [
+      "format_datetime",
+      "date_difference",
+      "count_working_days"
+    ]
+  },
+  "duration_between": {
+    "slug": "hours-elapsed-overnight-clock-change",
+    "title": "Calculate the time between two times, even across two days",
+    "description": "Gives the real time elapsed between two dated moments, in hours and minutes, allowing for the switch to summer or winter time.",
+    "answer": "`duration_between` works out the time elapsed between two exact moments, with date and time. From 22:15 on 18 December 2026 to 6:45 the next day, it finds 8 hours 30 minutes, or 8.5 hours. It allows for clock changes: in Paris, the night of 28 to 29 March 2026 lasts one hour less.",
+    "uses": [
+      "Count the hours of a night shift or a job that runs past midnight.",
+      "Measure the length of an outage from its start to its end.",
+      "Work out the travel time between two cities in different time zones."
+    ],
+    "requests": [
+      "how long from 22:15 on 18 December 2026 to 06:45 the next day in Paris?",
+      "duration from 28 March 2026 at 22:00 to 29 March 2026 at 06:00, Paris time",
+      "length of an incident from 18 December 2026 at 08:45 to 18 December 2026 at 17:20, Paris time"
+    ],
+    "parameters": {
+      "start_datetime": "The start, in ISO 8601 format: `2026-12-18T22:15:00`, with an offset such as `+01:00`, or a `Z` if you know it.",
+      "end_datetime": "The end, in the same format. The time is required for both values.",
+      "time_zone": "The time zone, such as `Europe/Paris`. It is needed if either value has neither an offset nor a `Z`."
+    },
+    "limits": [
+      "The result is the real time elapsed. Breaks are not deducted; subtract them with `add_subtract_durations`.",
+      "A time that does not exist, or that occurs twice on the day of a clock change, is refused with an explanation.",
+      "In `total_days`, a day is always 24 hours."
+    ],
+    "faq": [
+      {
+        "q": "How many hours does the night of the switch to winter time last?",
+        "a": "It lasts one hour longer. In Paris, from 22:00 on 24 October 2026 to 06:00 on 25 October, 9 hours elapse, because the clock goes back from 3:00 to 2:00."
+      },
+      {
+        "q": "How do I calculate a duration that runs past midnight?",
+        "a": "Give the date for each time: the tool then has no doubt about the day. From 22:15 on 18 December to 06:45 on 19 December, it counts 8 hours 30 minutes."
+      },
+      {
+        "q": "How do I calculate the duration of a flight between two time zones?",
+        "a": "Give each local time with its offset, for example `+01:00` for Paris in winter and `-05:00` for New York. The tool then compares the two real instants, without using `time_zone`."
+      }
+    ],
+    "direct": "duration_between 2026-12-18T22:15:00 2026-12-19T06:45:00 Europe/Paris",
+    "example": {
+      "request": "You ask: \"I worked from 22:00 on 28 March 2026 to 06:00 on 29 March 2026 in Paris. How many hours is that?\"",
+      "explanation": "The real duration is 7 hours, not 8: that night, the clock jumps straight from 2:00 to 3:00.",
+      "args": {
+        "start_datetime": "2026-03-28T22:00:00",
+        "end_datetime": "2026-03-29T06:00:00",
+        "time_zone": "Europe/Paris"
+      }
+    },
+    "related": [
+      "add_subtract_durations",
+      "date_difference",
+      "convert_time_zone"
+    ]
+  },
+  "add_subtract_durations": {
+    "slug": "hours-minutes-total-decimal",
+    "title": "Add hours and minutes: total and decimal hours",
+    "description": "Adds up several durations, removes breaks and gives the total in hours, minutes, seconds and decimal hours, even beyond 24 hours.",
+    "answer": "`add_subtract_durations` adds and subtracts durations in hours, minutes and seconds. For example, 7:30 plus 8:15, minus 45 minutes of break, gives 15 hours. The total is also written in seconds and in decimal hours. It can exceed 24 hours, which suits a working week.",
+    "uses": [
+      "Add up the hours of a week and remove the breaks.",
+      "Add together the lengths of tracks, videos or episodes.",
+      "Convert hours and minutes to decimal hours for a spreadsheet or an invoice."
+    ],
+    "requests": [
+      "add 7:30, 8:15, 7:45, 8:00 and 6:30",
+      "7:30 plus 8:15 minus 45 minutes of break, how much is that?",
+      "convert 7:45 to decimal hours"
+    ],
+    "parameters": {
+      "entries": "The list of durations. For each one, `op` is `add` to add time or `subtract` to remove it, and `duration` is written HH:MM:SS, such as `07:30:00`. Hours can exceed 23."
+    },
+    "limits": [
+      "Minutes and seconds run from 00 to 59. For 90 minutes, use `01:30:00`.",
+      "Fractions of a second are not accepted.",
+      "The total can be negative if you subtract more than you add. It then carries a minus sign."
+    ],
+    "faq": [
+      {
+        "q": "How do I convert 7:45 into decimal hours?",
+        "a": "7:45 is 7.75 hours, because 45 minutes divided by 60 gives 0.75. The tool writes this value in `total_hours`, even with a single duration."
+      },
+      {
+        "q": "Why does my spreadsheet show 14:00 instead of 38:00?",
+        "a": "Because a standard time format starts again at zero after 24 hours: 38 hours then display as 14:00. `add_subtract_durations` keeps the whole total, for example `38:00:00` for a five-day week."
+      }
+    ],
+    "direct": "add_subtract_durations + 07:30:00 + 08:15:00 - 00:45:00",
+    "example": {
+      "request": "You ask: \"7:30 plus 8:15 minus 45 minutes of break, how much is that?\"",
+      "explanation": "The total is 15 hours, or 54,000 seconds.",
+      "args": {
+        "entries": [
+          {
+            "op": "add",
+            "duration": "07:30:00"
+          },
+          {
+            "op": "add",
+            "duration": "08:15:00"
+          },
+          {
+            "op": "subtract",
+            "duration": "00:45:00"
+          }
+        ]
+      }
+    },
+    "related": [
+      "duration_between",
+      "convert_unit",
+      "weighted_average"
+    ]
+  },
+  "convert_time_zone": {
+    "slug": "city-hour-difference-meeting",
+    "title": "Convert a time from one time zone to another",
+    "description": "Finds the local time of a meeting in another city, on the right date, using that day's real offset and the summer or winter time in force.",
+    "answer": "`convert_time_zone` converts a date and time from one time zone to another. On 12 January 2027, 15:00 in Paris corresponds to 9:00 in New York, 6 hours earlier. The tool applies the offset for the requested day, so each country's summer or winter time is respected.",
+    "uses": [
+      "Give the time of a meeting to a colleague or a client abroad.",
+      "Read a UTC time found in a technical log or an invitation.",
+      "Check whether a call falls on the day before or the day after for the other person."
+    ],
+    "requests": [
+      "15:00 in Paris on 12 January 2027, what time is it in New York?",
+      "convert 18:00 UTC on 12 January 2027 to Paris time",
+      "09:00 in Tokyo on 12 January 2027, what time is that in Paris?"
+    ],
+    "parameters": {
+      "datetime": "The local date and time in the starting time zone, such as `2027-01-12T15:00:00`, without `Z` or an offset.",
+      "from_time_zone": "The starting time zone, in the format Region/City such as `Europe/Paris`, or `UTC`.",
+      "to_time_zone": "The destination time zone, in the same format, such as `America/New_York`."
+    },
+    "limits": [
+      "Abbreviations such as EST or CET are refused. Claude replaces them with a city, for example `America/New_York`.",
+      "On the day of a clock change, a skipped or repeated time is refused. The message gives the two possible UTC times.",
+      "The tool converts to one time zone at a time. For several cities, use `time_in_zones`."
+    ],
+    "faq": [
+      {
+        "q": "What is the time difference between Paris and New York?",
+        "a": "It is 6 hours for most of the year, and 5 hours for a few weeks in March and in the autumn. The two countries do not change their clocks on the same day. On 22 March 2027, for example, 15:00 in Paris corresponds to 10:00 in New York."
+      },
+      {
+        "q": "How do I convert UTC time to French time?",
+        "a": "Add 1 hour in winter and 2 hours in summer for metropolitan France. 18:00 UTC on 12 January 2027 corresponds to 19:00 in Paris. `convert_time_zone` picks the right offset from the date."
+      }
+    ],
+    "direct": "convert_time_zone 2027-01-12T15:00:00 Europe/Paris America/New_York",
+    "example": {
+      "request": "You ask: \"15:00 in Paris on 12 January 2027, what time is it in New York?\"",
+      "explanation": "It is 9:00 in New York, on the same day. New York is at UTC-05:00 and Paris at UTC+01:00: the gap is 6 hours.",
+      "args": {
+        "datetime": "2027-01-12T15:00:00",
+        "from_time_zone": "Europe/Paris",
+        "to_time_zone": "America/New_York"
+      }
+    },
+    "related": [
+      "time_in_zones",
+      "duration_between",
+      "format_datetime"
+    ]
+  },
+  "time_in_zones": {
+    "slug": "world-clock-cities-now",
+    "title": "What time is it in Montreal, Tokyo or Réunion?",
+    "description": "Shows the local time of several cities of the world at the same moment, now or at a chosen time, with each city's date and UTC offset.",
+    "answer": "`time_in_zones` gives the local time of several cities at the same instant, now or at a moment you choose. On 12 January 2027, when it is 15:00 in Paris, it is 9:00 in Montreal and 23:00 in Tokyo. Each line shows the local date and the offset from UTC.",
+    "uses": [
+      "Check whether it is a good time to call a team abroad.",
+      "Announce an online event with the time in each country.",
+      "Look for a slot that suits participants on several continents."
+    ],
+    "requests": [
+      "what time is it in Paris, Montreal and Réunion?",
+      "15:00 in Paris on 12 January 2027: give the time in Montreal and Tokyo"
+    ],
+    "parameters": {
+      "time_zones": "The list of time zones, in the format Region/City, such as `Europe/Paris`, `America/Montreal` or `Indian/Reunion`.",
+      "at_datetime": "The moment wanted, with `Z` or an offset, such as `2027-01-12T15:00:00+01:00`. Default: now, according to your computer's clock."
+    },
+    "limits": [
+      "Without `at_datetime`, the time comes from your computer: if its clock is wrong, the result is wrong too.",
+      "A city name alone, such as `Paris`, is refused by the tool. Claude writes out the full time zone name."
+    ],
+    "faq": [
+      {
+        "q": "How do I find a meeting time across several countries?",
+        "a": "Choose a time in your city, then ask for the time in the other cities at that same moment. If a city is in the middle of the night, try another time. The tool shows the times; it does not choose the slot for you."
+      },
+      {
+        "q": "What is the time zone name for Réunion?",
+        "a": "It is `Indian/Reunion`, at UTC+04:00. The gap with Paris is 3 hours in winter and 2 hours in summer, because Réunion does not change its clocks."
+      }
+    ],
+    "direct": "time_in_zones Europe/Paris America/Montreal Asia/Tokyo",
+    "example": {
+      "request": "You ask: \"15:00 in Paris on 12 January 2027: give the time in Montreal and Tokyo\"",
+      "explanation": "At that instant it is 15:00 in Paris, 9:00 in Montreal and 23:00 in Tokyo, on the same day.",
+      "args": {
+        "time_zones": [
+          "Europe/Paris",
+          "America/Montreal",
+          "Asia/Tokyo"
+        ],
+        "at_datetime": "2027-01-12T15:00:00+01:00"
+      }
+    },
+    "related": [
+      "convert_time_zone",
+      "format_datetime",
+      "relative_time"
+    ]
+  },
+  "format_datetime": {
+    "slug": "iso-8601-unix-timestamp",
+    "title": "Convert a date to ISO 8601 and a Unix timestamp",
+    "description": "Writes a date and time in every technical form: UTC, local time with offset, Unix seconds and milliseconds, ISO week and RFC 2822.",
+    "answer": "`format_datetime` writes a date and time in the formats software uses: ISO 8601 in UTC and in local time, Unix timestamp in seconds and milliseconds, week date and RFC 2822. For example, 9:00 on 15 January 2027 in Paris gives the timestamp 1800000000.",
+    "uses": [
+      "Prepare a date for an API, a database or a configuration file.",
+      "Get a Unix timestamp from a date written in the French style.",
+      "Write the date for an email header or an RSS feed."
+    ],
+    "requests": [
+      "give the Unix timestamp of 15 January 2027 at 9:00, Paris time",
+      "write 20 December 2026 at 18:30, Paris time, in ISO 8601 UTC"
+    ],
+    "parameters": {
+      "datetime": "The date and time in ISO 8601 format, such as `2027-01-15T09:00:00`, with `Z` or an offset if you know it. A date without a time is read as 00:00.",
+      "time_zone": "The time zone, such as `Europe/Paris`. It is needed if the value has neither `Z` nor an offset. It also adds the local form to the answer."
+    },
+    "limits": [
+      "The week date and day of the year are those of the time zone given, or of UTC if none is given.",
+      "The RFC 2822 form is always written in GMT, even when you give a time zone.",
+      "If the value already has an offset, that offset sets the instant, not `time_zone`."
+    ],
+    "faq": [
+      {
+        "q": "What does the Z at the end of an ISO 8601 date mean?",
+        "a": "The Z means the time is in UTC. `2027-01-15T08:00:00Z` and `2027-01-15T09:00:00+01:00` refer to the same instant: the first is in UTC, the second is Paris time in winter."
+      },
+      {
+        "q": "How do I read a date like 2027-W02-5?",
+        "a": "It is an ISO week date: year 2027, week 2, day 5, which is Friday. It refers to 15 January 2027."
+      }
+    ],
+    "direct": "format_datetime 2027-01-15T09:00:00 Europe/Paris",
+    "example": {
+      "request": "You ask: \"Give the Unix timestamp of 15 January 2027 at 9:00, Paris time\"",
+      "explanation": "9:00 in Paris corresponds to 8:00 UTC, which is 1800000000 seconds since 1 January 1970. It is a Friday in week 2 of 2027.",
+      "args": {
+        "datetime": "2027-01-15T09:00:00",
+        "time_zone": "Europe/Paris"
+      }
+    },
+    "related": [
+      "unix_timestamp_to_date",
+      "iso_week_info",
+      "convert_time_zone"
+    ]
+  },
+  "unix_timestamp_to_date": {
+    "slug": "epoch-seconds-milliseconds-converter",
+    "title": "Convert a Unix timestamp to a readable date",
+    "description": "Turns a Unix time in seconds, milliseconds, microseconds or nanoseconds into a UTC date, without losing digits or mixing up the units.",
+    "answer": "`unix_timestamp_to_date` turns a Unix time, that is, a number of seconds since 1 January 1970, into a readable date. For example, 1800000000 corresponds to 15 January 2027 at 8:00 UTC. The tool also accepts milliseconds, microseconds and nanoseconds, and keeps every digit of the fraction.",
+    "uses": [
+      "Read the date from a log line, an API response or a database field.",
+      "Check an expiry date written as a number.",
+      "Tell whether a value is in seconds or in milliseconds."
+    ],
+    "requests": [
+      "what date does the timestamp 1800000000 in seconds correspond to?",
+      "convert the timestamp 1800000000123 in milliseconds to a date"
+    ],
+    "parameters": {
+      "timestamp": "The Unix time, written as digits in quotation marks, with a minus sign for a date before 1970.",
+      "unit": "The unit of the number: `seconds`, `milliseconds`, `microseconds` or `nanoseconds`."
+    },
+    "limits": [
+      "The date is given in UTC. For Paris time, follow up with `convert_time_zone`.",
+      "Decimal numbers are refused: use a finer unit to keep fractions of a second.",
+      "A wrong unit that still gives a possible date is not detected. Check that the year obtained makes sense."
+    ],
+    "faq": [
+      {
+        "q": "Is my timestamp in seconds or in milliseconds?",
+        "a": "Count the digits: a current date has 10 digits in seconds and 13 in milliseconds. If 13 digits are read as seconds, the tool refuses and shows the date the other units would give."
+      },
+      {
+        "q": "What is the 2038 problem?",
+        "a": "It is the limit of Unix times stored in a signed 32-bit number. The largest value, 2147483647, corresponds to 19 January 2038 at 3:14 and 7 seconds UTC. Beyond that, these older systems cannot represent the date."
+      }
+    ],
+    "direct": "unix_timestamp_to_date 1800000000 seconds",
+    "example": {
+      "request": "You ask: \"What date does the timestamp 1800000000 in seconds correspond to?\"",
+      "explanation": "It is 15 January 2027 at 8:00 UTC, so 9:00 in Paris.",
+      "args": {
+        "timestamp": "1800000000",
+        "unit": "seconds"
+      }
+    },
+    "related": [
+      "format_datetime",
+      "convert_time_zone",
+      "decode_jwt"
+    ]
+  },
+  "relative_time": {
+    "slug": "how-long-ago-phrase",
+    "title": "Describe a time gap in words, such as \"in 15 days\"",
+    "description": "Turns the gap between two moments into a natural phrase, in French or another language, with the exact number of seconds next to it.",
+    "answer": "`relative_time` describes in words the gap between two moments, such as \"in 15 days\" or \"3 hours ago\". Between 20 December 2026 and 4 January 2027, it answers \"in 15 days\". The text can be written in several languages, and the answer also contains the exact gap in seconds.",
+    "uses": [
+      "Write a notification, a reminder or a ticket update.",
+      "Check the expected wording of an interface in several languages.",
+      "Say simply how long ago a document was changed."
+    ],
+    "requests": [
+      "today is 20 December 2026: say in words when 4 January 2027 falls",
+      "it is 16:30 on 18 December 2026 in Paris, express in French the gap with 14:00 the same day"
+    ],
+    "parameters": {
+      "target_datetime": "The moment to describe, in ISO 8601 format: a date alone, or a date with a time.",
+      "reference_datetime": "The moment that counts as \"now\", in the same format.",
+      "language": "The language code of the text, such as `fr`, `en` or `es`.",
+      "time_zone": "The time zone, such as `Europe/Paris`. It is needed if a time has neither `Z` nor an offset, and refused if both have one."
+    },
+    "limits": [
+      "The text is rounded to a single unit: 2 hours 30 minutes becomes \"3 hours\". The detail is in `breakdown`.",
+      "From 30 days onward, the tool counts months of 30 days, then years of 365 days.",
+      "It always writes a number: \"in 1 day\", never \"tomorrow\"."
+    ],
+    "faq": [
+      {
+        "q": "Why do 18 months become \"in 2 years\"?",
+        "a": "Because the phrase keeps only one unit and rounds it. From 20 December 2026 to 20 June 2028 there are 548 days, or about 1.5 years, rounded to 2. For a precise duration, use `date_difference`."
+      },
+      {
+        "q": "How do I write \"3 days ago\" in another language?",
+        "a": "Change the language code. For the same gap of 3 days, `fr` gives \"il y a 3 jours\" and `es` gives \"hace 3 días\"."
+      }
+    ],
+    "direct": "relative_time 2027-01-04 2026-12-20 en",
+    "example": {
+      "request": "You ask: \"We are on 20 December 2026: say in words when 4 January 2027 falls\"",
+      "explanation": "The phrase is \"in 15 days\". The exact gap is 1,296,000 seconds.",
+      "args": {
+        "target_datetime": "2027-01-04",
+        "reference_datetime": "2026-12-20",
+        "language": "en"
+      }
+    },
+    "related": [
+      "date_difference",
+      "duration_between",
+      "time_in_zones"
+    ]
+  }
+}

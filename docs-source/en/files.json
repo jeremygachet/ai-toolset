@@ -1,0 +1,111 @@
+{
+  "checksum_file": {
+    "slug": "verify-download-hash-sha256-md5",
+    "title": "Verify a file's SHA-256 or MD5 checksum",
+    "description": "Calculates a file's SHA-256, SHA-512, SHA-1 or MD5 checksum and compares it with the one the publisher gives, to check a download.",
+    "answer": "`checksum_file` calculates a file's checksum (hash) using SHA-256, SHA-384, SHA-512, SHA-1 or MD5, and says whether it matches the one you expect. Two identical files have the same checksum; a single different byte changes it. A SHA-256 checksum is written with 64 hexadecimal characters, whatever the file size.",
+    "uses": [
+      "Check that a downloaded program is complete and matches the checksum published by its publisher.",
+      "Check that a copy or a backup is identical to the original.",
+      "Record the checksum of a delivered document, so you can later confirm that a file is the same."
+    ],
+    "requests": [
+      "calculate the SHA-256 of C:/Documents/contrat.pdf",
+      "is the MD5 of C:/Documents/contrat.pdf 9b60b542e95272b935b53e180aafd1ef?"
+    ],
+    "parameters": {
+      "path": "The full path of the file to check. Any file type is suitable.",
+      "algorithm": "The calculation method, the same as the one used for the expected checksum. Without a particular instruction, use `sha256`.",
+      "expected_hash": "The expected checksum, in hexadecimal, in upper or lower case. The response then contains `match`: `true` if it matches, `false` otherwise."
+    },
+    "limits": [
+      "MD5 and SHA-1 are no longer secure against deliberate tampering. Use them only to detect a copying error, or if they are the only checksum published.",
+      "A correct checksum proves that the file is the one described, not that it is safe. Take the expected checksum from the official website.",
+      "The expected checksum must have the length of the chosen method: 32 characters for MD5, 40 for SHA-1, 64 for SHA-256, 96 for SHA-384, 128 for SHA-512."
+    ],
+    "faq": [
+      {
+        "q": "How do I know which algorithm produced a checksum?",
+        "a": "Count its hexadecimal characters: 32 usually means MD5, 40 means SHA-1, 64 means SHA-256 and 128 means SHA-512. The download page usually says which one it is."
+      },
+      {
+        "q": "Does renaming a file change its checksum?",
+        "a": "No. The checksum depends only on the content. The name, the folder and the modification date have no effect."
+      },
+      {
+        "q": "What should I do if the checksum does not match?",
+        "a": "Do not open the file. Check that you are comparing the right version and the right method, then download it again from the official website. If the difference persists, contact the publisher."
+      }
+    ],
+    "direct": "checksum_file C:/Documents/contrat.pdf sha256",
+    "example": {
+      "request": "You ask: \"Is the SHA-256 of C:/Documents/contrat.pdf 9ef2cca5b62c38fd1adfaf226acf595531fd27be49d82baa0099e562be234189?\"",
+      "explanation": "`match` is `true`: the file of 4,037 bytes has exactly the expected checksum.",
+      "args": {
+        "path": "C:/Documents/contrat.pdf",
+        "algorithm": "sha256",
+        "expected_hash": "9ef2cca5b62c38fd1adfaf226acf595531fd27be49d82baa0099e562be234189"
+      }
+    },
+    "related": [
+      "find_duplicate_files",
+      "hash_text"
+    ]
+  },
+  "find_duplicate_files": {
+    "slug": "identical-content-folder-scan",
+    "title": "Find duplicate files in folders, even with different names",
+    "description": "Finds files with identical content in one or more folders, even under different names, and works out the space to recover. Nothing is deleted.",
+    "answer": "`find_duplicate_files` finds files with strictly identical content in folders, even if they have different names or dates. It groups them, counts the extra copies and works out the space they take up. For example, `compte-rendu.txt` and `copie.txt`, each 238 bytes, form a group with 238 bytes to recover. The tool deletes nothing.",
+    "uses": [
+      "Sort out a Downloads folder or a shared team drive full of copies.",
+      "Check whether photos or documents already exist in a backup.",
+      "Estimate the space you could free up before a big clear-out."
+    ],
+    "requests": [
+      "find the duplicate files in C:/Documents/dossier",
+      "search for duplicates in C:/Documents and all its subfolders",
+      "do contrat.pdf and contrat-v2.pdf in C:/Documents have the same content?"
+    ],
+    "parameters": {
+      "paths": "The full paths of the folders and files to compare. You can give several: they are all compared together.",
+      "recursive": "`true` to search subfolders too. Default: `false`.",
+      "cursor": "The next part of a long list: use the `next_cursor` value from the previous response. Claude handles this for you."
+    },
+    "limits": [
+      "Only content identical down to the byte counts. A resized photo, or a document re-saved in another format, is not a duplicate.",
+      "Files and folders whose name begins with a dot, and those that may contain passwords or keys, are not read. Symbolic links are not followed.",
+      "Empty files are listed separately and do not count as duplicates.",
+      "The calculation stops after 60 seconds. For a very large folder, work subfolder by subfolder."
+    ],
+    "faq": [
+      {
+        "q": "How does the tool know that two files are identical?",
+        "a": "It first compares their sizes, then the SHA-256 checksum of their contents. Names and dates do not count."
+      },
+      {
+        "q": "Which of the duplicates should I keep?",
+        "a": "Their content is the same, so choose by location and name. Before deleting a copy, check that no program or shortcut uses it in that place."
+      },
+      {
+        "q": "How do I compare two folders to find the files they share?",
+        "a": "Give both folders in the same request. The groups show the files present on both sides, with their full paths, but also the copies located in the same folder."
+      }
+    ],
+    "direct": "find_duplicate_files C:/Documents/dossier",
+    "example": {
+      "request": "You ask: \"Find the duplicate files in C:/Documents/dossier.\"",
+      "explanation": "Out of 3 files, two have the same content: `compte-rendu.txt` and `copie.txt`. Keeping just one frees 238 bytes.",
+      "args": {
+        "paths": [
+          "C:/Documents/dossier"
+        ]
+      }
+    },
+    "related": [
+      "checksum_file",
+      "handle_duplicates",
+      "compare_text"
+    ]
+  }
+}

@@ -46,12 +46,12 @@ const KIND_NOTES: Record<Kind, string> = {
 };
 
 export const text: Family = {
-  id: 'textes',
-  title: 'Compter et analyser un texte',
+  id: 'text',
+  title: 'Counting and analysing text',
   operations: [
     {
       name: 'count_text',
-      title: "Compter les caractères, mots, lignes, phrases ou paragraphes d'un texte",
+      title: 'Count the words, characters, lines, sentences or paragraphs of a pasted text or a file',
       source: 'text',
       slow: true,
       fields: {
@@ -113,7 +113,7 @@ export const text: Family = {
     },
     {
       name: 'estimate_reading_time',
-      title: "Temps de lecture et de parole d'un texte",
+      title: 'Estimate how long a text takes to read silently or to say aloud',
       source: 'text',
       slow: true,
       fields: speeds,
@@ -137,7 +137,7 @@ export const text: Family = {
     },
     {
       name: 'analyze_text',
-      title: "Bilan d'un texte : mots, phrases, vocabulaire, mots les plus fréquents",
+      title: 'Analyse a text in one go: word, sentence and paragraph counts, vocabulary variety and top words',
       source: 'text',
       slow: true,
       fields: { language: { type: 'string', maxLength: 35, card: 'fr|en|..', description: 'Language tag of the text. Readability scores exist for en only.' }, ...speeds },
@@ -178,7 +178,7 @@ export const text: Family = {
     },
     {
       name: 'find_duplicate_words',
-      title: 'Mots employés plusieurs fois dans un texte',
+      title: 'List the words that appear several times in a text, with their count and share of the total',
       source: 'text',
       slow: true,
       fields: {
@@ -212,7 +212,7 @@ export const text: Family = {
     },
     {
       name: 'find_repeated_phrases',
-      title: 'Expressions répétées dans un texte',
+      title: 'Find word sequences of 2 to 10 words that recur in a text, such as stock phrases or pasted passages',
       source: 'text',
       slow: true,
       fields: {
@@ -245,7 +245,7 @@ export const text: Family = {
     },
     {
       name: 'extract_items',
-      title: "Relever les e-mails, liens, hashtags ou mentions d'un texte",
+      title: 'Pull the email addresses, links, hashtags or mentions out of a text or file, and save the list if asked',
       source: 'text',
       slow: true,
       fields: {
@@ -294,7 +294,7 @@ export const text: Family = {
     },
     {
       name: 'show_whitespace',
-      title: "Montrer les espaces, tabulations et caractères invisibles d'un texte",
+      title: 'Make spaces, tabs, line breaks and hidden characters in a text or file visible, and count each type',
       source: 'text',
       slow: true,
       fields: {

@@ -169,11 +169,11 @@ const example = { path: 'C:/dossier/rapport.pdf', output_path: 'C:/dossier/resul
 
 export const pdfPages: Family = {
   id: 'pdf-pages',
-  title: 'Pages de PDF',
+  title: 'PDF pages',
   operations: [
     {
       name: 'merge_pdfs',
-      title: 'Réunir plusieurs PDF en un seul, avec un choix de pages pour chacun',
+      title: 'Merge two or more PDFs into a new file, in the order you give, with a page choice for each',
       fields: {
         paths: { type: 'array', items: { type: 'string' }, minItems: 2, description: 'Absolute paths of the PDF files, in order.', card: '[pdf]' },
         page_ranges: {
@@ -215,7 +215,7 @@ export const pdfPages: Family = {
     },
     {
       name: 'split_pdf',
-      title: 'Couper un PDF en plusieurs fichiers',
+      title: 'Split a PDF into several new files, by page, every N pages or by page range',
       fields: {
         path: pdfPath,
         split_mode: { type: 'string', enum: ['ranges', 'every_n', 'single_pages'] },
@@ -275,7 +275,7 @@ export const pdfPages: Family = {
     },
     {
       name: 'extract_pages',
-      title: "Extraire des pages d'un PDF, aussi les paires ou les impaires",
+      title: 'Copy chosen pages of a PDF into a new file, by number, range, or odd and even pages',
       fields: {
         path: pdfPath,
         pages: { ...pagesField, description: 'Such as "1-3,5,8-last", or all, odd, even. Pages start at 1 and both ends count. Order and repeats are kept, and 5-3 runs backwards.' },
@@ -292,7 +292,7 @@ export const pdfPages: Family = {
     },
     {
       name: 'delete_pages',
-      title: "Supprimer des pages d'un PDF",
+      title: 'Remove one or more pages from a PDF and save the rest as a new file, leaving the original unchanged',
       fields: { path: pdfPath, pages: somePages, output_path: outputPath },
       required: ['path', 'pages', 'output_path'],
       slow: true,
@@ -305,7 +305,7 @@ export const pdfPages: Family = {
     },
     {
       name: 'reorder_pages',
-      title: "Changer l'ordre des pages d'un PDF, ou l'inverser",
+      title: "Put a PDF's pages in a new order, or reverse them, and save the result as a new file",
       fields: {
         path: pdfPath,
         order: { type: 'string', description: 'Every page exactly once, such as "5,1-4", or reverse. 5-3 runs backwards.', card: '"5,1-4"|reverse' },
@@ -328,7 +328,7 @@ export const pdfPages: Family = {
     },
     {
       name: 'arrange_pages',
-      title: 'Recomposer un PDF page par page : ordre, rotation, pages blanches',
+      title: 'Rebuild a PDF from a page plan: reorder, rotate, insert blank pages and drop others',
       fields: {
         path: pdfPath,
         page_plan: {
@@ -370,7 +370,7 @@ export const pdfPages: Family = {
     },
     {
       name: 'duplicate_pages',
-      title: 'Répéter un PDF entier, ou certaines de ses pages',
+      title: 'Repeat a whole PDF, or chosen pages, a set number of times in one new file',
       fields: {
         path: pdfPath,
         repeat_count: { type: 'integer', minimum: 2, maximum: 20, description: 'How many times the whole document is in the new file, the first time included.' },
@@ -401,7 +401,7 @@ export const pdfPages: Family = {
     },
     {
       name: 'rotate_pages',
-      title: "Tourner des pages d'un PDF",
+      title: 'Turn one or all pages of a PDF by 90, 180 or 270 degrees and save the result as a new file',
       fields: {
         path: pdfPath,
         degrees: { type: 'integer', enum: [90, 180, 270], description: 'Clockwise, added to the current rotation.' },
@@ -426,7 +426,7 @@ export const pdfPages: Family = {
     },
     {
       name: 'interleave_pdfs',
-      title: 'Alterner les pages de deux PDF, par exemple les rectos et les versos scannés',
+      title: 'Alternate pages from two PDFs, one from each in turn, to rebuild a double-sided scan',
       fields: {
         path: { ...pdfPath, description: 'Absolute path of the PDF whose page comes first, such as the fronts.' },
         path_b: { ...pdfPath, description: 'Absolute path of the second PDF, such as the backs.' },
@@ -455,7 +455,7 @@ export const pdfPages: Family = {
     },
     {
       name: 'crop_pages',
-      title: "Rogner les bords des pages d'un PDF",
+      title: 'Trim the edges of PDF pages by a set amount on each side, in mm, inches or points',
       fields: {
         path: pdfPath,
         ...edges,
@@ -481,7 +481,7 @@ export const pdfPages: Family = {
     },
     {
       name: 'add_margins',
-      title: "Ajouter des marges autour des pages d'un PDF",
+      title: 'Add a separate margin on each side of PDF pages, in white or colour, keeping the content size',
       fields: {
         path: pdfPath,
         ...edges,
@@ -508,7 +508,7 @@ export const pdfPages: Family = {
     },
     {
       name: 'resize_pages',
-      title: "Changer le format des pages d'un PDF, par exemple de Letter à A4",
+      title: 'Set every page of a PDF to one paper size, scaling the content without distortion',
       fields: {
         path: pdfPath,
         page_size: { type: 'string', enum: ['A3', 'A4', 'A5', 'Letter', 'Legal', 'Tabloid', 'custom'] },
@@ -555,7 +555,7 @@ export const pdfPages: Family = {
     },
     {
       name: 'tile_pages_on_sheets',
-      title: 'Mettre 2, 4, 6 ou 9 pages par feuille',
+      title: 'Place 2, 4, 6 or 9 pages of a PDF on each A4 or Letter sheet, ready to print',
       fields: {
         path: pdfPath,
         pages_per_sheet: { type: 'integer', enum: [2, 4, 6, 9] },
@@ -592,7 +592,7 @@ export const pdfPages: Family = {
     },
     {
       name: 'make_booklet',
-      title: 'Préparer un livret à imprimer en recto verso et à plier',
+      title: "Arrange a PDF's pages as a booklet, 2 per side of each A4 or Letter sheet, ready to fold",
       fields: {
         path: pdfPath,
         sheet_size: { ...sheetSize, description: 'Of the sheet before it is folded.' },
@@ -630,7 +630,7 @@ export const pdfPages: Family = {
     },
     {
       name: 'flatten_form_fields',
-      title: "Figer un formulaire PDF : les valeurs restent visibles, plus rien n'est modifiable",
+      title: 'Flatten a filled PDF form: answers become fixed page content and the fields are removed',
       fields: { path: pdfPath, output_path: outputPath },
       required: ['path', 'output_path'],
       slow: true,

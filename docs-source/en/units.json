@@ -1,0 +1,203 @@
+{
+  "convert_unit": {
+    "slug": "length-weight-temperature-bytes",
+    "title": "Convert units: km, kg, litres, °C and GB in Claude Code",
+    "description": "Convert lengths, weights, volumes, areas, speeds, temperatures and bytes with an exact calculation, locally, directly in Claude Code.",
+    "answer": "`convert_unit` converts a value from one unit to another: length, weight, volume, area, speed, temperature or file size. The calculation is done by a program on your computer, not estimated by the model. For example, 1 mile gives 1.609344 km.",
+    "uses": [
+      "Convert American or British measures to the metric system: miles, pounds, gallons, inches.",
+      "Convert a temperature between Celsius, Fahrenheit and kelvin.",
+      "Compare file sizes in MB, GB, MiB or GiB without confusing powers of 1,000 and 1,024."
+    ],
+    "requests": [
+      "convert 26.2 miles to kilometres",
+      "350 °F, how many degrees Celsius is that?",
+      "how many MB in 1 GiB?"
+    ],
+    "parameters": {
+      "category": "The type of measure: length, weight, volume, area, speed, temperature or bytes.",
+      "value": "The value to convert.",
+      "from_unit": "The starting unit, for example `km`, `mi`, `kg`, `lb`, `l`, `gal_us`, `C`, `F`, `MB` or `MiB`.",
+      "to_unit": "The target unit, in the same category."
+    },
+    "limits": [
+      "`KB`, `MB` and `GB` are powers of 1,000; `KiB`, `MiB` and `GiB` are powers of 1,024.",
+      "US gallons, pints and fluid ounces have `_us` in their name. The British gallon is written `gal_imp`.",
+      "For a temperature, the tool converts a level, not a difference between two temperatures."
+    ],
+    "faq": [
+      {
+        "q": "What is the difference between a GB and a GiB?",
+        "a": "A GB (`GB`) is 1,000,000,000 bytes. A GiB is 1,073,741,824 bytes, about 7.4% more. `convert_unit` tells the two apart and says so in its answer."
+      },
+      {
+        "q": "What happens if I give an unknown unit?",
+        "a": "The tool refuses the calculation and lists the units of the category. It never replaces one unit with another without saying so."
+      }
+    ],
+    "direct": "convert_unit length 1 mi km",
+    "example": {
+      "request": "You ask: \"How many kilometres is 1 mile?\"",
+      "explanation": "One mile is exactly 1.609344 kilometres.",
+      "args": {
+        "category": "length",
+        "value": 1,
+        "from_unit": "mi",
+        "to_unit": "km"
+      }
+    },
+    "related": [
+      "convert_number_base",
+      "fuel_cost",
+      "compare_unit_prices"
+    ]
+  },
+  "convert_number_base": {
+    "slug": "binary-decimal-hexadecimal-octal",
+    "title": "Convert a number to binary, decimal or hexadecimal",
+    "description": "Changes a number to another base, from 2 to 36: binary, octal, decimal, hexadecimal. Exact local conversion in Claude Code, even for very large numbers.",
+    "answer": "`convert_number_base` writes a number in another base, from 2 to 36: binary, octal, decimal, hexadecimal or any other base. For example, 255 in decimal gives FF in hexadecimal. The calculation is exact for large whole numbers, because the number is handled as text.",
+    "uses": [
+      "Read a hexadecimal value: a colour, a memory address or an error code.",
+      "Check a binary mask or file permissions written in octal.",
+      "Do or check an exercise on number bases."
+    ],
+    "requests": [
+      "convert 255 to hexadecimal",
+      "what is the binary 101101 in decimal?",
+      "write 493 in octal"
+    ],
+    "parameters": {
+      "number": "The number to convert, written in quotation marks and with no spaces inside.",
+      "from_base": "The base of the starting number, from 2 to 36.",
+      "to_base": "The target base, from 2 to 36.",
+      "uppercase": "`true` to write the letters in capitals, `false` in lower case. Default: `true`."
+    },
+    "limits": [
+      "A negative number keeps its minus sign: the tool does not use two's complement.",
+      "A fraction that does not end in the target base is cut off, and the tool says so."
+    ],
+    "faq": [
+      {
+        "q": "Why does 0.1 not come out exactly in binary?",
+        "a": "Because 1/10 has an infinite number of digits in base 2, as 1/3 does in base 10. The tool gives the first digits and warns that the rest is cut off."
+      },
+      {
+        "q": "Which bases are accepted?",
+        "a": "All whole-number bases from 2 to 36. Above 9, the digits are the letters A to Z."
+      }
+    ],
+    "direct": "convert_number_base 255 10 16",
+    "example": {
+      "request": "You ask: \"What is 255 in hexadecimal?\"",
+      "explanation": "255 in base 10 is written FF in base 16.",
+      "args": {
+        "number": "255",
+        "from_base": 10,
+        "to_base": 16
+      }
+    },
+    "related": [
+      "convert_encoding",
+      "convert_unit",
+      "roman_numeral"
+    ]
+  },
+  "screen_ppi": {
+    "slug": "pixel-density-monitor-diagonal",
+    "title": "Calculate the pixel density (PPI) of a screen",
+    "description": "Calculates a screen's PPI from its resolution and diagonal: pixel density, pixel size, aspect ratio and dimensions in centimetres.",
+    "answer": "`screen_ppi` works out a screen's pixel density, in pixels per inch (PPI), from its width and height in pixels and its diagonal in inches. A 24-inch screen at 1920 × 1080 has about 91.8 PPI. The tool also gives its dimensions in centimetres.",
+    "uses": [
+      "Compare the sharpness of two screens before buying.",
+      "Find the real width of a screen in centimetres.",
+      "Find the aspect ratio of a resolution, such as 16:9."
+    ],
+    "requests": [
+      "what is the PPI of a 27-inch screen at 2560 x 1440?",
+      "how wide is a 24-inch screen at 1920 x 1080?"
+    ],
+    "parameters": {
+      "width_px": "The width of the screen in pixels.",
+      "height_px": "The height of the screen in pixels.",
+      "diagonal_inches": "The diagonal of the screen in inches."
+    },
+    "limits": [
+      "The calculation assumes square pixels.",
+      "The diagonal is that of the picture area, not including the frame of the screen."
+    ],
+    "faq": [
+      {
+        "q": "What is the difference between PPI and DPI?",
+        "a": "PPI counts the pixels per inch of a screen or an image. DPI counts the dots per inch of a printer. To prepare a print, use `image_print_size` instead."
+      },
+      {
+        "q": "My diagonal is in centimetres, what should I do?",
+        "a": "Divide it by 2.54 to get inches, or ask Claude to do it with `convert_unit` before calling `screen_ppi`."
+      }
+    ],
+    "direct": "screen_ppi 1920 1080 24",
+    "example": {
+      "request": "You ask: \"What is the PPI of a 24-inch screen at 1920 × 1080?\"",
+      "explanation": "The screen has about 91.8 pixels per inch. It measures about 53.1 cm by 29.9 cm, in 16:9 format.",
+      "args": {
+        "width_px": 1920,
+        "height_px": 1080,
+        "diagonal_inches": 24
+      }
+    },
+    "related": [
+      "image_print_size",
+      "aspect_ratio",
+      "convert_unit"
+    ]
+  },
+  "image_print_size": {
+    "slug": "photo-dpi-resolution-inches-cm",
+    "title": "Calculate the print size of an image from its pixels",
+    "description": "Finds the largest print size of an image from its pixel dimensions and the chosen resolution (300 DPI, 150 DPI), in inches and centimetres.",
+    "answer": "`image_print_size` calculates the print size of an image from its dimensions in pixels and the chosen resolution in dots per inch. An image of 3000 × 2400 pixels printed at 300 DPI measures 10 × 8 inches, or 25.4 × 20.32 cm.",
+    "uses": [
+      "Check whether a photo is large enough for a poster or a brochure.",
+      "Choose a print resolution for the size you want.",
+      "Find the format and the number of megapixels of an image."
+    ],
+    "requests": [
+      "what size can I print a 3000 x 2400 image at 300 DPI?",
+      "a photo of 4000 x 3000 pixels, what size at 150 DPI?"
+    ],
+    "parameters": {
+      "width_px": "The width of the image in pixels.",
+      "height_px": "The height of the image in pixels.",
+      "target_dpi": "The print resolution wanted, in dots per inch."
+    },
+    "limits": [
+      "The tool calculates from the dimensions: it does not open the image or judge its sharpness."
+    ],
+    "faq": [
+      {
+        "q": "Which resolution should I choose for printing?",
+        "a": "300 DPI is a common value for a document seen up close. A poster seen from a distance can use a lower value. Ask your printer which value they expect."
+      },
+      {
+        "q": "Is an image of 3000 × 2000 pixels enough for A4?",
+        "a": "At 300 DPI it measures 25.4 × 16.9 cm, slightly less than A4 (29.7 × 21 cm). At 240 DPI it measures about 31.8 × 21.2 cm and covers the page."
+      }
+    ],
+    "direct": "image_print_size 3000 2400 300",
+    "example": {
+      "request": "You ask: \"What size can I print a 3000 × 2400 image at 300 DPI?\"",
+      "explanation": "At 300 DPI, the image can be printed at 25.4 × 20.32 cm.",
+      "args": {
+        "width_px": 3000,
+        "height_px": 2400,
+        "target_dpi": 300
+      }
+    },
+    "related": [
+      "screen_ppi",
+      "aspect_ratio",
+      "convert_unit"
+    ]
+  }
+}

@@ -10,7 +10,7 @@ import { tempFolder } from './helpers';
 // The built program, far from the project and its packages.
 const base = join(tempFolder(), 'Dossier à part');
 const skill = join(base, 'toolset');
-const program = join(skill, 'programme', 'toolset.mjs');
+const program = join(skill, 'program', 'toolset.mjs');
 
 async function start(args: string[], input: string | Uint8Array = '', file = program, cwd = base) {
   const child = spawn(process.execPath, [file, ...args], { cwd });
@@ -47,9 +47,9 @@ describe('the built program', () => {
   });
   it('refuses words that it would not use', async () => {
     expect((await start(['run', '{"operation":"x"}'])).out).toContain('run takes nothing after its name');
-    expect((await start(['list', 'unites', 'nothing'])).out).toContain('There is no family \\"nothing\\"');
-    const { out } = await start(['list', 'unites', 'dates']);
-    expect(out).toContain('[unites]');
+    expect((await start(['list', 'units', 'nothing'])).out).toContain('There is no family \\"nothing\\"');
+    const { out } = await start(['list', 'units', 'dates']);
+    expect(out).toContain('[units]');
     expect(out).toContain('[dates]');
     expect(out).not.toContain('[csv]');
   });
@@ -57,8 +57,8 @@ describe('the built program', () => {
     const broken = async (code: string) => {
       const copy = join(tempFolder(), 'toolset');
       cpSync(skill, copy, { recursive: true });
-      writeFileSync(join(copy, 'programme', 'worker.mjs'), code);
-      const { code: exit, out } = await start(['run'], JSON.stringify({ operation: 'convert_unit', args: mile }), join(copy, 'programme', 'toolset.mjs'));
+      writeFileSync(join(copy, 'program', 'worker.mjs'), code);
+      const { code: exit, out } = await start(['run'], JSON.stringify({ operation: 'convert_unit', args: mile }), join(copy, 'program', 'toolset.mjs'));
       return { exit, code: JSON.parse(out).error.code };
     };
     expect(await Promise.all([broken('for(;;);'), broken('process.exit(3)'), broken('import "./missing.mjs"'), broken('process.kill(process.pid, "SIGKILL")')])).toEqual([
@@ -74,9 +74,9 @@ describe('packages that write on the screen', () => {
   it('does not mix their lines with the answer', async () => {
     const copy = join(tempFolder(), 'toolset');
     cpSync(skill, copy, { recursive: true });
-    const worker = join(copy, 'programme', 'worker.mjs');
+    const worker = join(copy, 'program', 'worker.mjs');
     writeFileSync(worker, `console.log('noise'); console.warn('noise');\n${readFileSync(worker, 'utf8')}`);
-    const { out, noise } = await start(['run'], JSON.stringify({ operation: 'convert_unit', args: mile }), join(copy, 'programme', 'toolset.mjs'));
+    const { out, noise } = await start(['run'], JSON.stringify({ operation: 'convert_unit', args: mile }), join(copy, 'program', 'toolset.mjs'));
     expect(JSON.parse(out).result.value).toBe(1.609344);
     expect(noise).toBe('');
   });
@@ -97,14 +97,14 @@ describe('the skill folder', () => {
     expect(notices).toContain('## pdfjs-dist');
     for (const part of notices.split(/^## (?=\S+ \d+\.\d+\.\d+ \()/m).slice(1)) expect(part, part.slice(0, 60)).toMatch(/permission|redistribution|apache license|creative commons|licensed under/i);
     expect(existsSync(join(skill, 'LICENSE-jellykit'))).toBe(true);
-    expect(readdirSync(join(skill, 'programme/node_modules/pdfjs-dist/standard_fonts'))).toEqual(expect.arrayContaining(['LICENSE_FOXIT', 'LICENSE_LIBERATION']));
+    expect(readdirSync(join(skill, 'program/node_modules/pdfjs-dist/standard_fonts'))).toEqual(expect.arrayContaining(['LICENSE_FOXIT', 'LICENSE_LIBERATION']));
   });
   it('has a text that fits the program', async () => {
     const text = readFileSync(join(skill, 'SKILL.md'), 'utf8').replaceAll('\r\n', '\n');
     const [, head, body] = /^---\n(.*?)\n---\n(.*)$/s.exec(text)!;
     expect(head).toContain('disable-model-invocation: true');
     const rules = [...head.matchAll(/Bash\((.*?) \*\)/g)].map(([, rule]) => rule);
-    const commands = [...body.matchAll(/node "\$\{CLAUDE_SKILL_DIR\}\/programme\/toolset\.mjs" [a-z-]+/g)].map(([command]) => command);
+    const commands = [...body.matchAll(/node "\$\{CLAUDE_SKILL_DIR\}\/program\/toolset\.mjs" [a-z-]+/g)].map(([command]) => command);
     // Claude Code compares the text of the command with these rules. run-approved is left to the normal question.
     expect(rules.map((rule) => rule.split(' ').at(-1))).toEqual(['run', 'show', 'list']);
     expect(new Set(commands)).toEqual(new Set(rules));

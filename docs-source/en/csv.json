@@ -1,0 +1,709 @@
+{
+  "analyze_columns": {
+    "slug": "csv-statistics-mean-median",
+    "title": "Analyse a CSV file: column types, empty cells, mean, median",
+    "description": "Summarises a CSV file: row count, type of each column, empty cells, duplicate rows, minimum, maximum, mean and median.",
+    "answer": "`analyze_columns` describes a CSV file column by column: data type, filled and empty cells, distinct values and most common values. For number columns, it also gives the minimum, maximum, mean, median and standard deviation. For the amounts 80, 450.25, 1,200.50, 1,200.50 and 2,300.10, it finds a mean of 1,046.27 and a median of 1,200.50.",
+    "uses": [
+      "Discover an unknown export before working on it: how many rows, which columns, which data types.",
+      "Spot incomplete columns and duplicate rows in a customer file.",
+      "Get the mean and median of a column of amounts quickly, without opening a spreadsheet.",
+      "See that a column of numbers is read as text because of how its numbers are written."
+    ],
+    "requests": [
+      "analyse the columns of C:/Documents/ventes.csv",
+      "give me the mean and median of the amounts in C:/Documents/ventes.csv",
+      "which columns have empty cells in C:/Documents/heures-semaine.csv?"
+    ],
+    "parameters": {
+      "delimiter": "The cell separator: comma, semicolon, tab, vertical bar, colon or space. `auto` tries the first four and stops if several fit.",
+      "has_header": "`true` if the first row holds the column names. With `false`, the columns are called `col_1`, `col_2`, etc.",
+      "decimal_separator": "How decimals are written in the file: `comma` for 12,5 or `point` for 12.5."
+    },
+    "limits": [
+      "An amount written `1 200,50` or `1200 €` is not read as a number: its column is then treated as text and has no mean.",
+      "Only dates written YYYY-MM-DD, with or without a time, are recognised as dates. A column of DD/MM/YYYY dates is treated as text.",
+      "Codes that start with a zero, such as the French postcode 01000, are treated as text. This is intended: they are not quantities.",
+      "The standard deviation is that of a sample (dividing by n - 1)."
+    ],
+    "faq": [
+      {
+        "q": "Why is my column of amounts read as text?",
+        "a": "At least one cell is not a plain number. Common causes are a space between thousands, a € symbol or a decimal separator other than the one you gave. Write amounts as 1200,50 and run the analysis again."
+      },
+      {
+        "q": "Do empty cells count in a column's mean?",
+        "a": "No. The mean, median and standard deviation only use the filled cells. The number of empty cells is given separately, in `empty`."
+      },
+      {
+        "q": "How can I find the most common values in a CSV column?",
+        "a": "Look at `most_common` in the answer. The tool lists up to five values that appear more than once, with how many times each one appears."
+      }
+    ],
+    "direct": "analyze_columns C:/Documents/ventes.csv semicolon true comma",
+    "example": {
+      "request": "You ask: \"Analyse the hours in C:/Documents/heures-semaine.csv.\"",
+      "explanation": "The file has 4 rows and one empty cell, so 87.5% of its cells are filled. The three known values in the Heures column have a mean and a median of 37.",
+      "args": {
+        "path": "C:/Documents/heures-semaine.csv",
+        "delimiter": "semicolon",
+        "has_header": true,
+        "decimal_separator": "comma"
+      }
+    },
+    "related": [
+      "validate_csv",
+      "fill_or_drop_missing",
+      "statistics"
+    ]
+  },
+  "validate_csv": {
+    "slug": "check-file-errors-malformed-rows",
+    "title": "Validate a CSV file and find malformed rows",
+    "description": "Checks a CSV file's structure before an import: fields per row, unclosed quotes, repeated headers and empty cells.",
+    "answer": "`validate_csv` checks the structure of a CSV file and gives the record number of each faulty record. It finds rows with too many or too few fields, unclosed quotes, empty or repeated column headers and, if you ask, empty cells. For example: \"Record 3 has 2 field(s) where 3 are expected\".",
+    "uses": [
+      "Check a file before importing it into a CRM, a database or accounting software.",
+      "Understand why an import rejects a file or shifts its columns.",
+      "Check that every cell is filled and that the file has the expected number of columns."
+    ],
+    "requests": [
+      "check that C:/Documents/contacts-a-verifier.csv is well formed",
+      "check that C:/Documents/ventes.csv has exactly 4 columns and no empty cells"
+    ],
+    "parameters": {
+      "delimiter": "The separator expected in the file. `auto` looks for it, but it is better to give it: a badly damaged file does not always let it be found.",
+      "has_header": "`true` if the first record holds the column names, `false` if it already contains data.",
+      "require_unique_headers": "`true` to report two columns with the same name as an error. Default: `true`. Use only with `has_header` set to `true`.",
+      "allow_empty_cells": "`false` to count each empty cell as an error. Default: `true`, they are only counted.",
+      "min_columns": "The minimum number of columns expected. Without a value, there is no minimum.",
+      "max_columns": "The maximum number of columns expected. Give the same value as `min_columns` to require an exact number."
+    },
+    "limits": [
+      "The tool checks the structure, not the content: a wrong email address, or text in a column of amounts, is not an error for it.",
+      "The first record sets the expected number of fields. If it is itself wrong, correct rows are reported in its place.",
+      "Record numbers count the header too. They differ from the line numbers in the file if a cell contains a line break.",
+      "With the wrong separator, the file may look valid with a single column. The tool warns about this."
+    ],
+    "faq": [
+      {
+        "q": "Why does a row in my CSV have too many columns?",
+        "a": "Most often, a cell contains the separator without being wrapped in quotes. In a comma-separated file, the cell `Paris, France` must be written `\"Paris, France\"`."
+      },
+      {
+        "q": "Does validate_csv fix the file?",
+        "a": "No, it only reports errors. To remove extra spaces and empty rows, use `clean_cells`. For a missing quote or field, correct the row indicated."
+      }
+    ],
+    "direct": "validate_csv C:/Documents/contacts-a-verifier.csv semicolon true",
+    "example": {
+      "request": "You ask: \"Check the file C:/Documents/contacts-a-verifier.csv.\"",
+      "explanation": "The file has two errors: the column \"E-mail\" appears twice, and the third record has only 2 fields instead of 3.",
+      "args": {
+        "path": "C:/Documents/contacts-a-verifier.csv",
+        "delimiter": "semicolon",
+        "has_header": true
+      }
+    },
+    "related": [
+      "clean_cells",
+      "analyze_columns",
+      "change_delimiter"
+    ]
+  },
+  "clean_cells": {
+    "slug": "remove-extra-spaces-empty-rows",
+    "title": "Clean a CSV file: extra spaces, empty rows, N/A values",
+    "description": "Removes extra spaces and empty rows from a CSV file, blanks N/A or null cells, and changes text to upper or lower case if you ask.",
+    "answer": "`clean_cells` cleans every cell of a CSV file in one go: spaces at the start and end, repeated spaces, empty rows. On request, it also empties \"N/A\" or \"null\" cells and changes the case. For example, a cell containing \"Élodie   Martin\" with spaces around it becomes \"Élodie Martin\".",
+    "uses": [
+      "Prepare a contact list typed by hand before an import or a mail merge.",
+      "Remove the invisible spaces that stop two files matching or stop duplicates being found.",
+      "Replace the \"n/a\", \"null\" and \"-\" values in an export with real empty cells."
+    ],
+    "requests": [
+      "clean the spaces and empty rows of C:/Documents/contacts-a-nettoyer.csv",
+      "clean C:/Documents/contacts-a-nettoyer.csv and empty the n/a cells",
+      "convert the text of C:/Documents/ventes.csv to upper case in C:/Documents/ventes-majuscules.csv"
+    ],
+    "parameters": {
+      "delimiter": "The separator between cells, which stays the same in the result. `auto` looks for it in the file.",
+      "has_header": "`true` if the first row contains the column names. Their extra spaces are removed, but their case is not changed.",
+      "trim_cells": "Removes spaces at the start and end of cells. Default: `true`.",
+      "collapse_spaces": "Replaces several spaces or tabs in a row with a single space. Default: `true`.",
+      "remove_empty_rows": "Deletes rows where all the cells are empty. Default: `true`.",
+      "normalize_nulls": "Empties cells that contain only null, na, n/a, nan, none, nil or -, in upper or lower case. Default: `false`.",
+      "strip_zero_width": "Removes invisible zero-width characters. May break some emojis and Persian words. Default: `false`.",
+      "text_case": "Changes the case of the cells: `lower` (lower case), `upper` (upper case), `title` (capital letter at the start of each word) or `none` (no change). Default: `none`.",
+      "quote_all": "`true` to put every cell in quotes. Default: `false`.",
+      "line_ending": "The line ending of the result: `lf` (Linux, macOS) or `crlf` (Windows). Default: `lf`."
+    },
+    "limits": [
+      "Non-breaking spaces inside a cell are kept, for example between the thousands in an amount.",
+      "With `title`, the other letters become lower case: SNCF becomes Sncf.",
+      "Cleaning applies to all columns: you cannot choose just one.",
+      "A saved result is in UTF-8 without a byte order mark. In Excel, import it by choosing UTF-8, otherwise the accents will be wrong."
+    ],
+    "faq": [
+      {
+        "q": "How do I remove empty rows from a CSV file?",
+        "a": "Run `clean_cells` on the file: it removes them by default. A row that contains only separators, such as `;;`, also counts as empty."
+      },
+      {
+        "q": "Why are two identical-looking names not treated as equal?",
+        "a": "Often because of an extra space at the end or in the middle of one of the two cells. Clean the file first, then compare or search for duplicates."
+      }
+    ],
+    "direct": "clean_cells C:/Documents/contacts-a-nettoyer.csv semicolon true",
+    "example": {
+      "request": "You ask: \"Clean C:/Documents/contacts-a-nettoyer.csv and empty the n/a cells.\"",
+      "explanation": "Two cells lost the spaces around them, one had repeated spaces, one empty row disappeared and the \"n/a\" became an empty cell. 2 contacts remain out of 3 rows.",
+      "args": {
+        "path": "C:/Documents/contacts-a-nettoyer.csv",
+        "delimiter": "semicolon",
+        "has_header": true,
+        "normalize_nulls": true
+      }
+    },
+    "related": [
+      "handle_duplicates",
+      "fill_or_drop_missing",
+      "show_whitespace"
+    ]
+  },
+  "change_delimiter": {
+    "slug": "convert-comma-semicolon-tsv",
+    "title": "Convert a comma CSV to semicolons, or to a TSV file",
+    "description": "Changes the separator of a CSV file: comma, semicolon, tab or vertical bar. Cells that contain the separator stay intact.",
+    "answer": "`change_delimiter` replaces the separator of a CSV file, for example the comma with the semicolon that Excel expects in France, or with a tab to make a TSV. It reads the table properly instead of replacing characters: the cell \"Livré; payé\" gets quotes and is not split in two.",
+    "uses": [
+      "Open in French Excel an export made in the US whose data all lands in the first column.",
+      "Produce a TSV file, or a file with vertical bars, for software that requires it.",
+      "Convert a semicolon file back to the comma format expected by an online service."
+    ],
+    "requests": [
+      "convert C:/Documents/export-virgules.csv to a CSV with semicolons",
+      "turn C:/Documents/ventes.csv into a TSV in C:/Documents/ventes.tsv",
+      "change C:/Documents/ventes.csv from semicolons to commas"
+    ],
+    "parameters": {
+      "delimiter": "The current separator of the file. `auto` looks for comma, semicolon, tab or vertical bar.",
+      "to_delimiter": "The separator you want: `semicolon` for Excel in France, `tab` for a TSV, `pipe` for the vertical bar.",
+      "has_header": "`true` if the first row contains the column names. Empty or repeated names are then renamed, and the tool reports it.",
+      "quote_all": "`true` to put every cell in quotes. Default: `false`, only the cells that need them get them."
+    },
+    "limits": [
+      "Only the separator between cells changes. Numbers keep their comma or point as decimal separator.",
+      "The saved file is in UTF-8 without a byte order mark. In Excel, import it as UTF-8 instead of opening it with a double-click, otherwise accents may be wrong.",
+      "An old Windows export may be encoded in `windows-1252`: you must then state it in `encoding`.",
+      "Empty rows are removed, and the tool reports how many."
+    ],
+    "faq": [
+      {
+        "q": "Why does Excel put my whole CSV file in one column?",
+        "a": "Because the file's separator is not the one Excel expects. With French regional settings on Windows, Excel expects the semicolon, while many exports use the comma. Change the separator, or choose it during the import."
+      },
+      {
+        "q": "What is the difference between CSV and TSV?",
+        "a": "A TSV separates cells with tabs, a CSV with commas or semicolons. TSV is handy when the texts contain many commas."
+      },
+      {
+        "q": "Can I replace commas with semicolons using Find and Replace?",
+        "a": "Not safely: commas inside a text or in a decimal number change too. You need a tool that reads the quotes in the CSV."
+      }
+    ],
+    "direct": "change_delimiter C:/Documents/export-virgules.csv comma semicolon true",
+    "example": {
+      "request": "You ask: \"Convert C:/Documents/export-virgules.csv to a CSV with semicolons.\"",
+      "explanation": "The 2 rows and 3 columns are kept. The comment \"Livré; payé\" is in quotes, because it contains the new separator.",
+      "args": {
+        "path": "C:/Documents/export-virgules.csv",
+        "delimiter": "comma",
+        "to_delimiter": "semicolon",
+        "has_header": true
+      }
+    },
+    "related": [
+      "format_layout",
+      "validate_csv",
+      "csv_to_json"
+    ]
+  },
+  "format_layout": {
+    "slug": "quotes-aligned-text-table",
+    "title": "Add or remove CSV quotes, or show a CSV as an aligned table",
+    "description": "Rewrites a CSV with quotes on every cell or only where needed, or as an aligned text table that is easy to read in a message or terminal.",
+    "answer": "`format_layout` changes how a CSV file is presented without changing its values. It has three modes: quotes around every cell, quotes only where they are needed, or a text table with aligned columns. For example, the row `Durand;Lyon` becomes `\"Durand\";\"Lyon\"` in the `quote_all` mode.",
+    "uses": [
+      "Supply a file to software that requires quotes around each cell.",
+      "Lighten a CSV where everything is in quotes for no reason.",
+      "Read or paste a small table into a message, a ticket or documentation."
+    ],
+    "requests": [
+      "show C:/Documents/ventes.csv as an aligned table",
+      "put quotes around every cell of C:/Documents/ventes.csv",
+      "remove the unnecessary quotes from C:/Documents/export-virgules.csv"
+    ],
+    "parameters": {
+      "delimiter": "The separator of the file. It is kept in the `minimal` and `quote_all` modes.",
+      "has_header": "`true` if the first row contains the column names.",
+      "mode": "`quote_all` puts every cell in quotes, `minimal` keeps only the quotes that are needed, `aligned_text` produces a table to read.",
+      "padding": "The number of spaces after each column, from 1 to 6, only with `aligned_text`. Default: 2.",
+      "line_ending": "The line ending: `lf` (Linux, macOS) or `crlf` (Windows). Default: `lf`."
+    },
+    "limits": [
+      "The result of `aligned_text` mode is no longer a CSV: keep the original file for the rest of your work.",
+      "An aligned table cannot show a cell that contains a line break. The tool stops and names the column.",
+      "Alignment assumes a fixed-width font, such as the one in a terminal or a code block."
+    ],
+    "faq": [
+      {
+        "q": "When does a CSV file need quotes?",
+        "a": "When a cell contains the separator, a quote or a line break. A quote inside a cell is then written twice. In other cases they are optional."
+      },
+      {
+        "q": "Do quotes stop Excel removing the zeros at the start of a code?",
+        "a": "No. Excel still reads 01000 as the number 1000 when it opens the file. You need to import the file and choose the Text type for that column."
+      }
+    ],
+    "direct": "format_layout C:/Documents/ventes.csv semicolon true aligned_text",
+    "example": {
+      "request": "You ask: \"Show C:/Documents/ventes.csv as an aligned table.\"",
+      "explanation": "The 5 sales appear in a text table, with a line under the headers and aligned columns. In the raw response, `\\n` marks each line break.",
+      "args": {
+        "path": "C:/Documents/ventes.csv",
+        "delimiter": "semicolon",
+        "has_header": true,
+        "mode": "aligned_text"
+      }
+    },
+    "related": [
+      "change_delimiter",
+      "clean_cells",
+      "format_json"
+    ]
+  },
+  "handle_duplicates": {
+    "slug": "remove-repeated-rows-csv",
+    "title": "Remove duplicate rows from a CSV file, or mark them",
+    "description": "Removes, isolates or marks duplicate rows in a CSV file, across all columns or only the ones you choose, such as a contact's email address.",
+    "answer": "`handle_duplicates` finds the duplicate rows in a CSV file, then removes them, shows them separately or marks them. The comparison covers all columns or only some, such as the email. For example, in a file of 5 sales where Durand's sale appears twice, it keeps 4 rows.",
+    "uses": [
+      "Remove duplicates from a contact list by email address before a mailing.",
+      "Spot an invoice or sale entered twice, without deleting anything.",
+      "Keep the latest version of each customer when updates are added at the end of the file."
+    ],
+    "requests": [
+      "remove the duplicate rows from C:/Documents/ventes.csv",
+      "show only the duplicates in C:/Documents/ventes.csv",
+      "keep the last row of each Client in C:/Documents/ventes.csv"
+    ],
+    "parameters": {
+      "delimiter": "The separator between cells, kept in the result. `auto` looks for it in the file.",
+      "has_header": "`true` if the first row contains the column names. With `false`, the columns are referred to as `col_1`, `col_2`, etc.",
+      "mode": "`remove` keeps one row per group, `only_duplicates` returns every row that has a copy, `mark` keeps everything and adds two columns.",
+      "columns": "The columns to compare, by their exact name. Default: all columns.",
+      "keep": "The row kept in each group: `first` (the first) or `last` (the last). Only with `remove`. Default: `first`.",
+      "case_sensitive": "`false` so that \"Durand\" and \"DURAND\" are equal. Default: `true`."
+    },
+    "limits": [
+      "The comparison is exact: \"Lefèvre\" and \"Lefevre\" are not duplicates, nor are two names that differ by a space. Remove extra spaces first with `clean_cells`.",
+      "If you compare a single column, the other data in the removed rows is lost from the result, even if it was different.",
+      "The original file is not changed. To keep the result, give the path of a new file, to import as UTF-8 into Excel."
+    ],
+    "faq": [
+      {
+        "q": "How do I remove duplicates based on a single column?",
+        "a": "Name that column in your request, for example \"remove the duplicates based on the E-mail column\". The tool keeps one whole row for each value in that column."
+      },
+      {
+        "q": "How can I see duplicates without deleting anything?",
+        "a": "Ask for them to be marked. The `mark` mode adds the column `_is_duplicate`, which is `false` for the first row of a group and `true` for the others, and the column `_occurrences`, which gives the number of repeats."
+      }
+    ],
+    "direct": "handle_duplicates C:/Documents/ventes.csv semicolon true remove",
+    "example": {
+      "request": "You ask: \"Remove the duplicate rows from C:/Documents/ventes.csv.\"",
+      "explanation": "The sale by Durand on 3 December was there twice. The tool keeps the first and returns 4 rows out of 5.",
+      "args": {
+        "path": "C:/Documents/ventes.csv",
+        "delimiter": "semicolon",
+        "has_header": true,
+        "mode": "remove"
+      }
+    },
+    "related": [
+      "clean_cells",
+      "sort_filter",
+      "find_duplicate_files"
+    ]
+  },
+  "fill_or_drop_missing": {
+    "slug": "replace-empty-cells-csv",
+    "title": "Fill empty CSV cells with a value, mean or median",
+    "description": "Fills missing values in a CSV with a fixed value, the mean, the median or the neighbouring cell, or removes the incomplete rows.",
+    "answer": "`fill_or_drop_missing` handles missing values in a CSV file. It fills empty cells with a fixed value, the mean, the median, the most common value or the cell above or below, or it removes the affected rows. For example, between 35.5, an empty cell, 38.5 and 37, the mean gives 37.",
+    "uses": [
+      "Copy down a region or department that is written only on the first row of each group.",
+      "Complete a series of measurements before a calculation.",
+      "Set aside contacts without an email address before an import.",
+      "Replace blanks with \"not provided\" or with 0."
+    ],
+    "requests": [
+      "fill the empty hours in C:/Documents/heures-semaine.csv with the mean",
+      "delete the rows with no value in the Heures column of C:/Documents/heures-semaine.csv",
+      "replace the empty cells in C:/Documents/heures-semaine.csv with 0"
+    ],
+    "parameters": {
+      "delimiter": "The separator between cells. The first row of the file is always read as the header row.",
+      "strategy": "How to treat the gaps: drop the row (`drop_row`), or fill with a value (`fill_value`), the mean (`fill_mean`), the median (`fill_median`), the most common value (`fill_mode`), the cell above (`fill_from_previous`) or below (`fill_from_next`).",
+      "columns": "The columns to process. Default: all. For a mean or median, choose number columns only.",
+      "fill_value": "The text to write into the empty cells. Required with the `fill_value` strategy, refused with the others.",
+      "missing_markers": "Texts to treat as blanks too, for example `NA` or `n/a`. Default: only empty cells.",
+      "decimal_separator": "How decimals are written: `comma` for 35,5 or `point` for 35.5. Required with `fill_mean` and `fill_median`.",
+      "decimals": "The number of decimal places for the mean or median, from 0 to 10. Default: no limit."
+    },
+    "limits": [
+      "A filled value is an estimate, not a measurement. The tool does not mark it in the file: note which rows were completed.",
+      "For a mean or median, `1 200,50` with a space and `1200 €` are not read as numbers: the tool stops and names the cell.",
+      "With `fill_from_previous`, an empty cell at the very start of the column stays empty, because there is nothing above it."
+    ],
+    "faq": [
+      {
+        "q": "Should I replace missing values with the mean or the median?",
+        "a": "The median resists extreme values better, such as one very large amount. The mean suits values spread evenly. In both cases, the real spread of the data is underestimated."
+      },
+      {
+        "q": "How do I copy the value from above into empty cells?",
+        "a": "Ask to fill the column with the previous value: this is the `fill_from_previous` strategy. It is useful for a table where a group heading is written only once."
+      },
+      {
+        "q": "How do I treat \"N/A\" as empty cells?",
+        "a": "State it in your request, for example \"treat N/A as empty\". The tool counts them, without distinguishing upper and lower case, along with the truly empty cells."
+      }
+    ],
+    "direct": "fill_or_drop_missing C:/Documents/heures-semaine.csv semicolon fill_mean Heures comma",
+    "example": {
+      "request": "You ask: \"Fill the empty hours in C:/Documents/heures-semaine.csv with the mean.\"",
+      "explanation": "Week S2 had no value. It receives 37, the mean of 35.5, 38.5 and 37.",
+      "args": {
+        "path": "C:/Documents/heures-semaine.csv",
+        "delimiter": "semicolon",
+        "strategy": "fill_mean",
+        "columns": [
+          "Heures"
+        ],
+        "decimal_separator": "comma"
+      }
+    },
+    "related": [
+      "analyze_columns",
+      "clean_cells",
+      "statistics"
+    ]
+  },
+  "sort_filter": {
+    "slug": "order-rows-by-condition-csv",
+    "title": "Sort and filter CSV rows by column and condition",
+    "description": "Keeps the CSV rows that meet a condition, such as contains, equals or greater than, and sorts them by text, number or date, even decimals written with a comma.",
+    "answer": "`sort_filter` keeps the rows of a CSV file that meet a condition, sorts them by a column, or does both. Conditions apply to text, numbers or empty cells. For example, it extracts sales of at least €450 and ranks them from the largest amount to the smallest.",
+    "uses": [
+      "Extract sales above an amount, or the customers in one town.",
+      "Rank invoices from highest to lowest.",
+      "List the records where a required field is empty."
+    ],
+    "requests": [
+      "keep the sales over €450 in C:/Documents/ventes.csv",
+      "sort C:/Documents/ventes.csv by Date, from oldest to newest",
+      "show the rows of C:/Documents/ventes.csv where Ville contains Lyon"
+    ],
+    "parameters": {
+      "delimiter": "The separator between cells. The first row of the file is always read as the header row.",
+      "filter_column": "The column the filter tests, by its exact name, including accents and capitals.",
+      "filter_operator": "The condition. Text: contains, does not contain, equals, not equal to, starts with, ends with, regular expression (`regex`). Numbers: `gt` (greater than), `gte` (greater than or equal to), `lt` (less than), `lte` (less than or equal to). Empty cells: `is_empty`, `not_empty`.",
+      "filter_value": "The value sought, written as it is in the file. Not needed with `is_empty` and `not_empty`.",
+      "case_sensitive": "`true` to tell upper and lower case apart in a text filter. Default: `false`.",
+      "sort_column": "The column to sort by. A sort also needs `sort_direction` and `sort_type`.",
+      "sort_direction": "`asc` for ascending order, `desc` for descending order.",
+      "sort_type": "How to compare: `text`, `number` or `date` (only YYYY-MM-DD, with or without a time).",
+      "decimal_separator": "How decimals are written: `comma` or `point`. Required to compare or sort numbers."
+    },
+    "limits": [
+      "Dates written DD/MM/YYYY cannot be sorted directly. Split them with `split_column`, join the year, month and day with `merge_columns`, then sort the new column.",
+      "`1 200,50` with a space and `1200 €` are not read as numbers. A sort stops at the cell; a filter excludes it and gives the number of cells concerned.",
+      "One filter and one sort per call. For two conditions, Claude runs the tool again on the first result.",
+      "In a text filter, accents count: \"Nimes\" does not find \"Nîmes\"."
+    ],
+    "faq": [
+      {
+        "q": "Why does sorting dates in DD/MM/YYYY format give the wrong order?",
+        "a": "Because a text sort compares the day first: 03/02/2026 comes before 15/01/2026. The YYYY-MM-DD format avoids this, since the year and the month come first."
+      },
+      {
+        "q": "How do I sort decimal numbers correctly?",
+        "a": "Ask for a numeric sort and say that decimals are written with a comma. A text sort does not respect the order of decimal numbers or of negative numbers."
+      },
+      {
+        "q": "Can I filter a CSV without regard to upper and lower case?",
+        "a": "Yes, that is the default setting: \"lyon\" finds \"Lyon\". For a strict search, ask to respect the case."
+      }
+    ],
+    "direct": "sort_filter C:/Documents/ventes.csv semicolon Ville equals Lyon",
+    "example": {
+      "request": "You ask: \"Keep the sales of at least €450 in C:/Documents/ventes.csv, from the highest to the lowest.\"",
+      "explanation": "4 sales out of 5 reach €450. The one by Petit comes first with €2,300.10, and the one by Lefèvre at €80 is set aside.",
+      "args": {
+        "path": "C:/Documents/ventes.csv",
+        "delimiter": "semicolon",
+        "filter_column": "Montant",
+        "filter_operator": "gte",
+        "filter_value": "450",
+        "sort_column": "Montant",
+        "sort_direction": "desc",
+        "sort_type": "number",
+        "decimal_separator": "comma"
+      }
+    },
+    "related": [
+      "split_column",
+      "handle_duplicates",
+      "query_path"
+    ]
+  },
+  "merge_columns": {
+    "slug": "join-fields-full-name-date",
+    "title": "Merge CSV columns into one: full name, address, date",
+    "description": "Joins two or more columns of a CSV into a new one, with the separator you choose: full name, one-line address, date as YYYY-MM-DD.",
+    "answer": "`merge_columns` joins several columns of a CSV file into a new column, in the order you choose and with the linking text you want. For example, Prénom \"Élodie\" and Nom \"Martin\" give \"Élodie Martin\". If one of the cells is empty, the tool does not leave an extra separator, unless you ask it to.",
+    "uses": [
+      "Create a full name from first name and surname for a mail merge.",
+      "Write an address on one line from the street, postcode and town.",
+      "Build a YYYY-MM-DD date from three columns, so that it can be sorted.",
+      "Build a unique ID from a customer code and an order number."
+    ],
+    "requests": [
+      "join Client and Ville into Libellé, with a dash, in C:/Documents/ventes.csv",
+      "merge Facture and Date with a dash into the Clé column of C:/Documents/factures-dates-francaises.csv"
+    ],
+    "parameters": {
+      "delimiter": "The separator between cells in the file. The first row is always read as the header row.",
+      "columns": "At least two columns to join, in the order you want, by their exact name. A column cannot be given twice.",
+      "separator": "The text placed between the values: a space, a dash, a comma followed by a space. It can be empty to stick them together.",
+      "new_column": "The name of the new column, added at the end of the table. It must differ from the existing names.",
+      "drop_originals": "`true` to remove the original columns. Default: `false`, they stay.",
+      "skip_empty": "`true` to ignore empty cells and their separator. With `false`, \"Ada\" and an empty cell give \"Ada-\" if the separator is a dash. Default: `true`."
+    },
+    "limits": [
+      "Values are joined as they are. The day 3 does not become 03: for a YYYY-MM-DD date, the month and day must already have two digits.",
+      "The tool joins columns of the same file. It does not match two different CSV files.",
+      "If the new column contains the separator of the file, it is put in quotes: this is normal and spreadsheets read it correctly."
+    ],
+    "faq": [
+      {
+        "q": "How do I join first name and surname in a CSV file?",
+        "a": "Give the two columns in the order you want, a space as the separator and the name of the new column. To get \"Martin, Élodie\", reverse the order and use a comma followed by a space."
+      },
+      {
+        "q": "How do I turn day, month and year columns into a date that can be sorted?",
+        "a": "Join them in the order year, month, day with a dash. 2026, 02 and 03 give 2026-02-03, a format that `sort_filter` sorts as a date."
+      }
+    ],
+    "direct": "merge_columns C:/Documents/ventes.csv semicolon Client,Ville \" - \" Libellé",
+    "example": {
+      "request": "You ask: \"Create a column Nom complet from Prénom and Nom, and remove both columns:\" followed by a small table you paste.",
+      "explanation": "The column \"Nom complet\" replaces Prénom and Nom. Karim has no surname: his first name stays on its own, without a trailing space.",
+      "args": {
+        "text": "Prénom;Nom;Ville\nÉlodie;Martin;Nantes\nKarim;;Lille",
+        "delimiter": "semicolon",
+        "columns": [
+          "Prénom",
+          "Nom"
+        ],
+        "separator": " ",
+        "new_column": "Nom complet",
+        "drop_originals": true
+      }
+    },
+    "related": [
+      "split_column",
+      "sort_filter",
+      "clean_cells"
+    ]
+  },
+  "split_column": {
+    "slug": "divide-cell-into-parts-csv",
+    "title": "Split a CSV column into several: name, date, reference",
+    "description": "Splits a CSV column into 2 to 12 columns at a space, slash, dash or regular expression, and names each part.",
+    "answer": "`split_column` splits a column of a CSV file into several new columns, wherever a given text appears: a space, a slash, a dash or a regular expression. For example, the date 03/02/2026 split at each \"/\" gives three columns: Jour 03, Mois 02 and Année 2026.",
+    "uses": [
+      "Prepare a chronological sort by splitting the day, month and year of dates written DD/MM/YYYY.",
+      "Split a first name and a surname written in the same cell.",
+      "Extract the parts of a reference such as FR-2026-0042."
+    ],
+    "requests": [
+      "split Date into Jour, Mois, Année in C:/Documents/factures-dates-francaises.csv",
+      "split the Facture column of C:/Documents/factures-dates-francaises.csv at the dash, into Type and Numéro"
+    ],
+    "parameters": {
+      "delimiter": "The separator between cells in the file, not to be confused with `split_by`. The first row is always read as the header row.",
+      "column": "The exact name of the column to split.",
+      "split_by": "The text that separates the parts within the cell, for example a space or `/`. With `use_regex`, it is a regular expression.",
+      "use_regex": "`true` to read `split_by` as a regular expression, for example `[,/]` to split at a comma or a slash. Default: `false`.",
+      "new_columns": "The names of the new columns, from 2 to 12. Default: the old name followed by `_1`, `_2`, etc.",
+      "max_parts": "The maximum number of parts, from 2 to 12. Default: the number of `new_columns`, or 2 without names. If given with `new_columns`, the two must be equal.",
+      "drop_original": "`true` to remove the original column. Default: `false`.",
+      "trim_parts": "Removes the spaces around each part. Default: `true`."
+    },
+    "limits": [
+      "The last part keeps all the remaining text. In two parts, \"Anne De La Tour\" gives \"Anne\" and \"De La Tour\".",
+      "The tool always splits from the left. It cannot recognise a surname: \"Marie Claire Petit\" gives \"Marie\" and \"Claire Petit\".",
+      "A cell without the sought text stays whole in the first part, and the other parts are empty."
+    ],
+    "faq": [
+      {
+        "q": "How do I split first name and surname in a CSV file?",
+        "a": "Split the column at the space, into two parts named Prénom and Nom. Then check the first names and compound surnames, because the split happens at the first space."
+      },
+      {
+        "q": "How do I convert DD/MM/YYYY dates to YYYY-MM-DD in a CSV file?",
+        "a": "In two steps: split the date at each \"/\" into day, month and year, then join year, month and day with a dash using `merge_columns`. Claude can chain the two tools in one request."
+      },
+      {
+        "q": "What happens if the separating text is missing from the column?",
+        "a": "The whole text stays in the first part, the other parts are empty, and a warning says that no cell has a second part. Then check the character used: a long dash and a short dash are different."
+      }
+    ],
+    "direct": "split_column C:/Documents/factures-dates-francaises.csv semicolon Date / Jour,Mois,Année",
+    "example": {
+      "request": "You ask: \"Split the Date column of C:/Documents/factures-dates-francaises.csv into Jour, Mois and Année, without keeping the old column.\"",
+      "explanation": "The date 03/02/2026 becomes 03, 02 and 2026 in three columns, in place of the Date column. The zeros are kept.",
+      "args": {
+        "path": "C:/Documents/factures-dates-francaises.csv",
+        "delimiter": "semicolon",
+        "column": "Date",
+        "split_by": "/",
+        "new_columns": [
+          "Jour",
+          "Mois",
+          "Année"
+        ],
+        "drop_original": true
+      }
+    },
+    "related": [
+      "merge_columns",
+      "sort_filter",
+      "clean_cells"
+    ]
+  },
+  "csv_to_json": {
+    "slug": "table-rows-as-objects-ndjson",
+    "title": "Convert CSV to JSON and keep leading zeros in codes",
+    "description": "Converts a CSV file to JSON: a list of objects, simple lists, a keyed object or NDJSON. Postcodes and references keep their leading zeros.",
+    "answer": "`csv_to_json` converts a CSV file to JSON. Each row becomes an object whose keys are the column headers: `Ville;CP` and `Bourg-en-Bresse;01000` give `{\"Ville\":\"Bourg-en-Bresse\",\"CP\":\"01000\"}`. By default, all values stay as text, which protects postcodes and references. Three other layouts are possible, including NDJSON.",
+    "uses": [
+      "Send the data of an Excel table saved as CSV to an API.",
+      "Create a data file for a website or an application.",
+      "Produce NDJSON, one object per line, for a bulk import."
+    ],
+    "requests": [
+      "convert C:/Documents/ventes.csv to JSON",
+      "convert C:/Documents/ventes.csv to NDJSON in C:/Documents/ventes.ndjson",
+      "convert C:/Documents/export-virgules.csv to JSON with Client as the key"
+    ],
+    "parameters": {
+      "delimiter": "The separator between cells. `auto` looks for comma, semicolon, tab or vertical bar.",
+      "has_header": "`true` if the first row contains the column names, which become the keys. With `false`, the keys are `col_1`, `col_2`, etc.",
+      "layout": "The shape of the result: `array_of_objects` (list of objects), `rows` (list of lists, headers first), `keyed_object` (one object per key) or `ndjson` (one object per line). Default: `array_of_objects`.",
+      "key_column": "The column whose values serve as keys. Required with `keyed_object`, refused otherwise. Its values must all be different.",
+      "parse_types": "`true` to convert numbers with a decimal point, `true`, `false` and `null` into JSON values. Default: `false`, everything stays text.",
+      "indent": "The indentation of lines: `2` or `4` spaces, `tab` for a tab, `none` to write everything on one line. Default: `2`. Refused with `ndjson`."
+    },
+    "limits": [
+      "Even with `parse_types`, a number with a decimal comma such as 1200,50 stays text. A decimal point is needed to get a JSON number.",
+      "An empty cell gives an empty text `\"\"`, not `null`.",
+      "A repeated column header is renamed, for example `E-mail_2`, and the tool reports it."
+    ],
+    "faq": [
+      {
+        "q": "Why are the numbers in quotes in the JSON I get?",
+        "a": "Because a CSV does not say whether 01000 is a number or a code. By default, the tool therefore keeps everything as text. Ask for type conversion to get 1200.50 without quotes; codes with a leading zero then stay as text."
+      },
+      {
+        "q": "What is the NDJSON format?",
+        "a": "It is a file where each line is a complete JSON object, with no brackets around the whole and no commas between lines. A program can read it line by line without loading the whole file."
+      },
+      {
+        "q": "Can I convert an Excel file directly to JSON?",
+        "a": "Not with this tool: it reads CSV, not XLSX. First save the sheet as \"CSV UTF-8\" in Excel, then convert that file."
+      }
+    ],
+    "direct": "csv_to_json C:/Documents/ventes.csv semicolon true",
+    "example": {
+      "request": "You ask: \"Convert this table to JSON:\" followed by two towns and their postcodes.",
+      "explanation": "You get a list of two objects. The postcode 01000 keeps its zero, because it stays text.",
+      "args": {
+        "text": "Ville;CP\nBourg-en-Bresse;01000\nLyon;69001",
+        "delimiter": "semicolon",
+        "has_header": true
+      }
+    },
+    "related": [
+      "json_to_csv",
+      "format_json",
+      "infer_schema"
+    ]
+  },
+  "json_to_csv": {
+    "slug": "api-data-spreadsheet-excel",
+    "title": "Convert nested JSON to a CSV file for Excel",
+    "description": "Turns JSON, such as an API response, into a CSV table. Nested objects become columns such as client.nom and client.ville.",
+    "answer": "`json_to_csv` converts a list of JSON objects into a CSV table: one row per object, one column per field. Nested objects are flattened, so `{\"client\":{\"nom\":\"Durand\"}}` gives a column `client.nom`. A simple list such as \"stylo\", \"cahier\" fits in one cell: `stylo; cahier`.",
+    "uses": [
+      "Open the response of an API, or the export of an application, in a spreadsheet.",
+      "Send data to someone who works in Excel.",
+      "Prepare an import file for software that only accepts CSV."
+    ],
+    "requests": [
+      "convert C:/Documents/commandes.json to CSV for French-language Excel",
+      "convert C:/Documents/commandes.json to comma-separated CSV in C:/Documents/commandes.csv"
+    ],
+    "parameters": {
+      "to_delimiter": "The separator of the CSV created. Choose `semicolon` for French-language Excel, `comma` for most online services, `tab` for a TSV.",
+      "flatten_nested": "`true` to give each nested field a column. With `false`, the whole object is written as JSON in one cell. Default: `true`.",
+      "key_separator": "The text placed between the names of a nested field, such as the dot in `client.nom`. Only with `flatten_nested`. Default: `.`.",
+      "array_mode": "How simple lists are written: `join` puts them together with \"; \" between the items, `json` keeps them as JSON. Only with `flatten_nested`. Default: `join`.",
+      "include_header": "`false` to leave out the row of headers. Default: `true`."
+    },
+    "limits": [
+      "Numbers keep their decimal point (12.5). A French-language Excel expects a comma: set the decimal separator during the import, otherwise these values may be misread.",
+      "A list of objects placed in a field, such as the lines of an invoice, stays as JSON in a single cell. The tool does not create one row per item.",
+      "`null`, a missing field and an empty list all give an empty cell: the difference is lost in the CSV.",
+      "The saved file is in UTF-8 without a byte order mark. Import it as UTF-8 in Excel to keep the accents."
+    ],
+    "faq": [
+      {
+        "q": "How do I open a JSON file in Excel?",
+        "a": "Convert it to CSV with the semicolon as separator, then import the result into Excel, choosing the UTF-8 encoding. Nested objects become ordinary columns."
+      },
+      {
+        "q": "What happens to JSON whose list sits under a name such as \"data\"?",
+        "a": "The tool finds the list and creates one row per item. It warns that this name does not appear in the CSV, and lists the other fields it left out, such as a total."
+      }
+    ],
+    "direct": "json_to_csv C:/Documents/commandes.json semicolon",
+    "example": {
+      "request": "You ask: \"Convert C:/Documents/commandes.json to CSV for French-language Excel.\"",
+      "explanation": "The 2 orders give 2 rows and 5 columns, including `client.nom` and `client.ville`. The two items of the first order are joined in one cell, in quotes.",
+      "args": {
+        "path": "C:/Documents/commandes.json",
+        "to_delimiter": "semicolon"
+      }
+    },
+    "related": [
+      "csv_to_json",
+      "flatten_json",
+      "query_path"
+    ]
+  }
+}

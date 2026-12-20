@@ -56,11 +56,11 @@ const TAX_ADDED = 'The tax is added to the given amount, which is taken as befor
 
 export const finance: Family = {
   id: 'finance',
-  title: 'Argent, prêts et épargne',
+  title: 'Money, loans and savings',
   operations: [
     {
       name: 'loan',
-      title: "Calculer la mensualité et le coût d'un prêt, avec son tableau d'amortissement",
+      title: 'Calculate the monthly payment, total interest and total cost of a fixed-rate loan, with an amortisation table',
       fields: {
         principal: positive,
         annual_rate_percent: percent,
@@ -106,7 +106,7 @@ export const finance: Family = {
     },
     {
       name: 'mortgage',
-      title: "Calculer la mensualité d'un prêt immobilier, avec apport, taxe, assurance et charges",
+      title: "Calculate a mortgage's monthly payment from price, deposit, rate and term, with optional tax and charges",
       fields: {
         home_price: positive,
         down_payment_amount: { ...amount, description: 'An amount, not a percentage.' },
@@ -172,7 +172,7 @@ export const finance: Family = {
     },
     {
       name: 'compound_interest',
-      title: 'Calculer des intérêts composés, avec ou sans versement à la fin de chaque mois',
+      title: 'Calculate the final amount of savings at compound interest, with or without end-of-month deposits',
       fields: {
         principal: amount,
         annual_rate_percent: percent,
@@ -216,7 +216,7 @@ export const finance: Family = {
     },
     {
       name: 'simple_interest',
-      title: 'Calculer des intérêts simples',
+      title: 'Calculate simple interest on a sum, with no interest on interest: the amount owed and the yearly interest',
       fields: { principal: positive, annual_rate_percent: percent, years: { type: 'number', exclusiveMinimum: 0, maximum: 100 }, decimals },
       required: ['principal', 'annual_rate_percent', 'years'],
       example: { principal: 1000, annual_rate_percent: 5, years: 3 },
@@ -227,7 +227,7 @@ export const finance: Family = {
     },
     {
       name: 'recurring_investment',
-      title: "Calculer ce que rapporte un versement fixe au début de chaque mois",
+      title: 'Calculate what a fixed payment at the start of each month grows to, at an assumed constant return',
       fields: {
         monthly_investment: positive,
         annual_return_percent: percent,
@@ -263,7 +263,7 @@ export const finance: Family = {
     },
     {
       name: 'savings_goal',
-      title: 'Trouver combien mettre de côté chaque mois pour atteindre une somme',
+      title: 'Work out the monthly deposit needed to reach a savings target by a set date, with any savings already held',
       fields: {
         target_amount: positive,
         annual_return_percent: percent,
@@ -302,7 +302,7 @@ export const finance: Family = {
     },
     {
       name: 'cagr',
-      title: 'Calculer le taux de croissance annuel moyen entre deux valeurs',
+      title: 'Calculate the average annual growth rate, or CAGR, between two values over a set number of years',
       fields: { start_value: positive, end_value: positive, years: { type: 'number', exclusiveMinimum: 0, maximum: 200 }, decimals },
       required: ['start_value', 'end_value', 'years'],
       example: { start_value: 1000, end_value: 2000, years: 10 },
@@ -320,7 +320,7 @@ export const finance: Family = {
     },
     {
       name: 'inflation',
-      title: "Calculer l'effet de l'inflation sur un prix et sur le pouvoir d'achat",
+      title: 'Calculate a future price and the loss of purchasing power of a sum, at an assumed yearly inflation rate',
       fields: {
         amount: positive,
         annual_inflation_percent: { type: 'number', minimum: -50, maximum: 200, description: '3 means 3 %.' },
@@ -350,7 +350,7 @@ export const finance: Family = {
     },
     {
       name: 'doubling_time',
-      title: 'Trouver en combien de temps un placement double, ou le taux pour le doubler (règle de 72)',
+      title: 'Find how many years a sum takes to double at a given rate, or the rate needed to double it in a set time',
       fields: {
         annual_rate_percent: { ...positive, maximum: 200, description: '8 means 8 %.' },
         target_years: { type: 'number', exclusiveMinimum: 0, maximum: 200 }
@@ -374,7 +374,7 @@ export const finance: Family = {
     },
     {
       name: 'discount',
-      title: 'Calculer un prix après une ou deux remises, avec taxe si besoin',
+      title: 'Calculate the price after a discount and the amount saved, with a second discount and tax if needed',
       fields: {
         original_price: amount,
         discount_percent: percent,
@@ -410,7 +410,7 @@ export const finance: Family = {
     },
     {
       name: 'vat',
-      title: 'Ajouter ou retirer la TVA : passer du HT au TTC, ou du TTC au HT',
+      title: 'Add VAT to an amount excluding tax (HT), or remove it from one including tax (TTC), with all three values',
       fields: { amount, vat_rate_percent: percent, mode: { type: 'string', enum: ['add', 'remove'] }, decimals },
       required: ['amount', 'vat_rate_percent', 'mode'],
       hint: 'add: amount is net/HT; remove: gross/TTC',
@@ -426,7 +426,7 @@ export const finance: Family = {
     },
     {
       name: 'tip',
-      title: "Calculer un pourboire et la part de chacun",
+      title: "Calculate a tip as a percentage of the bill, plus the total and each person's share, with optional tax",
       fields: {
         bill_amount: { ...amount, description: 'Before tax, when tax_percent is given.' },
         tip_percent: percent,
@@ -478,7 +478,7 @@ export const finance: Family = {
     },
     {
       name: 'split_bill',
-      title: 'Partager une addition en parts égales, avec taxe, pourboire et frais',
+      title: 'Split a bill into equal shares, with tax, tip and fees, and round each share',
       fields: {
         subtotal: amount,
         people,
@@ -522,7 +522,7 @@ export const finance: Family = {
     },
     {
       name: 'compare_unit_prices',
-      title: 'Comparer des prix au kilo, au litre, au mètre ou à la pièce pour trouver le moins cher',
+      title: 'Compare the price per kilo, litre, metre or piece of several products, and find the cheapest',
       fields: {
         items: {
           type: 'array',
@@ -568,7 +568,7 @@ export const finance: Family = {
     },
     {
       name: 'electricity_cost',
-      title: "Calculer la consommation et le coût d'un appareil électrique",
+      title: "Convert an appliance's watts and hours of use into kWh and cost per month and year, at your price per kWh",
       fields: {
         watts: positive,
         hours_per_day: { type: 'number', exclusiveMinimum: 0, maximum: 24 },
@@ -597,7 +597,7 @@ export const finance: Family = {
     },
     {
       name: 'fuel_cost',
-      title: "Calculer le carburant et le coût d'un trajet",
+      title: 'Calculate the fuel a car trip needs and its cost, from distance, fuel use and fuel price, one way or return',
       fields: {
         distance: positive,
         distance_unit: { type: 'string', enum: ['km', 'mi'] },

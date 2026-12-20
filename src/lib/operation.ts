@@ -57,7 +57,7 @@ export type Args = Record<string, any>;
 
 export interface Operation {
   name: string;
-  /** One short line in French, for the list that the user reads. */
+  /** One short line for the list that the user reads. */
   title: string;
   fields: Record<string, Field>;
   required: string[];
@@ -79,7 +79,6 @@ export interface Operation {
 
 export interface Family {
   id: string;
-  /** In French, for the list. */
   title: string;
   operations: Operation[];
 }

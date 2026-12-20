@@ -2,7 +2,7 @@
   "name": "toolset",
   "version": "0.1.0",
   "private": true,
-  "description": "118 outils locaux pour Claude Code : calculs, finance, dates, CSV, JSON et PDF",
+  "description": "118 local tools for Claude Code: calculations, money, dates, CSV, JSON and PDF",
   "type": "module",
   "license": "MIT",
   "repository": {

@@ -1,0 +1,125 @@
+---
+title: "Ajouter des marges à un PDF, par exemple pour la reliure"
+description: "Agrandis les pages d'un PDF avec une marge différente de chaque côté, en mm ou en pouces, blanche ou en couleur. Le contenu garde sa taille d'origine."
+lang: fr
+---
+
+[English](../../tools/add-margins-binding-gutter-extra-space.md)
+
+# Ajouter des marges à un PDF, par exemple pour la reliure
+
+`add_margins` ajoute de l'espace autour des pages d'un PDF, avec une mesure pour chaque côté. Les pages grandissent et leur contenu garde sa taille. Par exemple, 15 mm ajoutés à gauche d'une page A4 donnent une page de 225 × 297 mm, avec de la place pour une reliure.
+
+Outil `add_margins` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+
+## Quand utiliser `add_margins` ?
+
+- Laisser de la place à gauche pour des perforations ou une reliure.
+- Créer une colonne libre à droite pour annoter un texte à la main.
+- Entourer une page d'un fond de couleur.
+
+## Comment lancer `add_margins` dans Claude Code ?
+
+Décris ce que tu veux, et Claude choisit l'outil :
+
+```text
+/toolset ajoute 15 mm à gauche de C:/Documents/contrat.pdf, dans C:/Documents/relie.pdf
+/toolset ajoute 4 cm à droite de C:/Documents/contrat.pdf pour mes notes, rien ailleurs, dans C:/Documents/notes.pdf
+```
+
+Ou appelle cet outil directement par son nom :
+
+```text
+/toolset add_margins C:/Documents/contrat.pdf 0 0 0 15 mm C:/Documents/relie.pdf
+```
+
+## Quels paramètres donner à `add_margins` ?
+
+| Paramètre | Valeur | Obligatoire | Description |
+|---|---|---|---|
+| `path` | texte | Oui | Le chemin complet du PDF de départ. |
+| `top` | nombre | Oui | L'espace à ajouter en haut. `0` pour ne rien ajouter. |
+| `right` | nombre | Oui | L'espace à ajouter à droite. |
+| `bottom` | nombre | Oui | L'espace à ajouter en bas. |
+| `left` | nombre | Oui | L'espace à ajouter à gauche. |
+| `unit` | `pt`, `mm`, `in` | Oui | L'unité des quatre mesures : `mm`, `in` (pouce, 25,4 mm) ou `pt` (point, 1/72 de pouce). |
+| `pages` | texte | Non | Les pages à agrandir, comme `"1-3,5"`, `odd` (impaires) ou `even` (paires), chacune nommée une fois. Par défaut : toutes les pages. |
+| `background_color` | texte | Non | La couleur des marges, au format `#RRGGBB`, comme `#F2F2F2` pour un gris clair. Par défaut : blanc. |
+| `output_path` | texte | Oui | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. |
+
+Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+
+## Exemple avec `add_margins`
+
+Tu demandes : « Ajoute 15 mm à gauche du contrat pour la reliure. »
+
+Paramètres envoyés :
+
+```json
+{
+  "path": "C:/Documents/contrat.pdf",
+  "top": 0,
+  "right": 0,
+  "bottom": 0,
+  "left": 15,
+  "unit": "mm",
+  "output_path": "C:/Documents/contrat-relie.pdf"
+}
+```
+
+Réponse de l'outil :
+
+```json
+{
+  "operation": "add_margins",
+  "result": {
+    "page_count": 6,
+    "changed_pages": "1-6",
+    "page_sizes": [
+      {
+        "pages": "1-6",
+        "size": "225 x 297 mm"
+      }
+    ]
+  },
+  "outputs": [
+    "C:/Documents/contrat-relie.pdf"
+  ],
+  "assumptions": [
+    "Every page changes, because pages was not given.",
+    "The pages grow: their content keeps its size.",
+    "The new margins are white."
+  ],
+  "warnings": [
+    "The new file does not keep bookmarks, attached files, or properties such as title and author, nor the links and comments of changed pages. Signatures are no longer valid. \"contrat.pdf\" has a title or author."
+  ]
+}
+```
+
+Les 6 pages passent de 210 à 225 mm de large. La nouvelle bande de 15 mm est blanche, et le texte n'a pas rétréci.
+
+## À savoir
+
+- La page finale est plus grande que le papier de départ. Pour imprimer sur de l'A4, enchaîne avec `resize_pages`.
+- Les pages changées perdent leurs liens et leurs commentaires. Le fichier perd ses signets, ses pièces jointes et ses propriétés, et les signatures ne sont plus valides.
+- Une page avec des champs de formulaire est refusée. Fige d'abord le formulaire avec `flatten_form_fields`.
+
+## Questions fréquentes
+
+### Comment ajouter une marge de reliure et rester en A4 ?
+
+Ajoute d'abord la marge, puis ramène le résultat en A4 avec `resize_pages`. Avec 15 mm de plus à gauche, le contenu est réduit à environ 93 % de sa taille.
+
+### Comment mettre la marge de reliure du bon côté en recto verso ?
+
+Fais deux passages : la marge à gauche sur les pages impaires (`odd`), puis la marge à droite sur les pages paires (`even`) du premier résultat.
+
+## Outils proches
+
+- [Rogner un PDF : couper les bords des pages en mm](crop-pages-rogner-marges-bords.md) : `crop_pages`
+- [Convertir un PDF en A4, A5, A3 ou Letter](resize-pages-convertir-format-a4-letter.md) : `resize_pages`
+- [Aplatir un formulaire PDF pour le rendre non modifiable](flatten-form-fields-aplatir-formulaire-rempli.md) : `flatten_form_fields`
+
+---
+
+Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-118-outils)

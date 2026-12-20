@@ -10,7 +10,7 @@ const root = new URL('../', import.meta.url);
 const [folder] = process.argv.slice(2);
 if (folder && existsSync(folder)) throw new Error(`${folder} exists already. Give a new folder.`);
 const out = folder ? pathToFileURL(resolve(folder) + sep) : new URL('dist/toolset/', root);
-const program = new URL('programme/', out);
+const program = new URL('program/', out);
 await rm(out, { recursive: true, force: true });
 await mkdir(program, { recursive: true });
 

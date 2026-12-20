@@ -15,12 +15,12 @@ function checkLength(values: string[]): string[] {
 }
 
 export const random: Family = {
-  id: 'hasard',
-  title: 'Tirages et identifiants',
+  id: 'random',
+  title: 'Random draws and identifiers',
   operations: [
     {
       name: 'random_numbers',
-      title: 'Tirer des nombres au hasard entre deux bornes',
+      title: 'Draw random numbers between two limits, as whole numbers or decimals, with or without repeats',
       fields: {
         min: { type: 'number' },
         max: { type: 'number' },
@@ -38,7 +38,7 @@ export const random: Family = {
     },
     {
       name: 'roll_dice',
-      title: 'Lancer des dés : 2d6, d20, 3d8+4',
+      title: 'Roll 1 to 200 dice of 2 to 10,000 sides in role-playing game notation, such as d20 or 3d6+2',
       fields: { notation: { type: 'string', maxLength: 40, card: '"3d6+2"', description: 'Number of dice, "d", sides, then an optional + or - number. One group only.' } },
       required: ['notation'],
       example: { notation: '3d6+2' },
@@ -51,7 +51,7 @@ export const random: Family = {
     },
     {
       name: 'pick_items',
-      title: 'Tirer au sort dans une liste, ou mélanger toute la liste',
+      title: 'Pick one or more items at random from a list you give, or shuffle the whole list to set an order',
       fields: {
         items: { type: 'array', minItems: 1, items: { type: 'string' } },
         count: { ...upTo(200), description: '1 to 200. Default 1. The number of items shuffles the list.' },
@@ -70,7 +70,7 @@ export const random: Family = {
     },
     {
       name: 'random_names',
-      title: 'Inventer des noms de personnes',
+      title: "Invent up to 100 made-up people's names, with or without surname and handle, for mockups or test data",
       fields: {
         count: upTo(100),
         style: { type: 'string', enum: ['any', 'neutral', 'feminine', 'masculine'], description: 'Default any.' },
@@ -89,7 +89,7 @@ export const random: Family = {
     },
     {
       name: 'random_colors',
-      title: 'Tirer des couleurs au hasard',
+      title: 'Draw up to 24 random colours, each with its hex, RGB and HSL codes, in pastel, vivid, dark or one hue',
       fields: {
         count: upTo(24),
         mode: { type: 'string', enum: ['random', 'pastel', 'vibrant', 'dark', 'monochrome'], description: 'Default random.' }
@@ -102,7 +102,7 @@ export const random: Family = {
     },
     {
       name: 'uuid',
-      title: 'Créer des identifiants UUID',
+      title: 'Create UUID identifiers, random (v4) or time-ordered (v7), up to 500 at once, in your chosen format',
       fields: {
         version: { type: 'string', enum: ['v4', 'v7', 'nil'], description: 'v4 random (default), v7 in order of time, nil all zeros.' },
         count: upTo(500),
@@ -117,7 +117,7 @@ export const random: Family = {
     },
     {
       name: 'nanoid',
-      title: 'Créer des identifiants courts (NanoID)',
+      title: 'Create short random identifiers for links or codes, 1 to 128 characters long, with a chosen alphabet',
       fields: {
         count: upTo(500),
         size: { type: 'integer', minimum: 1, maximum: 128, description: 'Number of characters, 1 to 128. Default 21.' },

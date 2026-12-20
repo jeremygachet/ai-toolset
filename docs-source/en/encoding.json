@@ -1,0 +1,224 @@
+{
+  "convert_encoding": {
+    "slug": "base64-url-html-morse",
+    "title": "Encode and decode Base64, URL, HTML, hex or Morse",
+    "description": "Encodes or decodes text in 13 formats: Base64, Base32, URL, HTML entities, hexadecimal, binary, Unicode, Morse, ROT13 and more. Accents are kept.",
+    "answer": "`convert_encoding` encodes or decodes text as Base64, Base32, URL, HTML entities, hexadecimal, binary, octal, ASCII, Unicode, Morse, ROT13 or ROT47. For example, \"café & thé\" becomes caf%C3%A9%20%26%20th%C3%A9 in a web address. The tool works in UTF-8 and refuses damaged input instead of guessing.",
+    "uses": [
+      "Put text with spaces and accents into a link.",
+      "Read a Base64 value found in a file, an email or an API response.",
+      "Display HTML code on a page without it being interpreted.",
+      "Examine the bytes of a text in hexadecimal or binary."
+    ],
+    "requests": [
+      "encode \"café & thé\" for a URL parameter",
+      "decode this Base64: UsOpdW5pb24gw6AgMTRo",
+      "write SOS in Morse"
+    ],
+    "parameters": {
+      "format": "The format: `base64`, `base32`, `hex` (hexadecimal), `binary`, `octal`, `ascii`, `code_points` (Unicode numbers such as U+00E9), `unicode_escapes` (sequences such as `\\u00E9`), `html_entities`, `url`, `morse`, `rot13` or `rot47`.",
+      "direction": "`encode` to turn text into the format, `decode` to recover the text.",
+      "url_mode": "For `url`, required when encoding: `component` for a value inside a link, `full` for a whole link. When decoding, `component` by default.",
+      "plus_as_space": "For `url`: `true` if the + sign stands for a space, as in web forms. Default: `false`.",
+      "number_base": "The base of the numbers. Required for `ascii`. For `code_points`, `hex` (default) or `decimal`.",
+      "separator": "For encoding to `hex`: `space` (a space), `none` (nothing), `colon` (a colon) or `prefix` (0x before each byte). For `binary`: `space` or `none`. Default: `space`.",
+      "uppercase": "For encoding to `hex`: `true` for upper-case letters. Default: `false`.",
+      "lowercase": "For encoding to `base32`: `true` for lower-case letters. Default: `false`.",
+      "padding": "For encoding to `base64` or `base32`: `false` to remove the = signs at the end. Default: `true`.",
+      "url_safe": "For encoding to `base64`: `true` to write - and _ instead of + and /. Default: `false`.",
+      "html_mode": "For encoding to `html_entities`: `minimal` only changes `&`, `<`, `>` and the quotation marks; `named_and_non_ascii` also encodes accented letters; `numeric_dec` and `numeric_hex` write decimal or hexadecimal codes. Default: `named_and_non_ascii`.",
+      "escape_style": "For encoding to `unicode_escapes`: `js_es6` or `js_utf16` for JavaScript, `css` for a style sheet. Default: `js_es6`."
+    },
+    "limits": [
+      "Encoding is not encrypting: anyone who has the encoded text can read it again.",
+      "Decoding expects UTF-8 text. A PDF file or an image in Base64 is refused.",
+      "Morse does not accept accented letters: write ETE instead of ÉTÉ.",
+      "An option that has no effect for the chosen format is refused, so that you never think it was applied."
+    ],
+    "faq": [
+      {
+        "q": "Does Base64 protect a password?",
+        "a": "No. Base64 is an encoding, not encryption: anyone can decode it without a key. It is used to pass data through a format that accepts only text, at the cost of a size about a third larger."
+      },
+      {
+        "q": "Should I encode the whole URL or only the parameter?",
+        "a": "Encode only the parameter value with `component`: the ?, & and = signs become codes. Use `full` for a complete link that is already well built, since these signs keep their role there."
+      },
+      {
+        "q": "Why does é become %C3%A9 in a web address?",
+        "a": "Because the letter é takes two bytes in UTF-8, C3 and A9. In a URL, each byte that is not a plain character is written with the % sign followed by two hexadecimal digits."
+      }
+    ],
+    "direct": "convert_encoding \"café & thé\" url encode component",
+    "example": {
+      "request": "You ask: \"Encode “café & thé” for a URL parameter\"",
+      "explanation": "The spaces, the & sign and the accented letters become codes. The text can then be placed in a link without breaking it.",
+      "args": {
+        "text": "café & thé",
+        "format": "url",
+        "direction": "encode",
+        "url_mode": "component"
+      }
+    },
+    "related": [
+      "inspect_unicode",
+      "convert_number_base",
+      "escape_string"
+    ]
+  },
+  "hash_text": {
+    "slug": "sha256-md5-checksum-digest",
+    "title": "Calculate a SHA-256 or MD5 hash of text",
+    "description": "Calculates the exact hash of a text with SHA-256, SHA-384, SHA-512, SHA-1 or MD5, in hex or Base64, and flags a forgotten space.",
+    "answer": "`hash_text` calculates the hash of a text, also called a digest, with SHA-256, SHA-384, SHA-512, SHA-1 or MD5. The same text always gives the same hash, and changing a single letter changes it. MD5 and SHA-1 are not safe for security: keep them to spot accidental changes.",
+    "uses": [
+      "Compare two texts without rereading them: different SHA-256 hashes prove that they differ.",
+      "Check the value expected by an API, a cache or a test.",
+      "Reproduce an MD5 hash requested by an old system, without giving it any security role."
+    ],
+    "requests": [
+      "calculate the SHA-256 of the text \"Bonjour\"",
+      "give the MD5 hash of \"Bonjour\" for an old system"
+    ],
+    "parameters": {
+      "text": "The exact text, read as UTF-8. Every space and every capital letter counts.",
+      "algorithm": "The method: `sha256`, `sha384` or `sha512`. `sha1` and `md5` exist for old systems and are not safe.",
+      "digest_format": "The form of the result: `hex` (hexadecimal) or `base64`. Default: `hex`."
+    },
+    "limits": [
+      "MD5 and SHA-1 are broken for security: it is possible to make two different contents with the same hash. Do not use them as a signature or as a protection.",
+      "To store passwords, even SHA-256 alone is not enough. Use a method designed for this, such as Argon2 or bcrypt.",
+      "The text you write remains visible in your conversation. Do not put a real password in it.",
+      "For a file, use `checksum_file`, which reads its exact bytes."
+    ],
+    "faq": [
+      {
+        "q": "Is MD5 still safe?",
+        "a": "No, MD5 is no longer safe, and neither is SHA-1. Two different contents can be deliberately made to have the same hash. They remain usable to detect a copying error, but choose SHA-256 as soon as a malicious person could interfere."
+      },
+      {
+        "q": "Can you recover a text from its SHA-256 hash?",
+        "a": "Not by reverse calculation. However, a short or common text can be guessed by trying many possibilities. A hash is therefore not enough to hide a first name, a date or a weak password."
+      },
+      {
+        "q": "Why is my hash different from the one given by another tool?",
+        "a": "Most often, an invisible character changes everything: a line break at the end, a space, or a different encoding. `hash_text` adds nothing to the text and warns if it starts or ends with a space or a line break."
+      }
+    ],
+    "direct": "hash_text Bonjour sha256",
+    "example": {
+      "request": "You ask: \"Calculate the SHA-256 of the text “Bonjour”\"",
+      "explanation": "The hash of \"Bonjour\" has 64 hexadecimal characters. With \"bonjour\" in lower case, it would be completely different.",
+      "args": {
+        "text": "Bonjour",
+        "algorithm": "sha256"
+      }
+    },
+    "related": [
+      "checksum_file",
+      "convert_encoding",
+      "show_whitespace"
+    ]
+  },
+  "decode_jwt": {
+    "slug": "json-web-token-payload",
+    "title": "Decode a JWT: read header, payload and dates",
+    "description": "Shows the header and payload of a JWT token, with its creation and expiry dates in readable form. The signature is not verified, and the tool says so.",
+    "answer": "`decode_jwt` reads a JWT token and shows its header, its payload and its dates in readable form. For example, the `iat` value 1764576000 becomes 1 December 2025 at 8:00 UTC. The tool does not verify the signature: it shows what the token claims, without proving that it is true.",
+    "uses": [
+      "Understand why an API refuses a token: date passed, wrong recipient or missing permission.",
+      "Check the information your application puts in its test tokens.",
+      "Read the signing algorithm announced in the header."
+    ],
+    "requests": [
+      "decode this test JWT: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI0MiJ9.c2ln",
+      "which signing algorithm does this test JWT announce? eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI0MiJ9.c2ln"
+    ],
+    "parameters": {
+      "token": "The whole token, with its three parts separated by dots."
+    },
+    "limits": [
+      "Do not rely on the content to grant access: without checking the signature, anyone can write a similar token.",
+      "A valid token opens access. Avoid pasting a production token that is still active into a conversation.",
+      "Dates are given in UTC."
+    ],
+    "faq": [
+      {
+        "q": "Is the content of a JWT encrypted?",
+        "a": "No, not in an ordinary signed JWT. Its content is only encoded in Base64 and can be read without a key. So do not put a password or confidential data in it."
+      },
+      {
+        "q": "What do iat, nbf and exp mean in a JWT?",
+        "a": "`iat` is the creation date, `nbf` the date before which the token is not valid, and `exp` its expiry date. They are Unix timestamps, in seconds. The tool converts them into `issued_at`, `valid_from` and `expires_at`."
+      },
+      {
+        "q": "How do I verify the signature of a JWT?",
+        "a": "Use the JWT library of your server, with the expected key and the algorithm you chose. `decode_jwt` asks for no key and always returns `signature_verified` as `false`."
+      }
+    ],
+    "direct": "decode_jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI0MiJ9.c2ln",
+    "example": {
+      "request": "You ask: \"What does this test JWT contain?\"",
+      "explanation": "This made-up token concerns user 42, Marie Leroy. It claims to have been created on 1 December 2025 at 8:00 UTC. Its signature has not been checked.",
+      "args": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiIsIm5hbWUiOiJNYXJpZSBMZXJveSIsImlhdCI6MTc2NDU3NjAwMH0.c2lnbmF0dXJl"
+      }
+    },
+    "related": [
+      "unix_timestamp_to_date",
+      "convert_encoding",
+      "format_json"
+    ]
+  },
+  "inspect_unicode": {
+    "slug": "invisible-characters-code-point",
+    "title": "Identify any Unicode character, even invisible ones",
+    "description": "Gives, for each character of a short text, its Unicode number, its UTF-8 bytes and its HTML entity. Useful for spotting a non-breaking space.",
+    "answer": "`inspect_unicode` breaks a text of up to 120 characters down one by one: Unicode number, UTF-8 bytes, HTML entity and block. For example, it shows that the space between 5 and € is a non-breaking space, U+00A0, not an ordinary space, U+0020. Invisible characters also appear.",
+    "uses": [
+      "Understand why two words that look identical are judged different.",
+      "Find the code of a symbol to write it in HTML or in a program.",
+      "See what an emoji or an accented letter is made of."
+    ],
+    "requests": [
+      "what is the Unicode code of the € sign?",
+      "break down the characters of \"l’été\", I suspect a different apostrophe"
+    ],
+    "parameters": {
+      "text": "The text to examine, from 1 to 120 characters."
+    },
+    "limits": [
+      "The numbering of `index` starts at 0 and counts Unicode elements. A single visible sign may contain several.",
+      "A control character, which has no drawing, is shown as `null`.",
+      "The block name is in English and approximate. The official name of each character is not given.",
+      "For a longer text, `show_whitespace` shows spaces and invisible characters."
+    ],
+    "faq": [
+      {
+        "q": "How can I tell whether a space is non-breaking?",
+        "a": "Look at its code: U+00A0 is a non-breaking space, U+202F a narrow non-breaking space, and U+0020 an ordinary space. `inspect_unicode` shows this code for each character."
+      },
+      {
+        "q": "Why does an emoji count as several characters?",
+        "a": "Because some emojis are assembled. The family made of a man, a woman and a girl contains 5 Unicode elements: three people and two invisible joining characters, U+200D."
+      },
+      {
+        "q": "Why can é be written in two ways in Unicode?",
+        "a": "The letter é exists as one character, U+00E9, or as two: e followed by an accent, U+0301. They look alike on screen, but a simple comparison judges them different."
+      }
+    ],
+    "direct": "inspect_unicode €",
+    "example": {
+      "request": "You ask: \"Is there a non-breaking space in “5 €”?\"",
+      "explanation": "Yes. The second character has the code U+00A0: it is a non-breaking space, which keeps the number and the symbol on the same line.",
+      "args": {
+        "text": "5 €"
+      }
+    },
+    "related": [
+      "show_whitespace",
+      "convert_encoding",
+      "count_text"
+    ]
+  }
+}

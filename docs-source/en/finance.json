@@ -1,0 +1,884 @@
+{
+  "loan": {
+    "slug": "monthly-repayment-amortisation-schedule",
+    "title": "Loan payment calculator and amortisation schedule",
+    "description": "Calculates the monthly payment, total interest and total cost of a fixed-rate loan, with an amortisation table and the effect of extra payments.",
+    "answer": "`loan` calculates the monthly payment of a fixed-rate loan, the total interest and the total cost. For example, €10,000 borrowed at 5% over 60 months gives a monthly payment of €188.71 and €1,322.74 of interest, excluding insurance. The tool can add the amortisation schedule, by year or by instalment.",
+    "uses": [
+      "Estimate the monthly payment of a car, renovation or personal loan before meeting a lender.",
+      "Compare two terms for the same amount.",
+      "Measure the effect of an extra payment at each instalment."
+    ],
+    "requests": [
+      "What is the monthly payment on €15,000 at 4.5% over 48 months?",
+      "amortisation schedule by year for €15,000 at 4.5% over 48 months",
+      "€10,000 at 5% over 60 months with €50 extra per month"
+    ],
+    "parameters": {
+      "principal": "The amount borrowed.",
+      "annual_rate_percent": "The nominal rate per year: 5 means 5%. The tool accepts 0 to 200%.",
+      "term_months": "The term in months, from 1 to 1200: 60 for 5 years.",
+      "extra_payment_per_period": "An amount paid on top of each instalment. The loan then ends sooner.",
+      "payment_frequency": "The payment rhythm: `monthly` every month, `biweekly` every two weeks (term a multiple of 6 months), `weekly` every week (term a multiple of 3 months). Default: `monthly`.",
+      "origination_fee": "The arrangement fee, as an amount. It is added to the total cost, not to the amount borrowed.",
+      "schedule": "The amortisation schedule: `none` for no table, `yearly` one row per year, `per_period` one row per instalment. A table that is too long is refused: choose `yearly` instead. Default: `none`.",
+      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+    },
+    "limits": [
+      "The rate is nominal: it is divided by 12 for monthly payments. This is not the APR (TAEG in France).",
+      "Borrower's insurance is not included.",
+      "Totals use the unrounded monthly payment, so a bank's totals may differ by a few cents.",
+      "The result is a calculation, not a loan offer or advice."
+    ],
+    "faq": [
+      {
+        "q": "How much does a longer loan cost?",
+        "a": "The monthly payment falls, but the interest rises. For €10,000 at 5%, 36 months gives €299.71 a month and €789.52 of interest; 60 months gives €188.71 a month and €1,322.74 of interest."
+      },
+      {
+        "q": "What does an extra payment each month change?",
+        "a": "It shortens the loan and reduces the interest. With €50 extra a month on €10,000 at 5% over 60 months, the loan ends 13 months earlier and the interest falls by €310.04. Any early repayment charges are not counted."
+      },
+      {
+        "q": "What is the difference between the nominal rate and the APR (TAEG in France)?",
+        "a": "The nominal rate is used to work out the interest. The APR (TAEG in France) adds compulsory costs, such as the arrangement fee and insurance where it is required. It is the nominal rate you should give to `loan`."
+      }
+    ],
+    "direct": "loan 10000 5 60",
+    "example": {
+      "request": "You ask: \"What is the monthly payment on €15,000 at 4.5% over 48 months, with the yearly schedule?\"",
+      "explanation": "The monthly payment is €342.05 and the interest comes to €1,418.51 in total. Each row of the table gives the year, the total paid, the interest, the principal repaid and the balance still owed.",
+      "args": {
+        "principal": 15000,
+        "annual_rate_percent": 4.5,
+        "term_months": 48,
+        "schedule": "yearly"
+      }
+    },
+    "related": [
+      "mortgage",
+      "compound_interest",
+      "simple_interest"
+    ]
+  },
+  "mortgage": {
+    "slug": "home-loan-monthly-payment",
+    "title": "Mortgage payment calculator with down payment",
+    "description": "Simulates a home purchase: amount borrowed, monthly payment and interest, plus the monthly total with property tax, insurance and service charges.",
+    "answer": "`mortgage` calculates the monthly payment of a home loan from the price, the deposit, the rate and the term. For example, a €250,000 property with a €50,000 deposit, at 3.5% over 20 years, gives €1,159.92 a month, excluding insurance. The tool can add property tax, insurance and service charges.",
+    "uses": [
+      "Estimate the monthly budget for a purchase, including property tax and service charges.",
+      "Compare several deposits or several terms.",
+      "Work out the share of the price that the loan finances."
+    ],
+    "requests": [
+      "monthly payment for a €250,000 home, €50,000 deposit, 3.5% over 20 years",
+      "the same loan with €1,200 property tax and €90 service charges a month: €250,000, €50,000 deposit, 3.5%, 20 years"
+    ],
+    "parameters": {
+      "home_price": "The price of the property, without notary fees (frais de notaire).",
+      "down_payment_amount": "The deposit, as an amount rather than a percentage. Enter 0 if there is none.",
+      "annual_rate_percent": "The nominal rate per year, excluding insurance: 3.5 means 3.5%.",
+      "term_years": "The term in years, up to 50. It must give a whole number of months: 20.5 gives 246 months.",
+      "annual_property_tax": "The property tax (taxe foncière), as an amount per year.",
+      "annual_insurance": "The loan or home insurance, as an amount per year.",
+      "monthly_hoa": "The service charges (charges de copropriété), as an amount per month.",
+      "pmi_rate_percent": "An insurance specific to US loans, as a percentage of the loan per year. It only counts if the loan exceeds 80% of the price. Leave this field empty for a French loan.",
+      "extra_monthly_payment": "An amount repaid on top each month. The loan then ends sooner.",
+      "schedule": "The amortisation schedule: `none` for no table, `yearly` one row per year, `per_period` one row per month. Default: `none`.",
+      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+    },
+    "limits": [
+      "`monthly_payment` covers only principal and interest. `total_monthly_payment` adds the extra amounts you entered.",
+      "Notary fees, guarantee fees and arrangement fees are not included.",
+      "The rate is nominal: it is divided by 12. A bank's totals may differ by a few cents.",
+      "The tool does not say whether a bank would accept the loan."
+    ],
+    "faq": [
+      {
+        "q": "Is it better to borrow over 20 or 25 years?",
+        "a": "That depends on your budget; the tool only shows the difference. For €200,000 at 3.5%, 20 years gives €1,159.92 a month and €78,380.66 of interest; 25 years gives €1,001.25 a month and €100,374.14 of interest. In practice, the rate often changes with the term."
+      },
+      {
+        "q": "How do I add borrower's insurance to the monthly payment?",
+        "a": "Convert it to an amount per year. Insurance of 0.30% of the amount borrowed on €200,000 costs €600 a year, or €50 a month: the total goes from €1,159.92 to €1,209.92."
+      },
+      {
+        "q": "Does the deposit have to cover the notary fees?",
+        "a": "The tool does not count them. Enter in `down_payment_amount` only the part of your deposit that pays for the property, once these fees have been deducted."
+      }
+    ],
+    "direct": "mortgage 250000 50000 3.5 20",
+    "example": {
+      "request": "You ask: \"I'm buying a €250,000 property with a €50,000 deposit, at 3.5% over 20 years. Include €1,200 of property tax and €480 of insurance a year, and €90 of service charges a month.\"",
+      "explanation": "You borrow €200,000, repaid at €1,159.92 a month. With the tax, the insurance and the service charges, the budget is €1,389.92 a month. The interest comes to €78,380.66 over 20 years.",
+      "args": {
+        "home_price": 250000,
+        "down_payment_amount": 50000,
+        "annual_rate_percent": 3.5,
+        "term_years": 20,
+        "annual_property_tax": 1200,
+        "annual_insurance": 480,
+        "monthly_hoa": 90
+      }
+    },
+    "related": [
+      "loan",
+      "savings_goal",
+      "percentage"
+    ]
+  },
+  "compound_interest": {
+    "slug": "savings-growth-monthly-deposits",
+    "title": "Compound interest calculator with monthly contributions",
+    "description": "Calculates the final value of savings earning compound interest: yearly, monthly or daily compounding, end-of-month deposits and a table by year.",
+    "answer": "`compound_interest` calculates what a sum becomes when interest earns interest itself. For example, €1,000 at 5% a year gives €1,628.89 after 10 years, of which €628.89 is interest. You can add a deposit at the end of each month and choose how often interest is added.",
+    "uses": [
+      "Project the value of savings at a fixed rate over several years.",
+      "Compare yearly and monthly compounding at the same rate.",
+      "Show how a sum grows year by year in training material."
+    ],
+    "requests": [
+      "€1,000 at 5% a year for 10 years, interest added each year",
+      "€5,000 at 3% over 5 years, yearly interest, with €100 paid in at the end of each month"
+    ],
+    "parameters": {
+      "principal": "The starting amount. It can be 0 if you give `monthly_contribution`.",
+      "annual_rate_percent": "The nominal rate per year: 5 means 5%. The tool accepts 0 to 200%.",
+      "years": "The term in years, up to 100. It must give a whole number of months: 1.5 gives 18 months.",
+      "compounding": "How often interest is added: `annually` each year, `semi_annually` every six months, `quarterly` every quarter, `monthly` each month, `daily` each day, `continuous` continuously.",
+      "monthly_contribution": "A deposit at the end of each month. For a deposit at the start of the month, use `recurring_investment`.",
+      "schedule": "The table of growth: `none` for no table, `yearly` one row per year, `per_period` one row per month. Default: `none`.",
+      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+    },
+    "limits": [
+      "The rate is nominal: with monthly compounding, it is divided by 12. The answer also gives the effective rate over one year.",
+      "Between two additions of interest, for example for a deposit made during the year, money grows at the equivalent monthly rate.",
+      "The rate stays the same for the whole term. Taxes and fees are not counted.",
+      "This is a calculation based on your assumptions, not a forecast or investment advice."
+    ],
+    "faq": [
+      {
+        "q": "What is the compound interest formula?",
+        "a": "Final amount = principal × (1 + rate)^number of years, when interest is added once a year. For €1,000 at 5% over 10 years: 1,000 × 1.05^10 = €1,628.89."
+      },
+      {
+        "q": "Does monthly compounding earn more than yearly compounding?",
+        "a": "Yes, a little, at the same nominal rate. €1,000 at 5% for 10 years gives €1,647.01 with monthly interest, against €1,628.89 with yearly interest. The effective rate is then 5.116% a year."
+      }
+    ],
+    "direct": "compound_interest 1000 5 10 annually",
+    "example": {
+      "request": "You ask: \"What do €5,000 at 3% a year become over 5 years? Show each year.\"",
+      "explanation": "The amount reaches €5,796.37, of which €796.37 is interest. Interest rises from €150 in the first year to €168.83 in the fifth, because it is added to the balance.",
+      "args": {
+        "principal": 5000,
+        "annual_rate_percent": 3,
+        "years": 5,
+        "compounding": "annually",
+        "schedule": "yearly"
+      }
+    },
+    "related": [
+      "simple_interest",
+      "recurring_investment",
+      "doubling_time"
+    ]
+  },
+  "simple_interest": {
+    "slug": "principal-only-earnings-calculator",
+    "title": "Simple interest calculator: formula, total and per year",
+    "description": "Calculates simple interest on a sum, with no interest on interest: amount owed, total and interest per year, for whole years or a few months.",
+    "answer": "`simple_interest` calculates simple interest: it is always charged on the starting sum and never earns interest itself. For example, €1,000 at 5% for 3 years earns €150, or €50 a year, for a total of €1,150. The term can be a fraction of a year.",
+    "uses": [
+      "Work out the interest on a loan between family members repaid in one payment.",
+      "Estimate interest over a few months or a few days.",
+      "Compare simple and compound interest in a lesson."
+    ],
+    "requests": [
+      "simple interest on €2,000 at 4% for 1 year and a half",
+      "how much simple interest is due on €10,000 at 3% for 3 months?"
+    ],
+    "parameters": {
+      "principal": "The starting sum, greater than 0.",
+      "annual_rate_percent": "The rate per year: 5 means 5%. The tool accepts 0 to 500%.",
+      "years": "The term in years, up to 100. A fraction is allowed: 0.5 for six months, 0.25 for three months.",
+      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+    },
+    "limits": [
+      "The principal is assumed to stay whole until the end. For a loan repaid gradually, use `loan`.",
+      "For a term in days, the day-count basis matters: divide by 365 or by 360 depending on your contract."
+    ],
+    "faq": [
+      {
+        "q": "How do I work out simple interest by hand?",
+        "a": "Multiply the principal by the rate, then by the term in years. For €2,000 at 4% for a year and a half: 2,000 × 0.04 × 1.5 = €120."
+      },
+      {
+        "q": "What is the difference between simple and compound interest?",
+        "a": "Simple interest is the same each year, while compound interest grows. €1,000 at 5% for 10 years gives €1,500 in simple interest and €1,628.89 in yearly compound interest."
+      },
+      {
+        "q": "How do I calculate interest over 90 days?",
+        "a": "Replace the term with 90/365 of a year. €10,000 at 3% for 90 days earns €73.97. On a 360-day basis, 90 days is a quarter of a year and earns €75."
+      }
+    ],
+    "direct": "simple_interest 1000 5 3",
+    "example": {
+      "request": "You ask: \"What is the simple interest on €2,000 lent at 4% for 18 months?\"",
+      "explanation": "The interest is €120 and the sum to repay is €2,120. One full year represents €80.",
+      "args": {
+        "principal": 2000,
+        "annual_rate_percent": 4,
+        "years": 1.5
+      }
+    },
+    "related": [
+      "compound_interest",
+      "loan",
+      "date_difference"
+    ]
+  },
+  "recurring_investment": {
+    "slug": "fixed-monthly-deposit-future-value",
+    "title": "Future value of a fixed monthly deposit calculator",
+    "description": "Simulates a fixed amount paid in at the start of each month, at an assumed steady return: final value, total paid in, gain and an optional yearly increase.",
+    "answer": "`recurring_investment` calculates what a fixed amount paid in at the start of each month becomes, at an assumed constant return. For example, €100 a month for 10 years at 5% a year gives €15,592.93 from €12,000 paid in. The tool can also raise the payment each year by a set percentage.",
+    "uses": [
+      "Estimate the result of a regular saving effort under different return assumptions.",
+      "Compare a fixed payment with one that rises each year.",
+      "Separate, in a projection, what is paid in from what comes from the gains."
+    ],
+    "requests": [
+      "€100 paid in at the start of each month for 10 years at 5% a year",
+      "€100 a month at 5% over 10 years, increasing the payment by 2% a year"
+    ],
+    "parameters": {
+      "monthly_investment": "The amount paid in at the start of each month.",
+      "annual_return_percent": "The assumed return per year: 5 means 5%. The tool accepts 0 to 100%.",
+      "years": "The term in years, up to 60. It must give a whole number of months: 1.5 gives 18 months.",
+      "annual_step_up_percent": "The yearly increase in the payment, as a percentage. Default: 0.",
+      "schedule": "The table of growth: `none` for no table, `yearly` one row per year, `per_period` one row per month. Default: `none`.",
+      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+    },
+    "limits": [
+      "The return is an assumption you choose. A real investment varies and can lose value.",
+      "The annual rate is divided by 12. Fees, taxes and inflation are not counted.",
+      "The tool takes no starting sum: in that case, use `compound_interest`.",
+      "The result is neither a promise nor investment advice."
+    ],
+    "faq": [
+      {
+        "q": "Does paying in at the start or end of the month change much?",
+        "a": "No, the difference is small. For €100 a month at 5% over 10 years, paying in at the start of the month gives €15,592.93 and at the end €15,528.23, a difference of €64.70."
+      },
+      {
+        "q": "What does a payment that rises each year give?",
+        "a": "It increases the total paid in and the final value. With €100 a month at first and 2% more each year, at 5% over 10 years, you pay in €13,139.67 and get €16,935.53. The last payment is €119.51."
+      }
+    ],
+    "direct": "recurring_investment 100 5 10",
+    "example": {
+      "request": "You ask: \"How much do €200 paid in at the start of each month for 15 years, at 4% a year, come to?\"",
+      "explanation": "You pay in €36,000 in total and the final value is €49,382.16. The gain of €13,382.16 assumes 4% every year, with no falls.",
+      "args": {
+        "monthly_investment": 200,
+        "annual_return_percent": 4,
+        "years": 15
+      }
+    },
+    "related": [
+      "savings_goal",
+      "compound_interest",
+      "inflation"
+    ]
+  },
+  "savings_goal": {
+    "slug": "how-much-to-save-monthly",
+    "title": "Savings goal calculator: how much to save each month",
+    "description": "Finds the monthly deposit needed to reach a savings goal by a given date, counting savings you already have and an optional interest rate.",
+    "answer": "`savings_goal` calculates how much to set aside each month to reach a sum within a given time. For example, to raise €12,000 in 12 months with no interest, you need €1,000 a month. The tool takes into account the savings you already have and an annual rate. It rounds the deposit up to the next cent.",
+    "uses": [
+      "Prepare a deposit, a trip or the purchase of equipment.",
+      "Check whether a goal is realistic with your monthly budget.",
+      "Build a reserve in a non-profit association or a small business."
+    ],
+    "requests": [
+      "how much to save each month to have €5,000 in 24 months at 0%?",
+      "goal of €10,000 in 36 months at 2%, with €1,500 already saved"
+    ],
+    "parameters": {
+      "target_amount": "The sum to reach.",
+      "annual_return_percent": "The interest rate per year: 2 means 2%. Enter 0 for savings without interest. Maximum: 100%.",
+      "months": "The time in months, from 1 to 1200.",
+      "current_savings": "The savings already available. Default: 0.",
+      "schedule": "The table of growth: `none` for no table, `yearly` one row per year, `per_period` one row per month. Default: `none`.",
+      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+    },
+    "limits": [
+      "Payments are made at the end of each month and the annual rate is divided by 12. A real savings account may count interest differently.",
+      "The rate is assumed constant. Taxes and inflation are not counted."
+    ],
+    "faq": [
+      {
+        "q": "Why does the total reached slightly exceed the goal?",
+        "a": "Because the payment is rounded up to the next cent, so that the sum is definitely reached. For €3,000 in 18 months with no interest, the tool gives €166.67 a month, or €3,000.06 in total."
+      },
+      {
+        "q": "What does the tool say if I already have enough savings?",
+        "a": "It gives a deposit of 0 and adds `reached_without_deposits`. This is also the case when the interest alone on your savings is enough to reach the sum in time."
+      }
+    ],
+    "direct": "savings_goal 12000 0 12",
+    "example": {
+      "request": "You ask: \"I have €1,500 and I want €10,000 in 3 years, with a savings account at 2%. How much a month?\"",
+      "explanation": "You need to pay in €226.80 at the end of each month. Of the €10,000.18 reached, €9,664.80 comes from you, starting savings included, and €335.38 from interest.",
+      "args": {
+        "target_amount": 10000,
+        "annual_return_percent": 2,
+        "months": 36,
+        "current_savings": 1500
+      }
+    },
+    "related": [
+      "recurring_investment",
+      "compound_interest",
+      "mortgage"
+    ]
+  },
+  "cagr": {
+    "slug": "compound-annual-growth-rate",
+    "title": "CAGR calculator: compound annual growth rate between two values",
+    "description": "Calculates the CAGR between a starting and an ending value: average rate per year, total growth, gain and years needed to double.",
+    "answer": "`cagr` calculates the average annual growth rate, or CAGR, between two values. It is the constant rate that takes the first value to the second over a given number of years. For example, going from 1,000 to 2,000 over 10 years corresponds to 7.177% a year, not 10%.",
+    "uses": [
+      "Summarise the growth of turnover over several years.",
+      "Compare two changes measured over different periods.",
+      "Check a rate quoted in a market study or a business plan."
+    ],
+    "requests": [
+      "from €50,000 to €80,000 in 4 years, what is the average annual growth rate?",
+      "CAGR between 120,000 and 180,000 customers over 5 years"
+    ],
+    "parameters": {
+      "start_value": "The starting value, greater than 0.",
+      "end_value": "The ending value, greater than 0.",
+      "years": "The number of years between the two values, up to 200. From the end of 2022 to the end of 2026 is 4 years, even though it makes five year-end figures.",
+      "decimals": "The number of decimal places for the gain, from 0 to 6. Default: 2."
+    },
+    "limits": [
+      "Only the first and last values count: rises and falls in between do not show.",
+      "Payments and withdrawals made during the period distort the rate, because the tool does not know about them.",
+      "A past rate does not tell you what will follow."
+    ],
+    "faq": [
+      {
+        "q": "Why not divide the total growth by the number of years?",
+        "a": "Because each year's growth is added to the growth of the years before. 60% over 4 years is not 15% a year: at 15%, €50,000 would become €87,450, not €80,000. The right rate is 12.468%."
+      },
+      {
+        "q": "Can the CAGR be negative?",
+        "a": "Yes, if the value falls. Going from 2,000 to 1,000 over 10 years gives -6.697% a year. In that case, the tool gives no doubling time."
+      }
+    ],
+    "direct": "cagr 1000 2000 10",
+    "example": {
+      "request": "You ask: \"My turnover has gone from €50,000 to €80,000 in 4 years. What is the average annual rate?\"",
+      "explanation": "Total growth is 60%, or 12.468% a year on average. At that pace, turnover doubles in 5.9 years.",
+      "args": {
+        "start_value": 50000,
+        "end_value": 80000,
+        "years": 4
+      }
+    },
+    "related": [
+      "percentage_change",
+      "doubling_time",
+      "compound_interest"
+    ]
+  },
+  "inflation": {
+    "slug": "purchasing-power-future-price",
+    "title": "Inflation calculator: future price and purchasing power",
+    "description": "Estimates a future price and the loss of purchasing power of a sum at an annual inflation rate you choose. Example: €1,000, 3%, 10 years.",
+    "answer": "`inflation` calculates two things from an assumed annual rate: what the same purchases will cost later, and what a sum kept without interest will buy. For example, with 3% inflation over 10 years, €1,000 of goods will cost €1,343.92, and €1,000 kept aside will buy the equivalent of €744.09 today.",
+    "uses": [
+      "Forecast the cost of a purchase or contract several years ahead.",
+      "Show what a sum loses when it is left without interest.",
+      "Add an assumption of rising prices to a multi-year budget."
+    ],
+    "requests": [
+      "what will a €1,000 purchase cost in 10 years with 3% inflation?",
+      "what will €1,000 be worth in 20 years at 2% inflation a year?"
+    ],
+    "parameters": {
+      "amount": "The price or sum today.",
+      "annual_inflation_percent": "The assumed inflation per year: 3 means 3%. From -50 to 200; a negative value is a fall in prices.",
+      "years": "The number of years, up to 150.",
+      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+    },
+    "limits": [
+      "The rate is an assumption you provide: the tool holds no official statistics and does not forecast inflation.",
+      "The rate is the same every year. To compare past years, use the price indices published by Insee, the French national statistics office."
+    ],
+    "faq": [
+      {
+        "q": "Why does 3% inflation over 10 years add up to more than 30%?",
+        "a": "Because each rise applies to a price that has already gone up. After 10 years, the cumulative rise is 34.39%."
+      },
+      {
+        "q": "What is the difference between the future price and purchasing power?",
+        "a": "The future price starts from a purchase and says how much it will cost. Purchasing power starts from a sum and says what it will still buy. With 2% over 10 years, a €100 purchase costs €121.90, and €100 kept aside is worth €82.03 today."
+      }
+    ],
+    "direct": "inflation 1000 3 10",
+    "example": {
+      "request": "You ask: \"With 2% inflation a year, what do €1,000 become in 20 years?\"",
+      "explanation": "A basket costing €1,000 will cost €1,485.95. A sum of €1,000 kept as it is will buy only the equivalent of €672.97 today.",
+      "args": {
+        "amount": 1000,
+        "annual_inflation_percent": 2,
+        "years": 20
+      }
+    },
+    "related": [
+      "compound_interest",
+      "cagr",
+      "percentage_change"
+    ]
+  },
+  "doubling_time": {
+    "slug": "rule-of-72-double-money",
+    "title": "Rule of 72 calculator: years for money to double",
+    "description": "Finds the exact time for a sum to double at a given rate, or the rate needed to double it in a set time, next to the rule of 72 estimate.",
+    "answer": "`doubling_time` calculates how many years a sum takes to double at a given annual rate, or what rate is needed to double it within a period. For example, at 8% a year, a sum doubles in 9.01 years. The rule of 72, which divides 72 by the rate, gives 9 years: the tool shows both results.",
+    "uses": [
+      "Give an order of magnitude for an annual rate in a presentation.",
+      "Check an estimate made in your head with the rule of 72.",
+      "Work out how long a population, a volume of data or a price takes to double."
+    ],
+    "requests": [
+      "how many years for a sum to double at 4% a year?",
+      "what annual rate is needed to double a sum in 10 years?"
+    ],
+    "parameters": {
+      "annual_rate_percent": "The rate per year, greater than 0 and up to 200: 8 means 8%. Give this to find the time, without `target_years`.",
+      "target_years": "The number of years wanted, up to 200. Give this to find the rate, without `annual_rate_percent`."
+    },
+    "limits": [
+      "Interest is added once a year and stays invested.",
+      "The rate is assumed constant, with no fees or taxes. The calculation does not tell you whether an investment really offers this rate."
+    ],
+    "faq": [
+      {
+        "q": "How do I use the rule of 72 in my head?",
+        "a": "Divide 72 by the annual rate. At 6%, 72 / 6 = 12 years, for an exact time of 11.9 years. At 3%, the rule gives 24 years, against 23.45 years."
+      },
+      {
+        "q": "Is the rule of 72 always reliable?",
+        "a": "No, it drifts from the exact result when the rate is high. At 50% a year, it predicts 1.44 years, whereas the exact time is 1.71 years. Between 4% and 12%, the gap stays small."
+      }
+    ],
+    "direct": "doubling_time 8",
+    "example": {
+      "request": "You ask: \"What rate is needed to double a sum in 10 years?\"",
+      "explanation": "It takes 7.177% a year. The rule of 72 gives a close figure, 7.2%.",
+      "args": {
+        "target_years": 10
+      }
+    },
+    "related": [
+      "compound_interest",
+      "cagr",
+      "logarithm"
+    ]
+  },
+  "discount": {
+    "slug": "sale-price-markdown-calculator",
+    "title": "Discount calculator: sale price after one or two discounts",
+    "description": "Calculates a sale price and the saving made, with a second discount on the reduced price and extra tax if the starting price excludes tax.",
+    "answer": "`discount` calculates the price after a discount and the amount saved. For example, an item at €80 with 25% off costs €60, saving €20. The tool accepts a second discount, applied to the reduced price, and can add tax to a price that excludes tax.",
+    "uses": [
+      "Check a sale price, or the effect of a promo code added to a discount.",
+      "Work out the price of a quote line with a trade discount.",
+      "Compare two promotions that are presented in different ways."
+    ],
+    "requests": [
+      "€80 with a 25% discount, what is the price?",
+      "€120 less 30%, then another 10% at the till",
+      "€100 excluding tax (HT) with a 20% discount and 20% VAT"
+    ],
+    "parameters": {
+      "original_price": "The price before the discount.",
+      "discount_percent": "The discount, from 0 to 100: 25 means 25%.",
+      "extra_discount_percent": "A second discount, from 0 to 100, applied to the price already reduced.",
+      "tax_percent": "A tax added after the discounts, from 0 to 100. Do not give it if the price already includes tax (TTC).",
+      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+    },
+    "limits": [
+      "The tax is added on top: with a price shown including tax (TTC), it would be counted twice.",
+      "When there is a tax, the saving shown is calculated before tax.",
+      "Discounts are percentages. For a voucher worth a fixed amount in euros, subtract it after the calculation."
+    ],
+    "faq": [
+      {
+        "q": "Do 30% and then 10% off make 40%?",
+        "a": "No, they make 37%. The second discount applies to the reduced price: €100 becomes €70, then €63. The order of the two discounts does not change the result, except for any rounding."
+      },
+      {
+        "q": "What do 50% then an extra 20% off make?",
+        "a": "60% off in total. An item at €100 goes down to €50, then to €40."
+      }
+    ],
+    "direct": "discount 80 25",
+    "example": {
+      "request": "You ask: \"A coat at €120 is 30% off, with another 10% at the till. How much do I pay?\"",
+      "explanation": "You pay €75.60 and save €44.40. The price first drops to €84, then loses another 10%. The total discount is 37%.",
+      "args": {
+        "original_price": 120,
+        "discount_percent": 30,
+        "extra_discount_percent": 10
+      }
+    },
+    "related": [
+      "percentage",
+      "vat",
+      "compare_unit_prices"
+    ]
+  },
+  "vat": {
+    "slug": "tax-inclusive-exclusive-converter",
+    "title": "VAT calculator: add or remove VAT, net and gross",
+    "description": "Adds or removes VAT: excluding tax, VAT and including tax, rounded to the cent. Example: €120 including tax at 20% gives €100 and €20 of VAT.",
+    "answer": "`vat` adds VAT to an amount excluding tax or removes it from an amount including tax. The answer always gives the three values: excluding tax (HT), VAT and including tax (TTC). For example, €120 including tax at a 20% VAT rate gives €100 excluding tax and €20 of VAT. You choose the rate.",
+    "uses": [
+      "Prepare a quote or invoice line.",
+      "Find the excluding-tax amount and the VAT on a till receipt.",
+      "Check that excluding tax plus VAT gives the including-tax total after rounding."
+    ],
+    "requests": [
+      "€1,250 excluding tax with 20% VAT, what is it including tax?",
+      "€59.90 including tax at 20%, what is the excluding-tax amount?",
+      "remove 5.5% VAT from €100 including tax"
+    ],
+    "parameters": {
+      "amount": "The starting amount: excluding tax (HT) with `add`, including tax (TTC) with `remove`.",
+      "vat_rate_percent": "The VAT rate, from 0 to 100: 20 means 20%, 5.5 means 5.5%.",
+      "mode": "The direction of the calculation: `add` adds VAT to an amount excluding tax, `remove` takes it out of an amount including tax.",
+      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+    },
+    "limits": [
+      "The tool does not choose the rate: it depends on the product, the service and the country.",
+      "On an invoice with several lines, rounding line by line and rounding the total can differ by a cent.",
+      "An amount with more than 2 decimal places is rounded before the calculation, and the tool warns you. Give a higher `decimals` value to avoid this."
+    ],
+    "faq": [
+      {
+        "q": "How do I work out the price excluding tax from the price including tax?",
+        "a": "Divide the including-tax price by 1.20 for 20% VAT. €120 including tax gives €100 excluding tax. Taking 20% off €120 would give €96, which is wrong, because VAT is calculated on the amount excluding tax."
+      },
+      {
+        "q": "What are the VAT rates in mainland France?",
+        "a": "The standard rate is 20%. There are also rates of 10%, 5.5% and 2.1% for certain goods and services. Check on the French tax authority's website which one applies to your case."
+      }
+    ],
+    "direct": "vat 1250 20 add",
+    "example": {
+      "request": "You ask: \"How much is €1,250 excluding tax with 20% VAT?\"",
+      "explanation": "The VAT is €250 and the price including tax is €1,500. `net` is the amount excluding tax and `gross` the amount including tax.",
+      "args": {
+        "amount": 1250,
+        "vat_rate_percent": 20,
+        "mode": "add"
+      }
+    },
+    "related": [
+      "discount",
+      "percentage",
+      "split_bill"
+    ]
+  },
+  "tip": {
+    "slug": "gratuity-calculator-restaurant-bill",
+    "title": "Tip calculator: gratuity and each person's share",
+    "description": "Calculates the tip, total and each person's share, with rounding to the whole euro and extra tax for US bills shown before tax.",
+    "answer": "`tip` calculates a tip as a percentage of the bill, plus the total and each person's share. For example, a 20% tip on €50 is €10, making €60 in all. The tool can round each share to a whole amount: the tip then takes the difference.",
+    "uses": [
+      "Pay a bill in the US or Canada, where tax is often added to the price shown.",
+      "Round each share and see the tip actually left.",
+      "Compare several percentages before paying."
+    ],
+    "requests": [
+      "10% tip on €84 for 4 people",
+      "18% tip on $100 before tax, with 8% tax"
+    ],
+    "parameters": {
+      "bill_amount": "The amount of the bill, excluding tax if you give `tax_percent`.",
+      "tip_percent": "The tip, from 0 to 200: 10 means 10%.",
+      "people": "The number of people, from 1 to 200. Default: 1.",
+      "tax_percent": "A tax to add to the bill, from 0 to 100. Do not give it if the bill already includes tax.",
+      "tip_on_pre_tax": "`true` to calculate the tip on the amount before tax, `false` on the amount with tax. Only with `tax_percent`. Default: `true`.",
+      "round_per_person": "Rounding of each share: `none` no rounding, `up_to_whole` up to the next whole amount, `nearest_whole` to the nearest whole amount. Default: `none`.",
+      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+    },
+    "limits": [
+      "Tax is added on top of the amount given. Do not count it twice.",
+      "Rounding to the nearest whole amount is refused if the shares no longer cover the bill.",
+      "The shares are equal. Without rounding, their sum can differ from the total by a few cents, and the tool warns you."
+    ],
+    "faq": [
+      {
+        "q": "Should you leave a tip in France?",
+        "a": "It is not compulsory. Prices shown in restaurants in France already include service and taxes. A tip remains a voluntary gesture."
+      },
+      {
+        "q": "In the US, is the tip calculated before or after tax?",
+        "a": "Both practices exist. On $100 with 8% tax, an 18% tip comes to $18 before tax and $19.44 after tax. The tool uses the amount before tax, unless you ask for the reverse."
+      }
+    ],
+    "direct": "tip 50 20",
+    "example": {
+      "request": "You ask: \"A bill of €84 for 4 people, 10% tip, rounding each share up to the next euro.\"",
+      "explanation": "Each person pays €24, for a total of €96. Without rounding, the share would be €23.10. The tip therefore rises from €8.40 to €12, or 14.3% of the bill.",
+      "args": {
+        "bill_amount": 84,
+        "tip_percent": 10,
+        "people": 4,
+        "round_per_person": "up_to_whole"
+      }
+    },
+    "related": [
+      "split_bill",
+      "percentage",
+      "vat"
+    ]
+  },
+  "split_bill": {
+    "slug": "equal-shares-expense-splitter",
+    "title": "Bill splitter: share a bill equally, with tax and tip",
+    "description": "Divides a bill between 1 and 200 people, with fees, tax or tip added, and rounds each share to €1 or €0.50 to make paying simpler.",
+    "answer": "`split_bill` splits a bill into equal shares and says how much each person owes. For example, €126 between 4 people makes €31.50 each. The tool can add fees, tax or a tip, and round each share. It flags the gap when the shares do not divide exactly.",
+    "uses": [
+      "Share a meal, a rental or a joint gift.",
+      "Add a delivery charge to a group order.",
+      "Ask everyone for a round amount and know the total collected."
+    ],
+    "requests": [
+      "split €126 between 4 people",
+      "€90 of food and €6 delivery to split between 3",
+      "split €126 between 5, rounding up to the next euro"
+    ],
+    "parameters": {
+      "subtotal": "The amount to split, before any additions.",
+      "people": "The number of people, from 1 to 200.",
+      "tax_percent": "A tax to add to the amount, from 0 to 100. Default: 0. Do not give it if the amount already includes tax.",
+      "tip_percent": "A tip calculated on the amount excluding tax, from 0 to 200. Default: 0.",
+      "extra_fee": "Fees for the whole bill, as an amount, for example a delivery charge.",
+      "round_per_person": "Rounding of each share: `none` no rounding, `up_to_whole` up to the next whole amount, `up_to_half` up to the next half (33.33 becomes 33.50). Default: `none`.",
+      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+    },
+    "limits": [
+      "All shares are equal: the tool does not count what each person ordered.",
+      "Tax and tip are added on top of the amount given. Do not give them if they are already on the bill."
+    ],
+    "faq": [
+      {
+        "q": "Why doesn't €100 split 3 ways come out evenly?",
+        "a": "Because 100 / 3 has no exact value to the cent. Three shares of €33.33 make €99.99, and the tool flags the missing cent. One person then pays €33.34."
+      },
+      {
+        "q": "How do I split an expense in unequal shares?",
+        "a": "Use `simplify_or_split_ratio` for two people: €1,500 in a 2:3 ratio gives €600 and €900. `split_bill` only makes equal shares."
+      }
+    ],
+    "direct": "split_bill 100 4",
+    "example": {
+      "request": "You ask: \"Split €126 between 5 people, rounding up to the next euro.\"",
+      "explanation": "Each person pays €26. You collect €130, which is €4 more than the bill.",
+      "args": {
+        "subtotal": 126,
+        "people": 5,
+        "round_per_person": "up_to_whole"
+      }
+    },
+    "related": [
+      "tip",
+      "simplify_or_split_ratio",
+      "fuel_cost"
+    ]
+  },
+  "compare_unit_prices": {
+    "slug": "best-value-per-kilo-litre",
+    "title": "Unit price comparison: cheapest price per kilo or litre",
+    "description": "Compares 2 to 50 products of different sizes: price by weight, volume, length or piece, the cheapest one and the percentage gap.",
+    "answer": "`compare_unit_prices` brings the prices of several products to the same quantity and identifies the cheapest. For example, 500 g at €2.50 works out at €0.50 per 100 g, and 1 kg at €4 works out at €0.40 per 100 g: the first costs 25% more. The units can differ, such as g and kg.",
+    "uses": [
+      "Compare a small and a large pack at the supermarket.",
+      "Choose between several pack sizes from suppliers.",
+      "Check whether a batch is really cheaper per piece."
+    ],
+    "requests": [
+      "the cheapest: 500 g for €2.50 or 1 kg for €4?",
+      "compare a 75 cl bottle at €2.10 with a 2 l container at €5",
+      "40 doses for €12 or 25 doses for €8.50?"
+    ],
+    "direct": "compare_unit_prices €2.50 for 500 g, €4 for 1 kg",
+    "parameters": {
+      "items": "The products to compare, from 2 to 50. For each one, `name` is the name, `price` the price of the whole quantity, `quantity` the quantity and `unit` the unit. The units, with what they mean: `oz` ounce, `lb` pound, `fl_oz_us` US fluid ounce, `gal_us` US gallon, `pcs` piece, `dozen` dozen, `ft` foot.",
+      "decimals": "The number of decimal places for prices, from 0 to 6. Default: 2. A price below 1 keeps three useful figures, such as 0.333."
+    },
+    "limits": [
+      "The products must be of the same type: a weight cannot be compared with a volume.",
+      "All prices must be in the same currency and on the same basis, all including tax (TTC) or all excluding tax (HT).",
+      "Weights are compared per 100 g: multiply by 10 for a price per kilo.",
+      "The calculation does not take into account quality or what will be thrown away."
+    ],
+    "faq": [
+      {
+        "q": "How do I work out the price per kilo?",
+        "a": "Divide the price by the weight in kilos. A 500 g pack at €2.50 works out at 2.50 / 0.5 = €5 per kilo."
+      },
+      {
+        "q": "Is the larger pack always cheaper?",
+        "a": "No, compare the price for an equal quantity. Six items for €3 work out at €0.50 each; a dozen at €5.40 is a better deal, but not at €6.60."
+      }
+    ],
+    "example": {
+      "request": "You ask: \"Which oil is cheaper: 75 cl at €2.10 or 2 litres at €5?\"",
+      "explanation": "The container, item 2 in the list, is the cheapest: €2.50 a litre. The bottle works out at €2.80 a litre, which is 12% more.",
+      "args": {
+        "items": [
+          {
+            "name": "Bouteille de 75 cl",
+            "price": 2.1,
+            "quantity": 750,
+            "unit": "ml"
+          },
+          {
+            "name": "Bidon de 2 l",
+            "price": 5,
+            "quantity": 2,
+            "unit": "l"
+          }
+        ]
+      }
+    },
+    "related": [
+      "discount",
+      "solve_proportion",
+      "convert_unit"
+    ]
+  },
+  "electricity_cost": {
+    "slug": "appliance-kwh-energy-usage",
+    "title": "Appliance electricity cost calculator: watts, hours and kWh",
+    "description": "Converts watts and hours of use into kWh and cost per month and per year, using the price per kWh on your contract. Example: a 1,500 W heater.",
+    "answer": "`electricity_cost` calculates an appliance's energy use in kWh and its cost, from its power, its hours of use and the price per kWh. For example, 1,000 W for 1 hour a day, 30 days a month, uses 30 kWh a month, or €7.50 at €0.25 per kWh.",
+    "uses": [
+      "Estimate the cost of a heater, a screen or a server.",
+      "Compare your current appliance with a model that uses less energy.",
+      "Measure the cost of an appliance that stays plugged in day and night."
+    ],
+    "requests": [
+      "cost of a 1500 W heater, 2 hours a day, 30 days a month, at €0.25/kWh",
+      "how much does a 10 W internet box left on round the clock, 30 days a month, cost per year at €0.25 per kWh?"
+    ],
+    "parameters": {
+      "watts": "The power of the appliance in watts, shown on its label. 1 kW is 1,000 W.",
+      "hours_per_day": "The hours of use per day, up to 24. A fraction is allowed: 0.5 for 30 minutes.",
+      "days_per_month": "The days of use per month, up to 31.",
+      "rate_per_kwh": "The price of one kWh, in your currency. It is written on your bill or contract.",
+      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+    },
+    "limits": [
+      "A year counts as 12 times the month given. For heating used for 5 months, multiply the monthly cost by 5 instead.",
+      "The standing charge is not included, and the price per kWh is the same at any time of day.",
+      "Many appliances do not run at full power all the time, such as a fridge: the real cost is then lower."
+    ],
+    "faq": [
+      {
+        "q": "How do I convert watts into kWh?",
+        "a": "Multiply the watts by the number of hours, then divide by 1,000. A 1,500 W appliance on for 2 hours uses 3 kWh."
+      },
+      {
+        "q": "How much does a 10 W appliance cost when left on all the time?",
+        "a": "€21.60 a year at €0.25 per kWh, for 86.4 kWh. The calculation counts 12 months of 30 days. Replace €0.25 with the price on your contract."
+      }
+    ],
+    "direct": "electricity_cost 1000 1 30 0.25",
+    "example": {
+      "request": "You ask: \"How much does a 1,500 W heater cost when it is on for 2 hours a day, 30 days a month, at €0.25 per kWh?\"",
+      "explanation": "The heater uses 90 kWh a month and costs €22.50 a month, or €0.75 per day of use. The yearly figure, €270, assumes the same use for 12 months.",
+      "args": {
+        "watts": 1500,
+        "hours_per_day": 2,
+        "days_per_month": 30,
+        "rate_per_kwh": 0.25
+      }
+    },
+    "related": [
+      "fuel_cost",
+      "convert_unit",
+      "percentage_change"
+    ]
+  },
+  "fuel_cost": {
+    "slug": "road-trip-petrol-budget",
+    "title": "Fuel cost calculator for a road trip",
+    "description": "Estimates the litres and fuel budget for a journey from distance, fuel use per 100 km and price per litre, one way or return.",
+    "answer": "`fuel_cost` calculates the fuel a trip needs and what it costs. For example, 100 km in a car using 6 litres per 100 km, with fuel at €1.80 a litre, costs €10.80. The tool also gives the cost per kilometre, handles a return trip and accepts miles and gallons.",
+    "uses": [
+      "Plan the budget for a trip or a business journey.",
+      "Split the fuel for a lift share.",
+      "Plan the cost of a journey abroad, in miles and gallons."
+    ],
+    "requests": [
+      "fuel for 465 km, 6.5 litres per 100 km, €1.75 a litre, one way",
+      "return cost of 465 km at 6.5 litres per 100 km and €1.75 a litre"
+    ],
+    "parameters": {
+      "distance": "The distance one way.",
+      "distance_unit": "The unit of distance: `km` for kilometres, `mi` for miles.",
+      "efficiency": "The vehicle's fuel use, in the unit of `efficiency_unit`.",
+      "efficiency_unit": "The unit of fuel use: `l_per_100km` litres per 100 km, `km_per_l` kilometres per litre, `mpg_us` US miles per gallon, `mpg_uk` UK miles per gallon.",
+      "fuel_price": "The price of fuel, in your currency.",
+      "fuel_price_unit": "What the price covers: `per_liter` for one litre, `per_gallon_us` for a US gallon.",
+      "round_trip": "`true` to count the distance twice, out and back. Default: `false`.",
+      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2. The cost per kilometre always has at least 4."
+    },
+    "limits": [
+      "Only fuel is counted: not tolls, wear and tear or insurance.",
+      "Fuel use is assumed constant. It changes with speed, load and traffic.",
+      "The tool does not work out the distance between two towns: give it."
+    ],
+    "faq": [
+      {
+        "q": "How do I work out a trip's fuel use in litres?",
+        "a": "Multiply the distance by the fuel use per 100 km, then divide by 100. For 465 km at 6.5 litres per 100 km, that is about 30.2 litres."
+      },
+      {
+        "q": "How many litres per 100 km is 30 miles per gallon?",
+        "a": "About 7.84 litres per 100 km using the US gallon, and 9.42 using the UK gallon. Check which one is used, because the UK gallon is larger."
+      }
+    ],
+    "direct": "fuel_cost 100 km 6 l_per_100km 1.8 per_liter",
+    "example": {
+      "request": "You ask: \"What does the return trip to a city 465 km away cost, at 6.5 litres per 100 km and €1.75 a litre?\"",
+      "explanation": "The return trip is 930 km. It takes 60.45 litres, or €105.79 of fuel.",
+      "args": {
+        "distance": 465,
+        "distance_unit": "km",
+        "efficiency": 6.5,
+        "efficiency_unit": "l_per_100km",
+        "fuel_price": 1.75,
+        "fuel_price_unit": "per_liter",
+        "round_trip": true
+      }
+    },
+    "related": [
+      "split_bill",
+      "electricity_cost",
+      "convert_unit"
+    ]
+  }
+}
