@@ -1,6 +1,8 @@
 # How to connect the tools to Claude: study and recommendation
 
-Date: 2026-12-20. Status: recommendation, not approved yet. It would replace the connection part of `2026-12-18-jellykit-plugin-design.md` (7 loaded tools and 42 deferred ones). The calculation engines do not change.
+> **Outcome.** The user chose the variant that runs only on request: the skill `/toolset`, without mod, matcher or server. See [the guide](../../toolset.md). The recommendation below was not built.
+
+Date: 2026-12-20. Status: closed. It would replace the connection part of `2026-12-18-jellykit-plugin-design.md` (7 loaded tools and 42 deferred ones). The calculation engines do not change.
 
 ## Recommendation
 

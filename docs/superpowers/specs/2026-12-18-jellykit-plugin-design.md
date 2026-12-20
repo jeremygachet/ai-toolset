@@ -1,6 +1,8 @@
 # Local toolbox plugin for Claude: design
 
-Date: 2026-12-18. Status: **waiting for your approval**. Nothing is installed or built. The upstream bugs below were found by reading the code, not by running it.
+> **Historical document.** The plugin with MCP servers and hooks described here was not built. The tools ship as the on-demand skill `/toolset`: see [the guide](../../toolset.md). Sections 4, 5 and 7 (tool rules, tool families, file safety) still guided the work.
+
+Date: 2026-12-18. The upstream bugs below were found by reading the code, not by running it.
 
 Labels: **[Asked]** is what you wrote. **[Accepted]** is a direction I proposed and you took up when you asked for the design. **[Proposed]** is my call, which you can change.
 
@@ -203,7 +205,7 @@ Each run records two results:
 |---|---|
 | Approve this design | I write the build plan next. Building then creates a git repository in this folder, downloads npm packages and uses at most 10 short Claude runs for the phase 0 checks. No Claude settings change |
 | Routing pilot | 20 short Claude runs on your plan, then a separate yes for the other 324 |
-| Install | `claude plugin marketplace add "C:/Users/Jérémy Gachet/work/Jellykit"`, then `claude plugin install jellykit@jellykit-local`, with `--config "allowed_folders=C:/folder one;C:/folder two"` if you want more folders (keep the quotes) |
+| Install | `claude plugin marketplace add "<path of this project>"`, then `claude plugin install jellykit@jellykit-local`, with `--config "allowed_folders=C:/folder one;C:/folder two"` if you want more folders (keep the quotes) |
 | Standing rule | Adds the section 6 text to `~/.claude/CLAUDE.md` |
 | Allow rules | Adds `mcp__plugin_jellykit_compute__*` and the three read-only file tools (`count_extract_text`, `pdf_read_text_info`, `hash_files`, each as `mcp__plugin_jellykit_files__<tool>`) to `~/.claude/settings.json` |
 
