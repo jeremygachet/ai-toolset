@@ -95,3 +95,17 @@ export function simplifyFraction(frac: FractionValue): FractionValue {
   const g = gcdBigInt(num, den);
   return { numerator: num / g, denominator: den / g };
 }
+
+/** Exact sizes of the imperial units, as decimal text in grams, millilitres and metres. */
+export const MEASURES = {
+  ounce: '28.349523125',
+  pound: '453.59237',
+  fluidOunce: '29.5735295625',
+  gallonUs: '3785.411784',
+  gallonImperial: '4546.09',
+  foot: '0.3048',
+  mile: '1609.344'
+} as const;
+
+/** The decimal text times a power of ten, read at once so that no rounding noise comes in. */
+export const scaleDecimal = (text: string, exponent: number): number => Number(`${text}e${exponent}`);

@@ -1,3 +1,5 @@
+import { MEASURES, scaleDecimal } from './exact';
+
 export interface ScheduleRow {
   period: number;
   label: string;
@@ -1371,17 +1373,17 @@ export const UNIT_PRICE_UNITS: Record<string, UnitPriceUnitSpec> = {
   mg: { id: 'mg', label: 'mg', family: 'weight', toBase: 0.001 },
   g: { id: 'g', label: 'g', family: 'weight', toBase: 1 },
   kg: { id: 'kg', label: 'kg', family: 'weight', toBase: 1000 },
-  oz: { id: 'oz', label: 'oz', family: 'weight', toBase: 28.349523125 },
-  lb: { id: 'lb', label: 'lb', family: 'weight', toBase: 453.59237 },
+  oz: { id: 'oz', label: 'oz', family: 'weight', toBase: Number(MEASURES.ounce) },
+  lb: { id: 'lb', label: 'lb', family: 'weight', toBase: Number(MEASURES.pound) },
   ml: { id: 'ml', label: 'mL', family: 'volume', toBase: 1 },
   l: { id: 'l', label: 'L', family: 'volume', toBase: 1000 },
-  fl_oz: { id: 'fl_oz', label: 'fl oz', family: 'volume', toBase: 29.5735295625 },
-  gal: { id: 'gal', label: 'gal (US)', family: 'volume', toBase: 3785.411784 },
+  fl_oz: { id: 'fl_oz', label: 'fl oz', family: 'volume', toBase: Number(MEASURES.fluidOunce) },
+  gal: { id: 'gal', label: 'gal (US)', family: 'volume', toBase: Number(MEASURES.gallonUs) },
   pcs: { id: 'pcs', label: 'items', family: 'count', toBase: 1 },
   dozen: { id: 'dozen', label: 'dozen (12)', family: 'count', toBase: 12 },
   cm: { id: 'cm', label: 'cm', family: 'length', toBase: 0.01 },
   m: { id: 'm', label: 'm', family: 'length', toBase: 1 },
-  ft: { id: 'ft', label: 'ft', family: 'length', toBase: 0.3048 }
+  ft: { id: 'ft', label: 'ft', family: 'length', toBase: Number(MEASURES.foot) }
 };
 
 export interface UnitPriceOptionInput {
@@ -1563,9 +1565,9 @@ export interface FuelCostResult {
   costPerMile: number;
 }
 
-const KM_PER_MILE = toExact(1.609344);
-const LITERS_PER_GALLON_US = toExact(3.785411784);
-const LITERS_PER_GALLON_UK = toExact(4.54609);
+const KM_PER_MILE = toExact(scaleDecimal(MEASURES.mile, -3));
+const LITERS_PER_GALLON_US = toExact(scaleDecimal(MEASURES.gallonUs, -3));
+const LITERS_PER_GALLON_UK = toExact(scaleDecimal(MEASURES.gallonImperial, -3));
 
 export function calculateFuelCost(input: FuelCostInput): FuelCostResult {
   const {
