@@ -1,0 +1,20 @@
+zxing-js-library, a fork of @zxing/library 0.23.0
+
+This product includes software developed by the ZXing authors
+(https://github.com/zxing/zxing, Copyright 2007-2012 ZXing authors and others) and by the
+zxing-js contributors (https://github.com/zxing-js/library). It is licensed under the
+Apache License, Version 2.0 (see LICENSE). The licence is not changed.
+
+Changes made in this fork, branch node-lean, by Jérémy Gachet in 2026:
+- UPC-E reader: it never returned a result (decodeMiddle, convertUPCEtoUPCA, the end pattern and the check
+  that UPCEANReader did not call, the check-digit pattern of number system 1 and digit 9).
+- Codabar reader: the pattern of the plus sign is nnwnwnw, as in the standard.
+- No console.warn in MultiFormatReader and MultiFormatOneDReader.
+- New src/node: a reader for Node without QR Code, Micro QR Code, MaxiCode, RSS, the browser code and the
+  text encoding files (MultiFormatReader, MultiFormatOneDReader, index), readBarcodes (retry ladder with a
+  time limit, reading of every code of an image by erasing each code found, places of Data Matrix and Aztec
+  codes), grey image functions, and a text of UPC-E and EAN-8 that needs two rows.
+- scripts/build-node.mjs: one minified ES module of src/node/index.ts.
+- Tests for the changes, in src/test/core and src/test/node.
+The files that were changed from the original carry a note at the top. The original files of the library
+that are not named here are as they were in @zxing/library 0.23.0.
