@@ -15,7 +15,8 @@ async function readRequest(): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+    // Windows PowerShell 5.1 writes the byte order mark twice, and the decoder leaves out one.
+    return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)).replace(/^\ufeff/, '');
   } catch {
     throw new ToolError('INVALID_INPUT', 'The request is not UTF-8 text', 'Use the Bash tool with a quoted heredoc.');
   }
@@ -23,7 +24,8 @@ async function readRequest(): Promise<string> {
 
 /** Runs the calculation in a thread of its own, so that an endless one can be stopped. */
 async function runInWorker(operation: string, args: object, approved: boolean, seconds: number): Promise<Performed | { failure: Failure }> {
-  const worker = new Worker(new URL('./worker.mjs', import.meta.url), { workerData: { operation, args, approved, cwd: process.cwd() } });
+  // stdout and stderr: what a package writes on the screen, as pdf.js does, must not mix with the answer.
+  const worker = new Worker(new URL('./worker.mjs', import.meta.url), { workerData: { operation, args, approved, cwd: process.cwd() }, stdout: true, stderr: true });
   let timer: NodeJS.Timeout | undefined;
   try {
     return await new Promise((resolve, reject) => {

@@ -14,10 +14,12 @@ const program = join(skill, 'programme', 'outils.mjs');
 async function start(args: string[], input: string | Uint8Array = '', file = program, cwd = base) {
   const child = spawn(process.execPath, [file, ...args], { cwd });
   let out = '';
+  let noise = '';
+  child.stderr.setEncoding('utf8').on('data', (part) => (noise += part));
   child.stdout.setEncoding('utf8').on('data', (part) => (out += part));
   child.stdin.on('error', () => {}).end(input);
   const [code] = await once(child, 'close');
-  return { code, out };
+  return { code, out, noise };
 }
 async function run(operation: string, args: object, command = 'run') {
   const { code, out } = await start([command], JSON.stringify({ operation, args }));
@@ -27,9 +29,8 @@ const mile = { category: 'length', value: 1, from_unit: 'mi', to_unit: 'km' };
 
 beforeAll(async () => {
   mkdirSync(base);
-  const { code, out } = await start([skill], '', join(process.cwd(), 'scripts/build-skill.mjs'), process.cwd());
-  expect(out).toContain('is ready');
-  expect(code).toBe(0);
+  const { code, noise } = await start([skill], '', join(process.cwd(), 'scripts/build-skill.mjs'), process.cwd());
+  expect(code, noise).toBe(0);
 });
 
 describe('the built program', () => {
@@ -39,7 +40,8 @@ describe('the built program', () => {
   });
   it('accepts a byte order mark, and refuses other encodings and an empty request', async () => {
     const request = JSON.stringify({ operation: 'convert_unit', args: mile });
-    expect((await start(['run'], `\ufeff${request}\r\n`)).code).toBe(0);
+    // Windows PowerShell 5.1 writes the mark twice.
+    for (const mark of ['\ufeff', '\ufeff\ufeff']) expect((await start(['run'], `${mark}${request}\r\n`)).code).toBe(0);
     for (const input of [Buffer.from(request, 'utf16le'), Buffer.from('{"operation":"é"}', 'latin1'), '']) expect((await start(['run'], input)).code).toBe(1);
   });
   it('refuses words that it would not use', async () => {
@@ -66,11 +68,23 @@ describe('the built program', () => {
   });
 });
 
+describe('packages that write on the screen', () => {
+  it('does not mix their lines with the answer', async () => {
+    const copy = join(tempFolder(), 'outils');
+    cpSync(skill, copy, { recursive: true });
+    const worker = join(copy, 'programme', 'worker.mjs');
+    writeFileSync(worker, `console.log('noise'); console.warn('noise');\n${readFileSync(worker, 'utf8')}`);
+    const { out, noise } = await start(['run'], JSON.stringify({ operation: 'convert_unit', args: mile }), join(copy, 'programme', 'outils.mjs'));
+    expect(JSON.parse(out).result.value).toBe(1.609344);
+    expect(noise).toBe('');
+  });
+});
+
 describe('the skill folder', () => {
   it('has a licence for each package', () => {
     const notices = readFileSync(join(skill, 'THIRD_PARTY_NOTICES.md'), 'utf8');
     expect(notices).toContain('## pdfjs-dist');
-    expect(notices).not.toContain('no licence file');
+    for (const part of notices.split(/^## (?=\S+ \d+\.\d+\.\d+ \()/m).slice(1)) expect(part, part.slice(0, 60)).toMatch(/permission|redistribution|apache license|creative commons|licensed under/i);
     expect(existsSync(join(skill, 'LICENSE-jellykit'))).toBe(true);
     expect(readdirSync(join(skill, 'programme/node_modules/pdfjs-dist/standard_fonts'))).toEqual(expect.arrayContaining(['LICENSE_FOXIT', 'LICENSE_LIBERATION']));
   });

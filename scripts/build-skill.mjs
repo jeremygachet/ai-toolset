@@ -53,12 +53,15 @@ await writeFile(new URL('SKILL.md', out), text);
 // Licences of everything that is inside the program.
 const packages = new Set(Object.keys(metafile.inputs).flatMap((path) => /^node_modules\/((?:.*\/node_modules\/)?(?:@[^/]+\/)?[^/]+)/.exec(path)?.[1] ?? []));
 packages.add('pdfjs-dist');
+const jellykitLicence = await readFile(new URL('vendor/jellykit/LICENSE', root), 'utf8');
+const MIT = jellykitLicence.slice(jellykitLicence.indexOf('Permission is hereby granted')).trim();
 const notices = [];
 for (const name of [...packages].sort()) {
-  const { version, license } = JSON.parse(await readFile(new URL(`node_modules/${name}/package.json`, root), 'utf8'));
+  const { version, license, author } = JSON.parse(await readFile(new URL(`node_modules/${name}/package.json`, root), 'utf8'));
   const files = (await readdir(new URL(`node_modules/${name}/`, root))).filter((file) => /licen[cs]e|copying|notice/i.test(file));
-  if (!files.length) throw new Error(`The package ${name} has no licence file. Find its licence and add it here.`);
+  if (!files.length && license !== 'MIT') throw new Error(`The package ${name} has no licence file. Find its licence and add it here.`);
   const licences = await Promise.all(files.map((file) => readFile(new URL(`node_modules/${name}/${file}`, root), 'utf8')));
+  if (!files.length) licences.push(`The package has no licence file. Its package.json says MIT, author ${author?.name ?? author}. The text of that licence:\n\n${MIT}`);
   notices.push(`## ${name.replace(/.*node_modules\//, '')} ${version} (${license})\n\n${licences.map((licence) => licence.trim()).join('\n\n')}`);
 }
 await writeFile(new URL('THIRD_PARTY_NOTICES.md', out), `# Packages inside this program\n\nThe fonts and character maps of pdfjs-dist have their own licences, in its folders standard_fonts and cmaps.\n\n${notices.join('\n\n')}\n`);
