@@ -272,6 +272,48 @@ describe('extract_items', () => {
   });
 });
 
+describe('extract_items with kinds', () => {
+  const text = 'Mail a@x.fr, see https://x.com/a and #tag with @anna, a@x.fr again.';
+  const several = (more: object = {}) => call('extract_items', { text, ...more });
+  it('gives each kind as it gives it alone', async () => {
+    const kinds = ['emails', 'urls', 'hashtags', 'mentions'];
+    const answer = await several({ kinds });
+    for (const kind of kinds) {
+      const alone = await call('extract_items', { text, kind });
+      expect((answer.result as { kinds: Record<string, unknown> }).kinds[kind]).toEqual(alone.result);
+      expect((answer.untrusted_content as Record<string, { items: unknown[] }>)[kind].items).toEqual((alone.untrusted_content as { items: unknown[] }).items);
+    }
+  });
+  it('keeps the options of the call, and leaves capitals in links alone', async () => {
+    const answer = await several({ kinds: ['emails', 'urls'], deduplicate: true, case_sensitive: true });
+    expect((answer.untrusted_content as { emails: { items: unknown[] } }).emails.items).toEqual([{ item: 'a@x.fr', count: 2 }]);
+    expect((await several({ kinds: ['urls'], include_www: false })).result).toMatchObject({ kinds: { urls: { found: 1 } } });
+  });
+  it('takes kind or kinds, never both and never neither, and checks the options', async () => {
+    const message = async (args: object) => (await several(args)).error?.message;
+    expect(await message({})).toContain('exactly one of kind and kinds');
+    expect(await message({ kind: 'emails', kinds: ['emails'] })).toContain('exactly one of kind and kinds');
+    expect(await message({ kinds: ['emails', 'emails'] })).toContain('names a kind twice');
+    expect(await message({ kinds: ['urls'], case_sensitive: true })).toContain('not for urls');
+    expect(await message({ kinds: ['emails'], include_www: true })).toContain('only for urls');
+    expect(await message({ kinds: ['emails'], cursor: 1 })).toContain('cursor');
+    expect(await message({ kinds: ['phones'] })).toContain('emails');
+  });
+  it('writes the lists in one file with a line for each kind, and refuses lists that do not fit', async () => {
+    const cwd = tempFolder();
+    const output_path = join(cwd, 'all.txt');
+    const saved = await call('extract_items', { text, kinds: ['emails', 'hashtags', 'mentions'], output_path }, { cwd, approved: true });
+    expect(saved.outputs).toEqual([output_path]);
+    expect(readFileSync(output_path, 'utf8')).toBe('[emails]\na@x.fr\na@x.fr\n\n[hashtags]\n#tag\n\n[mentions]\n@anna\n');
+    expect(saved.untrusted_content).toBeUndefined();
+    const many = Array.from({ length: 2000 }, (_, i) => `contact${i}@example.com #tag${i}`).join('\n');
+    expect((await call('extract_items', { text: many, kinds: ['emails', 'hashtags'] })).error).toMatchObject({ code: 'TOO_LARGE', fix: expect.stringContaining('output_path') });
+    const none = await call('extract_items', { text: 'rien', kinds: ['emails', 'urls'], output_path: join(cwd, 'none.txt') }, { cwd, approved: true });
+    expect(none.outputs).toBeUndefined();
+    expect(none.warnings).toEqual([expect.stringContaining('no file')]);
+  });
+});
+
 describe('show_whitespace', () => {
   it('marks spaces, tabs and line breaks', async () => {
     const answer = await call('show_whitespace', { text: 'a b\t\n' });
