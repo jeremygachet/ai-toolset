@@ -830,6 +830,95 @@ describe('simple fonts without a map to characters', () => {
     expect(await first(pdf([show('41')], simple('Type1'), 4, key, mixed))).toMatchObject({ text: 'A', ...silent });
     expect(await first(pdf([show('410c41')], simple('Type1'), 4, key, mixed))).toMatchObject(warned);
   });
+  it.each<[string, number, string]>([
+    // The names and codes of Knuth's mathematics fonts: not equal, floor, maps to, epsilon, script l.
+    ['negationslash', 0x36, '\u2260'],
+    ['floorleft', 0x62, '\u230a'],
+    ['mapsto', 0x37, '\u21a6'],
+    ['epsilon1', 0x22, '\u03f5'],
+    ['lscript', 0x60, '\u2113'],
+    ['lscript1', 0x60, '\u2113'],
+    ['mapsto.alt', 0x37, '\u21a6']
+  ])('warns when pdf.js does not know the name /%s, so that its code comes back', async (name, code, printed) => {
+    const hex = code.toString(16);
+    const names: Array<[number, string]> = [[0x41, 'A'], [code, name]];
+    const files = [
+      pdf([show(`41${hex}`)], simple('Type1'), 4, 'FontFile', type1(names)),
+      pdf([show(`41${hex}`)], simple('Type1'), 4, 'FontFile3 6 0 R /X', cff(names)),
+      pdf([show(`41${hex}`)], simple('Type1', `/Encoding << /Differences [65 /A ${code} /${name}] >>`))
+    ];
+    for (const bytes of files) {
+      const page = await first(bytes);
+      expect(page.text).not.toContain(printed);
+      expect(page).toMatchObject(warned);
+      expect((await engine.inspectPdfWords(bytes)).warnings).toHaveLength(1);
+    }
+    // The code decides only about the signs that the page shows.
+    expect(await first(pdf([show('41')], simple('Type1'), 4, 'FontFile', type1(names)))).toMatchObject({ text: 'A', ...silent });
+  });
+  it.each<[string, number, string]>([
+    ['lessequal', 0x14, '\u2264'],
+    ['infinity', 0x31, '\u221e'],
+    ['theta1', 0x23, '\u03d1'],
+    ['afii10017', 0x41, '\u0410'],
+    ['uni2260', 0x36, '\u2260'],
+    ['a.sc', 0x61, 'a'],
+    ['one.oldstyle', 0x31, '1']
+  ])('gives no warning for the name /%s, which says what the sign is', async (name, code, text) => {
+    const hex = code.toString(16);
+    for (const bytes of [
+      pdf([show(hex)], simple('Type1'), 4, 'FontFile3 6 0 R /X', cff([[code, name]])),
+      pdf([show(hex)], simple('Type1', `/Encoding << /Differences [${code} /${name}] >>`))
+    ]) {
+      expect(await first(bytes)).toMatchObject({ text, ...silent });
+    }
+  });
+  it.each<[string, string, number, string]>([
+    ['T_h', 'Th', 0x54, 'T'],
+    // A script A. pdf.js cuts the number of the character to four digits here.
+    ['u1D49C', '\u{1d49c}', 0x41, '\ud49c']
+  ])('warns when pdf.js reads the name /%s in the PDF, but not inside the font file', async (name, text, code, wrong) => {
+    const hex = code.toString(16);
+    expect(await first(pdf([show(hex)], simple('Type1', `/Encoding << /Differences [${code} /${name}] >>`)))).toMatchObject({ text, ...silent });
+    expect(await first(pdf([show(hex)], simple('Type1'), 4, 'FontFile3 6 0 R /X', cff([[code, name]])))).toMatchObject({ text: wrong, ...warned });
+  });
+  it('keeps the names of several fonts apart, and warns only about the page that shows an unknown one', async () => {
+    const font = (name: string) => `<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding << /Differences [54 /${name}] >> >>`;
+    const doc = contentPdf(['BT /F2 12 Tf 50 700 Td (6) Tj ET', 'BT /F3 12 Tf 50 700 Td (6) Tj ET', 'BT /F4 12 Tf 50 700 Td (6) Tj ET'],
+      [font('lessequal'), font('negationslash'), font('infinity')], '/Font << /F2 4 0 R /F3 5 0 R /F4 6 0 R >>');
+    const raw = Buffer.from(doc).toString('latin1').replaceAll('/Font << /F1 3 0 R >>', ' '.repeat(21));
+    const pages = await engine.extractPdfPagesText(bytesOf(raw));
+    expect(pages.map((page) => [page.text, page.hasUnidentifiedText, page.warnings.length])).toEqual([['\u2264', false, 0], ['6', true, 1], ['\u221e', false, 0]]);
+  });
+  it('warns for a control code with any name that pdf.js does not know', async () => {
+    const low = (code: number) => `x${code.toString(16).padStart(2, '0')}`;
+    expect(await first(tex('the first profit of the firm', low))).toMatchObject(warned);
+    expect(await first(tex('the different offer', low))).toMatchObject(warned);
+    expect(await first(tex('plain words only', low))).toMatchObject({ text: 'plain words only', ...silent });
+    expect(await first(tex('the first profit', (code) => (code < 32 ? 'ligature' : String.fromCharCode(code))))).toMatchObject(warned);
+  });
+  it('unpacks the map to characters of a font once, however often the pages choose the font', async () => {
+    const map = deflateSync(Buffer.from('1 begincodespacerange <0000> <FFFF> endcodespacerange 1 beginbfchar <0001> <0041> endbfchar')).toString('latin1');
+    const count = async (times: number) => {
+      const piece = 'BT /F2 12 Tf 50 700 Td <0001> Tj ET ';
+      const doc = contentPdf([piece.repeat(times), piece.repeat(times)], [
+        '<< /Type /Font /Subtype /Type0 /BaseFont /Arial /Encoding /Identity-H /DescendantFonts [5 0 R] /ToUnicode 7 0 R >>',
+        '<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Arial /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 6 0 R /DW 500 >>',
+        '<< /Type /FontDescriptor /FontName /Arial /Flags 4 /FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 >>',
+        stream(map, '/Filter /FlateDecode')
+      ], '/Font << /F2 4 0 R >>');
+      const inflate = vi.spyOn(zlib, 'inflateSync');
+      syncBuiltinESMExports();
+      try {
+        expect((await engine.extractPdfPagesText(doc)).map((page) => page.warnings)).toEqual([[], []]);
+        return inflate.mock.calls.length;
+      } finally {
+        inflate.mockRestore();
+        syncBuiltinESMExports();
+      }
+    };
+    expect(await count(50)).toBe(await count(1));
+  });
 
   it('knows which font shows the text after q and Q, and inside a form', async () => {
     const font = simple('Type1', '/Encoding << /BaseEncoding /WinAnsiEncoding /Differences [12 /a12] >>');

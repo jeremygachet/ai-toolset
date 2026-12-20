@@ -250,5 +250,41 @@
     "status": "known-limit",
     "test": null,
     "note": "A check mark comes back as 4 and a round bullet as l, without a warning. The same as before. Left out on purpose, like icons and bullets in private-use characters: a warning would stand on many everyday pages. Needs a decision if these wrong characters matter."
+  },
+  {
+    "finding": "Signs of LaTeX mathematics fonts came back as letters or digits without a warning: n ≠ 5 as n 6 = 5, ⌊n/2⌋ as bn/2 c",
+    "status": "engine-fixed",
+    "test": "warns when pdf.js does not know the name /%s, so that its code comes back",
+    "note": "Common cause with /a12: pdf.js does not know the glyph name (/negationslash, /floorleft, /mapsto, /epsilon1) and gives the code. The engine now asks pdf.js itself which characters it gives for the names of a font, with one small PDF made in memory for each file read. This replaces the lists of names with a number and of digit names. A name that only numbers the letter (/a65, /g36) still does not speak against a usual code. Checked against the list in pdf.js: 4,098 known names give no warning, 48 unknown names of the LaTeX fonts always do, both in the PDF and inside a Type 1 file. The text stays as it is."
+  },
+  {
+    "finding": "LaTeX bitmap fonts with names in small hexadecimal letters (/x0c) lost fi without a warning",
+    "status": "engine-fixed",
+    "test": "warns for a control code with any name that pdf.js does not know",
+    "note": "A control code whose name pdf.js does not know is unidentified, whatever the name is."
+  },
+  {
+    "finding": "Names that pdf.js reads in the PDF but not inside a font file: /T_h and /u1D49C",
+    "status": "engine-fixed",
+    "test": "warns when pdf.js reads the name /%s in the PDF, but not inside the font file",
+    "note": "Found while correcting the mathematics signs. /T_h came back as the character of its code, and /u1D49C (a script A) as another letter, because pdf.js cuts the number to four digits."
+  },
+  {
+    "finding": "Pages that choose their font often were read 3 to 13 times slower, because the map to characters was unpacked at every choice",
+    "status": "engine-fixed",
+    "test": "unpacks the map to characters of a font once, however often the pages choose the font",
+    "note": "The result is kept for each map. With 300 choices a page and a map of 3,000 entries, 50, 100 and 200 pages take 151, 304 and 557 ms, against 1,904, 3,812 and 7,659 ms before."
+  },
+  {
+    "finding": "Correct code listings in a LaTeX bitmap typewriter font have a warning",
+    "status": "known-limit",
+    "test": null,
+    "note": "Signs such as { > and \" are right in the typewriter font, but the same codes are dashes and quotation marks in the text fonts, and the glyph names are the same (/a123). Equal widths do not decide it: in a text font the digits and the en dash also have one width, so a page number range such as 9–17 would lose its warning."
+  },
+  {
+    "finding": "An embedded Type 1 font file that pdf.js cannot read, in a font without an encoding in the PDF",
+    "status": "known-limit",
+    "test": null,
+    "note": "pdf.js then does not use the names inside the file and gives the characters of a standard encoding. ff and fi can be lost without a warning, although their names in the file are known. Seen only with generated font files that have no letters in them."
   }
 ]

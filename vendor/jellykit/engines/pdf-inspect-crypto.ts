@@ -1019,15 +1019,23 @@ function countCharacters(text: string): number {
 /** Entries of a font that its text does not need. */
 const NOT_NEEDED_FOR_TEXT = new Set(['Parent', 'Metadata', 'PieceInfo', 'Length', 'Resources']);
 
+/** Whether a map to characters holds anything. A page can choose the same font thousands of times. */
+const filledMaps = new WeakMap<PDFStream, boolean>();
+
 /** True when the font has a map from its codes to characters. pdf.js takes an empty one for none. */
 function hasCharacterMap(font: PDFDict): boolean {
   const map = font.lookup(PDFName.of('ToUnicode'));
   if (!(map instanceof PDFStream)) return map !== undefined;
-  try {
-    return /\bbegin(?:bf|cid)(?:char|range)[\0\s]*<|\busecmap\b/.test(readCommandStream(map));
-  } catch {
-    return true; // Packed in a way that only pdf.js reads.
+  let filled = filledMaps.get(map);
+  if (filled === undefined) {
+    try {
+      filled = /\bbegin(?:bf|cid)(?:char|range)[\0\s]*<|\busecmap\b/.test(readCommandStream(map));
+    } catch {
+      filled = true; // Packed in a way that only pdf.js reads.
+    }
+    filledMaps.set(map, filled);
   }
+  return filled;
 }
 
 /** False for a composite font without a map to characters, unless its character set is known. pdf.js then gives the numbers of its letters as characters. */
@@ -1140,20 +1148,10 @@ function readCompactNames(data: DataView): Map<number, string> {
   return names;
 }
 
-/** Glyph names that only number the letters, such as /a12, /x0C, /GAB and /glyph1F. */
-const NUMBERING_NAME = /^(?:[A-Za-z._:-]*?([0-9A-F]*\d[0-9A-F]*)|[A-Za-z][A-F]{2,4})$/;
-/** Names with a number that do say which character the letter is. */
-const NAME_WITH_NUMBER =
-  /^(?:afii\d+|SF\d{6}|H\d{5}|u[0-9A-F]{4,6}|uni[0-9A-F]{4}|controlDC\d|(?:mu|omega|phi|sigma|theta|Upsilon)1|(?:hataf(?:patah|qamats|segol)|hiriq|holam|patah|qamats|qubuts|segol|sheva|tsere|vavdagesh)\d+)$/;
-const DIGIT_NAMES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
-
-/** The character that pdf.js reads from names such as /G41, /g0041 and /c65. For others it takes the code of the letter. */
-function readNumberingName(name: string, hexadecimal: boolean): number | undefined {
-  const digits = /^(?:G(..)|g(....))$/.exec(name);
-  const decimal = /^[Cc](..|...)$/.exec(name)?.[1];
-  const value = decimal && !hexadecimal ? Number(decimal) : parseInt(digits?.[1] ?? digits?.[2] ?? decimal ?? '', 16);
-  return value > 0 ? value : undefined;
-}
+/** Names whose number pdf.js takes for the character, such as /G41 and /c65. It does so only for names in the PDF, not for those inside a font file. */
+const NUMBER_READ_BY_PDFJS = /^[CGcg][0-9A-F]{2,4}$/i;
+/** A name that ends in a number, such as /a12, /x0c and /glyph1F, and what stands before the number. */
+const NAME_WITH_NUMBER = /^(\D*)(\d[0-9A-F]*)$/i;
 
 /**
  * True when letters were given the numbers 33, 34, 35 and so on (or numbers from a
@@ -1168,20 +1166,28 @@ function areNumberedInOrder(codes: number[]): boolean {
   return first <= 0x21 && gaps === 0 && last !== 0x7e && last !== 0x7f && last < 0xfa;
 }
 
-const unidentifiedCodes = new WeakMap<PDFDict, Set<number>>();
+interface SimpleFont {
+  isType3: boolean;
+  /** Codes that the font file itself shows to be unidentified. */
+  unidentified: Set<number>;
+  /** The names of the letters by code: from the PDF, or else from inside the font file. */
+  names: Map<number, string>;
+  /** The codes whose name is in the PDF. */
+  ownNames: Set<number>;
+  baseEncoding?: PDFName;
+}
 
-/**
- * The codes of a simple font for which nothing in the file says which character
- * they are, although pdf.js gives one: the code itself, or white space for 9 to 13.
- */
-function findUnidentifiedCodes(font: unknown): Set<number> {
+const simpleFonts = new WeakMap<PDFDict, SimpleFont | null>();
+
+/** What a simple font says about its codes. Null when there is nothing to check: a composite font, a map to characters, or no names and no doubt. */
+function readSimpleFont(font: unknown): SimpleFont | null {
+  if (!(font instanceof PDFDict) || font.lookup(PDFName.of('Subtype')) === PDFName.of('Type0')) return null;
+  const known = simpleFonts.get(font);
+  if (known !== undefined) return known;
+  simpleFonts.set(font, null);
+  if (hasCharacterMap(font)) return null;
+
   const found = new Set<number>();
-  if (!(font instanceof PDFDict) || font.lookup(PDFName.of('Subtype')) === PDFName.of('Type0')) return found;
-  const known = unidentifiedCodes.get(font);
-  if (known) return known;
-  unidentifiedCodes.set(font, found);
-  if (hasCharacterMap(font)) return found;
-
   const isType3 = font.lookup(PDFName.of('Subtype')) === PDFName.of('Type3');
   const drawings = isType3 ? font.lookup(PDFName.of('CharProcs')) : undefined;
   const encoding = font.lookup(PDFName.of('Encoding'));
@@ -1222,31 +1228,103 @@ function findUnidentifiedCodes(font: unknown): Set<number> {
     }
   }
 
-  const isNumbering = (name: string) => NUMBERING_NAME.test(name) && !NAME_WITH_NUMBER.test(name);
-  const hexadecimal = [...names.values()].some((name) => /^[Cc][0-9A-F]{2,3}$/i.test(name) && /[A-F]/i.test(name.slice(1)));
-  const numbered: Array<{ code: number; value: number; repeatsCode: boolean }> = [];
   for (const [code, name] of names) {
-    if (name === '.notdef' || (drawings instanceof PDFDict && !drawings.has(PDFName.of(name)))) continue;
-    const [stem, variant] = name.split('.', 2);
-    if (stem && variant) {
-      // A variant such as /a.sc or /one.oldstyle: pdf.js gives the code, which is right when it is the usual one.
-      const meant = DIGIT_NAMES.includes(stem) ? String(DIGIT_NAMES.indexOf(stem)) : stem;
-      const given = String.fromCharCode(code);
-      if (code < 0x20 || (meant.length === 1 && meant.toLowerCase() !== given.toLowerCase())) found.add(code);
-    } else if (isNumbering(name)) {
-      const read = ownNames.has(code) ? readNumberingName(name, hexadecimal) : undefined;
-      const value = read ?? code;
-      const digits = NUMBERING_NAME.exec(name)?.[1] ?? name.slice(1);
-      numbered.push({ code, value, repeatsCode: Number(digits) === code || parseInt(digits, 16) === code });
+    if (name === '.notdef' || (drawings instanceof PDFDict && !drawings.has(PDFName.of(name)))) names.delete(code);
+  }
+  const result = names.size || found.size ? { isType3, unidentified: found, names, ownNames, baseEncoding: base instanceof PDFName ? base : undefined } : null;
+  simpleFonts.set(font, result);
+  return result;
+}
+
+/**
+ * Asks pdf.js which characters it gives for glyph names. Its list of names is not
+ * exported, so it reads a small PDF whose fonts have these names in their encodings.
+ * A name without an entry in the answer gives no character: pdf.js then shows its code.
+ */
+async function askCharacters(encodings: Array<{ names: Map<number, string>; baseEncoding?: PDFName }>): Promise<Array<Map<number, string>>> {
+  const doc = await PDFDocument.create();
+  const { context } = doc;
+  const fonts = encodings.map(({ names, baseEncoding }) =>
+    context.register(context.obj({
+      Type: 'Font', Subtype: 'Type3', FontBBox: [0, 0, 1, 1], FontMatrix: [1, 0, 0, 1, 0, 0], FirstChar: 0, LastChar: 0, Widths: [0], CharProcs: {}, Resources: {},
+      Encoding: { ...(baseEncoding && { BaseEncoding: baseEncoding }), Differences: [...names].flatMap(([code, name]) => [code, PDFName.of(name)]) }
+    }))
+  );
+  const { node } = doc.addPage();
+  node.set(PDFName.of('Resources'), context.obj({ Font: Object.fromEntries(fonts.map((font, i) => [`F${i}`, font])) }));
+  node.set(PDFName.of('Contents'), context.register(context.stream(fonts.map((_, i) => `/F${i} 1 Tf`).join('\n'))));
+  const { workerSrc: _set, ...config } = getPdfjsAssetConfig();
+  const task = pdfjsLib.getDocument({ data: await doc.save(), ...config, stopAtErrors: true, fontExtraProperties: true } as Parameters<typeof pdfjsLib.getDocument>[0]);
+  try {
+    const page = await (await task.promise).getPage(1);
+    const { fnArray, argsArray } = await page.getOperatorList();
+    const ids = argsArray.filter((_, i) => fnArray[i] === pdfjsLib.OPS.setFont).map(([id]) => id as string);
+    const answers = await Promise.all(ids.map((id) => new Promise<{ toUnicode?: { _map?: string[] } }>((resolve) => page.commonObjs.get(id, resolve))));
+    return encodings.map(({ names }, i) => {
+      const map = answers[i]?.toUnicode?._map;
+      if (!map) throw new Error('pdf.js does not say which characters it gives for the names of letters. Use the pinned version of pdfjs-dist.');
+      return new Map([...names.keys()].flatMap((code) => (map[code] === undefined ? [] : [[code, map[code]] as const])));
+    });
+  } finally {
+    await task.destroy();
+  }
+}
+
+/**
+ * The codes of simple fonts for which nothing in the file says which character
+ * they are, although pdf.js gives one: the code itself, or white space for 9 to 13.
+ */
+async function findUnidentifiedCodes(fonts: SimpleFont[]): Promise<Map<SimpleFont, Set<number>>> {
+  const named = fonts.filter((font) => font.names.size);
+  // What a longer name begins with: /a in /a.sc, /epsilon in /epsilon1.
+  const stems = named.map(({ names }) => new Map([...names].map(([code, name]) => [code, name.split('.')[0] === name ? name.replace(/\d.*$/, '') : name.split('.')[0]])));
+  const answers = named.length ? await askCharacters([...named, ...stems.map((names) => ({ names }))]) : [];
+  const result = new Map(fonts.map((font) => [font, new Set(font.unidentified)]));
+  named.forEach((font, index) => {
+    const found = result.get(font)!;
+    const [characters, stemCharacters] = [answers[index], answers[named.length + index]];
+    const shared = new Map<string, number>();
+    for (const name of font.names.values()) {
+      const before = NAME_WITH_NUMBER.exec(name)?.[1];
+      if (before !== undefined) shared.set(before, (shared.get(before) ?? 0) + 1);
+    }
+    const numbered: Array<{ code: number; value: number; repeatsCode: boolean }> = [];
+    for (const [code, name] of font.names) {
+      const own = font.ownNames.has(code);
+      const takesNumber = NUMBER_READ_BY_PDFJS.test(name);
+      const character = takesNumber && !own ? undefined : characters.get(code);
+      if (character !== undefined && !takesNumber) {
+        // Inside a font file pdf.js does not read names for two letters (/T_h), and it cuts long character numbers (/u1D49C).
+        if (!own && character.length > 1) found.add(code);
+        continue;
+      }
+
+      const isPrintable = (value: number) => value >= 0x20 && (value < 0x7f || (value > 0xa0 && own));
+      const stem = stemCharacters.get(code);
+      if (character === undefined && stem !== undefined && name.includes('.')) {
+        // A variant such as /a.sc or /one.oldstyle: pdf.js gives the code, which is right when it is the usual one.
+        if (!isPrintable(code) || stem.toLowerCase() !== String.fromCharCode(code).toLowerCase()) found.add(code);
+        continue;
+      }
+      const [, before = '', number = ''] = NAME_WITH_NUMBER.exec(name) ?? [];
+      const repeatsCode = Number(number || NaN) === code || parseInt(number, 16) === code || name.endsWith(code.toString(16).toUpperCase().padStart(2, '0'));
+      // A name that only numbers the letter does not speak against its code. Any other name means a sign that pdf.js does not know.
+      const onlyNumbers = number !== '' && (before.length < 2 || (stem === undefined && shared.get(before)! > 1));
+      if (character === undefined && !onlyNumbers && !repeatsCode) {
+        found.add(code);
+        continue;
+      }
+      const value = character?.codePointAt(0) ?? code;
+      numbered.push({ code, value, repeatsCode });
       // TeX draws its letters in fonts of this kind. Only these signs have their usual codes in all its encodings.
-      const isUsual = read === undefined && isType3 ? /[ !#-&(-;=?-[\]a-z'`]/.test(String.fromCharCode(value)) : value >= 0x20 && (value < 0x7f || value > 0xa0);
+      const isUsual = character === undefined && font.isType3 ? /[ !#-&(-;=?-[\]a-z'`]/.test(String.fromCharCode(value)) : isPrintable(value);
       if (!isUsual) found.add(code);
     }
-  }
-  if (areNumberedInOrder(numbered.map(({ value }) => value)) && (numbered.length > 2 || numbered.some((entry) => !entry.repeatsCode))) {
-    for (const { code } of numbered) found.add(code);
-  }
-  return found;
+    if (areNumberedInOrder(numbered.map(({ value }) => value)) && (numbered.length > 2 || numbered.some((entry) => !entry.repeatsCode))) {
+      for (const { code } of numbered) found.add(code);
+    }
+  });
+  return result;
 }
 
 /** The codes in a text of the drawing commands, such as (Total) or <546F74616C>. */
@@ -1254,14 +1332,21 @@ function readCodes(text: string): Uint8Array {
   return text[0] === '(' ? PDFString.of(text.slice(1, -1)).asBytes() : PDFHexString.of(text.slice(1, -1).replace(/[\0\s]+/g, '')).asBytes();
 }
 
+interface PageCodes {
+  identified: boolean;
+  shown: Map<SimpleFont, Set<number>>;
+}
+
 /**
  * Throws when something that holds the text of a page is missing or damaged: its
  * content, its fonts, and the forms it draws. Pictures do not matter here.
  * `intact` keeps what was already read, because pages share fonts.
- * Returns false when nothing says which characters some letters of the page are.
+ * Returns the codes that the page shows in simple fonts, as far as they need a closer
+ * look, and false when a composite font does not say which characters its letters are.
  */
-function checkPageText(doc: PDFDocument, pageNumber: number, intact: Set<unknown>): boolean {
+function checkPageText(doc: PDFDocument, pageNumber: number, intact: Set<unknown>): PageCodes {
   let identified = true;
+  const shown = new Map<SimpleFont, Set<number>>();
   const readable = <T>(what: string, read: () => T): T => {
     try {
       return read();
@@ -1288,17 +1373,17 @@ function checkPageText(doc: PDFDocument, pageNumber: number, intact: Set<unknown
       throw error;
     }
   };
-  const checkUsedFont = (value: unknown, what: string): Set<number> => {
+  const checkUsedFont = (value: unknown, what: string): SimpleFont | null => {
     checkFont(value, what);
     const font = requireObject(doc, value, what);
     identified &&= identifiesCharacters(font);
-    return findUnidentifiedCodes(font);
+    return readSimpleFont(font);
   };
   const drawn = new Set<unknown>();
-  const checkContent = (content: string, resources: unknown, what: string, outside = new Set<number>()): void => {
-    // The codes that the font in use does not identify. A form starts with the font in use outside.
-    let unidentified = outside;
-    const saved: Array<Set<number>> = [];
+  const checkContent = (content: string, resources: unknown, what: string, outside: SimpleFont | null = null): void => {
+    // The font in use, when its codes need a closer look. A form starts with the font in use outside.
+    let used = outside;
+    const saved: Array<SimpleFont | null> = [];
     const lists = resources === undefined ? undefined : requireObject(doc, resources, `the resource list of ${what}`);
     const find = (category: string, name: string) => {
       const entry = lists instanceof PDFDict ? lists.get(PDFName.of(category)) : undefined;
@@ -1306,27 +1391,29 @@ function checkPageText(doc: PDFDocument, pageNumber: number, intact: Set<unknown
       return list instanceof PDFDict ? list.get(PDFName.of(name)) : undefined;
     };
     readCommands(content, (command, names, texts) => {
-      if (command === 'q') saved.push(unidentified);
-      else if (command === 'Q') unidentified = saved.pop() ?? unidentified;
-      else if (identified && unidentified.size && /^(?:T[jJ]|['"])$/.test(command)) {
-        identified = !texts.some((text) => readCodes(text).some((code) => unidentified.has(code)));
+      if (command === 'q') saved.push(used);
+      else if (command === 'Q') used = saved.length ? saved.pop()! : used;
+      else if (used && /^(?:T[jJ]|['"])$/.test(command)) {
+        let codes = shown.get(used);
+        if (!codes) shown.set(used, (codes = new Set()));
+        for (const text of texts) for (const code of readCodes(text)) codes.add(code);
       }
       const name = names.at(-1);
       if (name === undefined) return;
       if (command === 'Tf') {
-        unidentified = checkUsedFont(find('Font', name), `the Font ${name}`);
+        used = checkUsedFont(find('Font', name), `the Font ${name}`);
       } else if (command === 'gs') {
         const entry = find('ExtGState', name);
         const state = entry && requireObject(doc, entry, `the ExtGState ${name}`);
         const font = state instanceof PDFDict ? state.lookup(PDFName.of('Font')) : undefined;
-        if (font instanceof PDFArray) unidentified = checkUsedFont(font.get(0), `the font of the ExtGState ${name}`);
+        if (font instanceof PDFArray) used = checkUsedFont(font.get(0), `the font of the ExtGState ${name}`);
       } else if (command === 'Do') {
         const form = requireObject(doc, find('XObject', name), `the XObject ${name}`);
         if (!(form instanceof PDFStream) || form.dict.lookup(PDFName.of('Subtype')) !== PDFName.of('Form')) return;
         if (drawn.has(form)) return;
         drawn.add(form);
         const commands = readable(`the XObject ${name}`, () => readCommandStream(form));
-        checkContent(commands, form.dict.get(PDFName.of('Resources')) ?? resources, `the XObject ${name}`, unidentified);
+        checkContent(commands, form.dict.get(PDFName.of('Resources')) ?? resources, `the XObject ${name}`, used);
       }
     });
   };
@@ -1338,7 +1425,7 @@ function checkPageText(doc: PDFDocument, pageNumber: number, intact: Set<unknown
   }
   const content = readable('its content', () => readPageContent(doc, pageNumber));
   checkContent(content, node.getInheritableAttribute(PDFName.of('Resources')), 'its content');
-  return identified;
+  return { identified, shown };
 }
 
 export async function extractPdfPagesText(
@@ -1363,12 +1450,13 @@ export async function extractPdfPagesText(
     const { indices } = parsePageRange(options.pages ?? 'all', pdfDoc.numPages);
     const intact = new Set<unknown>();
     const pages: PageTextMetrics[] = [];
+    const shown: Array<[PageTextMetrics, PageCodes['shown']]> = [];
     for (const index of indices) {
       const pageNum = index + 1;
       let pieces: TextPiece[];
-      let identified = true;
+      let codes: PageCodes = { identified: true, shown: new Map() };
       try {
-        if (checked) identified = checkPageText(checked, pageNum, intact);
+        if (checked) codes = checkPageText(checked, pageNum, intact);
         const page = await pdfDoc.getPage(pageNum);
         const content = await page.getTextContent({ disableNormalization: true } as Parameters<typeof page.getTextContent>[0]);
         pieces = content.items.filter((item) => 'str' in item);
@@ -1400,8 +1488,6 @@ export async function extractPdfPagesText(
           `Page ${pageNum} stores Arabic letters in the form in which they are drawn. They look the same, but a search for the ordinary letters does not find them.`
         );
       }
-      const hasUnidentifiedText = text !== '' && (!identified || holdsUnidentified(pieces, text));
-      if (hasUnidentifiedText) warnings.push(warnAboutUnidentified([pageNum]));
       pages.push({
         pageNumber: pageNum,
         pageCount: pdfDoc.numPages,
@@ -1412,10 +1498,17 @@ export async function extractPdfPagesText(
         lines,
         readingTimeSec: Math.round((words / 200) * 60),
         integrityChecked: checked !== null,
-        hasUnidentifiedText,
+        hasUnidentifiedText: text !== '' && (!codes.identified || holdsUnidentified(pieces, text)),
         warnings
       });
+      if (text !== '' && codes.shown.size) shown.push([pages.at(-1)!, codes.shown]);
     }
+    // pdf.js is asked once about the fonts of all pages.
+    const unidentified = await findUnidentifiedCodes([...new Set(shown.flatMap(([, codes]) => [...codes.keys()]))]);
+    for (const [page, codes] of shown) {
+      page.hasUnidentifiedText ||= [...codes].some(([font, used]) => [...used].some((code) => unidentified.get(font)!.has(code)));
+    }
+    for (const page of pages) if (page.hasUnidentifiedText) page.warnings.push(warnAboutUnidentified([page.pageNumber]));
     return pages;
   } finally {
     await pdfDoc.destroy();
