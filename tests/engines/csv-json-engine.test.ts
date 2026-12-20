@@ -1138,6 +1138,59 @@ describe('validateCsv', () => {
   });
 });
 
+describe('finding the delimiter', () => {
+  it('reads the text only with the delimiters that it contains', () => {
+    const parse = vi.spyOn(Papa, 'parse');
+    try {
+      expect(engine.parseCsvData('a,b\n1,2', { delimiter: 'auto' })).toMatchObject({ delimiter: ',', colCount: 2 });
+      expect(parse).toHaveBeenCalledTimes(1);
+      parse.mockClear();
+      expect(() => engine.parseCsvData('a,b;c\n1,2;3', { delimiter: 'auto' })).toThrow(/several fit/);
+      expect(parse).toHaveBeenCalledTimes(2);
+      parse.mockClear();
+      expect(engine.parseCsvData('a\n1', { delimiter: 'auto' })).toMatchObject({ delimiter: ',', colCount: 1 });
+      expect(parse).toHaveBeenCalledTimes(1);
+    } finally {
+      parse.mockRestore();
+    }
+  });
+});
+
+describe('quotes inside unquoted cells', () => {
+  const warningsOf = (text: string, delimiter = ',') => engine.parseCsvData(text, { delimiter }).warnings.filter((warning) => warning.includes('quote inside a cell'));
+
+  it('names the record and keeps the data as written', () => {
+    const table = engine.parseCsvData('a,b,c\n1,2,3\na,b"c,d\n', { delimiter: ',' });
+    expect(table.rows).toEqual([['1', '2', '3'], ['a', 'b"c', 'd']]);
+    expect(table.warnings).toEqual([expect.stringMatching(/1 record\(s\) have a quote inside a cell.*Records: 3\./)]);
+  });
+
+  it('lists every record once, whatever the number of quotes in it', () => {
+    expect(warningsOf('a,b\nx"y,z"w\n1,2\nq"q"q,2\n')).toEqual([expect.stringMatching(/2 record\(s\).*Records: 2, 4\./)]);
+  });
+
+  it('counts a space before the opening quote, because the cell does not start with a quote', () => {
+    expect(warningsOf('a,b\n "x",y')).toEqual([expect.stringContaining('Records: 2.')]);
+  });
+
+  it('says nothing about quotes that are written the right way', () => {
+    expect(warningsOf('a,b\n"x""y",z\n"line\nbreak ""q""","w"')).toEqual([]);
+    expect(warningsOf('a;b\n"p;q";r', ';')).toEqual([]);
+  });
+
+  it('counts records as the reader does, with a quoted line break inside one', () => {
+    expect(warningsOf('a,b\n"1\n2",3\nx"y,z')).toEqual([expect.stringContaining('Records: 3.')]);
+  });
+
+  it('counts the lines before the header after a sep= line', () => {
+    expect(warningsOf('sep=,\na,b\nx"y,z')).toEqual([expect.stringContaining('Records: 3.')]);
+  });
+
+  it('finds the quote when the delimiter is detected', () => {
+    expect(engine.parseCsvData('a;b\n1;x"y', { delimiter: 'auto' }).warnings).toEqual([expect.stringContaining('Records: 2.')]);
+  });
+});
+
 describe('writing CSV', () => {
   /** What the program wrote before it had its own writer: Papa Parse, one row at a time. */
   const papaWrite = (headers: string[], rows: string[][], delimiter: string, quotes: boolean, newline: '\n' | '\r\n') =>

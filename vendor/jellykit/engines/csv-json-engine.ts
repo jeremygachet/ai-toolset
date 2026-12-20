@@ -181,6 +181,52 @@ interface CsvRecords {
   records: string[][];
   delimiter: string;
   errors: CsvParseIssue[];
+  /** Numbers of the records (from 1) with a quote in the middle of a cell that did not start with one. */
+  strayQuotes: number[];
+}
+
+/**
+ * A cell is quoted only when its first character is a quote. Papa Parse keeps any other quote as text and says nothing,
+ * so a cell such as b"c is found here. Text after a closing quote is already an error of Papa Parse.
+ */
+function findStrayQuotes(text: string, delimiter: string): number[] {
+  const found: number[] = [];
+  let record = 1;
+  let isCellStart = true;
+  let isQuoted = false;
+  let isFlagged = false;
+  for (let i = 0; i < text.length; ) {
+    if (isCellStart && text[i] === '"') {
+      i++;
+      for (;;) {
+        const close = text.indexOf('"', i);
+        if (close < 0) return found;
+        i = close + 1;
+        if (text[i] !== '"') break;
+        i++;
+      }
+      isQuoted = true;
+      isCellStart = false;
+    } else if (text.startsWith(delimiter, i)) {
+      i += delimiter.length;
+      isCellStart = true;
+      isQuoted = false;
+    } else if (text[i] === '\n') {
+      i++;
+      record++;
+      isCellStart = true;
+      isQuoted = false;
+      isFlagged = false;
+    } else {
+      if (text[i] === '"' && !isQuoted && !isFlagged) {
+        found.push(record);
+        isFlagged = true;
+      }
+      i++;
+      isCellStart = false;
+    }
+  }
+  return found;
 }
 
 /** Excel takes the delimiter from a first line such as "sep=;" and does not show that line. */
@@ -214,6 +260,7 @@ function readCsvRecords(text: string, delimiter: string): CsvRecords {
   return {
     records,
     delimiter,
+    strayQuotes: source.includes('"') ? findStrayQuotes(source, delimiter) : [],
     errors: parsed.errors.map((err) => ({
       row: typeof err.row === 'number' ? err.row + 1 : undefined,
       code: err.code || 'ParseError',
@@ -224,7 +271,9 @@ function readCsvRecords(text: string, delimiter: string): CsvRecords {
 
 /** Finds the delimiter, or fails: a wrong guess silently changes every cell. The colon is left out, because times and URLs hold it. */
 function detectCsvRecords(text: string): CsvRecords {
+  // A record cannot have two fields without the delimiter, so a delimiter that is not in the text is not read.
   const present = [',', ';', '\t', '|']
+    .filter((delimiter) => text.includes(delimiter))
     .map((delimiter) => readCsvRecords(text, delimiter))
     .filter(({ records }) => records.some((record) => record.length > 1));
   if (present.length === 0) return readCsvRecords(text, ',');
@@ -247,7 +296,11 @@ function detectCsvRecords(text: string): CsvRecords {
 
 function readWithDelimiter(text: string, delimiter: string | undefined, linesBefore: number): CsvRecords {
   const read = !delimiter || delimiter === 'auto' ? detectCsvRecords(text) : readCsvRecords(text, requireDelimiter(delimiter));
-  return { ...read, errors: read.errors.map((err) => ({ ...err, row: err.row === undefined ? undefined : err.row + linesBefore })) };
+  return {
+    ...read,
+    strayQuotes: read.strayQuotes.map((record) => record + linesBefore),
+    errors: read.errors.map((err) => ({ ...err, row: err.row === undefined ? undefined : err.row + linesBefore }))
+  };
 }
 
 function listNumbers(numbers: number[]): string {
@@ -280,7 +333,7 @@ export function parseCsvData(input: string, opts: CsvParseOptions = {}): CsvPars
     };
   }
 
-  const { records: allRecords, delimiter, errors } = readWithDelimiter(cleanText, askedDelimiter, linesBefore);
+  const { records: allRecords, delimiter, errors, strayQuotes } = readWithDelimiter(cleanText, askedDelimiter, linesBefore);
   const numbered = allRecords.map((cells, idx) => ({ cells, number: linesBefore + idx + 1, blank: isBlankRecord(cells) }));
   const emptyRowIndices = numbered.filter((r) => r.blank).map((r) => r.number);
   // Blank lines above the header are never the header.
@@ -324,6 +377,11 @@ export function parseCsvData(input: string, opts: CsvParseOptions = {}): CsvPars
   }
   if (skippedBlank.length > 0) {
     warnings.push(`${skippedBlank.length} blank record(s) were left out. Records: ${listNumbers(skippedBlank)}.`);
+  }
+  if (strayQuotes.length > 0) {
+    warnings.push(
+      `${strayQuotes.length} record(s) have a quote inside a cell that does not start with one, such as b"c. The quote was kept as text, as it is written. To write a quote in a cell, put the whole cell between quotes and double the quote. Records: ${listNumbers(strayQuotes)}.`
+    );
   }
   if (colCount === 1) warnings.push('Only one column was found. If the data has more, the delimiter is wrong.');
 
