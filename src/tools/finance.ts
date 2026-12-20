@@ -422,15 +422,23 @@ export const finance: Family = {
       required: ['bill_amount', 'tip_percent'],
       example: { bill_amount: 50, tip_percent: 20 },
       async run({ bill_amount, tip_percent, people: count = 1, tax_percent, tip_on_pre_tax = true, round_per_person = 'none', decimals: places }) {
-        const found = (await engine()).calculateTip({
-          billAmount: bill_amount,
-          tipPercent: tip_percent,
-          splitCount: count,
-          taxPercent: tax_percent,
-          tipOnPreTax: tip_on_pre_tax,
-          roundPerPerson: TIP_ROUNDING[round_per_person],
-          decimals: places
-        });
+        const { calculateTip } = await engine();
+        let found: ReturnType<typeof calculateTip>;
+        try {
+          found = calculateTip({
+            billAmount: bill_amount,
+            tipPercent: tip_percent,
+            splitCount: count,
+            taxPercent: tax_percent,
+            tipOnPreTax: tip_on_pre_tax,
+            roundPerPerson: TIP_ROUNDING[round_per_person],
+            decimals: places
+          });
+        } catch (error) {
+          // The engine names its own settings here.
+          if (!/nearest whole amount/.test((error as Error).message)) throw error;
+          throw new ToolError('INVALID_INPUT', 'Rounding each share to the nearest whole amount pays less than the bill', 'Use round_per_person: up_to_whole or none.');
+        }
         return {
           result: {
             tip: found.tipAmount,
@@ -463,6 +471,9 @@ export const finance: Family = {
       hint: 'equal shares',
       example: { subtotal: 100, people: 4, tax_percent: 10, tip_percent: 20 },
       async run({ subtotal, people: count, tax_percent = 0, tip_percent = 0, extra_fee, round_per_person = 'none', decimals: places = 2 }) {
+        if (round_per_person === 'up_to_half' && places === 0) {
+          throw new ToolError('INVALID_INPUT', 'Shares rounded to a half need at least 1 decimal', 'Leave decimals out, or use round_per_person: up_to_whole.');
+        }
         const { calculateSplitBill, roundMoney } = await engine();
         const found = calculateSplitBill({
           subtotal,

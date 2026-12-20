@@ -66,12 +66,15 @@ function expressionConventions(expression: string, tokens: string[], angleMode?:
   ].filter((text) => text !== false);
 }
 
-const LIST_LIMIT = 50;
+const LIST_LIMIT = 20;
 /** Long lists are cut, and the warning says so. */
 function shorten(list: number[], name: string, warnings: string[]): number[] {
   if (list.length > LIST_LIMIT) warnings.push(`Only the first ${LIST_LIMIT} of ${list.length} ${name} are shown.`);
   return list.slice(0, LIST_LIMIT);
 }
+
+/** With labels, the share of each item is listed up to this number of items. */
+const DETAIL_LIMIT = 100;
 
 export const math: Family = {
   id: 'maths',
@@ -418,7 +421,8 @@ export const math: Family = {
         return {
           result: {
             count: found.count,
-            sum: exactNumber(found.sumText),
+            // Every digit of a whole sum or an amount, but not the tail of summed thirds.
+            sum: /\.\d{7}/.test(found.sumText) ? tidy(found.sum) : exactNumber(found.sumText),
             mean: tidy(found.mean),
             median: tidy(found.median),
             modes: shorten(found.modes, 'modes', warnings),
@@ -512,7 +516,7 @@ export const math: Family = {
         const rows = (items as { value: number; weight: number; label?: string }[]).map((item) => ({ ...item, label: item.label ?? '' }));
         const found = (await engine()).calculateWeightedAverage(rows);
         const wantsDetail = rows.some(({ label }) => label);
-        const isLong = rows.length > LIST_LIMIT;
+        const isLong = rows.length > DETAIL_LIMIT;
         const detail = found.contributions.map((row) => ({
           label: row.label,
           value: row.value,
@@ -528,7 +532,7 @@ export const math: Family = {
             count: found.rowCount
           },
           ...(wantsDetail && !isLong && { data: detail }),
-          warnings: wantsDetail && isLong ? [`The share of each item is listed for at most ${LIST_LIMIT} items.`] : []
+          warnings: wantsDetail && isLong ? [`The share of each item is listed for at most ${DETAIL_LIMIT} items.`] : []
         };
       }
     }

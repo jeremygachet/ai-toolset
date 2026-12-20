@@ -256,6 +256,8 @@ describe('series of numbers', () => {
   it('shows exact sums, and no sample deviation for one value', async () => {
     expect(await result('statistics', { values: [0.1, 0.2] })).toMatchObject({ sum: 0.3, mean: 0.15 });
     expect(await result('statistics', { values: [9.5, 0.5] })).toMatchObject({ sum: 10 });
+    expect(await result('statistics', { values: [9007199254740991, 9007199254740990] })).toMatchObject({ sum: '18014398509481981', max: 9007199254740991 });
+    expect((await result('statistics', { values: Array(30).fill(1 / 7) })).sum).toBe(4.28571428571429);
     const single = await result('statistics', { values: [5] });
     expect(single).toMatchObject({ mean: 5, population_std_dev: 0, modes: [] });
     expect(single).not.toHaveProperty('sample_std_dev');
@@ -266,8 +268,8 @@ describe('series of numbers', () => {
   it('cuts long lists of modes and says so', async () => {
     const pairs = Array.from({ length: 60 }, (_, i) => [i, i]).flat();
     const answer = await call('statistics', { values: pairs });
-    expect((answer.result as any).modes).toHaveLength(50);
-    expect(answer.warnings).toEqual(['Only the first 50 of 60 modes are shown.']);
+    expect((answer.result as any).modes).toHaveLength(20);
+    expect(answer.warnings).toEqual(['Only the first 20 of 60 modes are shown.']);
   });
   it('finds percentiles', async () => {
     const values = [15, 20, 35, 40, 50];

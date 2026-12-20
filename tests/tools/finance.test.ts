@@ -190,7 +190,8 @@ describe('prices', () => {
     expect(await result('tip', { bill_amount: 100, tip_percent: 10, tax_percent: 10 })).toMatchObject({ tip: 10, total: 120 });
     expect(await call('tip', { bill_amount: 100, tip_percent: 10, tax_percent: 10, tip_on_pre_tax: false })).toMatchObject({ result: { tip: 11, total: 121 }, assumptions: ['The tip is calculated on the bill with tax.'] });
     expect(await result('tip', { bill_amount: 50, tip_percent: 10, people: 4, round_per_person: 'up_to_whole' })).toMatchObject({ per_person: 14, total: 56, tip: 6, actual_tip_percent: 12 });
-    expect(await refusal('tip', { bill_amount: 100, tip_percent: 0, people: 3, round_per_person: 'nearest_whole' })).toContain('less than the bill');
+    expect(await refusal('tip', { bill_amount: 100, tip_percent: 0, people: 3, round_per_person: 'nearest_whole' })).toMatch(/less than the bill.*up_to_whole/);
+    expect(await result('tip', { bill_amount: 100, tip_percent: 10, people: 4, round_per_person: 'nearest_whole' })).toMatchObject({ per_person: 28, total: 112, tip: 12 });
     await refusal('tip', { bill_amount: 100, tip_percent: 10, people: 1.5 });
   });
   it('splits a bill', async () => {
@@ -201,6 +202,7 @@ describe('prices', () => {
     });
     expect(await result('split_bill', { subtotal: 100, people: 3, round_per_person: 'up_to_half' })).toEqual({ total: 100, per_person: 33.5, collected: 100.5, rounding: 0.5 });
     expect(await result('split_bill', { subtotal: 10, people: 2, extra_fee: 3 })).toEqual({ total: 13, per_person: 6.5, extra_fee: 3 });
+    expect(await refusal('split_bill', { subtotal: 100, people: 3, round_per_person: 'up_to_half', decimals: 0 })).toContain('at least 1 decimal');
     for (const wrong of [{ people: 2.5 }, { people: 0 }, { round_per_person: 'nearest_whole' }]) await refusal('split_bill', { subtotal: 100, people: 4, ...wrong });
   });
   it('compares unit prices, with names as data', async () => {
