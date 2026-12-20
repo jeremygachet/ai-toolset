@@ -2,3 +2,4 @@ node_modules/
 plugins/*/dist/
 *.log
 .commit.lock/
+dist/
