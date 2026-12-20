@@ -2,18 +2,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   UNIT_FAMILIES,
+  type UnitFamilyId,
   calculateDpiMetrics,
   calculateResolutionMetrics,
   computePrintSizes,
   convertNumberBase,
-  convertToAllUnits,
   convertUnitExact,
-  convertUnitValue,
   formatAspectRatio,
-  formatPrecisionNumber,
-  gcdInt,
-  isBelowAbsoluteZero
+  formatPrecisionNumber
 } from '../../vendor/jellykit/engines/unit-converters';
+
+const convertUnitValue = (value: number, family: UnitFamilyId, from: string, to: string) =>
+  convertUnitExact(value, family, from, to).value;
 
 describe('convertUnitValue', () => {
   it('rejects unknown units and categories, also when both units are the same', () => {
@@ -30,9 +30,9 @@ describe('convertUnitValue', () => {
     expect(() => convertUnitValue(-273.1500000005, 'temperature', 'C', 'K')).toThrow(/absolute zero/);
     expect(convertUnitValue(-273.15, 'temperature', 'C', 'K')).toBe(0);
     expect(convertUnitValue(-459.67, 'temperature', 'F', 'K')).toBe(0);
-    expect(isBelowAbsoluteZero(-459.67, 'F')).toBe(false);
-    expect(isBelowAbsoluteZero(-459.68, 'F')).toBe(true);
-    expect(isBelowAbsoluteZero(-218.52, 'Re')).toBe(false);
+    expect(() => convertUnitValue(-459.67, 'temperature', 'F', 'K')).not.toThrow();
+    expect(() => convertUnitValue(-459.68, 'temperature', 'F', 'K')).toThrow(/below absolute zero/);
+    expect(() => convertUnitValue(-218.52, 'temperature', 'Re', 'K')).not.toThrow();
   });
 
   it('converts without binary noise', () => {
@@ -86,7 +86,8 @@ describe('convertUnitValue', () => {
 
   it('gives back the value for every unit in both directions', () => {
     for (const spec of Object.values(UNIT_FAMILIES)) {
-      for (const { unit, value } of convertToAllUnits(7, spec.id, spec.baseUnitId)) {
+      for (const unit of spec.units) {
+        const value = convertUnitValue(7, spec.id, spec.baseUnitId, unit.id);
         expect(convertUnitValue(value, spec.id, unit.id, spec.baseUnitId) / 7, unit.id).toBeCloseTo(1, 13);
       }
     }
@@ -150,7 +151,6 @@ describe('screen and print sizes', () => {
     expect(() => calculateDpiMetrics(1920.4, 1080, 24)).toThrow(/whole/);
     expect(() => calculateResolutionMetrics(3000, 2400.5, 300)).toThrow(/whole/);
     expect(() => formatAspectRatio(1920.4, 1080)).toThrow(/whole/);
-    expect(() => gcdInt(1.5, 3)).toThrow(/whole/);
     expect(formatAspectRatio(1080, 1920)).toBe('9:16');
   });
 

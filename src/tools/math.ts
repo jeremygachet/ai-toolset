@@ -1,4 +1,5 @@
 import { type Family, type Field, ToolError } from '../lib/operation';
+import { tidy } from './values';
 
 // Engines load only when an operation runs, so that the list stays fast.
 const engine = () => import('../../vendor/jellykit/engines/math-calculators');
@@ -10,9 +11,6 @@ const numberOrText: Field = { type: ['number', 'string'], description: 'A plain 
 const values: Field = { type: 'array', items: number, minItems: 1 };
 
 const invalid = (message: string, fix?: string) => new ToolError('INVALID_INPUT', message, fix);
-
-/** Removes the noise of binary fractions: 0.30000000000000004 becomes 0.3. Whole numbers up to 2^53 stay as they are. */
-const tidy = (value: number) => (Number.isSafeInteger(value) ? value : Number(value.toPrecision(15)));
 
 /** An exact decimal text as a number, or still as text when a number would lose digits. */
 function exactNumber(text: string): number | string {
@@ -261,7 +259,8 @@ export const math: Family = {
       hint: '"1/2", "1 1/2" or "0.75"',
       example: { left: '1/2', operator: '+', right: '1/3' },
       async run({ left, operator, right }) {
-        const { calculateFractions, fractionToDecimalString, fractionToNumber } = await engine();
+        const { calculateFractions } = await engine();
+        const { fractionToDecimalString, fractionToNumber } = await import('../../vendor/jellykit/engines/exact');
         const { result, improper, mixed, warnings } = calculateFractions(left, right, operator);
         const exact = fractionToDecimalString(result);
         return {

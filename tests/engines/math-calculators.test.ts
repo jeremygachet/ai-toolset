@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   arabicToRoman,
   calculateAspectRatio,
-  calculateAverageStats,
   calculateExponent,
   calculateFactorial,
   calculateFractions,
@@ -15,11 +14,9 @@ import {
   calculateRatio,
   calculateWeightedAverage,
   checkPrimeNumber,
-  convertNumberToWords,
   evaluateExpression,
   factorizeBigInt,
   formatCleanNumber,
-  gcdNumber,
   isPrimeBigInt,
   romanToArabic,
   solveProportion,
@@ -518,13 +515,6 @@ describe('solveProportion', () => {
   });
 });
 
-describe('gcdNumber', () => {
-  it('rejects decimals instead of rounding them', () => {
-    expect(() => gcdNumber(1.5, 3)).toThrow(/whole/i);
-    expect(gcdNumber(48, 180)).toBe(12);
-  });
-});
-
 describe('calculateExponent', () => {
   it('explains a negative base with a fractional exponent', () => {
     expect(() => calculateExponent(-8, 0.5)).toThrow(/negative base/i);
@@ -679,22 +669,17 @@ describe('calculateGcdLcm', () => {
   it('rejects a thousands separator inside a list instead of splitting the number', () => {
     for (const bad of ['1 000, 500', '1,000 500', '1 000', '1 500, 300', '-1 500;300', '1,500, 300', '1\u00a0500 300', '1\u202f500', '1 500 000', '1,500,000']) {
       expect(() => calculateGcdLcm(bad), bad).toThrow(/one number or two/);
-      expect(() => calculateAverageStats(bad), bad).toThrow(/one number or two/);
     }
     // A line break or a tab is another separator, so the space or comma could group thousands
     for (const bad of ['1,500\n2,300', '1 500\r\n2 300', '1,500\t2,300', '1 500\t2 300', '1,500\r2,300', '2\n1,500', '100,200\n300,400']) {
       expect(() => calculateGcdLcm(bad), bad).toThrow(/one number or two/);
-      expect(() => calculateAverageStats(bad), bad).toThrow(/one number or two/);
     }
     for (const list of ['1500\n2300', '1500\r\n2300\r\n', '1500\t2300', '1500,\n2300', '1500, 2300\n']) {
       expect(calculateGcdLcm(list), list).toMatchObject({ values: [1500n, 2300n], gcd: 100n, lcm: 34500n });
-      expect(calculateAverageStats(list).mean, list).toBe(1900);
     }
     for (const list of ['1 500 300', '1,500,300', '1, 500, 300', '1; 500; 300', '1\t500\n300', '1\n500, 300']) {
       expect(calculateGcdLcm(list).values, list).toEqual([1n, 500n, 300n]);
-      expect(calculateAverageStats(list).sorted, list).toEqual([1, 300, 500]);
     }
-    expect(calculateAverageStats('1.5 200, 1e5 300, 1e-5 400, 0 500').count).toBe(8);
   });
 
   it('rejects a comma between two digits when something else also separates the numbers', () => {
@@ -704,20 +689,12 @@ describe('calculateGcdLcm', () => {
       '12,5\u00a013,7', '-12,5\n-13,7', '12\n13,7', '12,5\n13', '2,3 5', '2, 3,5', '1,2\n3,4', '1234,5\n6789,1'
     ]) {
       expect(() => calculateGcdLcm(bad), bad).toThrow(/one number or two.*decimal point.*space after every comma/);
-      expect(() => calculateAverageStats(bad), bad).toThrow(/one number or two.*decimal point.*space after every comma/);
     }
-    expect(() => calculateAverageStats('12,5\n13,7')).toThrow(/"12,5"/);
-    expect(() => calculateAverageStats('12\n-13,7')).toThrow(/"-13,7"/);
-    expect(() => calculateAverageStats('1.234,56\n2.345,67')).toThrow(/one number or two/);
 
     for (const list of ['2,3,5', '2, 3, 5', '2 3 5', '2\n3\n5', '2; 3; 5', '2;3;5', '2,\n3,\n5', '2 ,3 ,5', ' 2,3,5\r\n', '2,3,5,', '2,3,5;']) {
       expect(calculateGcdLcm(list), list).toMatchObject({ values: [2n, 3n, 5n], gcd: 1n, lcm: 30n });
-      expect(calculateAverageStats(list), list).toMatchObject({ count: 3, sum: 10, median: 3 });
     }
     expect(calculateGcdLcm('2, 3\n5, 7').values).toEqual([2n, 3n, 5n, 7n]);
-    expect(calculateAverageStats('2, 3\n5, 7').mean).toBe(4.25);
-    expect(calculateAverageStats('12.5\n13.7').mean).toBeCloseTo(13.1, 12);
-    expect(calculateAverageStats('3,-5\n4,-6').sorted).toEqual([-6, -5, 3, 4]);
   });
 
   it('limits how many integers and digits it accepts', () => {
@@ -867,31 +844,12 @@ describe('solveQuadratic', () => {
   });
 });
 
-describe('averages', () => {
-  it('has no sample deviation for a single value', () => {
-    expect(calculateAverageStats('5')).toMatchObject({ sampleStdDev: null, sampleVariance: null, popStdDev: 0 });
-    expect(calculateAverageStats('2 4 4 4 5 5 7 9')).toMatchObject({ mean: 5, popStdDev: 2 });
-    expect(calculateAverageStats('2 4 4 4 5 5 7 9').sampleStdDev).toBeCloseTo(Math.sqrt(32 / 7), 14);
-  });
-
-  it('rejects a list of commas only that could be decimal numbers', () => {
-    // One comma: 12.5 alone or 12 and 5. The last three have a part that starts with 0, such as 12.05
-    for (const bad of ['12,5', ' 12,5\n', '-0,5', '1,5e3', '1.234,56', '1,234.5', '12,5;', '12,05,13,07', '0,05,1', '7,3,0,05']) {
-      expect(() => calculateAverageStats(bad), bad).toThrow(/one number or two/);
-    }
-    expect(calculateAverageStats('12, 5').mean).toBe(8.5);
-    expect(calculateAverageStats('12.5').mean).toBe(12.5);
-    // These cannot be one number
-    expect(calculateAverageStats('1.5,2.5').mean).toBe(2);
-    expect(calculateAverageStats('12.5,3').sum).toBe(15.5);
-    expect(calculateAverageStats('3,-5').sum).toBe(-2);
-    expect(calculateAverageStats('01,02,03').sum).toBe(6);
-    // One integer is not a valid list, so only two integers can be meant
+describe('weighted averages', () => {
+  it('reads two integers from a pair with one comma', () => {
     expect(calculateGcdLcm('12,5').values).toEqual([12n, 5n]);
   });
 
-  it('rejects a sum outside the number range', () => {
-    expect(() => calculateAverageStats('1e308 1e308')).toThrow(/too large/i);
+  it('rejects a weighted sum outside the number range', () => {
     const row = { label: '', value: 1e308, weight: 10 };
     expect(() => calculateWeightedAverage([row, row])).toThrow(/too large/i);
   });
@@ -903,19 +861,6 @@ describe('averages', () => {
     // 0.1 + 0.2 is 0.30000000000000004 in binary
     const decimals = [{ label: '', value: 1, weight: 0.1 }, { label: '', value: 1, weight: 0.2 }];
     expect(calculateWeightedAverage(decimals)).toMatchObject({ weightedMean: 1, totalWeight: 0.3 });
-  });
-});
-
-describe('convertNumberToWords', () => {
-  it('accepts commas only between groups of three digits', () => {
-    for (const bad of ['12,5', '0,500', '1234,567', '1,23', '1,234,5', '1.5,000', ',5', '1,,000']) {
-      expect(() => convertNumberToWords(bad), bad).toThrow(/decimal point/);
-    }
-    for (const same of ['1234567', '1,234,567']) {
-      expect(convertNumberToWords(same).cardinal).toBe(convertNumberToWords('+1234567').cardinal);
-    }
-    expect(convertNumberToWords('1,234').cardinal).toMatch(/^one thousand,? two hundred (and )?thirty-four$/);
-    expect(convertNumberToWords('-1,234.5').cardinal).toMatch(/^negative one thousand,? two hundred (and )?thirty-four /);
   });
 });
 

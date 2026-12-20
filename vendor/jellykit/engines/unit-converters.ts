@@ -1,11 +1,14 @@
 import {
+  MEASURES,
   decimalToFraction,
   fractionToDecimalString,
   fractionToNumber,
+  gcdBigInt,
   numberToFraction,
+  scaleDecimal,
   simplifyFraction,
   type FractionValue
-} from './math-calculators';
+} from './exact';
 
 export type UnitFamilyId =
   | 'length'
@@ -28,12 +31,6 @@ export interface UnitDefinition {
   /** Exact factor as [numerator, denominator] where toBaseFactor is a rounded quotient. */
   toBaseRatio?: readonly [number, number];
   standard?: 'si' | 'iec' | 'imperial' | 'metric' | 'scientific';
-}
-
-export interface UnitConversionRow {
-  unit: UnitDefinition;
-  value: number;
-  formatted: string;
 }
 
 export interface UnitFamilySpec {
@@ -64,9 +61,9 @@ export const UNIT_FAMILIES: Record<UnitFamilyId, UnitFamilySpec> = {
       { id: 'm', symbol: 'm', label: 'Meter', family: 'length', toBaseFactor: 1, standard: 'metric' },
       { id: 'km', symbol: 'km', label: 'Kilometer', family: 'length', toBaseFactor: 1000, standard: 'metric' },
       { id: 'in', symbol: 'in', label: 'Inch', family: 'length', toBaseFactor: 0.0254, standard: 'imperial' },
-      { id: 'ft', symbol: 'ft', label: 'Foot', family: 'length', toBaseFactor: 0.3048, standard: 'imperial' },
+      { id: 'ft', symbol: 'ft', label: 'Foot', family: 'length', toBaseFactor: scaleDecimal(MEASURES.foot, 0), standard: 'imperial' },
       { id: 'yd', symbol: 'yd', label: 'Yard', family: 'length', toBaseFactor: 0.9144, standard: 'imperial' },
-      { id: 'mi', symbol: 'mi', label: 'Mile', family: 'length', toBaseFactor: 1609.344, standard: 'imperial' },
+      { id: 'mi', symbol: 'mi', label: 'Mile', family: 'length', toBaseFactor: scaleDecimal(MEASURES.mile, 0), standard: 'imperial' },
       { id: 'nmi', symbol: 'nmi', label: 'Nautical Mile', family: 'length', toBaseFactor: 1852, standard: 'scientific' },
       { id: 'ly', symbol: 'ly', label: 'Light-Year', family: 'length', toBaseFactor: 9.4607304725808e15, standard: 'scientific' }
     ]
@@ -86,8 +83,8 @@ export const UNIT_FAMILIES: Record<UnitFamilyId, UnitFamilySpec> = {
       { id: 'kg', symbol: 'kg', label: 'Kilogram', family: 'weight', toBaseFactor: 1, standard: 'metric' },
       { id: 't', symbol: 't', label: 'Metric Tonne', family: 'weight', toBaseFactor: 1000, standard: 'metric' },
       { id: 'ct', symbol: 'ct', label: 'Carat', family: 'weight', toBaseFactor: 0.0002, standard: 'metric' },
-      { id: 'oz', symbol: 'oz', label: 'Ounce', family: 'weight', toBaseFactor: 0.028349523125, standard: 'imperial' },
-      { id: 'lb', symbol: 'lb', label: 'Pound', family: 'weight', toBaseFactor: 0.45359237, standard: 'imperial' },
+      { id: 'oz', symbol: 'oz', label: 'Ounce', family: 'weight', toBaseFactor: scaleDecimal(MEASURES.ounce, -3), standard: 'imperial' },
+      { id: 'lb', symbol: 'lb', label: 'Pound', family: 'weight', toBaseFactor: scaleDecimal(MEASURES.pound, -3), standard: 'imperial' },
       { id: 'st', symbol: 'st', label: 'Stone', family: 'weight', toBaseFactor: 6.35029318, standard: 'imperial' },
       { id: 'ton_us', symbol: 'ton (US)', label: 'US Short Ton', family: 'weight', toBaseFactor: 907.18474, standard: 'imperial' },
       { id: 'ton_uk', symbol: 'ton (UK)', label: 'UK Long Ton', family: 'weight', toBaseFactor: 1016.0469088, standard: 'imperial' }
@@ -145,12 +142,12 @@ export const UNIT_FAMILIES: Record<UnitFamilyId, UnitFamilySpec> = {
       { id: 'm3', symbol: 'm³', label: 'Cubic Meter', family: 'volume', toBaseFactor: 1000, standard: 'metric' },
       { id: 'tsp', symbol: 'tsp', label: 'US Teaspoon', family: 'volume', toBaseFactor: 0.00492892159375, standard: 'imperial' },
       { id: 'tbsp', symbol: 'tbsp', label: 'US Tablespoon', family: 'volume', toBaseFactor: 0.01478676478125, standard: 'imperial' },
-      { id: 'fl_oz', symbol: 'fl oz', label: 'US Fluid Ounce', family: 'volume', toBaseFactor: 0.0295735295625, standard: 'imperial' },
+      { id: 'fl_oz', symbol: 'fl oz', label: 'US Fluid Ounce', family: 'volume', toBaseFactor: scaleDecimal(MEASURES.fluidOunce, -3), standard: 'imperial' },
       { id: 'cup', symbol: 'cup', label: 'US Cup', family: 'volume', toBaseFactor: 0.2365882365, standard: 'imperial' },
       { id: 'pt', symbol: 'pt', label: 'US Pint', family: 'volume', toBaseFactor: 0.473176473, standard: 'imperial' },
       { id: 'qt', symbol: 'qt', label: 'US Quart', family: 'volume', toBaseFactor: 0.946352946, standard: 'imperial' },
-      { id: 'gal', symbol: 'gal', label: 'US Gallon', family: 'volume', toBaseFactor: 3.785411784, standard: 'imperial' },
-      { id: 'imp_gal', symbol: 'imp gal', label: 'Imperial Gallon', family: 'volume', toBaseFactor: 4.54609, standard: 'imperial' },
+      { id: 'gal', symbol: 'gal', label: 'US Gallon', family: 'volume', toBaseFactor: scaleDecimal(MEASURES.gallonUs, -3), standard: 'imperial' },
+      { id: 'imp_gal', symbol: 'imp gal', label: 'Imperial Gallon', family: 'volume', toBaseFactor: scaleDecimal(MEASURES.gallonImperial, -3), standard: 'imperial' },
       { id: 'in3', symbol: 'in³', label: 'Cubic Inch', family: 'volume', toBaseFactor: 0.016387064, standard: 'imperial' },
       { id: 'ft3', symbol: 'ft³', label: 'Cubic Foot', family: 'volume', toBaseFactor: 28.316846592, standard: 'imperial' }
     ]
@@ -167,7 +164,7 @@ export const UNIT_FAMILIES: Record<UnitFamilyId, UnitFamilySpec> = {
       { id: 'mps', symbol: 'm/s', label: 'Meters per Second', family: 'speed', toBaseFactor: 1, standard: 'metric' },
       { id: 'kph', symbol: 'km/h', label: 'Kilometers per Hour', family: 'speed', toBaseFactor: 1 / 3.6, toBaseRatio: [5, 18], standard: 'metric' },
       { id: 'mph', symbol: 'mph', label: 'Miles per Hour', family: 'speed', toBaseFactor: 0.44704, standard: 'imperial' },
-      { id: 'fps', symbol: 'ft/s', label: 'Feet per Second', family: 'speed', toBaseFactor: 0.3048, standard: 'imperial' },
+      { id: 'fps', symbol: 'ft/s', label: 'Feet per Second', family: 'speed', toBaseFactor: scaleDecimal(MEASURES.foot, 0), standard: 'imperial' },
       { id: 'knot', symbol: 'kn', label: 'Knot', family: 'speed', toBaseFactor: 1852 / 3600, toBaseRatio: [463, 900], standard: 'scientific' },
       { id: 'mach', symbol: 'Ma', label: 'Mach (Sea Level)', family: 'speed', toBaseFactor: 343, standard: 'scientific' },
       { id: 'c', symbol: 'c', label: 'Speed of Light', family: 'speed', toBaseFactor: 299792458, standard: 'scientific' }
@@ -296,55 +293,6 @@ export function convertUnitExact(
     denominator: base.denominator * to.numerator * to.offset.denominator
   });
   return { value: fractionToNumber(result), exact: fractionToDecimalString(result) };
-}
-
-export function convertUnitValue(
-  value: number,
-  family: UnitFamilyId,
-  fromUnitId: string,
-  toUnitId: string
-): number {
-  return convertUnitExact(value, family, fromUnitId, toUnitId).value;
-}
-
-export function convertToAllUnits(
-  value: number,
-  family: UnitFamilyId,
-  fromUnitId: string,
-  decimals: number | 'auto' = 'auto'
-): UnitConversionRow[] {
-  const spec = UNIT_FAMILIES[family];
-  return spec.units.map((unit) => {
-    const converted = convertUnitValue(value, family, fromUnitId, unit.id);
-    return {
-      unit,
-      value: converted,
-      formatted: formatPrecisionNumber(converted, decimals)
-    };
-  });
-}
-
-export function describeUnitFormula(family: UnitFamilyId, fromUnitId: string, toUnitId: string): string {
-  const fromUnit = getUnitDefinition(family, fromUnitId);
-  const toUnit = getUnitDefinition(family, toUnitId);
-  if (fromUnitId === toUnitId) {
-    return `1 ${fromUnit.symbol} = 1 ${toUnit.symbol}`;
-  }
-  if (family === 'temperature') {
-    if (fromUnitId === 'C' && toUnitId === 'F') return '°F = (°C × 9/5) + 32';
-    if (fromUnitId === 'F' && toUnitId === 'C') return '°C = (°F − 32) × 5/9';
-    if (fromUnitId === 'C' && toUnitId === 'K') return 'K = °C + 273.15';
-    if (fromUnitId === 'K' && toUnitId === 'C') return '°C = K − 273.15';
-    const sample = convertUnitValue(0, 'temperature', fromUnitId, toUnitId);
-    return `0 ${fromUnit.symbol} = ${formatPrecisionNumber(sample)} ${toUnit.symbol}`;
-  }
-  const ratio = convertUnitValue(1, family, fromUnitId, toUnitId);
-  return `1 ${fromUnit.symbol} = ${formatPrecisionNumber(ratio)} ${toUnit.symbol}`;
-}
-
-export function isBelowAbsoluteZero(value: number, unitId: string): boolean {
-  if (!Number.isFinite(value)) return false;
-  return toExactBase(numberToFraction(value), getExactScale('temperature', unitId)).numerator < 0n;
 }
 
 // ============================================================================
@@ -624,22 +572,10 @@ function requireNormalNumbers(input: string, ...results: number[]): void {
   }
 }
 
-export function gcdInt(a: number, b: number): number {
-  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b)) throw new Error('gcdInt requires whole numbers.');
-  let x = Math.abs(a);
-  let y = Math.abs(b);
-  while (y !== 0) {
-    const t = y;
-    y = x % y;
-    x = t;
-  }
-  return x || 1;
-}
-
 export function formatAspectRatio(width: number, height: number): string {
   requireWholePixels(width, height);
   if (width <= 0 || height <= 0) return '0:0';
-  const g = gcdInt(width, height);
+  const g = Number(gcdBigInt(BigInt(width), BigInt(height)));
   return `${width / g}:${height / g}`;
 }
 
@@ -791,24 +727,3 @@ export function calculateResolutionMetrics(
     })
   };
 }
-
-export interface M51ToolSpec {
-  slug: string;
-  mode: 'unit' | 'base' | 'dpi' | 'resolution';
-  family?: UnitFamilyId;
-  allowFamilySwitch?: boolean;
-}
-
-export const M51_TOOL_SPECS: Record<string, M51ToolSpec> = {
-  'unit-converter': { slug: 'unit-converter', mode: 'unit', family: 'length', allowFamilySwitch: true },
-  'length-converter': { slug: 'length-converter', mode: 'unit', family: 'length' },
-  'weight-converter': { slug: 'weight-converter', mode: 'unit', family: 'weight' },
-  'temperature-converter': { slug: 'temperature-converter', mode: 'unit', family: 'temperature' },
-  'area-converter': { slug: 'area-converter', mode: 'unit', family: 'area' },
-  'volume-converter': { slug: 'volume-converter', mode: 'unit', family: 'volume' },
-  'speed-converter': { slug: 'speed-converter', mode: 'unit', family: 'speed' },
-  'bytes-converter': { slug: 'bytes-converter', mode: 'unit', family: 'bytes' },
-  'number-base-converter': { slug: 'number-base-converter', mode: 'base' },
-  'dpi-calculator': { slug: 'dpi-calculator', mode: 'dpi' },
-  'resolution-calculator': { slug: 'resolution-calculator', mode: 'resolution' }
-};
