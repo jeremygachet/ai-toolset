@@ -214,5 +214,41 @@
     "status": "known-limit",
     "test": null,
     "note": "pdf.js gives the number of the letter as its character: Total comes back as TotaO when the map has no entry for l, without a warning unless that number is a control or private-use character. Finding it needs every code of the page compared with the map. Not seen in 62 existing files or 170 files printed by Edge, which write U+0000 instead."
+  },
+  {
+    "finding": "LaTeX pages with bitmap fonts lost ff, fi and fl without a warning: the first profit came back as the rst pro t",
+    "status": "engine-fixed",
+    "test": "warns when letters of a LaTeX page are lost: %s",
+    "note": "pdf.js gives the codes 09 to 0D as white space, so the returned text shows nothing. The check now looks at the font and at the codes that the page shows: a glyph name that only numbers the letter (/a12, /x0C, /GAB) does not say which character it is. Also for dashes and quotation marks (an en dash came back as {) and letters beyond ASCII (sharp s came back as another letter). The text stays as it is."
+  },
+  {
+    "finding": "Simple fonts whose letters are numbered in order of use came back as other signs without a warning: Invoice 2026 as !\"#$%&'()*)+",
+    "status": "engine-fixed",
+    "test": "warns when the letters of an embedded font are numbered in order of use (character table: %s)",
+    "note": "This corrects the earlier record about fonts without any map to characters, which held only for composite (Type0) fonts. Such codes run on without a gap from 21 or lower; the codes of ordinary text leave gaps. Read from the character table of the font file, from the Differences of the encoding, and from the names inside Type 1 and CFF files. In 400 generated texts for each of 11 kinds of font, every font with the usual codes stayed without a warning, and every numbered one had one, except four pages whose only letter has the code 20: those come back without text. 318 fonts of Windows, embedded whole without an encoding, have no new warning."
+  },
+  {
+    "finding": "A map to characters that is there but empty counted as a map",
+    "status": "engine-fixed",
+    "test": "warns when the map to characters is empty",
+    "note": "Same cause: pdf.js then gives the numbers of the letters."
+  },
+  {
+    "finding": "Simple fonts whose letters are numbered from a code above 21, such as from A",
+    "status": "known-limit",
+    "test": null,
+    "note": "Five letters numbered from 41 come back as ABCDE without a warning. A font that holds only the letters A to E looks the same."
+  },
+  {
+    "finding": "Letters of LaTeX bitmap fonts for mathematics and other alphabets at the codes of ordinary letters",
+    "status": "known-limit",
+    "test": null,
+    "note": "The names are the same in all these fonts (/a65), so a script A or a sign at such a code comes back as the ordinary character without a warning."
+  },
+  {
+    "finding": "Signs of the fonts ZapfDingbats and Wingdings come back as the letter or digit with the same code",
+    "status": "known-limit",
+    "test": null,
+    "note": "A check mark comes back as 4 and a round bullet as l, without a warning. The same as before. Left out on purpose, like icons and bullets in private-use characters: a warning would stand on many everyday pages. Needs a decision if these wrong characters matter."
   }
 ]

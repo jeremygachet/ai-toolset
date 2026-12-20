@@ -692,6 +692,187 @@ describe('letters that the file does not identify', () => {
   });
 });
 
+describe('simple fonts without a map to characters', () => {
+  const latin = (data: number[] | Uint8Array) => Buffer.from(data).toString('latin1');
+  const u16 = (...values: number[]) => values.flatMap((value) => [(value >> 8) & 255, value & 255]);
+  const file = (data: number[]) => stream(latin(data), `/Length1 ${data.length}`);
+  /** One page per content string, with the font as /F2. Object 4 is the font, 5 its descriptor, 6 its file or the drawing of its letters. */
+  const pdf = (contents: string[], font: string, flags = 4, fontFile = '', data = stream('500 0 0 0 450 700 d1 0 0 450 700 re f'), resources = '/Font << /F2 4 0 R >>') =>
+    contentPdf(contents, [
+      font,
+      `<< /Type /FontDescriptor /FontName /ABCDEF+Arial /Flags ${flags} /FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 ${fontFile && `/${fontFile} 6 0 R`} >>`,
+      data
+    ], resources);
+  const first = async (bytes: Uint8Array) => {
+    const raw = Buffer.from(bytes).toString('latin1').replaceAll('/Font << /F1 3 0 R >>', ' '.repeat(21));
+    return (await engine.extractPdfPagesText(bytesOf(raw)))[0];
+  };
+  const show = (hex: string) => `BT /F2 12 Tf 50 700 Td <${hex}> Tj ET`;
+  const warned = { hasUnidentifiedText: true, warnings: [expect.stringMatching(/^The file does not say which characters some letters on page 1 are\b.*OCR/)] };
+  const silent = { hasUnidentifiedText: false, warnings: [] };
+
+  /** Words as LaTeX writes them with a bitmap font: no spaces, one drawing for ff, fi, fl, ffi and ffl, and the names /a11, /a12 and so on. */
+  const tex = (text: string, name = (code: number) => `a${code}`) => {
+    const words = text.split(' ').map((word) => word.replace(/ffi|ffl|ff|fi|fl/g, (letters) => ({ ff: '\x0b', fi: '\x0c', fl: '\x0d', ffi: '\x0e', ffl: '\x0f' })[letters]!));
+    const codes = [...new Set(words.join(''))].map((c) => c.charCodeAt(0)).sort((a, b) => a - b);
+    const font = `<< /Type /Font /Subtype /Type3 /FontBBox [0 0 500 700] /FontMatrix [0.001 0 0 0.001 0 0] /FirstChar 0 /LastChar 127 /Widths [${Array(128).fill(500).join(' ')}] /Resources << >> /CharProcs << ${codes.map((code) => `/${name(code)} 6 0 R`).join(' ')} >> /Encoding << /Type /Encoding /Differences [${codes.map((code) => `${code} /${name(code)}`).join(' ')}] >> >>`;
+    let x = 50;
+    const content = words.map((word) => {
+      const line = `BT /F2 10 Tf 1 0 0 1 ${x} 700 Tm <${Buffer.from(word, 'latin1').toString('hex')}> Tj ET`;
+      x += word.length * 5 + 3.3;
+      return line;
+    });
+    return pdf([content.join(' ')], font);
+  };
+  it.each(['the first profit of the firm', 'a fixed flow rate', 'the different offer', 'our office staff'])('warns when letters of a LaTeX page are lost: %s', async (text) => {
+    expect(await first(tex(text))).toMatchObject(warned);
+  });
+  it('warns when a dash, a quotation mark or an accented letter of a LaTeX page comes back as another sign', async () => {
+    // Knuth's text fonts have an en dash at 7B, the opening quotation marks at 5C and a closing one at 22.
+    expect(await first(tex('pages 9{17'))).toMatchObject({ text: 'pages 9{17', ...warned });
+    expect(await first(tex('a \\real" case'))).toMatchObject(warned);
+    // Cork encoding, the code FF: sharp s.
+    expect(await first(tex('gro\xff', (code) => `x${code.toString(16).toUpperCase().padStart(2, '0')}`))).toMatchObject(warned);
+  });
+  it('gives no warning for a LaTeX page whose letters all have their usual codes', async () => {
+    expect(await first(tex('Plain words only, 12 of them (or so); 3 + 4 = 7!'))).toMatchObject({ text: 'Plain words only, 12 of them (or so); 3 + 4 = 7!', ...silent });
+    expect(await first(tex('!'))).toMatchObject({ text: '!', ...silent });
+    // Names that pdf.js reads: /GE9 is the letter with the code E9.
+    expect(await first(tex('\xe9t\xe9 {1}', (code) => `G${code.toString(16).toUpperCase()}`))).toMatchObject({ text: '\xe9t\xe9 {1}', ...silent });
+  });
+
+  /** The codes 21, 22 and so on for the letters of a text, in order of use. */
+  const inOrder = (text: string, start = 0x21) => {
+    const used = [...new Set(text)];
+    return { codes: used.map((_, i) => start + i), hex: [...text].map((c) => (start + used.indexOf(c)).toString(16).padStart(2, '0')).join('') };
+  };
+  const usual = (text: string) => ({ codes: [...new Set(text)].map((c) => c.charCodeAt(0)), hex: Buffer.from(text, 'latin1').toString('hex') });
+  /** A font file with only a character table, which gives the codes the glyphs 1, 2 and so on. */
+  const trueType = (codes: number[], kind: 'mac' | 'mac-trimmed' | 'symbol' | 'other' | 'none' = 'mac') => {
+    const glyphs = Array.from({ length: 256 }, (_, code) => codes.indexOf(code) + 1);
+    const [low, high] = [Math.min(...codes), Math.max(...codes)];
+    const sorted = [...codes].sort((a, b) => a - b);
+    const table = {
+      none: [],
+      // Format 12, which holds codes of more than two bytes.
+      other: [...u16(0, 1, 3, 10, 0, 12), ...u16(12, 0, 0, 28, 0, 0, 0, 1, 0, 0x20, 0, 0x7e, 0, 3)],
+      mac: [...u16(0, 1, 1, 0, 0, 12), ...u16(0, 262, 0), ...glyphs],
+      'mac-trimmed': [...u16(0, 1, 1, 0, 0, 12), ...u16(6, 10 + 2 * (high - low + 1), 0, low, high - low + 1, ...glyphs.slice(low, high + 1))],
+      // One segment for each code, at F000 plus the code.
+      symbol: [...u16(0, 1, 3, 0, 0, 12), ...u16(4, 16 + 8 * (codes.length + 1), 0, 2 * (codes.length + 1), 0, 0, 0,
+        ...sorted.map((code) => 0xf000 + code), 0xffff, 0, ...sorted.map((code) => 0xf000 + code), 0xffff,
+        ...sorted.map((code) => glyphs[code] - 0xf000 - code), 1, ...sorted.map(() => 0), 0)]
+    }[kind];
+    return file([0, 1, 0, 0, ...u16(1, 16, 0, 0), ...Buffer.from(kind === 'none' ? 'cvt ' : 'cmap'), ...u16(0, 0, 0, 28), ...u16(0, table.length), ...table]);
+  };
+  const simple = (type: string, encoding = '') => `<< /Type /Font /Subtype /${type} /BaseFont /ABCDEF+Arial /FirstChar 0 /LastChar 255 /Widths [${Array(256).fill(500).join(' ')}] ${encoding} /FontDescriptor 5 0 R >>`;
+
+  it.each(['mac', 'mac-trimmed', 'symbol'] as const)('warns when the letters of an embedded font are numbered in order of use (character table: %s)', async (kind) => {
+    const { codes, hex } = inOrder('Invoice 2026');
+    expect(await first(pdf([show(hex)], simple('TrueType'), 4, 'FontFile2', trueType(codes, kind)))).toMatchObject({ text: '!"#$%&\'()*)+', ...warned });
+    // Also with an encoding, which a symbolic font does not use, and on a page that has only some of the letters.
+    expect(await first(pdf([show(hex)], simple('TrueType', '/Encoding /WinAnsiEncoding'), 4, 'FontFile2', trueType(codes, kind)))).toMatchObject(warned);
+    expect(await first(pdf([show('2729')], simple('TrueType'), 4, 'FontFile2', trueType(codes, kind)))).toMatchObject(warned);
+  });
+  it('warns when an embedded font has no character table at all', async () => {
+    // "Total" in the glyph numbers of Arial.
+    expect(await first(pdf([show('375257444f')], simple('TrueType'), 4, 'FontFile2', trueType([1], 'none')))).toMatchObject({ text: '7RWDO', ...warned });
+  });
+  it.each<[string, string, string, number, ReturnType<typeof usual>]>([
+    ['a symbolic font without an encoding', 'Total 1 234,56', '', 4, usual('Total 1 234,56')],
+    ['every sign of the keyboard', 'a!z', '', 4, { ...usual('a!z'), codes: Array.from({ length: 95 }, (_, i) => 0x20 + i) }],
+    ['a complete font', 'a!z', '', 4, { ...usual('a!z'), codes: Array.from({ length: 256 }, (_, i) => i) }],
+    ['an encoding with the name of every letter', 'Total', '/Encoding << /Differences [33 /T /o /t /a /l] >>', 4, inOrder('Total')],
+    ['an encoding that a font of text uses', 'Total', '/Encoding /WinAnsiEncoding', 32, { ...usual('Total'), codes: [1, 2, 3, 4, 5] }],
+    ['glyph numbers as names, with the usual codes', 'Total', '/Encoding << /Differences [84 /g55 97 /g68 108 /g79 111 /g82 116 /g87] >>', 32, usual('Total')]
+  ])('gives no warning for %s', async (_name, text, encoding, flags, { codes, hex }) => {
+    for (const kind of ['mac', 'mac-trimmed', 'symbol'] as const) {
+      expect(await first(pdf([show(hex)], simple('TrueType', encoding), flags, 'FontFile2', trueType(codes, kind)))).toMatchObject({ text, ...silent });
+    }
+  });
+  it.each([
+    ['/g1', (i: number) => `g${i + 1}`],
+    ['/a0', (i: number) => `a${i}`],
+    ['/glyph1F', (i: number) => `glyph${(i + 26).toString(16).toUpperCase()}`]
+  ])('warns when the names of the letters only number them, such as %s', async (_name, name) => {
+    const { codes, hex } = inOrder('Invoice 2026');
+    const encoding = `/Encoding << /Differences [33 ${codes.map((_, i) => `/${name(i)}`).join(' ')}] >>`;
+    for (const flags of [4, 32]) {
+      expect(await first(pdf([show(hex)], simple('TrueType', encoding), flags, 'FontFile2', trueType(codes)))).toMatchObject(warned);
+    }
+    expect(await first(pdf([show(hex)], simple('Type1', encoding)))).toMatchObject(warned);
+  });
+
+  /** A Type 1 font file with these names in its encoding. */
+  const type1 = (names: Array<[number, string]>) =>
+    stream(`%!PS-AdobeFont-1.0: X\n/Encoding 256 array\n0 1 255 {1 index exch /.notdef put} for\n${names.map(([code, name]) => `dup ${code} /${name} put`).join('\n')}\nreadonly def\ncurrentfile eexec\n`);
+  /** The same as a compact font file (CFF). */
+  const cff = (names: Array<[number, string]>) => {
+    const index = (items: number[][]) => {
+      let end = 1;
+      return [...u16(items.length), 2, ...u16(1, ...items.map((item) => (end += item.length))), ...items.flat()];
+    };
+    const number = (value: number) => [29, 0, 0, ...u16(value)];
+    const head = [1, 0, 4, 2, ...index([[...Buffer.from('X')]])];
+    const strings = index(names.map(([, name]) => [...Buffer.from(name)]));
+    const top = (at: number) => index([[...number(at), 15, ...number(at + 1 + 2 * names.length), 16, ...number(at + 3 + 3 * names.length), 17]]);
+    const at = head.length + top(0).length + strings.length + 2;
+    // The names that a file adds to the standard ones have the numbers 391, 392 and so on.
+    return file([...head, ...top(at), ...strings, 0, 0, 0, ...u16(...names.map((_, i) => 391 + i)), 0, names.length, ...names.map(([code]) => code),
+      ...index([[14], ...names.map(() => [14])])]);
+  };
+  it.each([['Type 1', 'FontFile', type1], ['compact', 'FontFile3 6 0 R /X', cff]] as const)('looks at the names inside an embedded %s font without an encoding', async (_name, key, program) => {
+    const { codes, hex } = inOrder('Total');
+    expect(await first(pdf([show(hex)], simple('Type1'), 4, key, program(codes.map((code, i) => [code, `G${i}`]))))).toMatchObject({ text: '!"#$%', ...warned });
+    expect(await first(pdf([show('416c6c')], simple('Type1'), 4, key, program([[65, 'A'], [108, 'l']])))).toMatchObject({ text: 'All', ...silent });
+    // The code decides only about the letters that the page shows.
+    const mixed = program([[65, 'A'], [12, 'a12']]);
+    expect(await first(pdf([show('41')], simple('Type1'), 4, key, mixed))).toMatchObject({ text: 'A', ...silent });
+    expect(await first(pdf([show('410c41')], simple('Type1'), 4, key, mixed))).toMatchObject(warned);
+  });
+
+  it('knows which font shows the text after q and Q, and inside a form', async () => {
+    const font = simple('Type1', '/Encoding << /BaseEncoding /WinAnsiEncoding /Differences [12 /a12] >>');
+    const form = stream('BT 50 600 Td (\\014) Tj ET', '/Type /XObject /Subtype /Form /BBox [0 0 600 800]');
+    const page = (content: string) => first(pdf([content], font, 4, '', form, '/Font << /F1 3 0 R /F2 4 0 R >> /XObject << /X 6 0 R >>'));
+    expect(await page('BT /F2 12 Tf 50 700 Td (f\\014rm) Tj ET')).toMatchObject(warned);
+    expect(await page('BT /F2 12 Tf 50 700 Td [(f) -20 (\\014) 5 (rm)] TJ ET')).toMatchObject(warned);
+    expect(await page('BT /F2 12 Tf 50 700 Td (firm) Tj ET')).toMatchObject({ text: 'firm', ...silent });
+    expect(await page('/F1 12 Tf q /F2 12 Tf Q BT 50 700 Td (f\\014rm) Tj ET')).toMatchObject(silent);
+    expect(await page('/F2 12 Tf q /F1 12 Tf Q BT 50 700 Td (f\\014rm) Tj ET')).toMatchObject(warned);
+    expect(await page('BT 50 700 Td /F2 12 Tf (rm) Tj ET /X Do')).toMatchObject(warned);
+  });
+  it('reads on when it cannot work out the character table or the map to characters of a font', async () => {
+    expect(await first(pdf([show(usual('Total').hex)], simple('TrueType'), 4, 'FontFile2', trueType([1], 'other')))).toMatchObject({ text: 'Total', ...silent });
+    const map = '1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <20> <7E> <0020> endbfrange';
+    // PNG prediction: each row of the map starts with the byte 0.
+    const packed = deflateSync(Buffer.from(`\0${map}`, 'latin1')).toString('latin1');
+    const doc = contentPdf([show(inOrder('Total').hex)], [
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Differences [33 /g1 /g2 /g3 /g4 /g5] >> /ToUnicode 5 0 R >>',
+      stream(packed, `/Filter /FlateDecode /DecodeParms << /Predictor 10 /Columns ${map.length} >>`)
+    ], '/Font << /F2 4 0 R >>');
+    expect(await first(doc)).toMatchObject({ text: '!"#$%', ...silent });
+  });
+  it('warns when the map to characters is empty', async () => {
+    const empty = stream('/CIDInit /ProcSet findresource begin 12 dict begin begincmap 1 begincodespacerange <0000> <FFFF> endcodespacerange endcmap end end');
+    const { codes, hex } = inOrder('Total');
+    const doc = contentPdf([show(hex)], [
+      simple('TrueType', '/ToUnicode 7 0 R'),
+      '<< /Type /FontDescriptor /FontName /ABCDEF+Arial /Flags 4 /FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 6 0 R >>',
+      trueType(codes),
+      empty
+    ], '/Font << /F2 4 0 R >>');
+    expect(await first(doc)).toMatchObject(warned);
+    const composite = contentPdf([show('00370052')], [
+      '<< /Type /Font /Subtype /Type0 /BaseFont /Arial /Encoding /Identity-H /DescendantFonts [5 0 R] /ToUnicode 7 0 R >>',
+      '<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Arial /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 6 0 R /DW 500 >>',
+      '<< /Type /FontDescriptor /FontName /Arial /Flags 4 /FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 >>',
+      empty
+    ], '/Font << /F2 4 0 R >>');
+    expect(await first(composite)).toMatchObject({ text: '7R', ...warned });
+  });
+});
+
 describe('comparePdfText', () => {
   const lines = (...words: string[]) => contentPdf([`BT /F1 12 Tf 50 700 Td ${words.map((w) => `(${w}) Tj 0 -20 Td`).join(' ')} ET`]);
   const scan = contentPdf(['0 0 10 10 re f']);
