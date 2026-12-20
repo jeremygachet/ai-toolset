@@ -132,6 +132,8 @@ describe('what a new file loses', () => {
     const turned = await run('rotate_pages', { path, degrees: 90 });
     expect(turned.warnings).toEqual([expect.stringContaining('Signatures')]);
     expect((await PDFDocument.load(readFileSync(turned.out))).getTitle()).toBe('Facture');
+    // A file that is used twice is named once.
+    expect((await run('merge_pdfs', { paths: [path, path] })).warnings?.[0].match(/"rich\.pdf" has/g)).toHaveLength(1);
   });
   it('gives only the general sentence for a plain file', async () => {
     expect((await run('extract_pages', { path: five, pages: '1' })).warnings).toEqual([expect.not.stringContaining(' has ')]);
@@ -374,6 +376,19 @@ describe('pages that are drawn again', () => {
 });
 
 describe('add_margins', () => {
+  it('says what the pages that do not change lose, and that the margins are white', async () => {
+    const path = await make('part-form.pdf', ['a', 'b'], A4, (doc) => {
+      const field = doc.getForm().createTextField('nom');
+      field.setText('Dupont');
+      field.addToPage(doc.getPage(1), { x: 100, y: 400 });
+    });
+    const part = await run('add_margins', { path, ...minimal.add_margins, pages: '1' });
+    expect(part.warnings?.[0]).toMatch(/links between pages.*no longer be filled in.*comments of the changed pages.*"part-form\.pdf" has form fields/);
+    expect(part.assumptions).toContainEqual(expect.stringContaining('white'));
+    const all = await run('add_margins', { path: one, ...minimal.add_margins, background_color: '#FF0000' });
+    expect(all.warnings?.[0]).not.toContain('filled in');
+    expect(JSON.stringify(all.assumptions)).not.toContain('white');
+  });
   it('adds an inch on the left of a Letter page', async () => {
     const path = await make('letter-one-page.pdf', ['texte'], [612, 792]);
     const { result, out, assumptions } = await run('add_margins', { path, top: 0, right: 0, bottom: 0, left: 1, unit: 'in' });
@@ -420,7 +435,23 @@ describe('resize_pages', () => {
   });
 });
 
+describe('resize_pages, orientation', () => {
+  it('says that each page keeps its orientation, only when that is so', async () => {
+    const stays = expect.stringContaining('portrait or landscape, as it was');
+    expect((await run('resize_pages', { path: one, page_size: 'A5' })).assumptions).toContainEqual(stays);
+    for (const args of [{ page_size: 'A5', orientation: 'landscape' }, { page_size: 'custom', width: 10, height: 20, unit: 'in' }]) {
+      const { error, assumptions } = await run('resize_pages', { path: one, ...args });
+      expect(error).toBeUndefined();
+      expect(assumptions).not.toContainEqual(stays);
+    }
+  });
+});
+
 describe('tile_pages_on_sheets', () => {
+  it('states the margins that it uses', async () => {
+    expect((await run('tile_pages_on_sheets', { path: five, ...minimal.tile_pages_on_sheets })).assumptions).toContainEqual(expect.stringMatching(/margin of 18 pt.*10 pt between/));
+    expect((await run('tile_pages_on_sheets', { path: five, ...minimal.tile_pages_on_sheets, margin_pt: 0, gutter_pt: 5 })).assumptions).toContainEqual(expect.stringMatching(/margin of 0 pt.*5 pt between/));
+  });
   it('puts 4 pages on a sheet, from left to right, then down', async () => {
     const { result, out } = await run('tile_pages_on_sheets', { path: five, pages_per_sheet: 4, sheet_size: 'A4' });
     expect(result).toEqual({ page_count: 2, original_page_count: 5, empty_places_on_last_sheet: 3, page_sizes: [{ pages: '1-2', size: '210 x 297 mm' }] });
@@ -448,7 +479,7 @@ describe('make_booklet', () => {
     const pages = await readPages(out);
     expect(pages.map(({ texts }) => texts.sort((a, b) => a.x - b.x).map(({ text }) => text).join('|'))).toEqual(sides);
     expect(pages[0].width).toBeGreaterThan(pages[0].height);
-    expect(assumptions).toEqual([expect.stringMatching(/short edge.*left to right/)]);
+    expect(assumptions).toEqual([expect.stringMatching(/short edge.*left to right/), expect.stringContaining('margin of 12 pt')]);
   });
   it('reports blank pages, and refuses bad margins and a missing sheet size', async () => {
     expect((await run('make_booklet', { path: five, sheet_size: 'Letter' })).result).toMatchObject({ blank_pages_added: 3, sides_left_right: ['blank|1', '2|blank', 'blank|3', '4|5'] });

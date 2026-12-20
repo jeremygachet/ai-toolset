@@ -19,6 +19,8 @@ const COPIED =
   'The new file does not keep bookmarks, attached files, links between pages, or properties such as title and author. Form fields keep their look but can no longer be filled in. Signatures are no longer valid.';
 const REDRAWN =
   'The new file does not keep bookmarks, attached files, or properties such as title and author, nor the links and comments of changed pages. Signatures are no longer valid.';
+/** When some pages are drawn on new sheets and the others are copied. */
+const PARTLY_REDRAWN = `${COPIED} The links and comments of the changed pages are not kept either.`;
 const CHANGED = 'Signatures in the file are no longer valid.';
 
 interface Pdf {
@@ -58,7 +60,7 @@ async function lossWarning(general: string, ...files: Pdf[]): Promise<string> {
     ].filter(Boolean);
     return has.length ? [`"${basename(path)}" has ${has.join(', ')}.`] : [];
   });
-  return [general, ...found].join(' ');
+  return [general, ...new Set(found)].join(' ');
 }
 
 /**
@@ -85,7 +87,7 @@ async function redrawWarnings(pdf: Pdf, indices = pdf.doc.getPageIndices()): Pro
   }
   const withComments = pagesWith((type) => !['/Link', '/Popup'].includes(type));
   return [
-    await lossWarning(REDRAWN, pdf),
+    await lossWarning(indices.length < pdf.count ? PARTLY_REDRAWN : REDRAWN, pdf),
     ...(withComments.length ? [`Comments, stamps or highlights on page ${numbers(withComments)} are not in the new file.`] : [])
   ];
 }
@@ -499,7 +501,7 @@ export const pdfPages: Family = {
           bytes: await addPdfMargins(pdf.bytes, { top, right, bottom, left, unit, pageIndices: indices, backgroundHex: background_color, dropAnnotations: true }),
           result: { changed_pages: numbers(indices) },
           sizes: { unit, indices },
-          assumptions: [...assumptions, 'The pages grow: their content keeps its size.'],
+          assumptions: [...assumptions, 'The pages grow: their content keeps its size.', ...(background_color === undefined ? ['The new margins are white.'] : [])],
           warnings
         };
       })
@@ -543,7 +545,10 @@ export const pdfPages: Family = {
             dropAnnotations: true
           }),
           sizes: { unit: unit ?? 'mm' },
-          assumptions: fit === 'contain' ? ['The content is scaled evenly and centred, with white borders where the proportions differ.'] : [],
+          assumptions: [
+            ...(fit === 'contain' ? ['The content is scaled evenly and centred, with white borders where the proportions differ.'] : []),
+            ...(orientation === 'auto' && !isCustom ? ['Each page stays portrait or landscape, as it was.'] : [])
+          ],
           warnings: [...(fit === 'cover' ? ['fit cover cuts off the edges of pages that have other proportions.'] : []), ...warnings]
         };
       })
@@ -564,7 +569,7 @@ export const pdfPages: Family = {
       required: ['path', 'pages_per_sheet', 'sheet_size', 'output_path'],
       slow: true,
       example: { ...example, pages_per_sheet: 4, sheet_size: 'A4' },
-      run: fromOne(async (pdf, { pages_per_sheet, sheet_size, orientation, margin_pt, gutter_pt, draw_borders }) => {
+      run: fromOne(async (pdf, { pages_per_sheet, sheet_size, orientation, margin_pt = 18, gutter_pt = 10, draw_borders }) => {
         const { createNUpPdf } = await engine();
         refuseOddAngles(pdf);
         const warnings = await redrawWarnings(pdf);
@@ -580,7 +585,7 @@ export const pdfPages: Family = {
           }),
           result: { original_page_count: pdf.count, empty_places_on_last_sheet: (pages_per_sheet - (pdf.count % pages_per_sheet)) % pages_per_sheet },
           sizes: { unit: 'mm' },
-          assumptions: ['Pages run from left to right, then down. Each page of the new file is one side of a sheet.'],
+          assumptions: ['Pages run from left to right, then down. Each page of the new file is one side of a sheet.', `The sheet has a margin of ${margin_pt} pt, and ${gutter_pt} pt between the pages.`],
           warnings
         };
       })
@@ -598,7 +603,7 @@ export const pdfPages: Family = {
       required: ['path', 'sheet_size', 'output_path'],
       slow: true,
       example: { ...example, sheet_size: 'A4' },
-      run: fromOne(async (pdf, { sheet_size, margin_pt, draw_fold_line }) => {
+      run: fromOne(async (pdf, { sheet_size, margin_pt = 12, draw_fold_line }) => {
         const { createBookletPdf } = await engine();
         refuseOddAngles(pdf);
         const warnings = await redrawWarnings(pdf);
@@ -618,7 +623,7 @@ export const pdfPages: Family = {
             sides_left_right: order.slice(0, 40),
             ...(order.length > 40 && { more_sides: order.length - 40 })
           },
-          assumptions: ['Print double-sided and flip on the short edge. The order is for reading from left to right.'],
+          assumptions: ['Print double-sided and flip on the short edge. The order is for reading from left to right.', `The sheet has a margin of ${margin_pt} pt.`],
           warnings
         };
       })

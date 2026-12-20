@@ -35,6 +35,20 @@ const locked = save('locked.pdf', await encryptPDF(new Uint8Array(readFileSync(f
 const half = save('half.pdf', new Uint8Array(readFileSync(five)).subarray(0, 900));
 const scan = await make('scan.pdf', ['', '']);
 
+/** A page whose font maps the sign "#" to the joined letters U+FB03, as browsers write "ffi". */
+const joined = (name: string, line: string) =>
+  make(name, [], (doc) => {
+    const { context } = doc;
+    const map = context.register(
+      context.stream(
+        `/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /T def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange 2 beginbfrange <20> <22> <0020> <24> <7E> <0024> endbfrange 1 beginbfchar <23> <FB03> endbfchar endcmap end end`
+      )
+    );
+    const page = doc.addPage(A4);
+    page.node.setFontDictionary(PDFName.of('F1'), context.register(context.obj({ Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica', ToUnicode: map })));
+    page.node.set(PDFName.of('Contents'), context.register(context.stream(`BT /F1 12 Tf 50 700 Td (${line}) Tj ET`)));
+  });
+
 describe('pageList', () => {
   it('writes runs in both directions, keeps the order, and says when it cuts', () => {
     expect(pageList([1, 2, 3, 5, 8, 9])).toBe('1-3,5,8-9');
@@ -85,6 +99,11 @@ describe('extract_text', () => {
     });
     expect((await read('extract_text', { path })).untrusted_content).toBe('Facture');
   });
+  it('writes joined letters as separate ones, so that a search finds the word, and says so', async () => {
+    const answer = await read('extract_text', { path: await joined('joined.pdf', 'Tarif o#ciel') });
+    expect(answer.untrusted_content).toBe('Tarif officiel');
+    expect(answer.assumptions).toEqual([expect.stringContaining('Joined letters')]);
+  });
   it('writes a long text to a new file, and refuses it otherwise', async () => {
     const line = 'mot '.repeat(20).trim();
     const path = await make('long.pdf', Array.from({ length: 10 }, () => Array(30).fill(line).join('\n')));
@@ -121,6 +140,11 @@ describe('count_words', () => {
     expect(answer.result).toEqual({ page_count: 1, words: 5, characters: 25, characters_without_spaces: 21 });
     expect(answer.assumptions).toEqual([expect.stringContaining('line breaks')]);
   });
+  it('counts joined letters one by one, and says how amounts count', async () => {
+    const answer = await read('count_words', { path: await joined('joined-count.pdf', 'Tarif o#ciel 1 234,50') });
+    expect(answer.result).toEqual({ page_count: 1, words: 4, characters: 23, characters_without_spaces: 20 });
+    expect(answer.assumptions).toEqual([expect.stringContaining('"1 234,50" is two'), expect.stringContaining('Joined letters')]);
+  });
   it('gives the words of each page, and never the text', async () => {
     const path = await make('words.pdf', ['un deux trois', '', 'quatre']);
     const answer = await read('count_words', { path });
@@ -153,6 +177,22 @@ describe('compare_text', () => {
     const path_b = await make('gap-v2.pdf', ['', 'Un', '', 'Trois']);
     const { changes } = (await read('compare_text', { path, path_b })).untrusted_content as { changes: Array<Record<string, unknown>> };
     expect(changes.at(-1)).toMatchObject({ page_a: 3, removed: ['Deux'], added: expect.arrayContaining(['Trois']) });
+  });
+  it('finds no change where only letters are joined, and shows the other changes in separate letters', async () => {
+    const path = await joined('joined-v1.pdf', 'Tarif o#ciel) Tj 0 -20 Td (E#cace : 10');
+    const path_b = await make('joined-v2.pdf', ['Tarif officiel\nEfficace : 10']);
+    expect(await read('compare_text', { path, path_b })).toMatchObject({ result: { same_text: true, removed_lines: 0, added_lines: 0 }, untrusted_content: { changes: [] } });
+    const path_c = await make('joined-v3.pdf', ['Tarif officiel\nEfficace : 12']);
+    expect(await read('compare_text', { path, path_b: path_c })).toMatchObject({
+      result: { same_text: false, removed_lines: 1, added_lines: 1 },
+      untrusted_content: { changes: [{ page_a: 1, removed: ['Efficace : 10'], page_b: 1, added: ['Efficace : 12'] }] }
+    });
+  });
+  it('does not count a blank page as a changed line', async () => {
+    const path = await make('blank-v1.pdf', ['Un', '', 'Deux', 'Trois']);
+    const path_b = await make('blank-v2.pdf', ['Un', 'Deux', 'Quatre']);
+    expect((await read('compare_text', { path, path_b: await make('blank-v3.pdf', ['Un', 'Deux', 'Trois']) })).result).toMatchObject({ same_text: true, removed_lines: 0 });
+    expect((await read('compare_text', { path, path_b })).untrusted_content).toEqual({ changes: [{ page_a: 4, removed: ['Trois'], page_b: 3, added: ['Quatre'] }] });
   });
   it('does not call two scans identical, and names the file that is the problem', async () => {
     expect((await read('compare_text', { path: five, path_b: scan })).error).toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/"scan\.pdf" has no text/), fix: expect.stringContaining('ocria-nano') });
@@ -356,7 +396,10 @@ describe('inspect_all', () => {
     const answer = await read('inspect_all', { path });
     expect(answer.result).toMatchObject({ page_count: 1, attached_file_count: 0 });
     expect(answer.result).not.toHaveProperty('created');
-    expect(answer.warnings).toEqual([expect.stringContaining('CreationDate is not a valid date: "hier soir"')]);
+    // What the file says is data. A warning could be taken for a word of the program.
+    expect(answer.warnings).toEqual([expect.stringContaining('CreationDate is not a valid date')]);
+    expect(JSON.stringify(answer.warnings)).not.toContain('hier');
+    expect(answer.untrusted_content).toMatchObject({ quoted_in_warnings: [expect.stringContaining('"hier\nsoir"')] });
   });
   it('writes nothing without output_path', () => {
     expect(existsSync(at('inspect_all.json'))).toBe(false);

@@ -46,6 +46,12 @@ export async function withPdf<T>(path: string, work: () => T | Promise<T>): Prom
   }
 }
 
+/** Letters drawn as one sign, such as "ffi" in U+FB03. They look the same, but a search for the word does not find it. */
+const JOINED_LETTERS = /[\ufb00-\ufb06]/g;
+const separateLetters = (text: string) => text.replace(JOINED_LETTERS, (sign) => sign.normalize('NFKC'));
+const hasJoinedLetters = (pages: PageTextMetrics[]) => pages.some(({ text }) => text.search(JOINED_LETTERS) >= 0);
+const SEPARATED = 'Joined letters, which some files store as one sign, are read as separate letters: "ffi" is three.';
+
 /** The warnings of all pages. The same one for many pages is given once, with the list of pages. */
 function textWarnings(pages: PageTextMetrics[]): string[] {
   const warnings: string[] = [];
@@ -175,23 +181,47 @@ function showStructure(structure: PdfStructureReport): Outcome {
   };
 }
 
-/** Lines that changed, next to each other, with the page on which they start. */
-function listChanges(parts: Array<{ value: string; added: boolean; removed: boolean }>, first: PageTextMetrics[], second: PageTextMetrics[]): object[] {
-  const pagesOfLines = (pages: PageTextMetrics[]) => pages.flatMap(({ text, pageNumber }) => text.split('\n').map(() => pageNumber));
-  const [pagesA, pagesB] = [pagesOfLines(first), pagesOfLines(second)];
-  const changes: object[] = [];
-  let change: object | undefined;
+interface Line {
+  text: string;
+  page: number;
+}
+interface LineChange {
+  removed: Line[];
+  added: Line[];
+}
+
+/** Changed lines that stand next to each other. Each part says how many lines of the two lists it covers. */
+function groupChanges(parts: Array<{ count: number; added: boolean; removed: boolean }>, first: Line[], second: Line[]): LineChange[] {
+  const changes: LineChange[] = [];
+  let change: LineChange | undefined;
   let [a, b] = [0, 0];
-  for (const { value, added, removed } of parts) {
-    const lines = value.replace(/\n$/, '').split('\n');
+  for (const { count, added, removed } of parts) {
     if (added || removed) {
-      if (!change) changes.push((change = {}));
-      Object.assign(change, added ? { page_b: pagesB[b], added: lines } : { page_a: pagesA[a], removed: lines });
+      if (!change) changes.push((change = { removed: [], added: [] }));
+      if (added) change.added = change.added.concat(second.slice(b, b + count));
+      else change.removed = change.removed.concat(first.slice(a, a + count));
     } else change = undefined;
-    if (!added) a += lines.length;
-    if (!removed) b += lines.length;
+    if (!added) a += count;
+    if (!removed) b += count;
   }
   return changes;
+}
+
+/** The changes that a reader can see: without empty lines, which blank pages give, and without lines that only join their letters. */
+async function listChanges(parts: Array<{ value: string; added: boolean; removed: boolean }>, first: PageTextMetrics[], second: PageTextMetrics[]): Promise<LineChange[]> {
+  const { diffArrays } = await import('diff');
+  const linesOf = (pages: PageTextMetrics[]) => pages.flatMap(({ text, pageNumber }) => text.split('\n').map((line) => ({ text: separateLetters(line), page: pageNumber })));
+  // Every line of a part ends with a line break.
+  const counted = parts.map(({ value, added, removed }) => ({ count: value.split('\n').length - 1, added, removed }));
+  const changes = groupChanges(counted, linesOf(first), linesOf(second)).map(({ removed, added }) => ({ removed: removed.filter(({ text }) => text), added: added.filter(({ text }) => text) }));
+  const isJoined = hasJoinedLetters([...first, ...second]);
+  return changes
+    .flatMap((change) => {
+      const texts = (lines: Line[]) => lines.map(({ text }) => text);
+      const again = isJoined && diffArrays(texts(change.removed), texts(change.added), { maxEditLength: 1000 });
+      return again ? groupChanges(again, change.removed, change.added) : [change];
+    })
+    .filter(({ removed, added }) => removed.length + added.length > 0);
 }
 
 const example = { path: 'C:/dossier/rapport.pdf' };
@@ -216,8 +246,8 @@ export const pdfRead: Family = {
         const isMany = read.length > 1;
         return {
           result: { page_count: read[0].pageCount, pages_read: pageList(read.map(({ pageNumber }) => pageNumber)) },
-          content: isMany ? read.map(({ pageNumber, text }) => `--- Page ${pageNumber} ---\n${text}`).join('\n\n') : read[0].text,
-          assumptions: isMany ? ['The lines "--- Page 1 ---" are added to separate the pages.'] : [],
+          content: separateLetters(isMany ? read.map(({ pageNumber, text }) => `--- Page ${pageNumber} ---\n${text}`).join('\n\n') : read[0].text),
+          assumptions: [...(isMany ? ['The lines "--- Page 1 ---" are added to separate the pages.'] : []), ...(hasJoinedLetters(read) ? [SEPARATED] : [])],
           warnings: textWarnings(read)
         };
       }
@@ -231,16 +261,18 @@ export const pdfRead: Family = {
         const { inspectPdfWords } = await engine();
         const count = await withPdf(path, () => inspectPdfWords(bytes));
         const isShort = count.pageCount <= 1000;
+        const extra = count.pages.reduce((sum, { text }) => sum + separateLetters(text).length - text.length, 0);
         return {
           result: {
             page_count: count.pageCount,
             words: count.totalWords,
-            characters: count.totalCharacters,
-            characters_without_spaces: count.totalCharactersNoSpaces,
+            characters: count.totalCharacters + extra,
+            characters_without_spaces: count.totalCharactersNoSpaces + extra,
             ...(isShort && count.pageCount > 1 && { words_by_page: count.pages.map(({ words }) => words) })
           },
           assumptions: [
-            'All text counts, also headers, footers and page numbers. A word is what stands between two spaces, so a "?" or "»" after a space is one. Characters include spaces and line breaks.',
+            'All text counts, also headers, footers and page numbers. A word is what stands between two spaces, so a "?" or "»" after a space is one, and "1 234,50" is two. Characters include spaces and line breaks.',
+            ...(extra ? [SEPARATED] : []),
             ...(isShort ? [] : ['The words of each page are left out above 1,000 pages.'])
           ],
           warnings: textWarnings(count.pages)
@@ -266,11 +298,21 @@ export const pdfRead: Family = {
             throw new ToolError('UNSUPPORTED', `"${basename(file)}" has no text to compare; it may be a scan`, 'Use ocria-nano to read scans.');
           }
         }
-        const { parts, addedLines, removedLines } = await comparePdfText(bytesA, bytesB);
+        const changes = await listChanges((await comparePdfText(bytesA, bytesB)).parts, first, second);
+        const total = (key: keyof LineChange) => changes.reduce((sum, change) => sum + change[key].length, 0);
+        const show = (lines: Line[]) => lines.map(({ text }) => text);
         return {
-          result: { same_text: addedLines + removedLines === 0, removed_lines: removedLines, added_lines: addedLines, page_count: first.length, page_count_b: second.length },
-          data: { changes: listChanges(parts, first, second) },
-          assumptions: ['Only text is compared, line by line: not layout, pictures or page breaks. A changed line counts as one removed and one added.'],
+          result: { same_text: changes.length === 0, removed_lines: total('removed'), added_lines: total('added'), page_count: first.length, page_count_b: second.length },
+          data: {
+            changes: changes.map(({ removed, added }) => ({
+              ...(removed.length > 0 && { page_a: removed[0].page, removed: show(removed) }),
+              ...(added.length > 0 && { page_b: added[0].page, added: show(added) })
+            }))
+          },
+          assumptions: [
+            'Only text is compared, line by line: not layout, pictures, page breaks or empty lines. A changed line counts as one removed and one added.',
+            ...(hasJoinedLetters([...first, ...second]) ? [SEPARATED] : [])
+          ],
           warnings: [...textWarnings(first).map((warning) => `First file: ${warning}`), ...textWarnings(second).map((warning) => `Second file: ${warning}`)]
         };
       }
@@ -364,6 +406,9 @@ export const pdfRead: Family = {
         const properties = Object.fromEntries(Object.entries({ title, author, subject, keywords, creator, producer }).filter(([, value]) => value));
         const shown = [sizes, version, fonts, colors, weight, structure].filter((part) => part !== null);
         const hiddenSizes = (sizes?.sizes.length ?? 0) - 20;
+        // What they quote is text from the file, so it goes with the data.
+        const readWarnings = [...all.warnings, ...(metadata?.warnings ?? [])];
+        const quoting = readWarnings.filter((warning) => warning.includes('"'));
         return {
           result: {
             page_count: all.dimensions?.length ?? all.structure?.pageCount,
@@ -391,12 +436,12 @@ export const pdfRead: Family = {
                 ...(description && { description }),
                 ...(pages && { pages: pageList(pages) })
               }))
-            })
+            }),
+            ...(quoting.length > 0 && { quoted_in_warnings: quoting.map((warning) => warning.slice(0, 300)) })
           },
           assumptions: [...shown.flatMap(({ assumptions = [] }) => assumptions), ...(creationDate || modificationDate ? ['Dates are given in UTC.'] : [])],
           warnings: [
-            // These can quote the file.
-            ...[...all.warnings, ...(metadata?.warnings ?? [])].map((warning) => warning.replace(/\s+/g, ' ').slice(0, 300)),
+            ...readWarnings.map((warning) => warning.replace(/"[^]*"/, '"..."').replace(/\s+/g, ' ').slice(0, 300)),
             ...shown.flatMap(({ warnings = [] }) => warnings),
             ...(hiddenSizes > 0 ? [`${hiddenSizes} more page sizes are left out: use page_sizes.`] : [])
           ]
