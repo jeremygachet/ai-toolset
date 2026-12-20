@@ -246,7 +246,7 @@ if (!wanted.length && !problems.length) {
     DATE: updated,
     LISTE: list('outils/'),
     FAMILLES: table,
-    RECUPERER: url ? `git clone ${url}.git toolset\ncd toolset` : 'cd chemin/du/dossier/toolset',
+    RECUPERER: url ? `git clone ${url}.git\n   cd ${url.split('/').at(-1)}` : 'cd chemin/du/dossier/toolset',
     LIENS: families.map(({ title, operations }) => `## ${title}\n\n${operations.map(({ name }) => `- [${page(name).titre}](docs/outils/${page(name).file}): ${page(name).meta}`).join('\n')}`).join('\n\n')
   };
   for (const [template, target] of [['README.template.md', 'README.md'], ['toolset.template.md', 'docs/toolset.md'], ['llms.template.txt', 'llms.txt']]) {

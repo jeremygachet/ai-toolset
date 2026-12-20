@@ -30,7 +30,8 @@ Il faut [Claude Code](https://code.claude.com/docs) et [Node.js](https://nodejs.
 1. Récupère le projet et ouvre un terminal dans son dossier :
 
    ```powershell
-   cd chemin/du/dossier/toolset
+   git clone https://github.com/jeremygachet/ai-toolset.git
+   cd ai-toolset
    ```
 
 2. Installe ce dont la construction a besoin :

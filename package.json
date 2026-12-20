@@ -5,6 +5,10 @@
   "description": "118 outils locaux pour Claude Code : calculs, finance, dates, CSV, JSON et PDF",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeremygachet/ai-toolset.git"
+  },
   "engines": {
     "node": ">=24"
   },
