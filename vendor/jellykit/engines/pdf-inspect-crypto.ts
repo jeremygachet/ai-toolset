@@ -1302,8 +1302,9 @@ async function findUnidentifiedCodes(fonts: SimpleFont[]): Promise<Map<SimpleFon
         const usual = String.fromCharCode(code);
         const stem = stemCharacters.get(code);
         if (stem !== undefined && isPrintable(code) && stem.toLowerCase() === usual.toLowerCase()) continue;
-        if (font.isType3 && repeated && USUAL_IN_TEX.test(usual)) numbered.push({ code, value: code, repeated });
-        else found.add(code);
+        // All these codes count when we look whether the letters are numbered in order of use.
+        if (font.isType3 && repeated) numbered.push({ code, value: code, repeated });
+        if (!font.isType3 || !repeated || !USUAL_IN_TEX.test(usual)) found.add(code);
       } else if (takesNumber) {
         const value = character.codePointAt(0)!;
         numbered.push({ code, value, repeated });

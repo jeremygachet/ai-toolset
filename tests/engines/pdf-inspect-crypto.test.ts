@@ -767,6 +767,23 @@ describe('simple fonts without a map to characters', () => {
   };
   const simple = (type: string, encoding = '') => `<< /Type /Font /Subtype /${type} /BaseFont /ABCDEF+Arial /FirstChar 0 /LastChar 255 /Widths [${Array(256).fill(500).join(' ')}] ${encoding} /FontDescriptor 5 0 R >>`;
 
+  it.each<[string, (code: number) => string]>([
+    ['a33', (code) => `a${code}`],
+    ['x21', (code) => `x${code.toString(16).toUpperCase()}`],
+    ['char33', (code) => `char${code}`]
+  ])('warns when a page shows only some letters of a bitmap font that numbers them in order of use (names such as /%s)', async (_, name) => {
+    for (const [all, part] of [['Total price', 'price'], ['Invoice 2026', '2026'], ['Amount 1,250.00', '1,250.00']]) {
+      for (const start of [0x20, 0x21]) {
+        const letters = [...new Set(all)];
+        const codes = letters.map((_letter, i) => start + i);
+        const font = `<< /Type /Font /Subtype /Type3 /FontBBox [0 0 500 700] /FontMatrix [0.001 0 0 0.001 0 0] /FirstChar 0 /LastChar 255 /Widths [${Array(256).fill(500).join(' ')}] /Resources << >> /CharProcs << ${codes.map((code) => `/${name(code)} 6 0 R`).join(' ')} >> /Encoding << /Differences [${codes.map((code) => `${code} /${name(code)}`).join(' ')}] >> >>`;
+        const bytes = pdf([show([...part].map((c) => (start + letters.indexOf(c)).toString(16)).join(''))], font);
+        expect(await first(bytes)).toMatchObject(warned);
+        expect((await engine.inspectPdfWords(bytes)).warnings).toHaveLength(1);
+        expect((await engine.comparePdfText(bytes, bytes)).warnings).toHaveLength(2);
+      }
+    }
+  });
   it.each(['mac', 'mac-trimmed', 'symbol'] as const)('warns when the letters of an embedded font are numbered in order of use (character table: %s)', async (kind) => {
     const { codes, hex } = inOrder('Invoice 2026');
     expect(await first(pdf([show(hex)], simple('TrueType'), 4, 'FontFile2', trueType(codes, kind)))).toMatchObject({ text: '!"#$%&\'()*)+', ...warned });

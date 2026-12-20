@@ -304,5 +304,11 @@
     "status": "known-limit",
     "test": null,
     "note": "pdf.js gives the character with the number 211, an O with acute accent. A symbol font that numbers its signs this way means another sign (the copyright sign in the fonts of some journals), and there is no warning. The name gives a character here, and the same kind of name is right in text fonts (/GE9, /c65)."
+  },
+  {
+    "finding": "A page that shows only some letters of a bitmap (Type 3) font whose letters are numbered in order of use lost its warning: price came back as other signs, in silence",
+    "status": "engine-fixed",
+    "test": "warns when a page shows only some letters of a bitmap font that numbers them in order of use (names such as /%s)",
+    "note": "Caused by the correction for the MathematicalPi names (2d42987): codes that are not usual in all TeX fonts no longer counted in the check for numbers in order, which then saw a gap. Every code that repeats its name counts again."
   }
 ]
