@@ -367,10 +367,18 @@ export function unparseCsvData(
   const includeHeader = opts.header ?? true;
 
   const lines = includeHeader ? [headers, ...rows] : rows;
+  return lines.map((cells) => csvLine(cells, delimiter, quotes)).join(newline);
+}
+
+/** A cell needs quotes when it holds a quote, a line break, the byte order mark or the delimiter, or starts or ends with a space. */
+const NEEDS_QUOTES = /["\r\n\uFEFF]|^ | $/;
+
+function csvLine(cells: string[], delimiter: string, quoteAll: boolean): string {
   // An empty cell alone on its line would read back as no record at all.
-  return lines
-    .map((cells) => (cells.length === 1 && cells[0] === '' ? '""' : Papa.unparse([cells], { delimiter, quotes, newline })))
-    .join(newline);
+  if (cells.length === 1 && cells[0] === '') return '""';
+  return cells
+    .map((cell) => (quoteAll || NEEDS_QUOTES.test(cell) || cell.includes(delimiter) ? `"${cell.replaceAll('"', '""')}"` : cell))
+    .join(delimiter);
 }
 
 /** Excel and LibreOffice run a cell that starts with one of these, unless it is a plain signed number. */

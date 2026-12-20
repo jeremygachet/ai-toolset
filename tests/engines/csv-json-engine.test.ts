@@ -1,3 +1,4 @@
+import Papa from 'papaparse';
 import { describe, expect, it, vi } from 'vitest';
 import * as csvEngine from '../../vendor/jellykit/engines/csv-json-engine';
 import * as schemaEngine from '../../vendor/jellykit/engines/json-diff-schema';
@@ -1134,6 +1135,39 @@ describe('validateCsv', () => {
   it('reports broken quotes and accepts mixed line ends', () => {
     expect(run('a,b\n1,"2').errors[0]).toMatchObject({ row: 2 });
     expect(run('a,b\r\n1,2\n3,4\r\n').valid).toBe(true);
+  });
+});
+
+describe('writing CSV', () => {
+  /** What the program wrote before it had its own writer: Papa Parse, one row at a time. */
+  const papaWrite = (headers: string[], rows: string[][], delimiter: string, quotes: boolean, newline: '\n' | '\r\n') =>
+    [headers, ...rows]
+      .map((cells) => (cells.length === 1 && cells[0] === '' ? '""' : Papa.unparse([cells], { delimiter, quotes, newline })))
+      .join(newline);
+
+  it('writes the same bytes as Papa Parse on random tables', () => {
+    let seed = 2024;
+    const rnd = (n: number) => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed % n;
+    };
+    for (let n = 0; n < 6000; n++) {
+      const delimiter = [',', ';', '\t', '|', ' ', '::'][rnd(6)];
+      const pieces = ['a', 'b c', ' ', '  ', ' x', 'x ', '"', '""', delimiter, '\n', '\r\n', '\r', '', '', 'é', '😀', '\u00a0', '\uFEFF', "'", '\\'];
+      const cell = () => Array.from({ length: rnd(6) }, () => pieces[rnd(pieces.length)]).join('');
+      const width = 1 + rnd(4);
+      const rows = Array.from({ length: rnd(5) }, () => Array.from({ length: rnd(3) === 0 ? 1 + rnd(4) : width }, cell));
+      const headers = Array.from({ length: width }, cell);
+      const quotes = rnd(4) === 0;
+      const newline = rnd(2) ? '\n' : '\r\n';
+      expect(engine.unparseCsvData(headers, rows, { delimiter, quotes, newline })).toBe(papaWrite(headers, rows, delimiter, quotes, newline));
+    }
+  });
+
+  it('quotes what has to be quoted, and writes a lone empty cell as two quotes', () => {
+    expect(engine.unparseCsvData(['a', 'b'], [['x,y', 'say "hi"'], ['l1\nl2', ' pad'], ['', 'plain']])).toBe('a,b\n"x,y","say ""hi"""\n"l1\nl2"," pad"\n,plain');
+    expect(engine.unparseCsvData(['a'], [[''], ['b']])).toBe('a\n""\nb');
+    expect(engine.unparseCsvData(['a', 'b'], [['1', '']], { quotes: true, header: false })).toBe('"1",""');
   });
 });
 
