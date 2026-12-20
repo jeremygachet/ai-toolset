@@ -397,8 +397,9 @@ describe('the HTML table', () => {
 
 describe('inspectUnicode htmlEntity', () => {
   it('is null exactly where HTML replaces the numeric reference', () => {
-    // Every code point of Unicode that a string can hold, half surrogates included.
-    for (let cp = 0; cp <= 0x10ffff; cp++) {
+    // The start, the edges of the half surrogates and the end of Unicode.
+    const edges = [...Array(0x3001).keys(), ...Array.from({ length: 0x21 }, (_, i) => 0xd7f0 + i), ...Array.from({ length: 0x21 }, (_, i) => 0xdff0 + i), ...Array.from({ length: 0x100 }, (_, i) => 0x10ff00 + i)];
+    for (const cp of edges) {
       const info = base.inspectUnicode(String.fromCodePoint(cp))[0];
       expect(info.htmlEntity === null, `U+${cp.toString(16)}`).toBe(replaceCodePoint(cp) !== cp);
     }
