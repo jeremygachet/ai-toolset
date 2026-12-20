@@ -1,6 +1,6 @@
 import { basename, join } from 'node:path';
 import type { PDFDocument } from 'pdf-lib';
-import { type Args, type Context, type Family, type Field, type Outcome, ToolError } from '../lib/operation';
+import { type Args, type Context, type Family, type Field, type Outcome, type OutputFile, ToolError } from '../lib/operation';
 import { pageList, pagesField, pdfPath, withPdf } from './pdf-read';
 
 const engine = () => import('../../vendor/jellykit/engines/pdf-assembly');
@@ -13,6 +13,14 @@ const unitField: Field = { type: 'string', enum: ['pt', 'mm', 'in'] };
 const length: Field = { type: 'number', minimum: 0 };
 const sheetSize: Field = { type: 'string', enum: ['A4', 'Letter'] };
 const orientationField: Field = { type: 'string', enum: ['auto', 'portrait', 'landscape'] };
+const MAX_FILES = 50;
+/** For tools that make one new PDF from one PDF: the same work for 2 to 50 files. */
+const severalFiles: Record<string, Field> = {
+  paths: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: MAX_FILES, description: 'Instead of path and output_path: 2 to 50 PDF files, each made into its own new file with the same settings. Give exactly one of path and paths.', card: '[pdf]' },
+  output_folder: { type: 'string', description: 'With paths: absolute path of an existing folder. Each new file has the name of its input plus suffix, and never replaces a file.', card: 'existing_folder' },
+  suffix: { type: 'string', maxLength: 50, description: 'With paths: added to each name before .pdf. Default "-out".' }
+};
+const SEVERAL_HINT = 'path with output_path, or paths with output_folder';
 const edges = { top: length, right: length, bottom: length, left: length, unit: unitField };
 
 const COPIED =
@@ -141,11 +149,79 @@ async function finish(target: string, { bytes, result, sizes, ...rest }: Change)
   };
 }
 
-/** For operations that make one PDF from one PDF. */
+/** The calls that a tool refuses before any file is read, so that a wrong call does not give a half answer. */
+function chooseFiles(args: Args): 'one' | 'several' {
+  if ((args.path === undefined) === (args.paths === undefined)) throw new ToolError('INVALID_INPUT', 'Give exactly one of path and paths');
+  return args.path === undefined ? 'several' : 'one';
+}
+
+function refuseMixedFiles(args: Args, names: string[], mode: string): void {
+  for (const name of names) if (args[name] !== undefined) throw new ToolError('INVALID_INPUT', `${name} is only for ${mode}`);
+}
+
+/**
+ * Runs the same work on each file. A file that cannot be done is reported in its own entry
+ * and the others go on, but a missing approval stops the whole call. `claim` refuses a new
+ * file whose name another file of the call already has: such a file would be written twice.
+ */
+async function overFiles(paths: string[], one: (path: string, claim: (targets: string[]) => void) => Promise<Outcome>): Promise<Outcome> {
+  const taken = new Set<string>();
+  const claim = (targets: string[]) => {
+    const keys = targets.map((target) => target.toLowerCase());
+    const twice = keys.find((key, i) => taken.has(key) || keys.indexOf(key) !== i);
+    if (twice !== undefined) throw new ToolError('INVALID_INPUT', `The new file ${basename(targets[keys.indexOf(twice)])} has the name of the new file of another input`, 'Give files with different names, or use two calls.');
+    for (const key of keys) taken.add(key);
+  };
+  const entries: object[] = [];
+  const files: OutputFile[] = [];
+  const notes = { assumptions: new Set<string>(), warnings: new Set<string>() };
+  const content: object[] = [];
+  let failed = 0;
+  for (const path of paths) {
+    try {
+      const outcome = await one(path, claim);
+      const made = outcome.files ?? [];
+      files.push(...made);
+      outcome.assumptions?.forEach((note) => notes.assumptions.add(note));
+      outcome.warnings?.forEach((note) => notes.warnings.add(note));
+      if (outcome.data !== undefined) content.push({ input: path, ...(outcome.data as object) });
+      entries.push({ input: path, ...(made.length === 1 ? { output: made[0].path } : { outputs: made.map((file) => file.path) }), ...(outcome.result as object) });
+    } catch (error) {
+      if (error instanceof TypeError || error instanceof ReferenceError || !(error instanceof Error)) throw error;
+      if (error instanceof ToolError && error.code === 'NEEDS_APPROVAL') throw error;
+      failed++;
+      entries.push({ input: path, error: error instanceof ToolError ? error.code : 'INVALID_INPUT', message: error.message, ...(error instanceof ToolError && error.fix && { fix: error.fix }) });
+    }
+  }
+  return {
+    result: { file_count: paths.length, done_count: paths.length - failed, failed_count: failed, files: entries },
+    ...(content.length > 0 && { data: { files: content } }),
+    files,
+    assumptions: [...notes.assumptions],
+    warnings: [...(failed ? [`${failed} of ${paths.length} files could not be done: see the entry of each in files. The others are done.`] : []), ...notes.warnings]
+  };
+}
+
+/** For operations that make one PDF from one PDF, or one new PDF from each of 2 to 50 PDFs. */
 const fromOne = (work: (pdf: Pdf, args: Args) => Promise<Change>) => async (args: Args, context: Context) => {
-  const target = await newPdf(context, args.output_path);
-  const pdf = await openPdf(context, args.path);
-  return finish(target, await withPdf(args.path, () => work(pdf, args)));
+  if (chooseFiles(args) === 'one') {
+    refuseMixedFiles(args, ['output_folder', 'suffix'], 'paths');
+    if (args.output_path === undefined) throw new ToolError('INVALID_INPUT', 'path needs output_path');
+    const target = await newPdf(context, args.output_path);
+    const pdf = await openPdf(context, args.path);
+    return finish(target, await withPdf(args.path, () => work(pdf, args)));
+  }
+  refuseMixedFiles(args, ['output_path'], 'path: with paths, give output_folder');
+  if (args.output_folder === undefined) throw new ToolError('INVALID_INPUT', 'paths needs output_folder');
+  const suffix: string = args.suffix ?? '-out';
+  if (/[\\/:*?"<>|\x00-\x1f]/.test(suffix)) throw new ToolError('INVALID_INPUT', 'suffix cannot hold \\ / : * ? " < > | or a line break');
+  const folder = await context.checkFolder(args.output_folder);
+  return overFiles(args.paths, async (path, claim) => {
+    const target = await context.checkOutput(join(folder, `${basename(path).replace(/\.pdf$/i, '')}${suffix}.pdf`));
+    claim([target]);
+    const pdf = await openPdf(context, path);
+    return finish(target, await withPdf(path, () => work(pdf, args)));
+  });
 };
 
 /** Pages of the original that are missing from a selection, and those that it has more than once. */
@@ -209,7 +285,7 @@ export const pdfPages: Family = {
           files.push(pdf);
           counts.push(indices.length);
         }
-        const bytes = await mergePdfs(files.map((pdf, i) => ({ bytes: pdf.bytes, pageRange: page_ranges?.[i] })));
+        const bytes = await mergePdfs(files.map((pdf, i) => ({ bytes: pdf.bytes, pageRange: page_ranges?.[i], source: pdf.doc })));
         return finish(target, { bytes, result: { pages_from_each_file: counts }, warnings: [await lossWarning(COPIED, ...files)] });
       }
     },
@@ -218,6 +294,7 @@ export const pdfPages: Family = {
       title: 'Split a PDF into several new files, by page, every N pages or by page range',
       fields: {
         path: pdfPath,
+        paths: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: MAX_FILES, description: 'Instead of path: 2 to 50 PDF files, each split with the same settings into the same folder. Give exactly one of path and paths.', card: '[pdf]' },
         split_mode: { type: 'string', enum: ['ranges', 'every_n', 'single_pages'] },
         page_ranges: {
           type: 'array',
@@ -229,48 +306,53 @@ export const pdfPages: Family = {
         pages_per_file: { type: 'integer', minimum: 1, description: 'For every_n.' },
         output_path: { type: 'string', description: 'Absolute path of an existing folder for the new files.', card: 'existing_folder' }
       },
-      required: ['path', 'split_mode', 'output_path'],
-      hint: 'ranges: page_ranges; every_n: pages_per_file',
+      required: ['split_mode', 'output_path'],
+      hint: 'ranges: page_ranges; every_n: pages_per_file; path or paths',
       slow: true,
       example: { path: example.path, split_mode: 'every_n', pages_per_file: 2, output_path: 'C:/dossier' },
-      async run({ path, split_mode, page_ranges, pages_per_file, output_path }, context) {
+      async run({ path, paths, split_mode, page_ranges, pages_per_file, output_path }, context) {
+        chooseFiles({ path, paths });
         for (const [name, value, mode] of [['page_ranges', page_ranges, 'ranges'], ['pages_per_file', pages_per_file, 'every_n']]) {
           if (mode === split_mode && value === undefined) throw new ToolError('INVALID_INPUT', `split_mode ${mode} needs ${name}`);
           if (mode !== split_mode && value !== undefined) throw new ToolError('INVALID_INPUT', `${name} is only for split_mode ${mode}`);
         }
         const folder = await context.checkFolder(output_path);
-        const pdf = await openPdf(context, path);
-        const { parsePageRange, splitPdf } = await engine();
-        const step: number = pages_per_file ?? 1;
-        const ranges: string[] =
-          page_ranges ??
-          Array.from({ length: Math.ceil(pdf.count / step) }, (_, i) => {
-            const [first, last] = [i * step + 1, Math.min(pdf.count, (i + 1) * step)];
-            return first === last ? `${first}` : `${first}-${last}`;
-          });
-        const chosen = ranges.flatMap((range) => parsePageRange(range, pdf.count).indices);
+        const split = async (file: string, claim?: (targets: string[]) => void): Promise<Outcome> => {
+          const pdf = await openPdf(context, file);
+          const { parsePageRange, splitPdf } = await engine();
+          const step: number = pages_per_file ?? 1;
+          const ranges: string[] =
+            page_ranges ??
+            Array.from({ length: Math.ceil(pdf.count / step) }, (_, i) => {
+              const [first, last] = [i * step + 1, Math.min(pdf.count, (i + 1) * step)];
+              return first === last ? `${first}` : `${first}-${last}`;
+            });
+          const chosen = ranges.flatMap((range) => parsePageRange(range, pdf.count).indices);
 
-        // All names are checked before the work.
-        const base = basename(path).replace(/\.pdf$/i, '').slice(0, 120).trim();
-        const digits = Math.max(2, String(ranges.length).length);
-        const names = ranges.map((range, i) => join(folder, `${base}-${String(i + 1).padStart(digits, '0')}${fileLabel(range)}.pdf`));
-        if (JSON.stringify(names).length > 16_000) {
-          throw new ToolError('TOO_LARGE', `This makes ${names.length} files, too many for one call`, 'Put more pages in each file, or use split_mode ranges in several calls.');
-        }
-        const targets: string[] = [];
-        for (const name of names) targets.push(await context.checkOutput(name));
+          // All names are checked before the work.
+          const base = basename(file).replace(/\.pdf$/i, '').slice(0, 120).trim();
+          const digits = Math.max(2, String(ranges.length).length);
+          const names = ranges.map((range, i) => join(folder, `${base}-${String(i + 1).padStart(digits, '0')}${fileLabel(range)}.pdf`));
+          if (JSON.stringify(names).length > 16_000) {
+            throw new ToolError('TOO_LARGE', `This makes ${names.length} files, too many for one call`, 'Put more pages in each file, or use split_mode ranges in several calls.');
+          }
+          const targets: string[] = [];
+          for (const name of names) targets.push(await context.checkOutput(name));
+          claim?.(targets);
 
-        const parts = await withPdf(path, () => splitPdf(pdf.bytes, { mode: 'ranges', ranges }));
-        const { leftOut, repeated } = compareSelection(chosen, pdf.count);
-        return {
-          result: { file_count: parts.length, pages_in_each_file: parts.map(({ pageCount }) => pageCount) },
-          files: parts.map(({ bytes }, i) => ({ path: targets[i], bytes })),
-          warnings: [
-            ...(leftOut.length ? [`Page ${numbers(leftOut)} of the original is in none of the new files.`] : []),
-            ...(repeated.length ? [`Page ${numbers(repeated)} of the original is used more than once.`] : []),
-            await lossWarning(COPIED, pdf)
-          ]
+          const parts = await withPdf(file, () => splitPdf(pdf.bytes, { mode: 'ranges', ranges }, pdf.doc));
+          const { leftOut, repeated } = compareSelection(chosen, pdf.count);
+          return {
+            result: { file_count: parts.length, pages_in_each_file: parts.map(({ pageCount }) => pageCount) },
+            files: parts.map(({ bytes }, i) => ({ path: targets[i], bytes })),
+            warnings: [
+              ...(leftOut.length ? [`Page ${numbers(leftOut)} of the original is in none of the new files.`] : []),
+              ...(repeated.length ? [`Page ${numbers(repeated)} of the original is used more than once.`] : []),
+              await lossWarning(COPIED, pdf)
+            ]
+          };
         };
+        return path === undefined ? overFiles(paths, split) : split(path);
       }
     },
     {
@@ -279,28 +361,31 @@ export const pdfPages: Family = {
       fields: {
         path: pdfPath,
         pages: { ...pagesField, description: 'Such as "1-3,5,8-last", or all, odd, even. Pages start at 1 and both ends count. Order and repeats are kept, and 5-3 runs backwards.' },
-        output_path: outputPath
+        output_path: outputPath,
+        ...severalFiles
       },
-      required: ['path', 'pages', 'output_path'],
+      required: ['pages'],
+      hint: SEVERAL_HINT,
       slow: true,
       example: { ...example, pages: '2-3' },
       run: fromOne(async (pdf, { pages }) => {
         const { extractPdfPages, parsePageRange } = await engine();
         const { indices } = parsePageRange(pages, pdf.count);
-        return { bytes: await extractPdfPages(pdf.bytes, indices), result: { original_pages: numbers(indices) }, warnings: [await lossWarning(COPIED, pdf)] };
+        return { bytes: await extractPdfPages(pdf.bytes, indices, pdf.doc), result: { original_pages: numbers(indices) }, warnings: [await lossWarning(COPIED, pdf)] };
       })
     },
     {
       name: 'delete_pages',
       title: 'Remove one or more pages from a PDF and save the rest as a new file, leaving the original unchanged',
-      fields: { path: pdfPath, pages: somePages, output_path: outputPath },
-      required: ['path', 'pages', 'output_path'],
+      fields: { path: pdfPath, pages: somePages, output_path: outputPath, ...severalFiles },
+      required: ['pages'],
+      hint: SEVERAL_HINT,
       slow: true,
       example: { ...example, pages: '2,4' },
       run: fromOne(async (pdf, { pages }) => {
         const { deletePdfPages } = await engine();
         const { indices } = await choosePages(pdf, pages);
-        return { bytes: await deletePdfPages(pdf.bytes, indices), result: { deleted_pages: numbers(indices) }, warnings: [await lossWarning(COPIED, pdf)] };
+        return { bytes: await deletePdfPages(pdf.bytes, indices, pdf.doc), result: { deleted_pages: numbers(indices) }, warnings: [await lossWarning(COPIED, pdf)] };
       })
     },
     {
@@ -309,10 +394,11 @@ export const pdfPages: Family = {
       fields: {
         path: pdfPath,
         order: { type: 'string', description: 'Every page exactly once, such as "5,1-4", or reverse. 5-3 runs backwards.', card: '"5,1-4"|reverse' },
-        output_path: outputPath
+        output_path: outputPath,
+        ...severalFiles
       },
-      required: ['path', 'order', 'output_path'],
-      hint: 'order names every page once',
+      required: ['order'],
+      hint: 'order names every page once; ' + SEVERAL_HINT,
       slow: true,
       example: { ...example, order: '5,1-4' },
       run: fromOne(async (pdf, { order }) => {
@@ -323,7 +409,7 @@ export const pdfPages: Family = {
         if (leftOut.length) {
           throw new ToolError('INVALID_INPUT', `order leaves out page ${numbers(leftOut)}`, 'Name every page once. To keep only some pages, use extract_pages.');
         }
-        return { bytes: await reorderPdfPages(pdf.bytes, indices), result: { original_pages: numbers(indices) }, warnings: [await lossWarning(COPIED, pdf)] };
+        return { bytes: await reorderPdfPages(pdf.bytes, indices, pdf.doc), result: { original_pages: numbers(indices) }, warnings: [await lossWarning(COPIED, pdf)] };
       })
     },
     {
@@ -342,9 +428,11 @@ export const pdfPages: Family = {
           },
           card: '[{page,rotate?:90|180|270}|{blank:true}]'
         },
-        output_path: outputPath
+        output_path: outputPath,
+        ...severalFiles
       },
-      required: ['path', 'page_plan', 'output_path'],
+      required: ['page_plan'],
+      hint: SEVERAL_HINT,
       slow: true,
       example: { ...example, page_plan: [{ page: 3 }, { blank: true }, { page: 1, rotate: 90 }] },
       run: fromOne(async (pdf, { page_plan }) => {
@@ -361,7 +449,7 @@ export const pdfPages: Family = {
         refuseOddAngles(pdf, used);
         const { leftOut, repeated } = compareSelection(used, pdf.count);
         return {
-          bytes: await organizePdfPages(pdf.bytes, plan),
+          bytes: await organizePdfPages(pdf.bytes, plan, pdf.doc),
           result: { pages_left_out: numbers(leftOut) || 'none', pages_used_more_than_once: numbers(repeated) || 'none' },
           assumptions: used.length < plan.length ? ['Blank pages have the size of page 1 of the original.'] : [],
           warnings: [await lossWarning(COPIED, pdf)]
@@ -379,10 +467,11 @@ export const pdfPages: Family = {
           items: { type: 'integer', minimum: 1, maximum: 20 },
           description: 'For each page in order, how many times it is in the new file, such as [2,1,1].'
         },
-        output_path: outputPath
+        output_path: outputPath,
+        ...severalFiles
       },
-      required: ['path', 'output_path'],
-      hint: 'exactly one: repeat_count, or page_copies for every page; totals, not additions',
+      required: [],
+      hint: 'exactly one: repeat_count, or page_copies for every page; totals, not additions; ' + SEVERAL_HINT,
       slow: true,
       example: { ...example, repeat_count: 2 },
       run: fromOne(async (pdf, { repeat_count, page_copies }) => {
@@ -392,7 +481,7 @@ export const pdfPages: Family = {
         }
         const { duplicatePdfPages } = await engine();
         return {
-          bytes: await duplicatePdfPages(pdf.bytes, page_copies ? { mode: 'per-page-counts', pageCopies: page_copies } : { mode: 'repeat-doc', repeatCount: repeat_count }),
+          bytes: await duplicatePdfPages(pdf.bytes, page_copies ? { mode: 'per-page-counts', pageCopies: page_copies } : { mode: 'repeat-doc', repeatCount: repeat_count }, pdf.doc),
           result: { original_page_count: pdf.count },
           assumptions: ['The numbers of copies are totals, with the original included.'],
           warnings: [await lossWarning(COPIED, pdf)]
@@ -406,10 +495,11 @@ export const pdfPages: Family = {
         path: pdfPath,
         degrees: { type: 'integer', enum: [90, 180, 270], description: 'Clockwise, added to the current rotation.' },
         pages: somePages,
-        output_path: outputPath
+        output_path: outputPath,
+        ...severalFiles
       },
-      required: ['path', 'degrees', 'output_path'],
-      hint: 'clockwise',
+      required: ['degrees'],
+      hint: 'clockwise; ' + SEVERAL_HINT,
       slow: true,
       example: { ...example, degrees: 90, pages: '1' },
       run: fromOne(async (pdf, { degrees, pages }) => {
@@ -444,7 +534,7 @@ export const pdfPages: Family = {
         for (const { path: file, doc } of [a, b]) await withPdf(file, () => checkPages(doc, doc.getPageIndices()));
         const extra = Math.abs(a.count - b.count);
         return finish(target, {
-          bytes: await interleavePdfs(a.bytes, b.bytes, { reverseB: reverse_b }),
+          bytes: await interleavePdfs(a.bytes, b.bytes, { reverseB: reverse_b, sourceA: a.doc, sourceB: b.doc }),
           result: { page_count_a: a.count, page_count_b: b.count },
           warnings: [
             ...(extra ? [`The files do not have the same number of pages: the ${a.count > b.count ? 'first' : 'second'} has ${extra} more, which come at the end without a partner.`] : []),
@@ -461,9 +551,11 @@ export const pdfPages: Family = {
         ...edges,
         pages: somePages,
         keep_page_box: { type: 'boolean', description: 'True changes only the visible part and keeps the full page box. Default false: both shrink.' },
-        output_path: outputPath
+        output_path: outputPath,
+        ...severalFiles
       },
-      required: ['path', 'top', 'right', 'bottom', 'left', 'unit', 'output_path'],
+      required: ['top', 'right', 'bottom', 'left', 'unit'],
+      hint: SEVERAL_HINT,
       slow: true,
       example: { ...example, top: 10, right: 10, bottom: 10, left: 10, unit: 'mm' },
       run: fromOne(async (pdf, { top, right, bottom, left, unit, pages, keep_page_box = false }) => {
@@ -487,9 +579,11 @@ export const pdfPages: Family = {
         ...edges,
         pages: somePages,
         background_color: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$', description: 'Colour of the margins as #RRGGBB. Default white.', card: '#RRGGBB' },
-        output_path: outputPath
+        output_path: outputPath,
+        ...severalFiles
       },
-      required: ['path', 'top', 'right', 'bottom', 'left', 'unit', 'output_path'],
+      required: ['top', 'right', 'bottom', 'left', 'unit'],
+      hint: SEVERAL_HINT,
       slow: true,
       example: { ...example, top: 0, right: 0, bottom: 0, left: 1, unit: 'in' },
       run: fromOne(async (pdf, { top, right, bottom, left, unit, pages, background_color }) => {
@@ -498,7 +592,7 @@ export const pdfPages: Family = {
         refuseOddAngles(pdf, indices);
         const warnings = await redrawWarnings(pdf, indices);
         return {
-          bytes: await addPdfMargins(pdf.bytes, { top, right, bottom, left, unit, pageIndices: indices, backgroundHex: background_color, dropAnnotations: true }),
+          bytes: await addPdfMargins(pdf.bytes, { top, right, bottom, left, unit, pageIndices: indices, backgroundHex: background_color, dropAnnotations: true }, pdf.doc),
           result: { changed_pages: numbers(indices) },
           sizes: { unit, indices },
           assumptions: [...assumptions, 'The pages grow: their content keeps its size.', ...(background_color === undefined ? ['The new margins are white.'] : [])],
@@ -521,10 +615,11 @@ export const pdfPages: Family = {
           enum: ['contain', 'cover', 'stretch'],
           description: 'Default contain: the whole page stays visible. cover cuts off what does not fit, stretch changes the proportions.'
         },
-        output_path: outputPath
+        output_path: outputPath,
+        ...severalFiles
       },
-      required: ['path', 'page_size', 'output_path'],
-      hint: 'width, height, unit: all for custom only',
+      required: ['page_size'],
+      hint: 'width, height, unit: all for custom only; ' + SEVERAL_HINT,
       slow: true,
       example: { ...example, page_size: 'A4' },
       run: fromOne(async (pdf, { page_size, width, height, unit, orientation = 'auto', fit = 'contain' }) => {
@@ -543,7 +638,7 @@ export const pdfPages: Family = {
             orientation,
             fit,
             dropAnnotations: true
-          }),
+          }, pdf.doc),
           sizes: { unit: unit ?? 'mm' },
           assumptions: [
             ...(fit === 'contain' ? ['The content is scaled evenly and centred, with white borders where the proportions differ.'] : []),
@@ -564,9 +659,11 @@ export const pdfPages: Family = {
         margin_pt: { ...length, description: 'Default 18.' },
         gutter_pt: { ...length, description: 'Space between the pages. Default 10.' },
         draw_borders: { type: 'boolean', description: 'Default false.' },
-        output_path: outputPath
+        output_path: outputPath,
+        ...severalFiles
       },
-      required: ['path', 'pages_per_sheet', 'sheet_size', 'output_path'],
+      required: ['pages_per_sheet', 'sheet_size'],
+      hint: SEVERAL_HINT,
       slow: true,
       example: { ...example, pages_per_sheet: 4, sheet_size: 'A4' },
       run: fromOne(async (pdf, { pages_per_sheet, sheet_size, orientation, margin_pt = 18, gutter_pt = 10, draw_borders }) => {
@@ -582,7 +679,7 @@ export const pdfPages: Family = {
             gutterPt: gutter_pt,
             drawBorders: draw_borders,
             dropAnnotations: true
-          }),
+          }, pdf.doc),
           result: { original_page_count: pdf.count, empty_places_on_last_sheet: (pages_per_sheet - (pdf.count % pages_per_sheet)) % pages_per_sheet },
           sizes: { unit: 'mm' },
           assumptions: ['Pages run from left to right, then down. Each page of the new file is one side of a sheet.', `The sheet has a margin of ${margin_pt} pt, and ${gutter_pt} pt between the pages.`],
@@ -598,9 +695,11 @@ export const pdfPages: Family = {
         sheet_size: { ...sheetSize, description: 'Of the sheet before it is folded.' },
         margin_pt: { ...length, description: 'Default 12.' },
         draw_fold_line: { type: 'boolean', description: 'Default false.' },
-        output_path: outputPath
+        output_path: outputPath,
+        ...severalFiles
       },
-      required: ['path', 'sheet_size', 'output_path'],
+      required: ['sheet_size'],
+      hint: SEVERAL_HINT,
       slow: true,
       example: { ...example, sheet_size: 'A4' },
       run: fromOne(async (pdf, { sheet_size, margin_pt = 12, draw_fold_line }) => {
@@ -612,7 +711,7 @@ export const pdfPages: Family = {
           marginPt: margin_pt,
           drawFoldLine: draw_fold_line,
           dropAnnotations: true
-        });
+        }, pdf.doc);
         const order = plan.map(({ leftPage, rightPage }) => `${leftPage ?? 'blank'}|${rightPage ?? 'blank'}`);
         return {
           bytes,
@@ -631,8 +730,9 @@ export const pdfPages: Family = {
     {
       name: 'flatten_form_fields',
       title: 'Flatten a filled PDF form: answers become fixed page content and the fields are removed',
-      fields: { path: pdfPath, output_path: outputPath },
-      required: ['path', 'output_path'],
+      fields: { path: pdfPath, output_path: outputPath, ...severalFiles },
+      required: [],
+      hint: SEVERAL_HINT,
       slow: true,
       example,
       run: fromOne(async (pdf) => {

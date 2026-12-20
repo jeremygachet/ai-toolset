@@ -298,7 +298,7 @@ export const pdfRead: Family = {
             throw new ToolError('UNSUPPORTED', `"${basename(file)}" has no text to compare; it may be a scan`, 'Use ocria-nano to read scans.');
           }
         }
-        const changes = await listChanges((await comparePdfText(bytesA, bytesB)).parts, first, second);
+        const changes = await listChanges((await comparePdfText(first, second)).parts, first, second);
         const total = (key: keyof LineChange) => changes.reduce((sum, change) => sum + change[key].length, 0);
         const show = (lines: Line[]) => lines.map(({ text }) => text);
         return {

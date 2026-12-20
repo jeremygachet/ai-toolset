@@ -2,7 +2,7 @@ import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { PDFDict, PDFDocument, PDFName, PDFRawStream, PDFString, StandardFonts, degrees } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as engine from '../../vendor/jellykit/engines/pdf-assembly';
 
 // Fixtures. Page n is n points wider than 100, so its width says which page it is.
@@ -15,6 +15,10 @@ async function numbered(count: number, base = 100): Promise<Uint8Array> {
 async function order(bytes: Uint8Array): Promise<number[]> {
   return (await PDFDocument.load(bytes)).getPages().map((p) => Math.round(p.getWidth()) - 100);
 }
+const reverse = async (bytes: Uint8Array) => {
+  const total = (await PDFDocument.load(bytes)).getPageCount();
+  return engine.reorderPdfPages(bytes, Array.from({ length: total }, (_, i) => total - 1 - i));
+};
 const bytesOf = (text: string) => new Uint8Array(Buffer.from(text, 'latin1'));
 
 describe('parsePageRange', () => {
@@ -90,7 +94,6 @@ function rawPdf(objects: string[], trailer = ''): Uint8Array {
 describe('encrypted, damaged and empty input', () => {
   const box = { top: 0, right: 0, bottom: 0, left: 0 };
   const everyFunction: Array<[string, (bytes: Uint8Array) => Promise<unknown>]> = [
-    ['inspectPdfMetadata', (b) => engine.inspectPdfMetadata(b)],
     ['mergePdfs', (b) => engine.mergePdfs([{ bytes: b }])],
     ['splitPdf', (b) => engine.splitPdf(b, { mode: 'single' })],
     ['rotatePdfPages', (b) => engine.rotatePdfPages(b, 90)],
@@ -98,8 +101,6 @@ describe('encrypted, damaged and empty input', () => {
     ['reorderPdfPages', (b) => engine.reorderPdfPages(b, [1, 0])],
     ['deletePdfPages', (b) => engine.deletePdfPages(b, [0])],
     ['extractPdfPages', (b) => engine.extractPdfPages(b, [0])],
-    ['extractOddEvenPdf', (b) => engine.extractOddEvenPdf(b, 'odd')],
-    ['reversePdfPages', (b) => engine.reversePdfPages(b)],
     ['duplicatePdfPages', (b) => engine.duplicatePdfPages(b, { mode: 'repeat-doc', repeatCount: 2 })],
     ['interleavePdfs', async (b) => engine.interleavePdfs(await numbered(2), b)],
     ['cropPdfPages', (b) => engine.cropPdfPages(b, box)],
@@ -375,8 +376,8 @@ describe('page lists', () => {
     const five = await numbered(5);
     expect(await order(await engine.reorderPdfPages(five, [4, 0, 1, 2, 3]))).toEqual([5, 1, 2, 3, 4]);
     expect(await order(await engine.deletePdfPages(five, [1, 3]))).toEqual([1, 3, 5]);
-    expect(await order(await engine.reversePdfPages(five))).toEqual([5, 4, 3, 2, 1]);
-    expect(await order(await engine.extractOddEvenPdf(five, 'even'))).toEqual([2, 4]);
+    expect(await order(await reverse(five))).toEqual([5, 4, 3, 2, 1]);
+    expect(await order(await engine.extractPdfPages(five, engine.parsePageRange('even', 5).indices))).toEqual([2, 4]);
     expect(await order(await engine.interleavePdfs(await numbered(3), await numbered(3, 110), { reverseB: true }))).toEqual([1, 13, 2, 12, 3, 11]);
   });
   it.each([[5], [-1], [1.5], [NaN]])('refuses page index %s of a 5-page file', async (index) => {
@@ -622,7 +623,7 @@ describe('hidden layers', () => {
     const file = layered(state);
     expect(await shownText(file)).toEqual(expected);
     expect(await shownText(await engine.mergePdfs([{ bytes: file }]))).toEqual(expected);
-    expect(await shownText(await engine.reversePdfPages(file))).toEqual([...expected].reverse());
+    expect(await shownText(await reverse(file))).toEqual([...expected].reverse());
     expect(await shownText(await engine.extractPdfPages(file, [0]))).toEqual([expected[0]]);
     expect(await shownText(await engine.deletePdfPages(file, [0]))).toEqual([expected[1]]);
     expect(await shownText((await engine.splitPdf(file, { mode: 'single' }))[1].bytes)).toEqual([expected[1]]);
@@ -734,7 +735,8 @@ describe('cropPdfPages', () => {
     const crop = async (margin: number) => (await PDFDocument.load(await engine.cropPdfPages(reversed, sides(margin, margin, margin, margin)))).getPage(1).getCropBox();
     expect(await crop(10)).toEqual({ x: 10, y: 10, width: 280, height: 380 });
     expect(await crop(0)).toEqual({ x: 0, y: 0, width: 300, height: 400 });
-    expect((await engine.inspectPdfMetadata(reversed)).pages[1]).toMatchObject({ width: 300, height: 400 });
+    const { width, height } = (await engine.loadReadablePdf(reversed)).getPage(1).getSize();
+    expect([Math.abs(width), Math.abs(height)]).toEqual([300, 400]);
     expect((await PDFDocument.load(await engine.organizePdfPages(await engine.extractPdfPages(reversed, [1]), [{ sourceIndex: null }]))).getPage(0).getSize()).toEqual({ width: 300, height: 400 });
   });
   // Boxes worked out by hand for a 300 x 400 page: after a clockwise quarter turn, its left edge is on top.
@@ -1046,7 +1048,7 @@ describe('flattenPdfForms', () => {
     expect(await shownText(file)).toEqual(expected);
     expect(await shownText((await engine.flattenPdfForms(file)).bytes)).toEqual(expected);
     expect(await shownText(await engine.mergePdfs([{ bytes: file }]))).toEqual(expected);
-    expect(await shownText(await engine.reversePdfPages(file))).toEqual([...expected].reverse());
+    expect(await shownText(await reverse(file))).toEqual([...expected].reverse());
     for (const i of [0, 1]) expect(await shownText(await engine.extractPdfPages(file, [i]))).toEqual([expected[i]]);
   });
   it('keeps one radio button on when another one has the same name', async () => {
@@ -1130,8 +1132,70 @@ describe('flattenPdfForms', () => {
   });
 });
 
-describe('detectBlankPdfPages', () => {
-  it('never calls a page blank when it could not look at its pictures', async () => {
-    await expect(engine.detectBlankPdfPages(await onePage({ media: [0, 0, 100, 100] }))).rejects.toThrow(/canvas/i);
+describe('a file opened by the caller', () => {
+  /** Five pages, a title and a form field on page 1: what a copy has to leave out or keep. */
+  async function withForm(): Promise<Uint8Array> {
+    const doc = await PDFDocument.create();
+    doc.setTitle('Report');
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    for (let n = 1; n <= 5; n++) doc.addPage([100 + n, 300]).drawText(`Page ${n}`, { x: 10, y: 200, size: 12, font });
+    const field = doc.getForm().createTextField('name');
+    field.setText('Ada');
+    field.addToPage(doc.getPage(0), { x: 10, y: 100, width: 80, height: 20 });
+    return doc.save();
+  }
+  const open = (bytes: Uint8Array) => engine.loadReadablePdf(bytes, { updateMetadata: false, pagesCheckedLater: true });
+  const keep = { top: 5, right: 5, bottom: 5, left: 5, unit: 'pt' as const, dropAnnotations: true };
+
+  // The clock stands still, so that the dates written in a new file are the same for both.
+  const sameFile = async (make: (bytes: Uint8Array, source?: PDFDocument) => Promise<Uint8Array | { bytes: Uint8Array } | Uint8Array[]>) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-02T03:04:05Z'));
+    try {
+      const file = await withForm();
+      const bytesOf = (result: Awaited<ReturnType<typeof make>>) => (result instanceof Uint8Array ? result : 'bytes' in result ? result.bytes : result[0]);
+      const alone = bytesOf(await make(file));
+      const shared = bytesOf(await make(file, await open(file)));
+      expect(Buffer.from(shared).equals(Buffer.from(alone))).toBe(true);
+      expect(alone.length).toBeGreaterThan(500);
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it('gives the same file from reorderPdfPages', () => sameFile((b, s) => engine.reorderPdfPages(b, [4, 0, 1, 2, 3], s)));
+  it('gives the same file from organizePdfPages', () => sameFile((b, s) => engine.organizePdfPages(b, [{ sourceIndex: 2, rotateDelta: 90 }, { sourceIndex: null }, { sourceIndex: 0 }], s)));
+  it('gives the same file from extractPdfPages', () => sameFile((b, s) => engine.extractPdfPages(b, [3, 1], s)));
+  it('gives the same file from deletePdfPages', () => sameFile((b, s) => engine.deletePdfPages(b, [1, 2], s)));
+  it('gives the same file from duplicatePdfPages', () => sameFile((b, s) => engine.duplicatePdfPages(b, { mode: 'repeat-doc', repeatCount: 2 }, s)));
+  it('gives the same file from splitPdf', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-02T03:04:05Z'));
+    try {
+      const file = await withForm();
+      const alone = await engine.splitPdf(file, { mode: 'every-n', everyN: 2 });
+      const shared = await engine.splitPdf(file, { mode: 'every-n', everyN: 2 }, await open(file));
+      expect(shared.map((part) => [part.name, Buffer.from(part.bytes).toString('base64')])).toEqual(alone.map((part) => [part.name, Buffer.from(part.bytes).toString('base64')]));
+      expect(alone).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('gives the same file from addPdfMargins', () => sameFile((b, s) => engine.addPdfMargins(b, { ...keep, pageIndices: [0, 2] }, s)));
+  it('gives the same file from resizePdfPages', () => sameFile((b, s) => engine.resizePdfPages(b, { preset: 'A4', dropAnnotations: true }, s)));
+  it('gives the same file from createNUpPdf', () => sameFile((b, s) => engine.createNUpPdf(b, { nUp: 4, dropAnnotations: true }, s)));
+  it('gives the same file from createBookletPdf', () => sameFile((b, s) => engine.createBookletPdf(b, { dropAnnotations: true }, s)));
+  it('gives the same file from mergePdfs and interleavePdfs', async () => {
+    await sameFile((b, s) => engine.mergePdfs([{ bytes: b, pageRange: '2-4', source: s }, { bytes: b, source: s }]));
+    await sameFile((b, s) => engine.interleavePdfs(b, b, { reverseB: true, sourceA: s, sourceB: s }));
+  });
+  it('leaves the page count, the title and the form of the opened file as they were', async () => {
+    const file = await withForm();
+    const source = await open(file);
+    await engine.extractPdfPages(file, [0, 1], source);
+    await engine.createNUpPdf(file, { nUp: 2, dropAnnotations: true }, source);
+    expect(source.getPageCount()).toBe(5);
+    expect(source.getTitle()).toBe('Report');
+    expect(source.getForm().getFields().map((field) => field.getName())).toEqual(['name']);
   });
 });
