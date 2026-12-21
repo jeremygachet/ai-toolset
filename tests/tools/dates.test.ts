@@ -1,16 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { call } from './helpers';
-
-const result = async (operation: string, args: object) => {
-  const answer = await call(operation, args);
-  expect(answer.error).toBeUndefined();
-  return answer.result as Record<string, any>;
-};
-const error = async (operation: string, args: object) => {
-  const answer = await call(operation, args);
-  expect(answer.result, JSON.stringify(args)).toBeUndefined();
-  return answer.error!;
-};
+import { call, callError as error, callResult as result } from './helpers';
 
 describe('add_to_date', () => {
   it('moves to the month end and says so', async () => {

@@ -1,19 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { card } from '../../src/lib/operation';
 import { finance } from '../../src/tools/finance';
-import { call } from './helpers';
+import { call, callRefusal as refusal, callResult as result } from './helpers';
 
 // The expected amounts were worked out with Python's decimal module at 60 digits or more, or by hand.
-const result = async (operation: string, args: object) => {
-  const answer = await call(operation, args);
-  expect(answer.error, JSON.stringify(answer.error)).toBeUndefined();
-  return answer.result as any;
-};
-const refusal = async (operation: string, args: object) => {
-  const { error } = await call(operation, args);
-  expect(error?.code, operation).toBe('INVALID_INPUT');
-  return `${error!.message} | ${error!.fix}`;
-};
 
 describe('the family', () => {
   it('has the 16 operations of the catalogue, and each example works', async () => {

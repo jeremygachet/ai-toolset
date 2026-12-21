@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { call, tempFolder } from './helpers';
+import { call, tempFiles } from './helpers';
 
 const convert = (format: string, direction: string, text: string, more: object = {}) => call('convert_encoding', { format, direction, text, ...more });
 const encode = async (format: string, text: string, more: object = {}) => (await convert(format, 'encode', text, more)).untrusted_content;
@@ -113,10 +113,8 @@ describe('convert_encoding', () => {
     expect((await convert('html_entities', 'decode', `&${'a'.repeat(5000)};`)).warnings![0].length).toBeLessThan(400);
   });
   it('reads a file and writes a new one', async () => {
-    const cwd = tempFolder();
-    const path = join(cwd, 'été.txt');
+    const { cwd, paths: [path] } = tempFiles({ 'été.txt': '\ufeffCafé\n' });
     const output_path = join(cwd, 'résultat.txt');
-    writeFileSync(path, '\ufeffCafé\n');
     const answer = await call('convert_encoding', { path, format: 'base64', direction: 'encode', output_path }, { cwd, approved: true });
     expect(answer).toMatchObject({ outputs: [output_path], assumptions: expect.arrayContaining([expect.stringContaining('byte order mark'), expect.stringContaining('line break at the end')]) });
     expect(answer.untrusted_content).toBeUndefined();

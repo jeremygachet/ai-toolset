@@ -2,11 +2,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { csv } from '../../src/tools/csv';
-import { call, tempFolder } from './helpers';
+import { call, contentOf as content, messageOf as message, tempFiles, tempFolder } from './helpers';
 
 const COMMA = { delimiter: 'comma', has_header: true };
-const content = async (operation: string, args: object) => (await call(operation, args)).untrusted_content;
-const message = async (operation: string, args: object) => (await call(operation, args)).error?.message;
 
 /** The fewest other fields for each operation that reads a CSV with the columns a and b. */
 const READERS: Record<string, object> = {
@@ -511,9 +509,8 @@ describe('transform_csv', () => {
   });
 
   it('reads the table once and writes the result once, to a file', async () => {
-    const cwd = tempFolder();
-    const [input, output] = ['in.csv', 'out.csv'].map((name) => join(cwd, name));
-    writeFileSync(input, table);
+    const { cwd, paths: [input] } = tempFiles({ 'in.csv': table });
+    const output = join(cwd, 'out.csv');
     const answer = await call('transform_csv', { path: input, delimiter: 'comma', steps: steps.slice(0, 2), output_path: output }, { cwd, approved: true });
     expect(answer).toMatchObject({ outputs: [output], result: { rows: 3, columns: 3 } });
     expect(answer).not.toHaveProperty('untrusted_content');

@@ -4,10 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { card } from '../../src/lib/operation';
 import { json } from '../../src/tools/json';
-import { call, tempFolder } from './helpers';
-
-const content = async (operation: string, args: object) => (await call(operation, args)).untrusted_content;
-const message = async (operation: string, args: object) => (await call(operation, args)).error?.message;
+import { call, contentOf as content, messageOf as message, tempFiles, tempFolder } from './helpers';
 
 describe('json', () => {
   it('runs every example of the list', async () => {
@@ -171,10 +168,8 @@ describe('json', () => {
   });
 
   it('reads and writes files', async () => {
-    const cwd = tempFolder();
-    const [a, b, out] = ['a.json', 'b.json', 'out.json'].map((name) => join(cwd, name));
-    writeFileSync(a, '\uFEFF{"é":1}', 'utf16le');
-    writeFileSync(b, '{"é":2}');
+    const { cwd, paths: [a, b] } = tempFiles({ 'a.json': Buffer.from('\uFEFF{"é":1}', 'utf16le'), 'b.json': '{"é":2}' });
+    const out = join(cwd, 'out.json');
     expect((await call('compare_json', { path: a, encoding: 'utf-16le', path_b: b }, { cwd })).untrusted_content).toEqual({ differences: [{ path: '$["é"]', change: 'changed', old: 1, new: 2 }] });
     expect((await call('format_json', { path: b, indent: '2', output_path: out }, { cwd })).error?.code).toBe('NEEDS_APPROVAL');
     const saved = await call('format_json', { path: b, indent: '2', output_path: out }, { cwd, approved: true });
@@ -256,10 +251,8 @@ describe('json, several at once', () => {
     });
   });
   it('checks several files, and names the file that cannot be read', async () => {
-    const cwd = tempFolder();
-    const [good, bad, missing] = ['good.json', 'bad.json', 'missing.json'].map((name) => join(cwd, name));
-    writeFileSync(good, '{"age":1}');
-    writeFileSync(bad, '{"age":"x"}');
+    const { cwd, paths: [good, bad] } = tempFiles({ 'good.json': '{"age":1}', 'bad.json': '{"age":"x"}' });
+    const missing = join(cwd, 'missing.json');
     const answer = await call('validate_schema', { paths: [good, bad, missing], text_b: schema, draft: '2020-12' }, { cwd });
     expect(answer.result).toEqual({ checked: 2, valid: 1, invalid: 1, could_not_check: 1, draft: '2020-12' });
     expect(answer.untrusted_content).toMatchObject({

@@ -1,18 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { card } from '../../src/lib/operation';
 import { math } from '../../src/tools/math';
-import { call } from './helpers';
-
-const result = async (operation: string, args: object) => {
-  const answer = await call(operation, args);
-  expect(answer.error, JSON.stringify(answer.error)).toBeUndefined();
-  return answer.result as any;
-};
-const refusal = async (operation: string, args: object) => {
-  const { error } = await call(operation, args);
-  expect(error?.code).toBe('INVALID_INPUT');
-  return `${error!.message} | ${error!.fix}`;
-};
+import { call, callRefusal as refusal, callResult as result } from './helpers';
 
 describe('the family', () => {
   it('has the 18 operations of the catalogue, and each example works', async () => {
