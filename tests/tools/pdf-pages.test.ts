@@ -6,14 +6,9 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it, vi } from 'vitest';
 import { pdfPages } from '../../src/tools/pdf-pages';
 import { call, tempFolder } from './helpers';
+import { A4, pdfFolder } from './pdf-fixtures';
 
-const folder = tempFolder();
-const at = (name: string) => join(folder, name);
-const save = (name: string, bytes: Uint8Array) => {
-  writeFileSync(at(name), bytes);
-  return at(name);
-};
-const A4: [number, number] = [595.28, 841.89];
+const { folder, at, save } = pdfFolder();
 
 /** A PDF whose pages hold the given texts. */
 async function make(name: string, texts: string[], size: [number, number] = A4, change: (doc: PDFDocument) => unknown = () => {}): Promise<string> {

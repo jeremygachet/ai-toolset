@@ -6,18 +6,12 @@ import { degrees, PDFDocument, PDFHexString, PDFName, PDFString, StandardFonts }
 import { describe, expect, it, vi } from 'vitest';
 import { pageList } from '../../src/tools/pdf-read';
 import { call, tempFolder } from './helpers';
+import { A4, pdfFolder } from './pdf-fixtures';
 import { makePng } from './png';
 
-const folder = tempFolder();
-const at = (name: string) => join(folder, name);
+const { folder, at, save } = pdfFolder();
 /** Reads in the folder of the files, so no approval is needed. */
 const read = (operation: string, args: object) => call(operation, args, { cwd: folder });
-const save = (name: string, bytes: Uint8Array) => {
-  writeFileSync(at(name), bytes);
-  return at(name);
-};
-
-const A4: [number, number] = [595.28, 841.89];
 
 /** One A4 page for each text; a line break starts a new line. */
 async function make(name: string, texts: string[], change: (doc: PDFDocument) => unknown = () => {}): Promise<string> {
