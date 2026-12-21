@@ -6,6 +6,7 @@
     "units": "Unités et écrans",
     "dates": "Dates, durées et fuseaux horaires",
     "random": "Tirages et identifiants",
+    "fake": "Fausses données de test",
     "encoding": "Empreintes et encodages de texte",
     "text": "Compter et analyser un texte",
     "csv": "Tableaux CSV",

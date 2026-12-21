@@ -107,4 +107,4 @@ N'ouvre pas le fichier. Vérifie que tu compares la bonne version et la bonne m�
 
 ---
 
-Toolset 2.1.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)
+Toolset 2.2.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-129-outils)

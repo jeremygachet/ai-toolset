@@ -94,8 +94,7 @@ In theory yes, in practice almost never. A v4 UUID contains 122 random bits, whi
 
 - [NanoID generator for short, unique IDs](nanoid-short-unique-ids-url-safe.md): `nanoid`
 - [Calculate a SHA-256 or MD5 hash of text](hash-text-sha256-md5-checksum-digest.md): `hash_text`
-- [Fake name generator for mockups, demos and test data](random-names-fictional-people-test-data.md): `random_names`
 
 ---
 
-Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.2.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-129-tools)

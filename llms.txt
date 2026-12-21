@@ -1,6 +1,6 @@
 # Toolset
 
-> Toolset is a skill for Claude Code that adds 128 local tools: calculations, finance, units, dates, random draws, encodings, text, CSV, JSON, PDF, QR codes, barcodes and SQL. You start it with `/toolset`. Calculations are done by a Node.js program on your computer. Version 2.1.0, 21 December 2026.
+> Toolset is a skill for Claude Code that adds 129 local tools: calculations, finance, units, dates, random draws, encodings, text, CSV, JSON, PDF, QR codes, barcodes and SQL. You start it with `/toolset`. Calculations are done by a Node.js program on your computer. Version 2.2.0, 21 December 2026.
 
 - It never starts on its own: Claude cannot start it by itself.
 - `/toolset` followed by a request lets Claude choose the tool. `/toolset vat 1200 20 add` runs a single tool.
@@ -81,10 +81,14 @@
 - [Random number generator between two limits](docs/tools/random-numbers-draw-values-range-unique.md): Draw 1 to 500 random numbers between a minimum and a maximum, whole or decimal, with or without repeats, sorted if you wish.
 - [Roll dice for tabletop RPGs: d20, 2d6, 3d8+4](docs/tools/roll-dice-tabletop-rpg-notation-bonus.md): Roll 1 to 200 dice of 2 to 10,000 sides with role-playing notation. See each die, the bonus, the total and the lowest and highest possible.
 - [Random picker from a list of names, or shuffle a list](docs/tools/pick-items-draw-lots-shuffle-list.md): Pick one or more items at random from a list, or shuffle the whole list to set a running order. Each line has the same chance.
-- [Fake name generator for mockups, demos and test data](docs/tools/random-names-fictional-people-test-data.md): Create up to 100 invented people's names, with or without surname and handle, to fill a mockup, demo or test data set.
 - [Random colour generator: pastel, vivid or dark](docs/tools/random-colors-colour-palette-hex-rgb-hsl.md): Get up to 24 random colours with their hex, RGB and HSL codes. Choose a pastel, vivid or dark tone, or a range of shades of a single hue.
 - [UUID generator for v4 and v7 unique identifiers](docs/tools/uuid-unique-identifiers-v4-v7.md): Create up to 500 UUID identifiers at once, random (v4) or sorted by creation date (v7), with or without hyphens, in uppercase or as a URN.
 - [NanoID generator for short, unique IDs](docs/tools/nanoid-short-unique-ids-url-safe.md): Create compact random identifiers for links, codes or references: length from 1 to 128, and an alphabet you choose, including one with no 0/O or 1/l.
+
+## Fake test data
+
+- [Fake data generator: the columns you choose, up to 1,000 rows](docs/tools/fake-values-fake-data-generator-columns.md): Make up to 1,000 rows of fake test data from columns you describe: names, e-mails, addresses, dates, prices. Same seed, same rows. As JSON, CSV or SQL.
+- [Ready-made fake datasets: people, users, orders, logs](docs/tools/fake-dataset-fake-dataset-people-orders-logs.md): Make up to 1,000 rows of a ready-made fake dataset: people, customers, users, companies, orders, transactions or logs. Same seed, same rows. JSON, CSV or SQL.
 
 ## Text hashes and encodings
 

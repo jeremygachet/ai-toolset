@@ -64,20 +64,6 @@ describe('pick_items', () => {
   });
 });
 
-describe('random_names', () => {
-  const NEUTRAL = ['Avery', 'Rowan', 'Quinn', 'Jordan', 'Sage', 'Kai', 'Morgan', 'Ellis', 'Dakota', 'Reese', 'Taylor', 'Devon', 'Phoenix', 'River', 'Skyler', 'Emerson', 'Finley', 'Hayden', 'Remy', 'Blake'];
-  it('makes names of the style asked for', async () => {
-    const { names } = await result('random_names', { count: 5, style: 'neutral', include_last_name: false });
-    expect(names).toHaveLength(5);
-    for (const name of names) expect(NEUTRAL).toContain(name);
-    expect((await result('random_names', {})).names).toEqual([expect.stringMatching(/^\S+ \S+$/)]);
-    expect((await result('random_names', { include_handle: true })).names).toEqual([{ name: expect.any(String), handle: expect.stringMatching(/^@[a-z]+\.[a-z]+\d{2,3}$/) }]);
-  });
-  it('refuses an unknown style and a wrong count', async () => {
-    for (const args of [{ style: 'french' }, { count: 101 }, { count: 2.5 }]) expect((await error('random_names', args)).code).toBe('INVALID_INPUT');
-  });
-});
-
 describe('random_colors', () => {
   it('gives the same colour in each form', async () => {
     const { colors } = await result('random_colors', { count: 5, mode: 'pastel' });

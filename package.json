@@ -1,6 +1,6 @@
 {
   "name": "toolset",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "128 local tools for Claude Code: calculations, money, dates, CSV, JSON, PDF, QR codes, barcodes and SQL",
   "type": "module",
@@ -19,6 +19,7 @@
     "docs": "node scripts/build-docs.mjs"
   },
   "dependencies": {
+    "@faker-js/faker": "10.6.0",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "diff": "9.0.0",

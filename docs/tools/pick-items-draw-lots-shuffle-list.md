@@ -101,8 +101,7 @@ Shuffle the whole list first, then cut it into groups of the size you want. For 
 
 - [Random number generator between two limits](random-numbers-draw-values-range-unique.md): `random_numbers`
 - [Roll dice for tabletop RPGs: d20, 2d6, 3d8+4](roll-dice-tabletop-rpg-notation-bonus.md): `roll_dice`
-- [Fake name generator for mockups, demos and test data](random-names-fictional-people-test-data.md): `random_names`
 
 ---
 
-Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.2.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-129-tools)

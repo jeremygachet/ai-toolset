@@ -1,18 +1,18 @@
 ---
-title: "Toolset : 128 outils locaux pour Claude Code"
-description: "Installe et utilise Toolset dans Claude Code : 128 outils locaux pour les calculs, la finance, les dates, les CSV, le JSON, les PDF, les QR codes, les codes-barres et le SQL, avec exemples."
+title: "Toolset : 129 outils locaux pour Claude Code"
+description: "Installe et utilise Toolset dans Claude Code : 129 outils locaux pour les calculs, la finance, les dates, les CSV, le JSON, les PDF, les QR codes, les codes-barres et le SQL, avec exemples."
 lang: fr
 ---
 
-# Toolset : 128 outils locaux pour Claude Code
+# Toolset : 129 outils locaux pour Claude Code
 
 [English](../toolset.md)
 
-Toolset ajoute à Claude Code 128 outils qui tournent sur ton ordinateur : calculs, finance, dates, unités, textes, CSV, JSON, PDF, QR codes, codes-barres et SQL. Tu tapes `/toolset` suivi de ta demande. Claude choisit le bon outil, un programme fait le calcul, puis Claude répond à partir du résultat exact.
+Toolset ajoute à Claude Code 129 outils qui tournent sur ton ordinateur : calculs, finance, dates, unités, textes, CSV, JSON, PDF, QR codes, codes-barres et SQL. Tu tapes `/toolset` suivi de ta demande. Claude choisit le bon outil, un programme fait le calcul, puis Claude répond à partir du résultat exact.
 
 Un modèle de langage peut se tromper en comptant des jours ou en triant un tableau. Toolset confie ces opérations à un programme, qui donne le même résultat à chaque fois pour les mêmes valeurs, sauf pour les tirages au hasard.
 
-**Sur cette page :** [Installer](#installer-toolset) · [Utiliser](#utiliser-toolset) · [Exemples](#exemples-dutilisation) · [Fichiers et sécurité](#fichiers-et-sécurité) · [Tous les outils](#liste-complète-des-128-outils) · [Questions fréquentes](#questions-fréquentes)
+**Sur cette page :** [Installer](#installer-toolset) · [Utiliser](#utiliser-toolset) · [Exemples](#exemples-dutilisation) · [Fichiers et sécurité](#fichiers-et-sécurité) · [Tous les outils](#liste-complète-des-129-outils) · [Questions fréquentes](#questions-fréquentes)
 
 ## L'essentiel
 
@@ -20,7 +20,7 @@ Un modèle de langage peut se tromper en comptant des jours ou en triant un tabl
 |---|---|
 | Qu'est-ce que c'est ? | Un skill pour Claude Code, avec son programme local |
 | Comment le lancer ? | `/toolset` suivi d'une demande, ou du nom d'un outil |
-| Combien d'outils ? | 128, en 15 familles |
+| Combien d'outils ? | 129, en 16 familles |
 | Que faut-il ? | Claude Code et Node.js 24 ou plus récent |
 | Se lance-t-il tout seul ? | Non, seulement quand tu tapes `/toolset` |
 | Où se font les calculs ? | Sur ton ordinateur |
@@ -160,7 +160,7 @@ Tu peux aussi lire la liste des outils en JSON, avec `list --json`, ou dans le f
 /toolset calculate_age 1981-03-14 2026-12-20
 ```
 
-Chaque outil a une fiche avec ses paramètres et un exemple complet : suis les liens de la [liste](#liste-complète-des-128-outils).
+Chaque outil a une fiche avec ses paramètres et un exemple complet : suis les liens de la [liste](#liste-complète-des-129-outils).
 
 ## Fichiers et sécurité
 
@@ -171,7 +171,7 @@ Chaque outil a une fiche avec ses paramètres et un exemple complet : suis les l
 - **Limites :** 100 Mo par fichier, 10 secondes par calcul et 60 secondes pour les opérations longues.
 - **Confidentialité :** les calculs se font sur ton ordinateur. Le résultat, et le texte extrait d'un fichier, entrent dans ta conversation avec Claude comme tout ce que Claude lit.
 
-## Liste complète des 128 outils
+## Liste complète des 129 outils
 
 Le nom de chaque outil mène à sa fiche : utilité, paramètres, exemple avec son résultat, limites et questions fréquentes.
 
@@ -252,10 +252,16 @@ Le nom de chaque outil mène à sa fiche : utilité, paramètres, exemple avec s
 | [`random_numbers`](outils/random-numbers-tirer-nombres-hasard.md) | Tirer des nombres au hasard entre deux bornes | `/toolset tire 5 nombres différents entre 1 et 200, triés` |
 | [`roll_dice`](outils/roll-dice-lancer-des-jeu-de-role.md) | Lancer des dés : 2d6, d20, 3d8+4 | `/toolset lance 3d6+2` |
 | [`pick_items`](outils/pick-items-tirage-au-sort-liste.md) | Tirer au sort dans une liste, ou mélanger toute la liste | `/toolset tire au sort une personne parmi Alice, Bruno, Chloé et David` |
-| [`random_names`](outils/random-names-noms-fictifs-personnes.md) | Inventer des noms de personnes | `/toolset invente 3 noms de personnes pour une maquette` |
 | [`random_colors`](outils/random-colors-couleurs-aleatoires-hex.md) | Tirer des couleurs au hasard | `/toolset tire 3 couleurs pastel au hasard` |
 | [`uuid`](outils/uuid-generer-identifiant-unique-v4-v7.md) | Créer des identifiants UUID | `/toolset crée 2 UUID v4` |
 | [`nanoid`](outils/nanoid-identifiants-courts-url.md) | Créer des identifiants courts (NanoID) | `/toolset crée 3 codes de 10 caractères sans lettres qui se ressemblent` |
+
+### Fausses données de test
+
+| Outil | Ce qu'il fait | Exemple |
+|---|---|---|
+| [`fake_values`](outils/fake-values-generateur-fausses-donnees-colonnes.md) | Fausses données de test avec les colonnes de ton choix | `/toolset crée 20 lignes avec id, nom complet et e-mail, en français` |
+| [`fake_dataset`](outils/fake-dataset-faux-jeux-de-donnees-clients-commandes.md) | Jeux de fausses données tout faits : clients, commandes, logs | `/toolset crée 10 faux clients français en tableau` |
 
 ### Empreintes et encodages de texte
 
@@ -410,4 +416,4 @@ Les moteurs viennent de [JellyKit](https://github.com/jellykitsite/jellykitsite.
 
 ---
 
-Toolset 2.1.0, mis à jour le 21 décembre 2026. [Retour à l'accueil du projet](../../README.fr.md)
+Toolset 2.2.0, mis à jour le 21 décembre 2026. [Retour à l'accueil du projet](../../README.fr.md)

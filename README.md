@@ -1,8 +1,8 @@
-# Toolset: 128 local tools for Claude Code
+# Toolset: 129 local tools for Claude Code
 
 [Français](README.fr.md)
 
-Toolset is a skill for Claude Code. It gives Claude 128 exact tools to calculate, count days, convert units, clean a CSV, check JSON, split a PDF, create and read QR codes and barcodes, or check and format SQL. Calculations run on your computer, and only when you type `/toolset`.
+Toolset is a skill for Claude Code. It gives Claude 129 exact tools to calculate, count days, convert units, clean a CSV, check JSON, split a PDF, create and read QR codes and barcodes, or check and format SQL. Calculations run on your computer, and only when you type `/toolset`.
 
 ```text
 /toolset how many working days from 4 January to 26 March 2027, both days included, without public holidays?
@@ -32,6 +32,11 @@ Then, in Claude Code:
 /toolset list
 ```
 
+## What is new in v2.2
+
+- **Fake test data.** [`fake_dataset`](docs/tools/fake-dataset-fake-dataset-people-orders-logs.md) makes up to 1,000 rows of a ready-made table: people, customers, users, companies, addresses, products, orders, transactions, blog posts or log lines. [`fake_values`](docs/tools/fake-values-fake-data-generator-columns.md) makes rows from the columns you describe. Both use Faker, speak 7 languages, give JSON, CSV or SQL, and give the same rows again with a `seed`.
+- **`random_names` is gone.** `fake_dataset` with the `people` dataset replaces it.
+
 ## What is new in v2.1
 
 - **Faster calls with text.** A tool that can read a file, but is given only text, now runs in the first process. For the 38 tools concerned (CSV, JSON, text, SQL and others), a call takes about 131 ms instead of 223 ms.
@@ -56,7 +61,8 @@ Then, in Claude Code:
 | [Money, loans and savings](docs/toolset.md#money-loans-and-savings) | 16 | `loan`, `mortgage`, `compound_interest`, `simple_interest`… |
 | [Units and screens](docs/toolset.md#units-and-screens) | 4 | `convert_unit`, `convert_number_base`, `screen_ppi`, `image_print_size` |
 | [Dates, durations and time zones](docs/toolset.md#dates-durations-and-time-zones) | 12 | `add_to_date`, `calculate_age`, `date_difference`, `count_working_days`… |
-| [Random draws and identifiers](docs/toolset.md#random-draws-and-identifiers) | 7 | `random_numbers`, `roll_dice`, `pick_items`, `random_names`… |
+| [Random draws and identifiers](docs/toolset.md#random-draws-and-identifiers) | 6 | `random_numbers`, `roll_dice`, `pick_items`, `random_colors`… |
+| [Fake test data](docs/toolset.md#fake-test-data) | 2 | `fake_values`, `fake_dataset` |
 | [Text hashes and encodings](docs/toolset.md#text-hashes-and-encodings) | 4 | `convert_encoding`, `hash_text`, `decode_jwt`, `inspect_unicode` |
 | [Counting and analysing text](docs/toolset.md#counting-and-analysing-text) | 7 | `count_text`, `estimate_reading_time`, `analyze_text`, `find_duplicate_words`… |
 | [CSV tables](docs/toolset.md#csv-tables) | 13 | `analyze_columns`, `validate_csv`, `clean_cells`, `change_delimiter`… |
@@ -68,7 +74,7 @@ Then, in Claude Code:
 | [File checksums and duplicates](docs/toolset.md#file-checksums-and-duplicates) | 2 | `checksum_file`, `find_duplicate_files` |
 | [SQL](docs/toolset.md#sql) | 5 | `format_sql`, `check_sql`, `parameterize_sql`, `quote_sql`… |
 
-Each tool has [its page](docs/toolset.md#complete-list-of-the-128-tools), with its parameters, an example and its limits.
+Each tool has [its page](docs/toolset.md#complete-list-of-the-129-tools), with its parameters, an example and its limits.
 
 ## What makes Toolset different
 

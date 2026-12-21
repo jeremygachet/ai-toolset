@@ -187,65 +187,7 @@
     },
     "related": [
       "random_numbers",
-      "roll_dice",
-      "random_names"
-    ]
-  },
-  "random_names": {
-    "slug": "fictional-people-test-data",
-    "title": "Fake name generator for mockups, demos and test data",
-    "description": "Create up to 100 invented people's names, with or without surname and handle, to fill a mockup, demo or test data set.",
-    "answer": "`random_names` invents people's names, such as Avery Kowalski or Nadia Bennett, by pairing at random a first name and a surname from a short international list. You can ask for up to 100, choose feminine, masculine or neutral first names, and add a handle such as @milo.gallagher486.",
-    "uses": [
-      "Fill a mockup, a demo or a screenshot without showing real customers.",
-      "Set up fictional accounts to test a form.",
-      "Find a character name quickly for an exercise or a story."
-    ],
-    "requests": [
-      "invent 3 people's names for a mockup",
-      "give me 5 neutral first names, without surnames",
-      "create 3 fictional users with their handles"
-    ],
-    "parameters": {
-      "count": "The number of names, from 1 to 100. Default: 1.",
-      "style": "The type of first names: `feminine`, `masculine`, `neutral` or `any`. Default: `any`.",
-      "include_last_name": "`false` to get first names only. Default: `true`.",
-      "include_handle": "`true` to add a handle to each name. Default: `false`."
-    },
-    "limits": [
-      "The list is short: 60 first names and 24 surnames. A name can therefore recur in a long series.",
-      "The names are international and do not make up a French sample.",
-      "An invented name may belong to a real person, and a handle may already be taken."
-    ],
-    "faq": [
-      {
-        "q": "How do I create fictional data with names and emails?",
-        "a": "First ask for the names, then ask Claude to write the addresses with a domain reserved for examples, such as `example.com`. `random_names` only creates names and handles."
-      },
-      {
-        "q": "Can I get French names?",
-        "a": "Not with a setting: the tool has only an international list. For French names, give your own list to `pick_items`, which will draw from it at random."
-      }
-    ],
-    "direct": "random_names 3",
-    "example": {
-      "request": "You ask: \"Invent 3 people's names for a mockup\"",
-      "explanation": "Three invented names, ready to copy. A new call gives others.",
-      "args": {
-        "count": 3
-      },
-      "result": {
-        "names": [
-          "Avery Kowalski",
-          "Lucas Sterling",
-          "Nadia Bennett"
-        ]
-      }
-    },
-    "related": [
-      "pick_items",
-      "uuid",
-      "random_numbers"
+      "roll_dice"
     ]
   },
   "random_colors": {
@@ -367,8 +309,7 @@
     },
     "related": [
       "nanoid",
-      "hash_text",
-      "random_names"
+      "hash_text"
     ]
   },
   "nanoid": {

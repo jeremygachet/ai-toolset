@@ -129,4 +129,4 @@ No, the tool only accepts 2, 4, 6 or 9 pages per sheet. Any other value is refus
 
 ---
 
-Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.2.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-129-tools)

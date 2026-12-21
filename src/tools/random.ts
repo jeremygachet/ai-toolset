@@ -70,25 +70,6 @@ export const random: Family = {
       }
     },
     {
-      name: 'random_names',
-      title: "Invent up to 100 made-up people's names, with or without surname and handle, for mockups or test data",
-      fields: {
-        count: upTo(100),
-        style: { type: 'string', enum: ['any', 'neutral', 'feminine', 'masculine'], description: 'Default any.' },
-        include_last_name: { type: 'boolean', description: 'Default true.' },
-        include_handle: { type: 'boolean', description: 'Adds a user name such as @maya.chen42. Default false.' }
-      },
-      required: [],
-      example: { count: 5, style: 'neutral', include_last_name: false },
-      async run({ count = 1, style = 'any', include_last_name = true, include_handle = false }): Promise<Outcome> {
-        const people = (await draws()).generateRandomNames({ count, style, includeLastName: include_last_name, includeHandle: include_handle });
-        return {
-          result: { names: include_handle ? people.map(({ fullName, handle }) => ({ name: fullName, handle })) : people.map(({ fullName }) => fullName) },
-          assumptions: ['The names come from a short built-in list of international names, so they can repeat.']
-        };
-      }
-    },
-    {
       name: 'random_colors',
       title: 'Draw up to 24 random colours, each with its hex, RGB and HSL codes, in pastel, vivid, dark or one hue',
       fields: {

@@ -94,8 +94,7 @@ En théorie oui, en pratique presque jamais. Un UUID v4 contient 122 bits tirés
 
 - [Créer des identifiants courts et uniques avec NanoID](nanoid-identifiants-courts-url.md) : `nanoid`
 - [Calculer l'empreinte SHA-256 ou MD5 d'un texte](hash-text-empreinte-sha256-md5-texte.md) : `hash_text`
-- [Générer des noms fictifs pour des tests ou des maquettes](random-names-noms-fictifs-personnes.md) : `random_names`
 
 ---
 
-Toolset 2.1.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)
+Toolset 2.2.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-129-outils)

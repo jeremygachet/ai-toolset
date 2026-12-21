@@ -20,7 +20,7 @@ A language model can make mistakes when it counts days or sorts a table. Toolset
 |---|---|
 | What is it? | A skill for Claude Code, with its local program |
 | How do I start it? | `/toolset` followed by a request, or by the name of a tool |
-| How many tools? | {{COUNT}}, in 15 families |
+| How many tools? | {{COUNT}}, in 16 families |
 | What do I need? | Claude Code and Node.js 24 or later |
 | Does it start on its own? | No, only when you type `/toolset` |
 | Where are the calculations done? | On your computer |

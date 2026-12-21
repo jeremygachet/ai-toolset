@@ -6,7 +6,7 @@ lang: fr
 
 # Lancer plusieurs appels Toolset d'un coup
 
-[Toolset](toolset.md) lance de 1 à 100 appels dans une seule demande. C'est le **lot** (batch). Chaque appel est vérifié et lancé seul, dans l'ordre, et un appel qui échoue n'arrête aucun autre. Cette même page explique comment d'autres programmes peuvent lire la liste des 128 outils.
+[Toolset](toolset.md) lance de 1 à 100 appels dans une seule demande. C'est le **lot** (batch). Chaque appel est vérifié et lancé seul, dans l'ordre, et un appel qui échoue n'arrête aucun autre. Cette même page explique comment d'autres programmes peuvent lire la liste des 129 outils.
 
 **Sur cette page :** [Le formulaire du lot](#le-formulaire-du-lot) · [La réponse](#la-réponse) · [Délais](#délais) · [Réponses longues](#réponses-longues-et-output_path) · [La liste des outils en JSON](#la-liste-des-outils-en-json)
 
@@ -105,7 +105,7 @@ D'autres programmes, comme un agent d'IA, peuvent lire les outils et leurs champ
 
 | Moyen | Ce qu'on obtient |
 |---|---|
-| `toolset.mjs list --json` | Les 128 outils en JSON, sur la sortie standard. |
+| `toolset.mjs list --json` | Les 129 outils en JSON, sur la sortie standard. |
 | `toolset.mjs list --json finance` | Seulement les outils d'une famille, désignée par son identifiant. |
 | `program/tools.json` | La même liste sous forme de fichier, dans le dossier de la skill installée. |
 
@@ -113,8 +113,8 @@ D'autres programmes, comme un agent d'IA, peuvent lire les outils et leurs champ
 node "$HOME/.claude/skills/toolset/program/toolset.mjs" list --json math
 ```
 
-`list` seul donne la liste lisible. Les pages des outils sont liées depuis la [liste complète](toolset.md#liste-complète-des-128-outils).
+`list` seul donne la liste lisible. Les pages des outils sont liées depuis la [liste complète](toolset.md#liste-complète-des-129-outils).
 
 ---
 
-Toolset 2.1.0, mis à jour le 21 décembre 2026. [Retour au guide](toolset.md) · [Retour à la page d'accueil du projet](../../README.fr.md)
+Toolset 2.2.0, mis à jour le 21 décembre 2026. [Retour au guide](toolset.md) · [Retour à la page d'accueil du projet](../../README.fr.md)

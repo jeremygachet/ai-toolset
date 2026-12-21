@@ -1,6 +1,6 @@
 # Toolset
 
-> Toolset est un skill pour Claude Code qui ajoute 128 outils locaux : calculs, finance, unités, dates, tirages, encodages, textes, CSV, JSON, PDF, QR codes, codes-barres et SQL. L'utilisateur le lance avec `/toolset`. Les calculs sont faits par un programme Node.js sur son ordinateur. Version 2.1.0, 21 décembre 2026.
+> Toolset est un skill pour Claude Code qui ajoute 129 outils locaux : calculs, finance, unités, dates, tirages, encodages, textes, CSV, JSON, PDF, QR codes, codes-barres et SQL. L'utilisateur le lance avec `/toolset`. Les calculs sont faits par un programme Node.js sur son ordinateur. Version 2.2.0, 21 décembre 2026.
 
 - Il ne se déclenche jamais seul : Claude ne peut pas le lancer de lui-même.
 - `/toolset` suivi d'une demande laisse Claude choisir l'outil. `/toolset vat 1200 20 add` lance un seul outil.
@@ -80,10 +80,14 @@
 - [Générateur de nombres aléatoires entre deux bornes](docs/fr/outils/random-numbers-tirer-nombres-hasard.md): Tire de 1 à 500 nombres au hasard entre un minimum et un maximum, entiers ou décimaux, avec ou sans doublon, triés si tu le veux.
 - [Lancer des dés : d20, 2d6, 3d8+4 pour le jeu de rôle](docs/fr/outils/roll-dice-lancer-des-jeu-de-role.md): Lance de 1 à 200 dés de 2 à 10 000 faces avec la notation du jeu de rôle. Tu vois chaque dé, le bonus, le total et les valeurs extrêmes.
 - [Tirage au sort dans une liste de noms, ou liste mélangée](docs/fr/outils/pick-items-tirage-au-sort-liste.md): Tire au sort un ou plusieurs éléments d'une liste, ou mélange toute la liste pour fixer un ordre de passage. Chaque ligne a la même chance.
-- [Générer des noms fictifs pour des tests ou des maquettes](docs/fr/outils/random-names-noms-fictifs-personnes.md): Crée jusqu'à 100 noms de personnes inventés, avec ou sans nom de famille et pseudo, pour remplir une maquette, une démo ou des données d'essai.
 - [Générer des couleurs aléatoires : pastel, vives, sombres](docs/fr/outils/random-colors-couleurs-aleatoires-hex.md): Obtiens jusqu'à 24 couleurs au hasard avec leurs codes hexadécimal, RGB et HSL. Choisis un ton pastel, vif, sombre ou un dégradé d'une seule teinte.
 - [Générer des UUID v4 ou v7 dans Claude Code](docs/fr/outils/uuid-generer-identifiant-unique-v4-v7.md): Crée jusqu'à 500 identifiants UUID d'un coup, au hasard (v4) ou classés par date de création (v7), avec ou sans tirets, en majuscules ou en URN.
 - [Créer des identifiants courts et uniques avec NanoID](docs/fr/outils/nanoid-identifiants-courts-url.md): Crée des identifiants aléatoires compacts pour des liens, codes ou références : longueur de 1 à 128 et alphabet au choix, dont un sans 0/O ni 1/l.
+
+## Fausses données de test
+
+- [Générateur de fausses données : tes colonnes, 1 000 lignes](docs/fr/outils/fake-values-generateur-fausses-donnees-colonnes.md): Crée jusqu'à 1 000 lignes de fausses données de test avec tes colonnes : noms, e-mails, adresses, dates, prix. Même graine, mêmes lignes. JSON, CSV ou SQL.
+- [Faux jeux de données : personnes, utilisateurs, commandes, logs](docs/fr/outils/fake-dataset-faux-jeux-de-donnees-clients-commandes.md): Crée jusqu'à 1 000 lignes d'un faux jeu de données tout fait : personnes, clients, utilisateurs, entreprises, commandes, transactions ou logs. JSON, CSV ou SQL.
 
 ## Empreintes et encodages de texte
 

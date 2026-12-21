@@ -6,7 +6,7 @@ lang: en
 
 # Run many Toolset calls at once
 
-[Toolset](toolset.md) runs 1 to 100 calls in a single request. This is the **batch**. Each call is checked and run alone, in order, and one that fails stops no other. The same page explains how other programs can read the list of the 128 tools.
+[Toolset](toolset.md) runs 1 to 100 calls in a single request. This is the **batch**. Each call is checked and run alone, in order, and one that fails stops no other. The same page explains how other programs can read the list of the 129 tools.
 
 **On this page:** [The batch form](#the-batch-form) · [The answer](#the-answer) · [Time limits](#time-limits) · [Long answers](#long-answers-and-output_path) · [The tool list as JSON](#the-tool-list-as-json)
 
@@ -104,7 +104,7 @@ Other programs, such as an AI agent, can read the tools and their fields without
 
 | Way | What you get |
 |---|---|
-| `toolset.mjs list --json` | The 128 tools as JSON, on the standard output. |
+| `toolset.mjs list --json` | The 129 tools as JSON, on the standard output. |
 | `toolset.mjs list --json finance` | Only the tools of one family, named by its identifier. |
 | `program/tools.json` | The same list as a file, in the folder of the installed skill. |
 
@@ -112,8 +112,8 @@ Other programs, such as an AI agent, can read the tools and their fields without
 node "$HOME/.claude/skills/toolset/program/toolset.mjs" list --json math
 ```
 
-`list` alone gives the readable list. The pages of the tools are linked from the [complete list](toolset.md#complete-list-of-the-128-tools).
+`list` alone gives the readable list. The pages of the tools are linked from the [complete list](toolset.md#complete-list-of-the-129-tools).
 
 ---
 
-Toolset 2.1.0, updated on 21 December 2026. [Back to the guide](toolset.md) · [Back to the project home page](../README.md)
+Toolset 2.2.0, updated on 21 December 2026. [Back to the guide](toolset.md) · [Back to the project home page](../README.md)

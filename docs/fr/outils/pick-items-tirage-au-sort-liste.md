@@ -101,8 +101,7 @@ Mélange d'abord toute la liste, puis coupe-la en groupes de la taille voulue. P
 
 - [Générateur de nombres aléatoires entre deux bornes](random-numbers-tirer-nombres-hasard.md) : `random_numbers`
 - [Lancer des dés : d20, 2d6, 3d8+4 pour le jeu de rôle](roll-dice-lancer-des-jeu-de-role.md) : `roll_dice`
-- [Générer des noms fictifs pour des tests ou des maquettes](random-names-noms-fictifs-personnes.md) : `random_names`
 
 ---
 
-Toolset 2.1.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)
+Toolset 2.2.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-129-outils)

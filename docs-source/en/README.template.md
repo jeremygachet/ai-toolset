@@ -32,6 +32,11 @@ Then, in Claude Code:
 /toolset list
 ```
 
+## What is new in v2.2
+
+- **Fake test data.** [`fake_dataset`](docs/tools/fake-dataset-fake-dataset-people-orders-logs.md) makes up to 1,000 rows of a ready-made table: people, customers, users, companies, addresses, products, orders, transactions, blog posts or log lines. [`fake_values`](docs/tools/fake-values-fake-data-generator-columns.md) makes rows from the columns you describe. Both use Faker, speak 7 languages, give JSON, CSV or SQL, and give the same rows again with a `seed`.
+- **`random_names` is gone.** `fake_dataset` with the `people` dataset replaces it.
+
 ## What is new in v2.1
 
 - **Faster calls with text.** A tool that can read a file, but is given only text, now runs in the first process. For the 38 tools concerned (CSV, JSON, text, SQL and others), a call takes about 131 ms instead of 223 ms.

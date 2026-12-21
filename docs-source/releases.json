@@ -1,5 +1,22 @@
 [
   {
+    "version": "2.2",
+    "date": {
+      "en": "21 December 2026",
+      "fr": "21 décembre 2026"
+    },
+    "notes": [
+      {
+        "tools": [
+          "fake_values",
+          "fake_dataset"
+        ],
+        "en": "New tool.",
+        "fr": "Nouvel outil."
+      }
+    ]
+  },
+  {
     "version": "2.1",
     "date": {
       "en": "21 December 2026",

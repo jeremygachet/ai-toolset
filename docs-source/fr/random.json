@@ -127,48 +127,6 @@
       }
     ]
   },
-  "random_names": {
-    "slug": "noms-fictifs-personnes",
-    "title": "Générer des noms fictifs pour des tests ou des maquettes",
-    "summary": "Inventer des noms de personnes",
-    "description": "Crée jusqu'à 100 noms de personnes inventés, avec ou sans nom de famille et pseudo, pour remplir une maquette, une démo ou des données d'essai.",
-    "answer": "`random_names` invente des noms de personnes, comme Avery Kowalski ou Nadia Bennett, en associant au hasard un prénom et un nom de famille d'une courte liste internationale. Tu peux en demander jusqu'à 100, choisir des prénoms féminins, masculins ou neutres, et ajouter un pseudo comme @milo.gallagher486.",
-    "uses": [
-      "Remplir une maquette, une démonstration ou une capture d'écran sans montrer de vrais clients.",
-      "Préparer des comptes fictifs pour tester un formulaire.",
-      "Trouver vite un nom de personnage pour un exercice ou une histoire."
-    ],
-    "requests": [
-      "invente 3 noms de personnes pour une maquette",
-      "donne-moi 5 prénoms neutres, sans nom de famille",
-      "crée 3 utilisateurs fictifs avec leur pseudo"
-    ],
-    "parameters": {
-      "count": "Le nombre de noms, de 1 à 100. Par défaut : 1.",
-      "style": "Le type de prénoms : `feminine` (féminins), `masculine` (masculins), `neutral` (neutres) ou `any` (tous). Par défaut : `any`.",
-      "include_last_name": "`false` pour n'avoir que des prénoms. Par défaut : `true`.",
-      "include_handle": "`true` pour ajouter un pseudo à chaque nom. Par défaut : `false`."
-    },
-    "example": {
-      "request": "Tu demandes : « Invente 3 noms de personnes pour une maquette »",
-      "explanation": "Trois noms inventés, prêts à copier. Un nouvel appel en donne d'autres."
-    },
-    "limits": [
-      "La liste est courte : 60 prénoms et 24 noms de famille. Un nom peut donc revenir dans une longue série.",
-      "Les noms sont internationaux et ne forment pas un échantillon français.",
-      "Un nom inventé peut être celui d'une vraie personne, et un pseudo peut déjà être pris."
-    ],
-    "faq": [
-      {
-        "q": "Comment créer des données fictives avec des noms et des e-mails ?",
-        "a": "Demande d'abord les noms, puis demande à Claude d'écrire les adresses avec un domaine réservé aux exemples, comme `example.com`. `random_names` ne crée que des noms et des pseudos."
-      },
-      {
-        "q": "Peut-on obtenir des noms français ?",
-        "a": "Pas avec un réglage : l'outil n'a qu'une liste internationale. Pour des noms français, donne ta propre liste à `pick_items`, qui tirera dedans au hasard."
-      }
-    ]
-  },
   "random_colors": {
     "slug": "couleurs-aleatoires-hex",
     "title": "Générer des couleurs aléatoires : pastel, vives, sombres",

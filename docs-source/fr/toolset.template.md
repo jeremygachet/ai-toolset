@@ -20,7 +20,7 @@ Un modèle de langage peut se tromper en comptant des jours ou en triant un tabl
 |---|---|
 | Qu'est-ce que c'est ? | Un skill pour Claude Code, avec son programme local |
 | Comment le lancer ? | `/toolset` suivi d'une demande, ou du nom d'un outil |
-| Combien d'outils ? | {{COUNT}}, en 15 familles |
+| Combien d'outils ? | {{COUNT}}, en 16 familles |
 | Que faut-il ? | Claude Code et Node.js 24 ou plus récent |
 | Se lance-t-il tout seul ? | Non, seulement quand tu tapes `/toolset` |
 | Où se font les calculs ? | Sur ton ordinateur |

@@ -1,8 +1,8 @@
-# Toolset : 128 outils locaux pour Claude Code
+# Toolset : 129 outils locaux pour Claude Code
 
 [English](README.md)
 
-Toolset est un skill pour Claude Code. Il donne à Claude 128 outils exacts pour calculer, compter des jours, convertir des unités, nettoyer un CSV, contrôler du JSON, découper un PDF, créer et lire des QR codes et des codes-barres, ou vérifier et mettre en forme du SQL. Les calculs se font sur ton ordinateur, et seulement quand tu tapes `/toolset`.
+Toolset est un skill pour Claude Code. Il donne à Claude 129 outils exacts pour calculer, compter des jours, convertir des unités, nettoyer un CSV, contrôler du JSON, découper un PDF, créer et lire des QR codes et des codes-barres, ou vérifier et mettre en forme du SQL. Les calculs se font sur ton ordinateur, et seulement quand tu tapes `/toolset`.
 
 ```text
 /toolset combien de jours ouvrés du 4 janvier au 26 mars 2027, les deux jours compris, sans jour férié ?
@@ -32,6 +32,11 @@ Puis, dans Claude Code :
 /toolset list
 ```
 
+## Nouveautés de la v2.2
+
+- **Fausses données de test.** [`fake_dataset`](docs/fr/outils/fake-dataset-faux-jeux-de-donnees-clients-commandes.md) crée jusqu'à 1 000 lignes d'un tableau tout fait : personnes, clients, utilisateurs, entreprises, adresses, produits, commandes, transactions, articles de blog ou lignes de journal. [`fake_values`](docs/fr/outils/fake-values-generateur-fausses-donnees-colonnes.md) crée des lignes avec les colonnes que tu décris. Les deux utilisent Faker, parlent 7 langues, donnent du JSON, du CSV ou du SQL, et redonnent les mêmes lignes avec une `seed`.
+- **`random_names` disparaît.** `fake_dataset` avec le jeu `people` le remplace.
+
 ## Nouveautés de la v2.1
 
 - **Appels plus rapides avec du texte.** Un outil qui peut lire un fichier, mais qui reçoit seulement du texte, tourne maintenant dans le premier processus. Pour les 38 outils concernés (CSV, JSON, texte, SQL et d'autres), un appel prend environ 131 ms au lieu de 223 ms.
@@ -56,7 +61,8 @@ Puis, dans Claude Code :
 | [Argent, prêts et épargne](docs/fr/toolset.md#argent-prêts-et-épargne) | 16 | `loan`, `mortgage`, `compound_interest`, `simple_interest`… |
 | [Unités et écrans](docs/fr/toolset.md#unités-et-écrans) | 4 | `convert_unit`, `convert_number_base`, `screen_ppi`, `image_print_size` |
 | [Dates, durées et fuseaux horaires](docs/fr/toolset.md#dates-durées-et-fuseaux-horaires) | 12 | `add_to_date`, `calculate_age`, `date_difference`, `count_working_days`… |
-| [Tirages et identifiants](docs/fr/toolset.md#tirages-et-identifiants) | 7 | `random_numbers`, `roll_dice`, `pick_items`, `random_names`… |
+| [Tirages et identifiants](docs/fr/toolset.md#tirages-et-identifiants) | 6 | `random_numbers`, `roll_dice`, `pick_items`, `random_colors`… |
+| [Fausses données de test](docs/fr/toolset.md#fausses-données-de-test) | 2 | `fake_values`, `fake_dataset` |
 | [Empreintes et encodages de texte](docs/fr/toolset.md#empreintes-et-encodages-de-texte) | 4 | `convert_encoding`, `hash_text`, `decode_jwt`, `inspect_unicode` |
 | [Compter et analyser un texte](docs/fr/toolset.md#compter-et-analyser-un-texte) | 7 | `count_text`, `estimate_reading_time`, `analyze_text`, `find_duplicate_words`… |
 | [Tableaux CSV](docs/fr/toolset.md#tableaux-csv) | 13 | `analyze_columns`, `validate_csv`, `clean_cells`, `change_delimiter`… |
@@ -68,7 +74,7 @@ Puis, dans Claude Code :
 | [Empreintes et doublons de fichiers](docs/fr/toolset.md#empreintes-et-doublons-de-fichiers) | 2 | `checksum_file`, `find_duplicate_files` |
 | [SQL](docs/fr/toolset.md#sql) | 5 | `format_sql`, `check_sql`, `parameterize_sql`, `quote_sql`… |
 
-Chaque outil a [sa fiche](docs/fr/toolset.md#liste-complète-des-128-outils), avec ses paramètres, un exemple et ses limites.
+Chaque outil a [sa fiche](docs/fr/toolset.md#liste-complète-des-129-outils), avec ses paramètres, un exemple et ses limites.
 
 ## Ce qui distingue Toolset
 

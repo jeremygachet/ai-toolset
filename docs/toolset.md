@@ -1,18 +1,18 @@
 ---
-title: "Toolset: 128 local tools for Claude Code"
-description: "Install and use Toolset in Claude Code: 128 local tools for calculations, finance, dates, CSV, JSON, PDF files, QR codes, barcodes and SQL, with examples."
+title: "Toolset: 129 local tools for Claude Code"
+description: "Install and use Toolset in Claude Code: 129 local tools for calculations, finance, dates, CSV, JSON, PDF files, QR codes, barcodes and SQL, with examples."
 lang: en
 ---
 
-# Toolset: 128 local tools for Claude Code
+# Toolset: 129 local tools for Claude Code
 
 [Français](fr/toolset.md)
 
-Toolset adds 128 tools to Claude Code that run on your computer: calculations, finance, dates, units, text, CSV, JSON, PDF, QR codes, barcodes and SQL. You type `/toolset` followed by your request. Claude picks the right tool, a program does the calculation, and Claude answers from the exact result.
+Toolset adds 129 tools to Claude Code that run on your computer: calculations, finance, dates, units, text, CSV, JSON, PDF, QR codes, barcodes and SQL. You type `/toolset` followed by your request. Claude picks the right tool, a program does the calculation, and Claude answers from the exact result.
 
 A language model can make mistakes when it counts days or sorts a table. Toolset hands these operations to a program, which gives the same result every time for the same values, except for random draws.
 
-**On this page:** [Install](#install-toolset) · [Use](#use-toolset) · [Examples](#examples) · [Files and security](#files-and-security) · [All the tools](#complete-list-of-the-128-tools) · [Frequently asked questions](#frequently-asked-questions)
+**On this page:** [Install](#install-toolset) · [Use](#use-toolset) · [Examples](#examples) · [Files and security](#files-and-security) · [All the tools](#complete-list-of-the-129-tools) · [Frequently asked questions](#frequently-asked-questions)
 
 ## At a glance
 
@@ -20,7 +20,7 @@ A language model can make mistakes when it counts days or sorts a table. Toolset
 |---|---|
 | What is it? | A skill for Claude Code, with its local program |
 | How do I start it? | `/toolset` followed by a request, or by the name of a tool |
-| How many tools? | 128, in 15 families |
+| How many tools? | 129, in 16 families |
 | What do I need? | Claude Code and Node.js 24 or later |
 | Does it start on its own? | No, only when you type `/toolset` |
 | Where are the calculations done? | On your computer |
@@ -160,7 +160,7 @@ Other programs can read the list of tools as JSON with `list --json`, or from th
 /toolset calculate_age 1981-03-14 2026-12-20
 ```
 
-Each tool has a page with its parameters and a full example: follow the links in the [list](#complete-list-of-the-128-tools).
+Each tool has a page with its parameters and a full example: follow the links in the [list](#complete-list-of-the-129-tools).
 
 ## Files and security
 
@@ -171,7 +171,7 @@ Each tool has a page with its parameters and a full example: follow the links in
 - **Limits:** 100 MB per file, 10 seconds per calculation and 60 seconds for long operations.
 - **Privacy:** calculations run on your computer. The result, and any text extracted from a file, enter your conversation with Claude like anything else Claude reads.
 
-## Complete list of the 128 tools
+## Complete list of the 129 tools
 
 Each tool name leads to its page: purpose, parameters, example with its result, limits and frequently asked questions.
 
@@ -252,10 +252,16 @@ Each tool name leads to its page: purpose, parameters, example with its result, 
 | [`random_numbers`](tools/random-numbers-draw-values-range-unique.md) | Draw random numbers between two limits, as whole numbers or decimals, with or without repeats | `/toolset draw 5 different numbers between 1 and 200, sorted` |
 | [`roll_dice`](tools/roll-dice-tabletop-rpg-notation-bonus.md) | Roll 1 to 200 dice of 2 to 10,000 sides in role-playing game notation, such as d20 or 3d6+2 | `/toolset roll 3d6+2` |
 | [`pick_items`](tools/pick-items-draw-lots-shuffle-list.md) | Pick one or more items at random from a list you give, or shuffle the whole list to set an order | `/toolset pick one person at random from Alice, Bruno, Chloé and David` |
-| [`random_names`](tools/random-names-fictional-people-test-data.md) | Invent up to 100 made-up people's names, with or without surname and handle, for mockups or test data | `/toolset invent 3 people's names for a mockup` |
 | [`random_colors`](tools/random-colors-colour-palette-hex-rgb-hsl.md) | Draw up to 24 random colours, each with its hex, RGB and HSL codes, in pastel, vivid, dark or one hue | `/toolset draw 3 random pastel colours` |
 | [`uuid`](tools/uuid-unique-identifiers-v4-v7.md) | Create UUID identifiers, random (v4) or time-ordered (v7), up to 500 at once, in your chosen format | `/toolset create 2 v4 UUIDs` |
 | [`nanoid`](tools/nanoid-short-unique-ids-url-safe.md) | Create short random identifiers for links or codes, 1 to 128 characters long, with a chosen alphabet | `/toolset create 3 codes of 10 characters with no look-alike characters` |
+
+### Fake test data
+
+| Tool | What it does | Example |
+|---|---|---|
+| [`fake_values`](tools/fake-values-fake-data-generator-columns.md) | Make up to 1,000 rows of fake test data from columns you describe: names, e-mails, addresses, dates, prices | `/toolset make 20 rows with id, full name and e-mail, in French` |
+| [`fake_dataset`](tools/fake-dataset-fake-dataset-people-orders-logs.md) | Make up to 1,000 rows of a ready-made fake dataset: people, users, companies, orders, transactions, logs | `/toolset make 10 fake customers in French as a table` |
 
 ### Text hashes and encodings
 
@@ -410,4 +416,4 @@ The engines come from [JellyKit](https://github.com/jellykitsite/jellykitsite.gi
 
 ---
 
-Toolset 2.1.0, updated on 21 December 2026. [Back to the project home page](../README.md)
+Toolset 2.2.0, updated on 21 December 2026. [Back to the project home page](../README.md)

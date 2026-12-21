@@ -32,6 +32,11 @@ Puis, dans Claude Code :
 /toolset list
 ```
 
+## Nouveautés de la v2.2
+
+- **Fausses données de test.** [`fake_dataset`](docs/fr/outils/fake-dataset-faux-jeux-de-donnees-clients-commandes.md) crée jusqu'à 1 000 lignes d'un tableau tout fait : personnes, clients, utilisateurs, entreprises, adresses, produits, commandes, transactions, articles de blog ou lignes de journal. [`fake_values`](docs/fr/outils/fake-values-generateur-fausses-donnees-colonnes.md) crée des lignes avec les colonnes que tu décris. Les deux utilisent Faker, parlent 7 langues, donnent du JSON, du CSV ou du SQL, et redonnent les mêmes lignes avec une `seed`.
+- **`random_names` disparaît.** `fake_dataset` avec le jeu `people` le remplace.
+
 ## Nouveautés de la v2.1
 
 - **Appels plus rapides avec du texte.** Un outil qui peut lire un fichier, mais qui reçoit seulement du texte, tourne maintenant dans le premier processus. Pour les 38 outils concernés (CSV, JSON, texte, SQL et d'autres), un appel prend environ 131 ms au lieu de 223 ms.
