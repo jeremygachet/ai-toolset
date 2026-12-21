@@ -1,22 +1,14 @@
-import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
 import { Validator } from '@cfworker/json-schema';
 import { validator } from '@exodus/schemasafe';
-import { cold, random, warm, weigh } from './lib.mjs';
+import { cold, countFunctionCalls, importBundle, random, same, warm, weigh } from './lib.mjs';
 import { check as ownCheck } from './own-check.mjs';
 import { codeFact, packageFact } from './pkg-facts.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 
-async function loadProject() {
-  const { outputFiles } = await build({
-    stdin: { contents: "export { families } from './src/tools/index'; export { allFields } from './src/lib/operation'; export { validateJsonSchema } from './vendor/jellykit/engines/csv-json-engine';", resolveDir: fileURLToPath(ROOT), loader: 'ts' },
-    bundle: true, write: false, platform: 'node', format: 'esm', logLevel: 'error', external: ['pdfjs-dist', 'pdfjs-dist/*'],
-    banner: { js: `import { createRequire as makeRequireOfBench } from 'node:module'; const require = makeRequireOfBench(${JSON.stringify(import.meta.url)});` }
-  });
-  return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
-}
+const loadProject = () => importBundle("export { families } from './src/tools/index'; export { allFields } from './src/lib/operation'; export { validateJsonSchema } from './vendor/jellykit/engines/csv-json-engine';", fileURLToPath(ROOT), ['pdfjs-dist', 'pdfjs-dist/*']);
 
 const attempt = (run, ...args) => {
   try {
@@ -26,14 +18,6 @@ const attempt = (run, ...args) => {
   }
 };
 const show = (value) => JSON.stringify(value)?.slice(0, 150);
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const countFunctionCalls = (run) => {
-  const Real = globalThis.Function;
-  let count = 0;
-  globalThis.Function = new Proxy(Real, { construct: (target, args) => (count++, Reflect.construct(target, args)) });
-  try { run(); } finally { globalThis.Function = Real; }
-  return count;
-};
 
 // Job 1: the arguments of a call (src/lib/execute.ts checkArgs)
 
