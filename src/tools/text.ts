@@ -1,5 +1,5 @@
 import { type Family, type Field, type Outcome, ToolError } from '../lib/operation';
-import { check, exactlyOne } from '../lib/validate';
+import { check, exactlyOne, invalid } from '../lib/validate';
 
 const engine = () => import('../../vendor/jellykit/engines/text-analyze');
 
@@ -19,7 +19,7 @@ const PAGE_LENGTH = 14_000;
 
 /** The entries from `start` that fit in one answer. */
 function pageOf<T>(entries: T[], start: number, room = PAGE_LENGTH): { entries: T[]; next: { next_cursor?: number } } {
-  if (start > 0 && start >= entries.length) throw new ToolError('INVALID_INPUT', `cursor is past the end: there are ${entries.length} entries`);
+  if (start > 0 && start >= entries.length) throw invalid(`cursor is past the end: there are ${entries.length} entries`);
   if (start < entries.length && JSON.stringify(entries[start]).length > 18_000) {
     throw new ToolError('TOO_LARGE', `Entry ${start + 1} of ${entries.length} alone is too long for one answer`, `Read on without it with cursor ${start + 1}, and say so. extract_items can also write the whole list with output_path.`);
   }
@@ -53,10 +53,10 @@ type Unit = (typeof UNITS)[number];
 /** "all" stands for the five units and cannot be mixed with others; a unit named twice is an error. */
 function expandUnits(units: string[]): Unit[] {
   if (units.includes('all')) {
-    if (units.length > 1) throw new ToolError('INVALID_INPUT', 'all stands alone in units: it already means the five units');
+    if (units.length > 1) throw invalid('all stands alone in units: it already means the five units');
     return [...UNITS];
   }
-  if (new Set(units).size !== units.length) throw new ToolError('INVALID_INPUT', 'units names a unit twice');
+  if (new Set(units).size !== units.length) throw invalid('units names a unit twice');
   return units as Unit[];
 }
 
@@ -260,7 +260,7 @@ export const text: Family = {
       example: { text: 'to be or not to be', min_words: 2, max_words: 2 },
       async run({ min_words, max_words, min_count, case_sensitive, cross_sentence, cursor: start = 0 }, _context, source): Promise<Outcome> {
         const longest = max_words ?? Math.max(4, min_words ?? 2);
-        if (longest < (min_words ?? 2)) throw new ToolError('INVALID_INPUT', 'max_words is below min_words');
+        if (longest < (min_words ?? 2)) throw invalid('max_words is below min_words');
         const found = (await engine()).findRepeatedPhrases(oneSpelling(source), { minN: min_words, maxN: longest, minCount: min_count, caseSensitive: case_sensitive, crossSentence: cross_sentence });
         const { entries, next } = pageOf(found.items, start);
         return {
@@ -297,11 +297,11 @@ export const text: Family = {
       async run({ kind, kinds, deduplicate = false, sort, case_sensitive, include_www, cursor: start, output_path }, context, source): Promise<Outcome> {
         exactlyOne(kind, kinds, 'kind', 'kinds');
         const chosen: Kind[] = kinds ?? [kind];
-        if (new Set(chosen).size !== chosen.length) throw new ToolError('INVALID_INPUT', 'kinds names a kind twice');
-        if (case_sensitive !== undefined && chosen.every((name) => name === 'urls')) throw new ToolError('INVALID_INPUT', 'case_sensitive is not for urls: capitals in a link always matter');
+        if (new Set(chosen).size !== chosen.length) throw invalid('kinds names a kind twice');
+        if (case_sensitive !== undefined && chosen.every((name) => name === 'urls')) throw invalid('case_sensitive is not for urls: capitals in a link always matter');
         check(include_www === undefined || chosen.includes('urls'), 'include_www is only for urls');
-        if (output_path !== undefined && start !== undefined) throw new ToolError('INVALID_INPUT', 'output_path writes the whole list, so leave cursor out');
-        if (kinds !== undefined && start !== undefined) throw new ToolError('INVALID_INPUT', 'cursor reads the list of one kind in parts, so use kind, or leave cursor out');
+        if (output_path !== undefined && start !== undefined) throw invalid('output_path writes the whole list, so leave cursor out');
+        if (kinds !== undefined && start !== undefined) throw invalid('cursor reads the list of one kind in parts, so use kind, or leave cursor out');
         const target = output_path === undefined ? undefined : await context.checkOutput(output_path);
 
         const { extractEmails, extractHashtags, extractMentions, extractUrls } = await engine();
@@ -377,7 +377,7 @@ export const text: Family = {
           showNbsp: show_nbsp,
           showZeroWidth: show_zero_width
         });
-        if (start > 0 && start >= rendered.length) throw new ToolError('INVALID_INPUT', 'cursor is past the end of the text');
+        if (start > 0 && start >= rendered.length) throw invalid('cursor is past the end of the text');
         // Escapes in the answer take room too, such as \n for a line break.
         let end = Math.min(rendered.length, start + PAGE_LENGTH);
         while (JSON.stringify(rendered.slice(start, end)).length > PAGE_LENGTH + 2_000) end = start + Math.floor((end - start) / 2);

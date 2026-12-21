@@ -1,6 +1,6 @@
-import { readText, readTextOrFailure } from '../lib/files';
+import { readEach, readText } from '../lib/files';
 import { type Args, type Context, ENCODINGS, type Family, type Field, type Operation, type Outcome, type OutputFile, ToolError } from '../lib/operation';
-import { check, checkSingleSource, onlyFor, refuse } from '../lib/validate';
+import { check, checkSingleSource, invalid, onlyFor, refuse } from '../lib/validate';
 import { DELIMITERS } from './values';
 
 // Engines load only when an operation runs, so that the list stays fast. The parser builds load one at a time, from the check.
@@ -51,20 +51,11 @@ async function readSources(args: Args, context: Context, notes: string[], limit:
     if (problem) throw new ToolError(text.trim() ? 'TOO_LARGE' : 'INVALID_INPUT', problem, text.trim() ? 'Cut the text in parts, or ask for a smaller file.' : 'Give the SQL in text or path.');
     return { many: false, sources: [{ text }] };
   }
-  const own: string[] = [];
   let total = 0;
-  const sources = await Promise.all(
-    (args.paths ?? args.texts).map(async (entry: string, index: number): Promise<Source> => {
-      const item = args.paths ? entry : `texts[${index}]`;
-      let text = entry;
-      if (args.paths) {
-        const read = await readTextOrFailure(context, entry, args.encoding, own);
-        if (typeof read !== 'string') return { item, failure: read.failure };
-        text = read;
-      }
-      return { item, text };
-    })
-  );
+  const sources = (await readEach(context, args, notes)).map((read, index): Source => {
+    const item = args.paths ? args.paths[index] : `texts[${index}]`;
+    return typeof read === 'string' ? { item, text: read } : { item, failure: read.failure };
+  });
   for (const source of sources) {
     if (source.text === undefined) continue;
     total += source.text.length;
@@ -74,7 +65,6 @@ async function readSources(args: Args, context: Context, notes: string[], limit:
       source.text = undefined;
     }
   }
-  notes.push(...new Set(own));
   return { many: true, sources };
 }
 
@@ -125,7 +115,7 @@ async function perText(args: Args, context: Context, limit: number, name: string
     }
   }
   const failed = entries.filter((entry) => entry.failure !== undefined).length;
-  if (failed === entries.length) throw new ToolError('INVALID_INPUT', `${name} could not read any of the ${plural(entries.length, 'text')}: ${entries[0].failure}`);
+  if (failed === entries.length) throw invalid(`${name} could not read any of the ${plural(entries.length, 'text')}: ${entries[0].failure}`);
   return {
     result: { count: entries.length, failed, items: entries },
     ...(data.length > 0 && { data }),
@@ -287,7 +277,7 @@ const operations: Operation[] = [
             formatted = await sqlEngine.formatSqlQuery(text, { language: LANGUAGES[chosen] as never, tabWidth: indent, useTabs: use_tabs, keywordCase: keyword_case, expressionWidth: max_line });
           }
         } catch (error) {
-          throw new ToolError('INVALID_INPUT', message(error), 'Close the string, name or bracket that it names, or check the dialect.');
+          throw invalid(message(error), 'Close the string, name or bracket that it names, or check the dialect.');
         }
         return {
           result: { dialect: chosen, layout, statements: await statementCount(text, chosen), changed: formatted !== text.trim() },
@@ -358,7 +348,7 @@ const operations: Operation[] = [
         try {
           done = parameterizeSql(text, { dialect: chosen, style, keep: keep_numbers_in });
         } catch (error) {
-          throw new ToolError('INVALID_INPUT', message(error));
+          throw invalid(message(error));
         }
         return {
           result: { dialect: chosen, style: done.style, count: done.values.length },

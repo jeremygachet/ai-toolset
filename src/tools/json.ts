@@ -1,6 +1,6 @@
-import { readText, readTextOrFailure } from '../lib/files';
-import { type Args, type Context, ENCODINGS, type Family, type Field, ToolError } from '../lib/operation';
-import { check, checkSingleSource, exactlyOne, onlyFor } from '../lib/validate';
+import { readEach, readText } from '../lib/files';
+import { ENCODINGS, type Family, type Field } from '../lib/operation';
+import { check, checkSingleSource, exactlyOne, invalid, onlyFor } from '../lib/validate';
 
 // Engines load only when an operation runs, so that the list stays fast.
 const engine = () => import('../../vendor/jellykit/engines/json-core');
@@ -21,26 +21,12 @@ const draftField: Field = { type: 'string', enum: ['draft-07', '2020-12'] };
 /** Of each document that fails several checks, only this many are listed. */
 const MAX_LISTED_ERRORS = 20;
 
-/**
- * The text of each of several documents, or the reason why it cannot be read.
- * A file that is refused or needs approval stops the whole call; any other problem belongs to its document.
- */
-async function readDocuments(context: Context, args: Args, notes: string[]): Promise<Array<string | { failure: string }>> {
-  const fromPaths: string[] | undefined = args.paths;
-  const own: string[] = [];
-  const documents = await Promise.all(
-    (fromPaths ?? (args.texts as string[])).map(async (entry) => (fromPaths ? readTextOrFailure(context, entry, args.encoding, own) : entry))
-  );
-  notes.push(...new Set(own));
-  return documents;
-}
-
 /** Says which of two documents is wrong. */
 function readNamed(name: string, text: string, parse: (text: string) => unknown): unknown {
   try {
     return parse(text);
   } catch (error) {
-    throw new ToolError('INVALID_INPUT', `${name}: ${(error as Error).message}`);
+    throw invalid(`${name}: ${(error as Error).message}`);
   }
 }
 
@@ -296,7 +282,7 @@ export const json: Family = {
         }
 
         needsDraft();
-        const documents = await readDocuments(context, args, notes);
+        const documents = await readEach(context, args, notes);
         const readable = documents.flatMap((document, index) => (typeof document === 'string' ? [index] : []));
         const { validateManyAgainstSchema } = await schemas();
         const answers = await validateManyAgainstSchema(readable.map((index) => documents[index] as string), textB, { draft, schemaScan });
