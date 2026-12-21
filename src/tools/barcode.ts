@@ -1,5 +1,6 @@
 import { basename, join } from 'node:path';
 import { type Context, type Family, type OutputFile, perItem, prefixed, ToolError } from '../lib/operation';
+import { invalid } from '../lib/validate';
 
 /** The same two lines at the end of every answer: a read can be wrong, and some formats cannot notice it. */
 const WARNING = 'Barcodes can be read wrong, most of all on damaged images. Check the text before you use it for stock, payment or health data.';
@@ -189,13 +190,13 @@ function prepare(format: Format, text: string): Prepared {
   const { title } = INFO[format];
   const warnings: string[] = [];
   const digitsOnly = (lengths: number[], label: string) => {
-    if (!/^\d+$/.test(text)) throw new ToolError('INVALID_INPUT', `${title} takes digits only`, 'Remove letters, spaces and signs.');
-    if (!lengths.includes(text.length)) throw new ToolError('INVALID_INPUT', `${title} needs ${label}; the text has ${text.length}`);
+    if (!/^\d+$/.test(text)) throw invalid(`${title} takes digits only`, 'Remove letters, spaces and signs.');
+    if (!lengths.includes(text.length)) throw invalid(`${title} needs ${label}; the text has ${text.length}`);
   };
   /** The digits and their check digit. A given check digit must be the right one. */
   const withCheck = (body: string, given: string | undefined, calculated: number) => {
     if (given !== undefined && Number(given) !== calculated) {
-      throw new ToolError('INVALID_INPUT', `The check digit is wrong: for ${body} it is ${calculated}, not ${given}`, `Give ${body.length} digits and it is added.`);
+      throw invalid(`The check digit is wrong: for ${body} it is ${calculated}, not ${given}`, `Give ${body.length} digits and it is added.`);
     }
     return `${body}${calculated}`;
   };
@@ -206,17 +207,17 @@ function prepare(format: Format, text: string): Prepared {
     encoded = withCheck(text.slice(0, body), text[body], checkDigit(text.slice(0, body)));
   } else if (format === 'upce') {
     digitsOnly([7, 8], '7 or 8 digits: the number system 0 or 1, six digits, and the check digit if you have it');
-    if (!'01'.includes(text[0])) throw new ToolError('INVALID_INPUT', 'UPC-E starts with the number system digit 0 or 1', 'The first of the 7 or 8 digits must be 0 or 1.');
+    if (!'01'.includes(text[0])) throw invalid('UPC-E starts with the number system digit 0 or 1', 'The first of the 7 or 8 digits must be 0 or 1.');
     encoded = withCheck(text.slice(0, 7), text[7], checkDigit(upcEtoUpcA(text.slice(0, 7))));
   } else if (format === 'itf') {
-    if (!/^\d+$/.test(text)) throw new ToolError('INVALID_INPUT', `${title} takes digits only`, 'Remove letters, spaces and signs.');
+    if (!/^\d+$/.test(text)) throw invalid(`${title} takes digits only`, 'Remove letters, spaces and signs.');
     encoded = text.length % 2 ? `0${text}` : text;
     if (encoded !== text) warnings.push(`Interleaved 2 of 5 needs an even number of digits, so a 0 was put in front: ${encoded}.`);
     if (encoded.length < 6) warnings.push('Some readers, read_barcode among them, only take Interleaved 2 of 5 of 6 digits or more.');
   } else if (format === 'code39' || format === 'code93') {
-    if (!CODE39_CHARACTERS.test(text)) throw new ToolError('INVALID_INPUT', `${title} takes only digits, capital letters, space and - . $ / + %`);
+    if (!CODE39_CHARACTERS.test(text)) throw invalid(`${title} takes only digits, capital letters, space and - . $ / + %`);
   } else if (format === 'codabar') {
-    if (!CODABAR.test(text)) throw new ToolError('INVALID_INPUT', 'Codabar needs a start and an end letter, A, B, C or D, with only digits and - $ : / . + between them', 'For example A12345B.');
+    if (!CODABAR.test(text)) throw invalid('Codabar needs a start and an end letter, A, B, C or D, with only digits and - $ : / . + between them', 'For example A12345B.');
   }
   if (INFO[format].kind === '2d' || format === 'code128') {
     if (/[^\x00-\x7f]/.test(text)) warnings.push('The text has characters beyond ASCII. They are written as UTF-8; other readers may show them as Latin-1, so scan the code once to check.');
@@ -234,8 +235,8 @@ function explain(error: unknown, format: Format, bytes: number): ToolError {
   if (/TooLong|NoValidSymbol|TooMuch|too long/i.test(message) && format in LIMITS) {
     return new ToolError('TOO_LARGE', `The text (${bytes} bytes) is too long for one ${title} code`, `Shorten the text or cut it into several codes. The most is ${LIMITS[format as keyof typeof LIMITS]}.`);
   }
-  if (/badCharacter/i.test(message)) return new ToolError('INVALID_INPUT', `${title} cannot write one of the characters of the text`, 'Use only characters that the format takes.');
-  return new ToolError('INVALID_INPUT', `${title}: ${message.replace(/^bwipp\.\w+#\d+: /, '')}`);
+  if (/badCharacter/i.test(message)) return invalid(`${title} cannot write one of the characters of the text`, 'Use only characters that the format takes.');
+  return invalid(`${title}: ${message.replace(/^bwipp\.\w+#\d+: /, '')}`);
 }
 
 const PNG_SIDES = (png: Uint8Array): [number, number] => [Buffer.from(png.buffer, png.byteOffset).readUInt32BE(16), Buffer.from(png.buffer, png.byteOffset).readUInt32BE(20)];
@@ -345,8 +346,8 @@ export const barcode: Family = {
           ...unused('error_correction', error_correction, format === 'pdf417' || format === 'aztec'),
           ...unused('size', size, format === 'datamatrix')
         ];
-        if (format === 'pdf417' && error_correction !== undefined && error_correction > 8) throw new ToolError('INVALID_INPUT', 'For PDF417, error_correction goes from 0 to 8');
-        if (format === 'aztec' && error_correction !== undefined && error_correction < 1) throw new ToolError('INVALID_INPUT', 'For Aztec, error_correction is a percent from 1 to 99');
+        if (format === 'pdf417' && error_correction !== undefined && error_correction > 8) throw invalid('For PDF417, error_correction goes from 0 to 8');
+        if (format === 'aztec' && error_correction !== undefined && error_correction < 1) throw invalid('For Aztec, error_correction is a percent from 1 to 99');
         const folder = await context.checkFolder(output_dir);
         const width = String((texts as string[]).length).length;
         const prepared = (texts as string[]).map((text, i) => {

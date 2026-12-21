@@ -1,5 +1,5 @@
 import { type Args, type Family, type Outcome, ToolError } from '../lib/operation';
-import { exactlyOne } from '../lib/validate';
+import { exactlyOne, invalid } from '../lib/validate';
 import { HASH_ALGORITHMS } from './values';
 import type { M41RunOptions } from '../../vendor/jellykit/engines/encoding-base';
 
@@ -47,15 +47,15 @@ function checkOptions(args: Args): void {
   }
   for (const [name, { formats, encodeOnly }] of Object.entries(OPTIONS)) {
     if (args[name] === undefined || (formats.includes(format) && !(encodeOnly && direction === 'decode'))) continue;
-    throw new ToolError('INVALID_INPUT', `${name} is only for ${encodeOnly ? 'encoding ' : ''}${formats.join(' and ')}`, `Leave ${name} out.`);
+    throw invalid(`${name} is only for ${encodeOnly ? 'encoding ' : ''}${formats.join(' and ')}`, `Leave ${name} out.`);
   }
   if (format === 'ascii' && args.number_base === undefined) {
-    throw new ToolError('INVALID_INPUT', 'ascii needs number_base, because 101 is valid in all four', 'Give number_base: decimal, hex, octal or binary.');
+    throw invalid('ascii needs number_base, because 101 is valid in all four', 'Give number_base: decimal, hex, octal or binary.');
   }
-  if (format === 'code_points' && !['decimal', 'hex', undefined].includes(args.number_base)) throw new ToolError('INVALID_INPUT', 'For code_points, number_base is hex or decimal');
-  if (format === 'binary' && !['space', 'none', undefined].includes(args.separator)) throw new ToolError('INVALID_INPUT', 'For binary, separator is space or none');
+  if (format === 'code_points' && !['decimal', 'hex', undefined].includes(args.number_base)) throw invalid('For code_points, number_base is hex or decimal');
+  if (format === 'binary' && !['space', 'none', undefined].includes(args.separator)) throw invalid('For binary, separator is space or none');
   if (format === 'url' && direction === 'encode' && args.url_mode === undefined) {
-    throw new ToolError('INVALID_INPUT', 'Encoding a url needs url_mode', 'Give component for one value inside a link (: / ? & = are encoded too), or full for a whole link.');
+    throw invalid('Encoding a url needs url_mode', 'Give component for one value inside a link (: / ? & = are encoded too), or full for a whole link.');
   }
 }
 
@@ -134,7 +134,7 @@ export const encoding: Family = {
         checkOptions(args);
         const format = args.format as Format;
         if (format === 'url' && args.direction === 'encode' && args.url_mode === 'full' && args.plus_as_space && text.includes('+')) {
-          throw new ToolError('INVALID_INPUT', 'The text holds a "+", which full mode keeps, so it could not be told from a space', 'Leave plus_as_space out, or use url_mode component.');
+          throw invalid('The text holds a "+", which full mode keeps, so it could not be told from a space', 'Leave plus_as_space out, or use url_mode component.');
         }
         const { runM41Conversion, conversionWarnings } = await converter();
         const options: M41RunOptions = {
@@ -167,9 +167,9 @@ export const encoding: Family = {
           if (/^Decoded .*not valid UTF-8 text$/.test(message)) {
             throw new ToolError('UNSUPPORTED', message, 'The bytes may be a file, such as a PDF or an image, or text in another encoding, such as windows-1252. Decode them another way and say so.');
           }
-          throw new ToolError('INVALID_INPUT', message, DECODING_FIXES[`${format} ${args.direction}`]);
+          throw invalid(message, DECODING_FIXES[`${format} ${args.direction}`]);
         }
-        if (converted === '') throw new ToolError('INVALID_INPUT', 'There is nothing to convert in this text');
+        if (converted === '') throw invalid('There is nothing to convert in this text');
         return { content: converted, assumptions: explainConversion(args, text), warnings: conversionWarnings(FORMATS[format], text, options).map(quoteList) };
       }
     },
@@ -188,7 +188,7 @@ export const encoding: Family = {
       async run({ text, algorithm, algorithms, digest_format = 'hex' }): Promise<Outcome> {
         exactlyOne(algorithm, algorithms, 'algorithm', 'algorithms');
         const unique: string[] = [...new Set<string>(algorithms ?? [algorithm])];
-        if (algorithms !== undefined && unique.length !== algorithms.length) throw new ToolError('INVALID_INPUT', 'algorithms names an algorithm twice');
+        if (algorithms !== undefined && unique.length !== algorithms.length) throw invalid('algorithms names an algorithm twice');
         const { digestText } = await crypto();
         const digests = unique.map((name) => digestText(text, name as 'md5', digest_format));
         // Each weak algorithm is named once.

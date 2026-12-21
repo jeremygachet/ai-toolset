@@ -1,5 +1,6 @@
 import type { GreyImage } from '../lib/image';
 import { type Context, type Family, type OutputFile, prefixed, ToolError } from '../lib/operation';
+import { invalid } from '../lib/validate';
 
 type Level = 'L' | 'M' | 'Q' | 'H';
 /** From the strongest to the weakest correction. */
@@ -40,7 +41,7 @@ function encode({ create }: Encoder, text: string, { version, error_correction, 
     if (attempt('L') === undefined || version === 40 || !version) {
       throw new ToolError('TOO_LARGE', `The text (${bytes} bytes) is too long for one QR code${atLevel}`, `Shorten the text or cut it into several codes${lower}. The most at level L is 7,089 digits, 4,296 capital letters and digits, or 2,953 bytes of other text.`);
     }
-    throw new ToolError('INVALID_INPUT', `The text (${bytes} bytes) does not fit in version ${version}${atLevel}`, `Leave version out for the smallest one that fits, or give a larger one${lower}.`);
+    throw invalid(`The text (${bytes} bytes) does not fit in version ${version}${atLevel}`, `Leave version out for the smallest one that fits, or give a larger one${lower}.`);
   }
   // With no mask given, the encoder compares all eight, which is the slow part.
   return create(text, { errorCorrectionLevel: level, version: size, ...(mask !== undefined && { maskPattern: mask }) });
@@ -216,9 +217,9 @@ const MAX_TEXT_LENGTH = 17_000;
 async function outputs(codes: Array<{ output_path: string }>, context: Context): Promise<string[]> {
   const targets: string[] = [];
   for (const { output_path } of codes) {
-    if (!/\.(png|svg)$/i.test(output_path)) throw new ToolError('INVALID_INPUT', `output_path must be a file name that ends with .png or .svg: ${output_path}`);
+    if (!/\.(png|svg)$/i.test(output_path)) throw invalid(`output_path must be a file name that ends with .png or .svg: ${output_path}`);
     const target = await context.checkOutput(output_path);
-    if (targets.some((one) => one.toLowerCase() === target.toLowerCase())) throw new ToolError('INVALID_INPUT', `${output_path} is given twice`, 'Give each code its own file name.');
+    if (targets.some((one) => one.toLowerCase() === target.toLowerCase())) throw invalid(`${output_path} is given twice`, 'Give each code its own file name.');
     targets.push(target);
   }
   return targets;
@@ -296,9 +297,9 @@ export const qr: Family = {
         let { texts, guessed, stopped } = await find(image);
         // White squares on a clear background only show on black.
         if (!texts.length && image.hasClearPixels) ({ texts, guessed, stopped } = await find(await readImage(bytes, 0)));
-        if (!texts.length && image.isCut) throw new ToolError('INVALID_INPUT', 'No QR code could be read, and the end of this image file is missing', 'Give another copy of the image.');
+        if (!texts.length && image.isCut) throw invalid('No QR code could be read, and the end of this image file is missing', 'Give another copy of the image.');
         if (!texts.length) {
-          throw new ToolError('INVALID_INPUT', 'No QR code could be read in this image', 'Give a sharper or closer picture, with the whole code and some empty space around it. Micro QR, Data Matrix, Aztec and bar codes are not read.');
+          throw invalid('No QR code could be read in this image', 'Give a sharper or closer picture, with the whole code and some empty space around it. Micro QR, Data Matrix, Aztec and bar codes are not read.');
         }
         let length = 0;
         const shown = texts.filter((text) => (length += JSON.stringify(text).length + 1) <= MAX_TEXT_LENGTH);

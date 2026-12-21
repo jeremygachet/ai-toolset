@@ -1,7 +1,7 @@
 import { basename, join } from 'node:path';
 import type { PDFDocument } from 'pdf-lib';
 import { type Args, type Context, type Family, type Field, isCode, type Outcome, type OutputFile, ToolError } from '../lib/operation';
-import { exactlyOne, onlyFor } from '../lib/validate';
+import { exactlyOne, invalid, onlyFor } from '../lib/validate';
 import { pageList, pagesField, pdfPath, withPdf } from './pdf-read';
 
 const engine = () => import('../../vendor/jellykit/engines/pdf-assembly');
@@ -47,7 +47,7 @@ async function openPdf(context: Context, path: string): Promise<Pdf> {
 }
 
 async function newPdf(context: Context, path: string): Promise<string> {
-  if (!/\.pdf$/i.test(path)) throw new ToolError('INVALID_INPUT', 'output_path must be a file name that ends with .pdf');
+  if (!/\.pdf$/i.test(path)) throw invalid('output_path must be a file name that ends with .pdf');
   return context.checkOutput(path);
 }
 
@@ -123,7 +123,7 @@ async function sizesOf(doc: PDFDocument, unit: string, indices = doc.getPageIndi
   const groups = new Map<string, number[]>();
   for (const index of indices) {
     const { width, height, rotation, userUnit } = getVisiblePage(doc.getPage(index));
-    if (Math.max(width, height) > 14_400) throw new ToolError('INVALID_INPUT', 'A page would be larger than 200 inches (508 cm), which readers do not show');
+    if (Math.max(width, height) > 14_400) throw invalid('A page would be larger than 200 inches (508 cm), which readers do not show');
     const [w, h] = (rotation % 180 ? [height, width] : [width, height]).map((side) => Number((side * userUnit * perPoint).toFixed(digits)));
     const size = `${w} x ${h} ${unit}`;
     groups.set(size, [...(groups.get(size) ?? []), index]);
@@ -170,7 +170,7 @@ async function overFiles(paths: string[], one: (path: string, claim: (targets: s
   const claim = (targets: string[]) => {
     const keys = targets.map((target) => target.toLowerCase());
     const twice = keys.find((key, i) => taken.has(key) || keys.indexOf(key) !== i);
-    if (twice !== undefined) throw new ToolError('INVALID_INPUT', `The new file ${basename(targets[keys.indexOf(twice)])} has the name of the new file of another input`, 'Give files with different names, or use two calls.');
+    if (twice !== undefined) throw invalid(`The new file ${basename(targets[keys.indexOf(twice)])} has the name of the new file of another input`, 'Give files with different names, or use two calls.');
     for (const key of keys) taken.add(key);
   };
   const entries: object[] = [];
@@ -207,15 +207,15 @@ async function overFiles(paths: string[], one: (path: string, claim: (targets: s
 const fromOne = (work: (pdf: Pdf, args: Args) => Promise<Change>) => async (args: Args, context: Context) => {
   if (chooseFiles(args) === 'one') {
     refuseMixedFiles(args, ['output_folder', 'suffix'], 'paths');
-    if (args.output_path === undefined) throw new ToolError('INVALID_INPUT', 'path needs output_path');
+    if (args.output_path === undefined) throw invalid('path needs output_path');
     const target = await newPdf(context, args.output_path);
     const pdf = await openPdf(context, args.path);
     return finish(target, await withPdf(args.path, () => work(pdf, args)));
   }
   refuseMixedFiles(args, ['output_path'], 'path: with paths, give output_folder');
-  if (args.output_folder === undefined) throw new ToolError('INVALID_INPUT', 'paths needs output_folder');
+  if (args.output_folder === undefined) throw invalid('paths needs output_folder');
   const suffix: string = args.suffix ?? '-out';
-  if (/[\\/:*?"<>|\x00-\x1f]/.test(suffix)) throw new ToolError('INVALID_INPUT', 'suffix cannot hold \\ / : * ? " < > | or a line break');
+  if (/[\\/:*?"<>|\x00-\x1f]/.test(suffix)) throw invalid('suffix cannot hold \\ / : * ? " < > | or a line break');
   const folder = await context.checkFolder(args.output_folder);
   return overFiles(args.paths, async (path, claim) => {
     const target = await context.checkOutput(join(folder, `${basename(path).replace(/\.pdf$/i, '')}${suffix}.pdf`));
@@ -267,7 +267,7 @@ export const pdfPages: Family = {
       example: { paths: ['C:/dossier/a.pdf', 'C:/dossier/b.pdf'], page_ranges: ['1-3', 'all'], output_path: 'C:/dossier/tout.pdf' },
       async run({ paths, page_ranges, output_path }, context) {
         if (page_ranges && page_ranges.length !== paths.length) {
-          throw new ToolError('INVALID_INPUT', `page_ranges has ${page_ranges.length} entries for ${paths.length} files`, 'Give one entry per path, with "all" for a whole file.');
+          throw invalid(`page_ranges has ${page_ranges.length} entries for ${paths.length} files`, 'Give one entry per path, with "all" for a whole file.');
         }
         const target = await newPdf(context, output_path);
         const { checkPages, mergePdfs, parsePageRange } = await engine();
@@ -279,7 +279,7 @@ export const pdfPages: Family = {
           try {
             ({ indices } = parsePageRange(page_ranges?.[i] ?? 'all', pdf.count));
           } catch (error) {
-            throw new ToolError('INVALID_INPUT', `"${basename(path)}": ${(error as Error).message}`);
+            throw invalid(`"${basename(path)}": ${(error as Error).message}`);
           }
           // Checked here too, because the error can still name the file.
           await withPdf(path, () => checkPages(pdf.doc, indices));
@@ -314,8 +314,8 @@ export const pdfPages: Family = {
       async run({ path, paths, split_mode, page_ranges, pages_per_file, output_path }, context) {
         chooseFiles({ path, paths });
         for (const [name, value, mode] of [['page_ranges', page_ranges, 'ranges'], ['pages_per_file', pages_per_file, 'every_n']]) {
-          if (mode === split_mode && value === undefined) throw new ToolError('INVALID_INPUT', `split_mode ${mode} needs ${name}`);
-          if (mode !== split_mode && value !== undefined) throw new ToolError('INVALID_INPUT', `${name} is only for split_mode ${mode}`);
+          if (mode === split_mode && value === undefined) throw invalid(`split_mode ${mode} needs ${name}`);
+          if (mode !== split_mode && value !== undefined) throw invalid(`${name} is only for split_mode ${mode}`);
         }
         const folder = await context.checkFolder(output_path);
         const split = async (file: string, claim?: (targets: string[]) => void): Promise<Outcome> => {
@@ -408,7 +408,7 @@ export const pdfPages: Family = {
         const { indices } = parsePageRange(isReverse ? 'last-1' : order, pdf.count, { rejectRepeats: true });
         const { leftOut } = compareSelection(indices, pdf.count);
         if (leftOut.length) {
-          throw new ToolError('INVALID_INPUT', `order leaves out page ${numbers(leftOut)}`, 'Name every page once. To keep only some pages, use extract_pages.');
+          throw invalid(`order leaves out page ${numbers(leftOut)}`, 'Name every page once. To keep only some pages, use extract_pages.');
         }
         return { bytes: await reorderPdfPages(pdf.bytes, indices, pdf.doc), result: { original_pages: numbers(indices) }, warnings: [await lossWarning(COPIED, pdf)] };
       })
@@ -440,13 +440,13 @@ export const pdfPages: Family = {
         const { organizePdfPages } = await engine();
         const plan = (page_plan as Array<{ page?: number; rotate?: number; blank?: boolean }>).map(({ page, rotate, blank }, i) => {
           if ((page === undefined) !== (blank === true) || (blank && rotate !== undefined)) {
-            throw new ToolError('INVALID_INPUT', `Item ${i + 1} of page_plan must be either page, with an optional rotate, or blank: true alone`);
+            throw invalid(`Item ${i + 1} of page_plan must be either page, with an optional rotate, or blank: true alone`);
           }
           return { sourceIndex: page === undefined ? null : page - 1, rotateDelta: rotate };
         });
         const used = plan.flatMap(({ sourceIndex }) => (sourceIndex === null ? [] : [sourceIndex]));
         const missing = used.find((index) => index >= pdf.count);
-        if (missing !== undefined) throw new ToolError('INVALID_INPUT', `Page ${missing + 1} does not exist: the last page of the file is ${pdf.count}`);
+        if (missing !== undefined) throw invalid(`Page ${missing + 1} does not exist: the last page of the file is ${pdf.count}`);
         refuseOddAngles(pdf, used);
         const { leftOut, repeated } = compareSelection(used, pdf.count);
         return {
@@ -478,7 +478,7 @@ export const pdfPages: Family = {
       run: fromOne(async (pdf, { repeat_count, page_copies }) => {
         exactlyOne(repeat_count, page_copies, 'repeat_count', 'page_copies');
         if (page_copies && page_copies.length !== pdf.count) {
-          throw new ToolError('INVALID_INPUT', `page_copies needs one number for each page: ${pdf.count}, not ${page_copies.length}`, 'Give 1 for a page that is not repeated.');
+          throw invalid(`page_copies needs one number for each page: ${pdf.count}, not ${page_copies.length}`, 'Give 1 for a page that is not repeated.');
         }
         const { duplicatePdfPages } = await engine();
         return {
@@ -626,8 +626,8 @@ export const pdfPages: Family = {
       run: fromOne(async (pdf, { page_size, width, height, unit, orientation = 'auto', fit = 'contain' }) => {
         const isCustom = page_size === 'custom';
         for (const [name, value] of Object.entries({ width, height, unit })) {
-          if (isCustom && value === undefined) throw new ToolError('INVALID_INPUT', `page_size custom needs ${name}`);
-          if (!isCustom && value !== undefined) throw new ToolError('INVALID_INPUT', `${name} is only for page_size custom`);
+          if (isCustom && value === undefined) throw invalid(`page_size custom needs ${name}`);
+          if (!isCustom && value !== undefined) throw invalid(`${name} is only for page_size custom`);
         }
         const { resizePdfPages, unitToPoints } = await engine();
         refuseOddAngles(pdf);

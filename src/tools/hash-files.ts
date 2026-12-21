@@ -1,7 +1,7 @@
 import { lstat, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { type Context, type Family, isCode, ToolError } from '../lib/operation';
-import { exactlyOne } from '../lib/validate';
+import { type Context, type Family, isCode } from '../lib/operation';
+import { exactlyOne, invalid } from '../lib/validate';
 import { HASH_ALGORITHMS } from './values';
 
 /** Together with the short lists below, this stays under the limit of a result. */
@@ -129,7 +129,7 @@ export const hashFiles: Family = {
       example: { path: 'C:/dossier/fichier.zip', algorithm: 'sha256' },
       async run({ path, algorithm, algorithms, expected_hash }, context) {
         exactlyOne(algorithm, algorithms, 'algorithm', 'algorithms');
-        if (algorithms !== undefined && expected_hash !== undefined) throw new ToolError('INVALID_INPUT', 'expected_hash goes with algorithm, not with algorithms');
+        if (algorithms !== undefined && expected_hash !== undefined) throw invalid('expected_hash goes with algorithm, not with algorithms');
         const file = await context.checkInput(path);
         const engine = await import('../../vendor/jellykit/engines/encoding-crypto');
         if (algorithm !== undefined) {
@@ -137,7 +137,7 @@ export const hashFiles: Family = {
           return { result: { algorithm, hash: hex, bytes, ...(match !== null && { match }) }, warnings };
         }
         const unique: string[] = [...new Set<string>(algorithms)];
-        if (unique.length !== algorithms.length) throw new ToolError('INVALID_INPUT', 'algorithms names an algorithm twice');
+        if (unique.length !== algorithms.length) throw invalid('algorithms names an algorithm twice');
         const { hex, bytes } = await engine.hashFileWith(file, unique as Parameters<typeof engine.weakHashWarnings>[0][]);
         return {
           result: { bytes, hashes: hex },
@@ -167,7 +167,7 @@ export const hashFiles: Family = {
 
         // One entry for each file, so that even a group with thousands of copies can be cut into parts.
         const lines = groups.flatMap(({ files }, i) => files.map((path) => ({ group: i, path: show(path) })));
-        if (cursor > 0 && cursor >= lines.length) throw new ToolError('INVALID_INPUT', `cursor ${cursor} is after the end of the list`, 'Use the next_cursor of the last answer, or leave cursor out.');
+        if (cursor > 0 && cursor >= lines.length) throw invalid(`cursor ${cursor} is after the end of the list`, 'Use the next_cursor of the last answer, or leave cursor out.');
         const page: Array<{ group: number; copies: number; bytes_each: number; files: string[] }> = [];
         let next = cursor;
         for (let length = 0; next < lines.length && (length === 0 || length + lines[next].path.length < PAGE_LENGTH); next++) {

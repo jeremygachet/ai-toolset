@@ -1,6 +1,6 @@
 import { readText, readTextOrFailure } from '../lib/files';
-import { type Args, type Context, ENCODINGS, type Family, type Field, ToolError } from '../lib/operation';
-import { check, checkSingleSource, exactlyOne, onlyFor } from '../lib/validate';
+import { type Args, type Context, ENCODINGS, type Family, type Field } from '../lib/operation';
+import { check, checkSingleSource, exactlyOne, invalid, onlyFor } from '../lib/validate';
 
 // Engines load only when an operation runs, so that the list stays fast.
 const engine = () => import('../../vendor/jellykit/engines/json-core');
@@ -40,7 +40,7 @@ function readNamed(name: string, text: string, parse: (text: string) => unknown)
   try {
     return parse(text);
   } catch (error) {
-    throw new ToolError('INVALID_INPUT', `${name}: ${(error as Error).message}`);
+    throw invalid(`${name}: ${(error as Error).message}`);
   }
 }
 

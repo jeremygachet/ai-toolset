@@ -1,6 +1,7 @@
 import { checkFields, explain, isRecord } from './check';
 import { createContext, readText } from './files';
 import { allFields, type Args, card, type Family, type Field, type Operation, type OutputFile, ToolError } from './operation';
+import { invalid } from './validate';
 
 export const MAX_RESULT_LENGTH = 20_000;
 
@@ -59,11 +60,11 @@ const HALF_CHARACTER = /\p{Surrogate}/u;
 
 /** A value that JavaScript cannot hold is an error, because it would change silently. */
 const checkSource: SourceReviver = (_key, value, { source }) => {
-  if (typeof value === 'string' && HALF_CHARACTER.test(value)) throw new ToolError('INVALID_INPUT', 'A text holds half of a character (a lone \\ud800 to \\udfff), which no file can hold');
+  if (typeof value === 'string' && HALF_CHARACTER.test(value)) throw invalid('A text holds half of a character (a lone \\ud800 to \\udfff), which no file can hold');
   if (typeof value !== 'number' || source === undefined) return value;
   const isCut = Number.isInteger(value) && !Number.isSafeInteger(value) && !/e/i.test(source);
   if (source.length > 400 || isCut || plainNumber(String(value)) !== plainNumber(source)) {
-    throw new ToolError('INVALID_INPUT', `The number ${source.slice(0, 60)} is too large, too small or has too many digits for a JSON number`, 'If the field accepts text, give the number between quotes.');
+    throw invalid(`The number ${source.slice(0, 60)} is too large, too small or has too many digits for a JSON number`, 'If the field accepts text, give the number between quotes.');
   }
   return value;
 };
@@ -78,21 +79,21 @@ function checkNamesOnce(json: string): void {
     else if (name) {
       const field: string = JSON.parse(name);
       const names = open.at(-1)!;
-      if (names.has(field)) throw new ToolError('INVALID_INPUT', `The field "${field.slice(0, 80)}" is given twice`, 'Give each field once.');
+      if (names.has(field)) throw invalid(`The field "${field.slice(0, 80)}" is given twice`, 'Give each field once.');
       names.add(field);
     }
   }
 }
 
 function parseJson(json: string): unknown {
-  if (!json.trim()) throw new ToolError('INVALID_INPUT', 'The request is missing', 'Send {"operation":"...","args":{...}} on standard input.');
+  if (!json.trim()) throw invalid('The request is missing', 'Send {"operation":"...","args":{...}} on standard input.');
   try {
     const request = parseWithSource(json, checkSource);
     checkNamesOnce(json);
     return request;
   } catch (error) {
     if (error instanceof ToolError) throw error;
-    throw new ToolError('INVALID_INPUT', `The request is not valid JSON: ${(error as Error).message}`, 'Send {"operation":"...","args":{...}}. In JSON, write \\\\ for a backslash, or use / in paths.');
+    throw invalid(`The request is not valid JSON: ${(error as Error).message}`, 'Send {"operation":"...","args":{...}}. In JSON, write \\\\ for a backslash, or use / in paths.');
   }
 }
 
@@ -100,7 +101,7 @@ const BAD_CALL = 'The request must be {"operation":"...","args":{...}} and nothi
 
 function toCall(request: unknown): { operation: string; args: Args } {
   const { operation, args = {}, ...rest } = (request ?? {}) as Record<string, unknown>;
-  if (typeof operation !== 'string' || !isRecord(args) || Object.keys(rest).length) throw new ToolError('INVALID_INPUT', BAD_CALL);
+  if (typeof operation !== 'string' || !isRecord(args) || Object.keys(rest).length) throw invalid(BAD_CALL);
   return { operation, args };
 }
 
@@ -128,15 +129,15 @@ export function parseInput(json: string, resume = false): Input {
   if (!isRecord(request) || !Object.hasOwn(request, 'batch')) return { kind: 'call', ...toCall(request) };
   const { batch, output_path: outputPath, ...rest } = request;
   if (Object.keys(rest).length || (outputPath !== undefined && typeof outputPath !== 'string')) {
-    throw new ToolError('INVALID_INPUT', 'A batch must be {"batch":[...]} and, if wanted, output_path (text), and nothing else');
+    throw invalid('A batch must be {"batch":[...]} and, if wanted, output_path (text), and nothing else');
   }
   if (!Array.isArray(batch) || batch.length > MAX_BATCH || (batch.length === 0 && !resume)) {
-    throw new ToolError('INVALID_INPUT', `batch must be a list of 1 to ${MAX_BATCH} calls`, 'Send {"batch":[{"id":"a","operation":"...","args":{...}}, ...]}.');
+    throw invalid(`batch must be a list of 1 to ${MAX_BATCH} calls`, 'Send {"batch":[{"id":"a","operation":"...","args":{...}}, ...]}.');
   }
   const items = batch.map((raw, index): BatchItem => {
     const { id, ...call } = isRecord(raw) ? raw : { operation: undefined };
     try {
-      if (id !== undefined && typeof id !== 'string') throw new ToolError('INVALID_INPUT', 'id must be text');
+      if (id !== undefined && typeof id !== 'string') throw invalid('id must be text');
       return { index, raw, ...(id !== undefined && { id: id as string }), call: toCall(call) };
     } catch (error) {
       return { index, raw, ...(typeof id === 'string' && { id }), invalid: error as ToolError };
@@ -161,7 +162,7 @@ export function findOperation(name: string): Operation {
 /** Refuses the arguments that the fields do not allow. */
 export function checkArgs(fields: Record<string, Field>, required: string[], args: Args): void {
   const mistakes = checkFields(fields, required, args);
-  if (mistakes.length) throw new ToolError('INVALID_INPUT', explain(mistakes));
+  if (mistakes.length) throw invalid(explain(mistakes));
 }
 
 /** JSON writes NaN and Infinity as null, which would be a silent wrong answer. */

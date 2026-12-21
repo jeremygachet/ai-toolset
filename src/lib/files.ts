@@ -1,7 +1,7 @@
 import { lstat, open, readFile, realpath, stat, unlink } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { type Args, type Context, type OutputFile, perItem, ToolError } from './operation';
-import { exactlyOne } from './validate';
+import { exactlyOne, invalid } from './validate';
 
 export const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
@@ -20,7 +20,7 @@ function checkShape(path: string): void {
     // Git Bash writes C:/folder as /c/folder, which Windows would look for in another place.
     const [, drive, rest = ''] = /^\/([a-z])(\/.*)?$/i.exec(path) ?? [];
     const example = drive && process.platform === 'win32' ? `${drive.toUpperCase()}:${rest || '/'}` : 'C:/folder/file.csv';
-    throw new ToolError('INVALID_INPUT', `The path must be absolute, with its drive letter: ${path}`, `Give the whole path, such as ${example}.`);
+    throw invalid(`The path must be absolute, with its drive letter: ${path}`, `Give the whole path, such as ${example}.`);
   }
   const parts = path.replace(/^[a-z]:/i, '').split(/[\\/]+/).filter((part) => part && part !== '.' && part !== '..');
   parts.forEach((part, i) => {
@@ -139,20 +139,20 @@ export async function readText(context: Context, args: Args, suffix = '', notes:
   const encoding: string | undefined = args[`encoding${suffix}`];
   exactlyOne(text, path, `text${suffix}`, `path${suffix}`);
   if (path === undefined) {
-    if (encoding !== undefined) throw new ToolError('INVALID_INPUT', `encoding${suffix} is only for path${suffix}`);
+    if (encoding !== undefined) throw invalid(`encoding${suffix} is only for path${suffix}`);
     return text!;
   }
   const bytes = await context.readFile(path);
   const used = encoding ?? 'utf-8';
   const marked = markedEncoding(bytes);
-  if (marked && marked !== used) throw new ToolError('INVALID_INPUT', `${path} is not ${used}: its first bytes say ${marked}`, `Give encoding${suffix}: ${marked}.`);
+  if (marked && marked !== used) throw invalid(`${path} is not ${used}: its first bytes say ${marked}`, `Give encoding${suffix}: ${marked}.`);
   const decoded = decode(bytes, used);
-  if (decoded === undefined) throw new ToolError('INVALID_INPUT', `${path} is not valid ${used} text`, `State encoding${suffix}: utf-8, utf-16le, utf-16be or windows-1252.`);
-  if (decoded.includes('\0')) throw new ToolError('INVALID_INPUT', `${path} holds NUL signs: it is not a text file, or not ${used}`, `For a text file, state encoding${suffix}: utf-16le or utf-16be is likely.`);
+  if (decoded === undefined) throw invalid(`${path} is not valid ${used} text`, `State encoding${suffix}: utf-8, utf-16le, utf-16be or windows-1252.`);
+  if (decoded.includes('\0')) throw invalid(`${path} holds NUL signs: it is not a text file, or not ${used}`, `For a text file, state encoding${suffix}: utf-16le or utf-16be is likely.`);
   if (!marked && used !== 'utf-8') {
     // Bytes of another encoding are almost never valid UTF-8 by chance.
     const asUtf8 = decode(bytes, 'utf-8');
-    if (asUtf8 !== undefined && asUtf8 !== decoded && !asUtf8.includes('\0')) throw new ToolError('INVALID_INPUT', `${path} is utf-8 text, not ${used}`, `Leave encoding${suffix} out.`);
+    if (asUtf8 !== undefined && asUtf8 !== decoded && !asUtf8.includes('\0')) throw invalid(`${path} is utf-8 text, not ${used}`, `Leave encoding${suffix} out.`);
   }
   if (marked) notes.push(`The byte order mark at the start of path${suffix} is not part of the text.`);
   return decoded;

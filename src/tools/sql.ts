@@ -1,6 +1,6 @@
 import { readText, readTextOrFailure } from '../lib/files';
 import { type Args, type Context, ENCODINGS, type Family, type Field, type Operation, type Outcome, type OutputFile, ToolError } from '../lib/operation';
-import { check, checkSingleSource, onlyFor, refuse } from '../lib/validate';
+import { check, checkSingleSource, invalid, onlyFor, refuse } from '../lib/validate';
 import { DELIMITERS } from './values';
 
 // Engines load only when an operation runs, so that the list stays fast. The parser builds load one at a time, from the check.
@@ -125,7 +125,7 @@ async function perText(args: Args, context: Context, limit: number, name: string
     }
   }
   const failed = entries.filter((entry) => entry.failure !== undefined).length;
-  if (failed === entries.length) throw new ToolError('INVALID_INPUT', `${name} could not read any of the ${plural(entries.length, 'text')}: ${entries[0].failure}`);
+  if (failed === entries.length) throw invalid(`${name} could not read any of the ${plural(entries.length, 'text')}: ${entries[0].failure}`);
   return {
     result: { count: entries.length, failed, items: entries },
     ...(data.length > 0 && { data }),
@@ -287,7 +287,7 @@ const operations: Operation[] = [
             formatted = await sqlEngine.formatSqlQuery(text, { language: LANGUAGES[chosen] as never, tabWidth: indent, useTabs: use_tabs, keywordCase: keyword_case, expressionWidth: max_line });
           }
         } catch (error) {
-          throw new ToolError('INVALID_INPUT', message(error), 'Close the string, name or bracket that it names, or check the dialect.');
+          throw invalid(message(error), 'Close the string, name or bracket that it names, or check the dialect.');
         }
         return {
           result: { dialect: chosen, layout, statements: await statementCount(text, chosen), changed: formatted !== text.trim() },
@@ -358,7 +358,7 @@ const operations: Operation[] = [
         try {
           done = parameterizeSql(text, { dialect: chosen, style, keep: keep_numbers_in });
         } catch (error) {
-          throw new ToolError('INVALID_INPUT', message(error));
+          throw invalid(message(error));
         }
         return {
           result: { dialect: chosen, style: done.style, count: done.values.length },

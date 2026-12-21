@@ -1,5 +1,6 @@
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import { ToolError } from './operation';
+import { invalid } from './validate';
 
 export interface GreyImage {
   width: number;
@@ -19,7 +20,7 @@ const DEPTHS: Record<number, number[]> = { 0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [
 /** First column, first row and steps of the seven passes of an interlaced PNG. */
 const PASSES = [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]];
 
-const damaged = (what: string) => new ToolError('INVALID_INPUT', `The image is damaged: ${what}`, 'Give another copy of the image.');
+const damaged = (what: string) => invalid(`The image is damaged: ${what}`, 'Give another copy of the image.');
 
 function checkSize(width: number, height: number): void {
   if (!width || !height) throw damaged('it has no size');

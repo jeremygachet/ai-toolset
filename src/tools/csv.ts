@@ -1,5 +1,5 @@
 import { type Args, type Family, type Field, type Operation, type Outcome, prefixed, ToolError } from '../lib/operation';
-import { check, onlyFor } from '../lib/validate';
+import { check, invalid, onlyFor } from '../lib/validate';
 import { engineIndent, FROM_TEXT, indentField } from './json';
 import { DELIMITERS } from './values';
 
@@ -71,12 +71,12 @@ async function onTable<T>(args: Args, text: string, named: string[], run: (csv: 
   } catch (error) {
     const { message } = error as Error;
     const fix = fixFor(message, args);
-    if (fix) throw new ToolError('INVALID_INPUT', shorten(message), fix);
+    if (fix) throw invalid(shorten(message), fix);
     if (!message.startsWith('Unknown column')) throw error;
     const { headers } = csv.parseCsvData(text, { delimiter: used, hasHeader });
     const missing = named.find((name) => !headers.includes(name));
     const known = headers.slice(0, 30).map((name) => JSON.stringify(name)).join(', ');
-    throw new ToolError('INVALID_INPUT', `There is no column ${JSON.stringify(missing)}`, `Columns: ${known}${headers.length > 30 ? ` and ${headers.length - 30} more` : ''}.`);
+    throw invalid(`There is no column ${JSON.stringify(missing)}`, `Columns: ${known}${headers.length > 30 ? ` and ${headers.length - 30} more` : ''}.`);
   }
 }
 
@@ -715,7 +715,7 @@ const family: Family = {
           } catch (error) {
             if (error instanceof ToolError) throw prefixed(label, error);
             if (error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError || !(error instanceof Error)) throw error;
-            throw new ToolError('INVALID_INPUT', `${label}: ${error.message}`);
+            throw invalid(`${label}: ${error.message}`);
           }
         }
         if (!aligned) {

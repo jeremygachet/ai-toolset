@@ -3,7 +3,7 @@ import { Caller, SMALL_REQUEST } from './lib/caller';
 import { type Catalog, readCatalog, toolDefinitions } from './lib/catalog';
 import { describeFailure, type Failure, parseInput, registerCards, type Response, unknownOperation } from './lib/core';
 import { createContext } from './lib/files';
-import { ToolError } from './lib/operation';
+import { invalid } from './lib/validate';
 
 const USAGE = `Usage:
   list [family ...]            the tools
@@ -16,7 +16,7 @@ const catalog: Catalog = readCatalog(new URL('./catalog.json', import.meta.url))
 registerCards(catalog.operations);
 
 async function readRequest(): Promise<{ text: string; bytes: number }> {
-  if (process.stdin.isTTY) throw new ToolError('INVALID_INPUT', 'The request is missing', 'Send the JSON on standard input.');
+  if (process.stdin.isTTY) throw invalid('The request is missing', 'Send the JSON on standard input.');
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
   const all = Buffer.concat(chunks);
@@ -24,7 +24,7 @@ async function readRequest(): Promise<{ text: string; bytes: number }> {
     // Windows PowerShell 5.1 writes the byte order mark twice, and the decoder leaves out one.
     return { text: new TextDecoder('utf-8', { fatal: true }).decode(all).replace(/^\ufeff/, ''), bytes: all.length };
   } catch {
-    throw new ToolError('INVALID_INPUT', 'The request is not UTF-8 text', 'Use the Bash tool with a quoted heredoc.');
+    throw invalid('The request is not UTF-8 text', 'Use the Bash tool with a quoted heredoc.');
   }
 }
 
@@ -59,14 +59,14 @@ function list(args: string[]): string {
   const json = args.includes('--json');
   const wanted = args.filter((name) => name !== '--json');
   const unknown = wanted.find((name) => !catalog.families.some(({ id }) => id === name));
-  if (unknown !== undefined) throw new ToolError('INVALID_INPUT', `There is no family "${unknown}"`, `Families: ${catalog.families.map(({ id }) => id).join(', ')}.`);
+  if (unknown !== undefined) throw invalid(`There is no family "${unknown}"`, `Families: ${catalog.families.map(({ id }) => id).join(', ')}.`);
   const chosen = wanted.length ? catalog.families.filter(({ id }) => wanted.includes(id)) : catalog.families;
   if (json) return JSON.stringify(toolDefinitions(catalog, chosen.flatMap(({ operations }) => operations)), null, 2);
   return chosen.map(({ id, title, operations }) => `${title} [${id}]\n${operations.map((name) => `  ${name}: ${catalog.operations[name].title}`).join('\n')}`).join('\n\n');
 }
 
 function show(names: string[]): string {
-  if (!names.length) throw new ToolError('INVALID_INPUT', 'Name at least one operation');
+  if (!names.length) throw invalid('Name at least one operation');
   return names
     .map((name) => {
       if (!Object.hasOwn(catalog.operations, name)) throw unknownOperation(name);
@@ -83,7 +83,7 @@ try {
   if (command === 'list') output = list(rest);
   else if (command === 'show') output = show(rest);
   else if (command === 'run' || command === 'run-approved') {
-    if (rest.length) throw new ToolError('INVALID_INPUT', `${command} takes nothing after its name`, 'Send the JSON on standard input.');
+    if (rest.length) throw invalid(`${command} takes nothing after its name`, 'Send the JSON on standard input.');
     const answer = await run(command);
     output = JSON.stringify(answer);
     if ('error' in answer) process.exitCode = 1;
