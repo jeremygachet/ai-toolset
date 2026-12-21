@@ -1173,7 +1173,6 @@ describe('sixth review: an ending or a \\u code with two readings always has a n
 });
 
 describe('seventh review: JSON is read as JSON, and a \\u code or a last mark that may mean two things is always named', () => {
-
   it('names the last mark of a link behind an earlier mark, also when a word with _ stands between them', () => {
     for (const [text, item] of [
       ['_Voir le fichier mon_rapport https://x.com/a_', 'https://x.com/a'],
@@ -1256,7 +1255,6 @@ describe('seventh review: JSON is read as JSON, and a \\u code or a last mark th
 });
 
 describe('eighth review: long strings in JSON, and text in JSON that has two readings', () => {
-
   it('reads a JSON string with millions of escapes', () => {
     const json = JSON.stringify({ body: `${'\n'.repeat(4_000_000)}jo@x.fr #été @anna 0612345678 https://x.com/a \\` });
     for (const [kind, item] of [['extractEmails', 'jo@x.fr'], ['extractHashtags', '#été'], ['extractMentions', '@anna'], ['extractUrls', 'https://x.com/a']] as [Kind, string][]) {
@@ -1313,7 +1311,6 @@ describe('eighth review: long strings in JSON, and text in JSON that has two rea
 });
 
 describe('ninth review: a code such as \\n directly before an item in text that is not JSON as a whole', () => {
-
   it('reads \\f and \\b before an item as it reads \\n', () => {
     for (const code of ['\\b', '\\f', '\\n', '\\r', '\\t']) {
       for (const [kind, item] of [['extractHashtags', '#tag'], ['extractMentions', '@anna'], ['extractUrls', 'www.x.com/a']] as [Kind, string][]) {
@@ -1340,7 +1337,6 @@ describe('ninth review: a code such as \\n directly before an item in text that 
 });
 
 describe('tenth review: a wrong item behind a code such as \\n in text that is not JSON as a whole', () => {
-
   it('names a link that ends with _ when a _ directly behind a code could open italics', () => {
     for (const [text, link] of [
       ['{"user":"U1","text":"Bonjour,\\n_Source : https://x.com/doc/a_"}\n{"user":"U2","text":"ok"}', 'https://x.com/doc/a_'],
