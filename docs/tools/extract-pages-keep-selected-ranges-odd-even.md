@@ -37,9 +37,12 @@ Or call this tool directly by its name:
 
 | Parameter | Value | Required | Description |
 |---|---|---|---|
-| `path` | text | Yes | The full path of the starting PDF. |
+| `path` | text | No | The full path of the starting PDF. |
 | `pages` | text | Yes | The pages to keep: `"1-3,5,8-last"`, `all`, `odd` (odd pages) or `even` (even pages). The first page is number 1. The order and any repeats are kept, and `5-3` runs backwards. |
-| `output_path` | text | Yes | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. |
+| `output_path` | text | No | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`. |
+| `paths` | list: text | No | Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others. |
+| `output_folder` | text | No | With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file. |
+| `suffix` | text | No | With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`. |
 
 You do not have to write these names: Claude fills them in from your sentence. If a required value is missing, it asks you for it.
 
@@ -82,6 +85,7 @@ The new PDF has 2 pages: pages 3 and 4 of the contract, which cover the price an
 - The numbers refer to the position in the file, not the numbers printed at the bottom of the pages.
 - The new file loses bookmarks, attachments, links between pages and properties such as the author.
 - A form field keeps its look but can no longer be edited. An electronic signature is no longer valid.
+- Several files at once: give `paths` with `output_folder` and, if you want, `suffix`. Each file is made into its own new file and has its own answer.
 
 ## Frequently asked questions
 
@@ -101,4 +105,4 @@ The tool refuses and reminds you how many pages the document has. It does not cr
 
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-120-tools)
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

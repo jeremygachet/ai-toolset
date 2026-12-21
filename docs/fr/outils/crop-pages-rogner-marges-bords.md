@@ -37,7 +37,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `path` | texte | Oui | Le chemin complet du PDF de départ. |
+| `path` | texte | Non | Le chemin complet du PDF de départ. |
 | `top` | nombre | Oui | La hauteur à couper en haut de la page, telle qu'elle s'affiche. `0` pour ne rien couper. |
 | `right` | nombre | Oui | La largeur à couper à droite. |
 | `bottom` | nombre | Oui | La hauteur à couper en bas. |
@@ -45,7 +45,10 @@ Ou appelle cet outil directement par son nom :
 | `unit` | `pt`, `mm`, `in` | Oui | L'unité des quatre mesures : `mm`, `in` (pouce, 25,4 mm) ou `pt` (point, 1/72 de pouce). |
 | `pages` | texte | Non | Les pages à rogner, comme `"1-3,5"`, `odd` (impaires) ou `even` (paires), chacune nommée une fois. Par défaut : toutes les pages. |
 | `keep_page_box` | `true` ou `false` | Non | `true` réduit seulement la zone visible et garde la taille d'origine enregistrée dans la page. Par défaut : `false`, les deux rétrécissent. |
-| `output_path` | texte | Oui | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. |
+| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`. |
+| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
+| `output_folder` | texte | Non | Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier. |
+| `suffix` | texte | Non | Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`. |
 
 Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
 
@@ -103,6 +106,7 @@ Les 6 pages passent de 210 × 297 mm à 190 × 277 mm. Le texte garde sa taille.
 - Ce qui est coupé est seulement masqué. Ne rogne jamais une page pour cacher une information confidentielle : elle peut être retrouvée.
 - L'outil ne cherche pas les marges tout seul : tu donnes la mesure de chaque côté.
 - La signature électronique d'un fichier signé n'est plus valide dans la copie.
+- Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
 
 ## Questions fréquentes
 
@@ -122,4 +126,4 @@ Rogner coupe les bords et garde la taille du texte. Redimensionner change le for
 
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-120-outils)
+Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

@@ -37,10 +37,13 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `path` | texte | Oui | Le chemin complet du PDF de départ. |
+| `path` | texte | Non | Le chemin complet du PDF de départ. |
 | `repeat_count` | nombre entier | Non | Le nombre total de fois où le document entier apparaît, de 2 à 20, la première comprise. Donne `repeat_count` ou `page_copies`, pas les deux. |
 | `page_copies` | liste : nombre entier | Non | Le nombre d'exemplaires de chaque page, dans l'ordre, de 1 à 20 : `[2,1,1]` double la première page d'un document de 3 pages. Il faut un nombre pour chaque page. |
-| `output_path` | texte | Oui | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. |
+| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`. |
+| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
+| `output_folder` | texte | Non | Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier. |
+| `suffix` | texte | Non | Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`. |
 
 Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
 
@@ -86,6 +89,7 @@ L'annexe a 2 pages, le nouveau fichier en a donc 6. Les exemplaires se suivent e
 - Les nombres sont des totaux, pas des ajouts : 3 donne trois exemplaires, pas trois de plus.
 - Avec `page_copies`, les copies d'une même page se suivent : page 1, page 1, page 2.
 - Le nouveau fichier perd les signets, les pièces jointes et les propriétés. Les signatures ne sont plus valides.
+- Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
 
 ## Questions fréquentes
 
@@ -105,4 +109,4 @@ Dis quelle page doubler. Claude remplit un nombre pour chaque page : dans un doc
 
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-120-outils)
+Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

@@ -37,7 +37,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `path` | texte | Oui | Le chemin complet du PDF de départ. |
+| `path` | texte | Non | Le chemin complet du PDF de départ. |
 | `top` | nombre | Oui | L'espace à ajouter en haut. `0` pour ne rien ajouter. |
 | `right` | nombre | Oui | L'espace à ajouter à droite. |
 | `bottom` | nombre | Oui | L'espace à ajouter en bas. |
@@ -45,7 +45,10 @@ Ou appelle cet outil directement par son nom :
 | `unit` | `pt`, `mm`, `in` | Oui | L'unité des quatre mesures : `mm`, `in` (pouce, 25,4 mm) ou `pt` (point, 1/72 de pouce). |
 | `pages` | texte | Non | Les pages à agrandir, comme `"1-3,5"`, `odd` (impaires) ou `even` (paires), chacune nommée une fois. Par défaut : toutes les pages. |
 | `background_color` | texte | Non | La couleur des marges, au format `#RRGGBB`, comme `#F2F2F2` pour un gris clair. Par défaut : blanc. |
-| `output_path` | texte | Oui | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. |
+| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`. |
+| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
+| `output_folder` | texte | Non | Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier. |
+| `suffix` | texte | Non | Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`. |
 
 Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
 
@@ -103,6 +106,7 @@ Les 6 pages passent de 210 à 225 mm de large. La nouvelle bande de 15 mm est bl
 - La page finale est plus grande que le papier de départ. Pour imprimer sur de l'A4, enchaîne avec `resize_pages`.
 - Les pages changées perdent leurs liens et leurs commentaires. Le fichier perd ses signets, ses pièces jointes et ses propriétés, et les signatures ne sont plus valides.
 - Une page avec des champs de formulaire est refusée. Fige d'abord le formulaire avec `flatten_form_fields`.
+- Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
 
 ## Questions fréquentes
 
@@ -122,4 +126,4 @@ Fais deux passages : la marge à gauche sur les pages impaires (`odd`), puis la 
 
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-120-outils)
+Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

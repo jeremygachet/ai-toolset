@@ -102,8 +102,9 @@
       "applique le JSONPath $[0].articles à C:/Documents/commandes.json"
     ],
     "parameters": {
-      "json_path": "L'expression JSONPath. `$` est la racine, `.nom` un champ, `[0]` un élément de liste, `[*]` tous les éléments, `..nom` un champ à tous les niveaux et `[?(@.prix < 30)]` un filtre.",
-      "indent": "La présentation du résultat : `2` ou `4` espaces, `tab` ou `none` pour une seule ligne. Par défaut : `2`."
+      "json_path": "L'expression JSONPath. `$` est la racine, `.nom` un champ, `[0]` un élément de liste, `[*]` tous les éléments, `..nom` un champ à tous les niveaux et `[?(@.prix < 30)]` un filtre. Donne `json_path` ou `json_paths`, pas les deux.",
+      "json_paths": "Plusieurs expressions JSONPath pour le même document, de 1 à 100. Le document est lu une fois et chaque expression a sa propre réponse, avec son `count` et ses `matches`. À utiliser à la place de `json_path`. Exemple : `[\"$..ville\", \"$[0].client.nom\"]`.",
+      "indent": "La présentation du résultat : `2` ou `4` espaces, `tab` ou `none` pour une seule ligne. Par défaut : `2`. Seulement avec `json_path`."
     },
     "example": {
       "request": "Tu demandes : « Quels clients ont un total supérieur à 10 dans C:/Documents/commandes.json ? »",
@@ -113,7 +114,8 @@
       "Un texte n'est jamais égal à un nombre : le filtre `@.total > 10` ne trouve pas `\"12\"` écrit entre guillemets.",
       "Les fonctions comme `length()` ne sont pas acceptées.",
       "Majuscules et accents comptent dans les noms. Si rien ne correspond, la réponse est une liste vide avec un avertissement.",
-      "Un JSON qui contient un nombre trop grand pour être gardé exactement est refusé, pour ne pas renvoyer une valeur arrondie."
+      "Un JSON qui contient un nombre trop grand pour être gardé exactement est refusé, pour ne pas renvoyer une valeur arrondie.",
+      "Avec `json_paths`, un chemin qui ne trouve rien ou qui échoue n'arrête pas les autres : chaque chemin a sa propre réponse."
     ],
     "faq": [
       {
@@ -380,7 +382,15 @@
       "vérifie {\"age\":\"x\"} avec le schéma 2020-12 {\"properties\":{\"age\":{\"type\":\"integer\"}}}"
     ],
     "parameters": {
-      "draft": "La version de JSON Schema. Obligatoire si le schéma ne la nomme pas dans `$schema`. Si les deux sont donnés, ils doivent être d'accord."
+      "text": "Les données JSON elles-mêmes, si elles sont courtes. Donne exactement un seul de `text`, `path`, `texts` et `paths`.",
+      "path": "Le chemin complet du fichier qui contient les données, à la place de `text`.",
+      "encoding": "L'encodage du ou des fichiers de données. Par défaut : `utf-8`.",
+      "texts": "À la place de `text` : de 1 à 100 documents JSON donnés sous forme de texte, chacun contrôlé avec le même schéma. Le schéma est compilé une seule fois. Chaque document a sa propre réponse, dans le même ordre.",
+      "paths": "À la place de `path` : de 1 à 100 chemins complets de fichiers JSON, chacun contrôlé avec le même schéma, compilé une seule fois. Un fichier qui ne peut pas être lu échoue seul et n'arrête pas les autres.",
+      "draft": "La version de JSON Schema. Obligatoire si le schéma ne la nomme pas dans `$schema`. Si les deux sont donnés, ils doivent être d'accord.",
+      "text_b": "Le schéma lui-même, s'il est court. Donne `text_b` ou `path_b`, pas les deux.",
+      "path_b": "Le chemin complet du fichier qui contient le schéma, à la place de `text_b`.",
+      "encoding_b": "L'encodage du fichier de schéma, seulement avec `path_b`. Par défaut : `utf-8`."
     },
     "example": {
       "request": "Tu demandes : « Vérifie C:/Documents/produit-nouveau.json avec le schéma C:/Documents/produit-schema.json. »",
@@ -390,7 +400,8 @@
       "Les données viennent en premier, le schéma en second.",
       "Un schéma qui renvoie à une adresse web avec `$ref` est refusé, car l'outil ne télécharge rien.",
       "Une règle inconnue, comme `typ` au lieu de `type`, arrête le contrôle : l'outil ne répond pas « valide » si le schéma n'a pas été appliqué en entier.",
-      "Les formats comme `email` et `date` sont vraiment contrôlés, alors que d'autres programmes peuvent les ignorer."
+      "Les formats comme `email` et `date` sont vraiment contrôlés, alors que d'autres programmes peuvent les ignorer.",
+      "Avec `texts` ou `paths`, la réponse compte les documents contrôlés, valides, invalides et ceux qui n'ont pas pu être contrôlés, puis donne les premières erreurs de chaque document."
     ],
     "faq": [
       {

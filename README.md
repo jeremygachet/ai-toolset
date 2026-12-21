@@ -1,13 +1,15 @@
-# Toolset: 120 local tools for Claude Code
+# Toolset: 128 local tools for Claude Code
 
 [Français](README.fr.md)
 
-Toolset is a skill for Claude Code. It gives Claude 120 exact tools to calculate, count days, convert units, clean a CSV, check JSON, split a PDF, or create and read QR codes. Calculations run on your computer, and only when you type `/toolset`.
+Toolset is a skill for Claude Code. It gives Claude 128 exact tools to calculate, count days, convert units, clean a CSV, check JSON, split a PDF, create and read QR codes and barcodes, or check and format SQL. Calculations run on your computer, and only when you type `/toolset`.
 
 ```text
 /toolset how many working days from 4 January to 26 March 2027, both days included, without public holidays?
 /toolset sort C:/Documents/ventes.csv by amount, descending
 /toolset vat 1200 20 add
+/toolset read the barcode in C:/Documents/etiquette-ean13.png
+/toolset check this SQL: SELECT * FROM orders WHERE total = NULL
 ```
 
 **[Read the guide: installation, use and complete list](docs/toolset.md)**
@@ -30,6 +32,16 @@ Then, in Claude Code:
 /toolset list
 ```
 
+## What is new in v2
+
+- **Faster start.** Most calls run in one process, which reads a catalog and loads only the family of the tool.
+- **[Batch](docs/batch.md).** One request can run 1 to 100 calls, with one answer for each.
+- **Bulk fields.** One call can take several values: `paths` for PDF files, `json_paths`, `units`, `kinds`, `algorithms`, `texts` for several documents.
+- **Barcode tools.** [`read_barcode`](docs/tools/read-barcode-read-barcode-from-image.md) and [`create_barcode`](docs/tools/create-barcode-barcode-generator-png-svg.md) handle 12 formats, in PNG and SVG.
+- **SQL tools.** Format, check, parameterize, quote and turn data into SQL. They only read and rewrite text, and never run it.
+- **[`transform_csv`](docs/tools/transform-csv-csv-several-steps-one-pass.md).** Up to 20 CSV steps, with one read and one write.
+- **A smaller program and fewer packages.** Unused code and packages such as js-yaml, fast-xml-parser, jsbarcode and fflate are gone.
+
 ## What can Toolset do?
 
 | Family | Tools | For example |
@@ -41,14 +53,16 @@ Then, in Claude Code:
 | [Random draws and identifiers](docs/toolset.md#random-draws-and-identifiers) | 7 | `random_numbers`, `roll_dice`, `pick_items`, `random_names`… |
 | [Text hashes and encodings](docs/toolset.md#text-hashes-and-encodings) | 4 | `convert_encoding`, `hash_text`, `decode_jwt`, `inspect_unicode` |
 | [Counting and analysing text](docs/toolset.md#counting-and-analysing-text) | 7 | `count_text`, `estimate_reading_time`, `analyze_text`, `find_duplicate_words`… |
-| [CSV tables](docs/toolset.md#csv-tables) | 12 | `analyze_columns`, `validate_csv`, `clean_cells`, `change_delimiter`… |
+| [CSV tables](docs/toolset.md#csv-tables) | 13 | `analyze_columns`, `validate_csv`, `clean_cells`, `change_delimiter`… |
 | [JSON](docs/toolset.md#json) | 11 | `format_json`, `validate_syntax`, `query_path`, `flatten_json`… |
 | [PDF pages](docs/toolset.md#pdf-pages) | 15 | `merge_pdfs`, `split_pdf`, `extract_pages`, `delete_pages`… |
 | [Reading a PDF](docs/toolset.md#reading-a-pdf) | 10 | `extract_text`, `count_words`, `compare_text`, `page_sizes`… |
 | [QR codes](docs/toolset.md#qr-codes) | 2 | `create_qr`, `read_qr` |
+| [Barcodes](docs/toolset.md#barcodes) | 2 | `read_barcode`, `create_barcode` |
 | [File checksums and duplicates](docs/toolset.md#file-checksums-and-duplicates) | 2 | `checksum_file`, `find_duplicate_files` |
+| [SQL](docs/toolset.md#sql) | 5 | `format_sql`, `check_sql`, `parameterize_sql`, `quote_sql`… |
 
-Each tool has [its page](docs/toolset.md#complete-list-of-the-120-tools), with its parameters, an example and its limits.
+Each tool has [its page](docs/toolset.md#complete-list-of-the-128-tools), with its parameters, an example and its limits.
 
 ## What makes Toolset different
 
@@ -73,4 +87,4 @@ Each tool has [its page](docs/toolset.md#complete-list-of-the-120-tools), with i
 
 Toolset is under the [Apache 2.0 license](LICENSE), © 2026 Jérémy Gachet (jaycreation).
 
-The engines come from [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), under the [MIT license](vendor/jellykit/LICENSE), © 2026 Vishal Arora, with corrections. The QR code reader is [qr](https://github.com/paulmillr/qr), under the [MIT license](vendor/paulmillr-qr/LICENSE-MIT), © 2023 Paul Miller. Toolset is not affiliated with JellyKit or Anthropic.
+The engines come from [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), under the [MIT license](vendor/jellykit/LICENSE), © 2026 Vishal Arora, with corrections. The QR code reader is [qr](https://github.com/paulmillr/qr), under the [MIT license](vendor/paulmillr-qr/LICENSE-MIT), © 2023 Paul Miller. The barcode reader is a fork of [@zxing/library](https://github.com/zxing-js/library), under the [Apache 2.0 license](vendor/zxing-js-library/LICENSE), and the barcode writer is [bwip-js](https://github.com/metafloor/bwip-js), under the [MIT license](vendor/bwip-js/LICENSE), © 2011-2026 Mark Warren. Toolset is not affiliated with JellyKit or Anthropic.

@@ -42,7 +42,7 @@ Ou appelle cet outil directement par son nom :
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `kind` | `emails`, `urls`, `hashtags`, `mentions` | Non | Ce qu'il faut relever : `emails` (adresses e-mail), `urls` (liens), `hashtags` ou `mentions` (comptes précédés de @). |
-| `kinds` | liste : `emails`, `urls`, `hashtags`, `mentions` | Non | Plusieurs sortes en une lecture du texte : une liste parmi `emails`, `urls`, `hashtags`, `mentions`. Utilise `kinds` ou `kind`, pas les deux. Le résultat est donné pour chaque sorte. Pas de `cursor` : pour les longues listes, utilise `output_path`, où une ligne `[kind]` précède les éléments de chaque sorte. |
+| `kinds` | liste : `emails`, `urls`, `hashtags`, `mentions` | Non | Plusieurs types d'une seule lecture du texte, sous forme de liste : `["emails", "urls"]` donne les adresses et les liens, et le résultat est donné pour chaque type. Les types sont `emails`, `urls`, `hashtags` et `mentions`. Donne `kinds` ou `kind`, pas les deux. Pas de `cursor` ici : pour les longues listes, utilise `output_path`, où une ligne `[kind]` précède les éléments de chaque type. |
 | `deduplicate` | `true` ou `false` | Non | `true` pour lister chaque élément une seule fois, avec son nombre d'apparitions. Par défaut : `false`. |
 | `sort` | `appearance`, `asc`, `desc` | Non | L'ordre : `appearance` (celui du texte), `asc` (de A à Z) ou `desc` (de Z à A). Par défaut : `appearance`. |
 | `case_sensitive` | `true` ou `false` | Non | `true` pour distinguer majuscules et minuscules. Par défaut : `false`. Refusé pour les liens, où les majuscules comptent toujours. |
@@ -121,4 +121,4 @@ Mets ta liste dans un fichier texte et demande les e-mails « sans doublon ». L
 
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-120-outils)
+Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

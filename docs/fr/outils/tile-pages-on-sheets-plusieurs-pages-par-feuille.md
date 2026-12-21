@@ -37,14 +37,17 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `path` | texte | Oui | Le chemin complet du PDF de départ. |
+| `path` | texte | Non | Le chemin complet du PDF de départ. |
 | `pages_per_sheet` | `2`, `4`, `6`, `9` | Oui | Le nombre de pages sur chaque feuille. |
 | `sheet_size` | `A4`, `Letter` | Oui | Le format de la feuille. |
 | `orientation` | `auto`, `portrait`, `landscape` | Non | Le sens de la feuille : `portrait`, `landscape` (paysage) ou `auto`. Par défaut : `auto`, paysage pour 2 et 6 pages, portrait pour 4 et 9. |
 | `margin_pt` | nombre | Non | La marge autour de la feuille, en points. Par défaut : 18 points, soit 6,35 mm. |
 | `gutter_pt` | nombre | Non | L'espace entre les pages, en points. Par défaut : 10 points, soit environ 3,5 mm. |
 | `draw_borders` | `true` ou `false` | Non | `true` trace un cadre gris à l'emplacement de chaque page. Par défaut : `false`. |
-| `output_path` | texte | Oui | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. |
+| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`. |
+| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
+| `output_folder` | texte | Non | Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier. |
+| `suffix` | texte | Non | Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`. |
 
 Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
 
@@ -99,6 +102,7 @@ Les 6 pages tiennent sur 3 feuilles A4 en paysage, sans emplacement vide. Si tu 
 - Les pages vont de gauche à droite, puis de haut en bas. Ce n'est pas un livret à plier : pour cela, utilise `make_booklet`.
 - Avec les marges par défaut, une page A4 est réduite à environ 66 % de sa taille à 2 par feuille, et à 46 % à 4 par feuille.
 - Le nouveau fichier perd les liens, les commentaires, les signets et les propriétés. Un document avec des champs de formulaire est refusé tant qu'il n'est pas figé.
+- Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
 
 ## Questions fréquentes
 
@@ -118,4 +122,4 @@ Non, l'outil accepte seulement 2, 4, 6 ou 9 pages par feuille. Toute autre valeu
 
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-120-outils)
+Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

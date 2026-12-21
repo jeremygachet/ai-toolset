@@ -1,6 +1,6 @@
 ---
 title: "Toolset: {{COUNT}} local tools for Claude Code"
-description: "Install and use Toolset in Claude Code: {{COUNT}} local tools for calculations, finance, dates, CSV, JSON, PDF files and QR codes, with examples."
+description: "Install and use Toolset in Claude Code: {{COUNT}} local tools for calculations, finance, dates, CSV, JSON, PDF files, QR codes, barcodes and SQL, with examples."
 lang: en
 ---
 
@@ -8,7 +8,7 @@ lang: en
 
 [Français](fr/toolset.md)
 
-Toolset adds {{COUNT}} tools to Claude Code that run on your computer: calculations, finance, dates, units, text, CSV, JSON, PDF and QR codes. You type `/toolset` followed by your request. Claude picks the right tool, a program does the calculation, and Claude answers from the exact result.
+Toolset adds {{COUNT}} tools to Claude Code that run on your computer: calculations, finance, dates, units, text, CSV, JSON, PDF, QR codes, barcodes and SQL. You type `/toolset` followed by your request. Claude picks the right tool, a program does the calculation, and Claude answers from the exact result.
 
 A language model can make mistakes when it counts days or sorts a table. Toolset hands these operations to a program, which gives the same result every time for the same values, except for random draws.
 
@@ -20,7 +20,7 @@ A language model can make mistakes when it counts days or sorts a table. Toolset
 |---|---|
 | What is it? | A skill for Claude Code, with its local program |
 | How do I start it? | `/toolset` followed by a request, or by the name of a tool |
-| How many tools? | {{COUNT}}, in 13 families |
+| How many tools? | {{COUNT}}, in 15 families |
 | What do I need? | Claude Code and Node.js 24 or later |
 | Does it start on its own? | No, only when you type `/toolset` |
 | Where are the calculations done? | On your computer |
@@ -105,7 +105,7 @@ Result: 60 working days. The tool does not know public holidays: give their date
 /toolset remove duplicates from C:/Documents/ventes.csv, sort by amount descending and save to C:/Documents/ventes-triees.csv
 ```
 
-Claude chains [two tools](#csv-tables): `handle_duplicates`, then `sort_filter`. The original file does not change.
+Claude chains [two tools](#csv-tables), `handle_duplicates` then `sort_filter`, or runs both as steps of `transform_csv`, which reads and writes the table once. The original file does not change.
 
 ### Read, split or compare PDFs
 
@@ -124,6 +124,32 @@ Claude chains [two tools](#csv-tables): `handle_duplicates`, then `sort_filter`.
 ```
 
 Version, error correction and mask are chosen automatically. You can fix them: "version 5, level H".
+
+### Create and read barcodes
+
+```text
+/toolset make an EAN-13 barcode for 590123412345 in C:/Documents
+/toolset read the barcode in C:/Documents/etiquette-ean13.png
+/toolset make Code 128 labels as SVG for REF-001 and REF-002 in C:/Documents/codes
+```
+
+12 formats are known, including EAN, UPC, Code 128, Data Matrix, PDF417 and Aztec. A barcode can be read wrong: check the text before you use it for stock or payment.
+
+### Format and check SQL
+
+```text
+/toolset check this SQL: SELECT * FROM orders WHERE total = NULL
+/toolset format C:/Documents/rapport.sql for PostgreSQL
+/toolset turn C:/Documents/ventes.csv into INSERT statements for the table sales
+```
+
+The [SQL tools](#sql) only read and rewrite SQL text. They never run it, do not see your database and cannot prove that a query is safe. Test on a copy of the data.
+
+### Run many calls at once
+
+One request can hold from 1 to 100 calls: `{"batch":[{"id":"a","operation":"percentage","args":{"percent":15,"whole":240}}, ...]}`. The answer has `ok`, `failed` and `results`, with one result for each call, in order. A call that fails stops no other, and each call has its own time limit. If the answer is longer than 20,000 characters, add `output_path` to write it to a new file, or the answer is refused with `TOO_LARGE`. Claude uses it by itself when it helps. The [batch page](batch.md) gives the form and a real answer.
+
+Other programs can read the list of tools as JSON with `list --json`, or from the file `program/tools.json` of the installed skill.
 
 ### Call a tool by name
 

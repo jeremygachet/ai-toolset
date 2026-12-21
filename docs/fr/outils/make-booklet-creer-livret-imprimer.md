@@ -37,11 +37,14 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `path` | texte | Oui | Le chemin complet du PDF de départ, avec ses pages dans l'ordre normal de lecture. |
+| `path` | texte | Non | Le chemin complet du PDF de départ, avec ses pages dans l'ordre normal de lecture. |
 | `sheet_size` | `A4`, `Letter` | Oui | Le format de la feuille avant le pliage. Une feuille A4 pliée donne un livret A5. |
 | `margin_pt` | nombre | Non | La marge autour de la feuille, en points. Par défaut : 12 points, soit environ 4,2 mm. |
 | `draw_fold_line` | `true` ou `false` | Non | `true` trace une ligne grise à l'endroit du pli. Par défaut : `false`. |
-| `output_path` | texte | Oui | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. |
+| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`. |
+| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
+| `output_folder` | texte | Non | Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier. |
+| `suffix` | texte | Non | Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`. |
 
 Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
 
@@ -97,6 +100,7 @@ Il faut 2 feuilles de papier et 2 pages blanches. `sides_left_right` montre ce q
 - Toutes les feuilles sont prévues pour être empilées, puis pliées ensemble au milieu.
 - L'ordre convient à une lecture de gauche à droite.
 - Le nouveau fichier perd les liens, les commentaires, les signets et les propriétés. Un document avec des champs de formulaire est refusé tant qu'il n'est pas figé.
+- Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
 
 ## Questions fréquentes
 
@@ -116,4 +120,4 @@ Choisis le bord court dans les réglages de l'imprimante. Les feuilles sont en p
 
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-120-outils)
+Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

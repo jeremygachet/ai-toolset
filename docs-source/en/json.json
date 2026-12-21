@@ -119,14 +119,16 @@
       "apply the JSONPath $[0].articles to C:/Documents/commandes.json"
     ],
     "parameters": {
-      "json_path": "The JSONPath expression. `$` is the root, `.nom` a field, `[0]` a list item, `[*]` every item, `..nom` a field at every level and `[?(@.prix < 30)]` a filter.",
-      "indent": "How the result is laid out: `2` or `4` spaces, `tab`, or `none` for a single line. Default: `2`."
+      "json_path": "The JSONPath expression. `$` is the root, `.nom` a field, `[0]` a list item, `[*]` every item, `..nom` a field at every level and `[?(@.prix < 30)]` a filter. Give `json_path` or `json_paths`, not both.",
+      "json_paths": "Several JSONPath expressions for the same document, from 1 to 100. The document is read once and each expression gets its own answer, with its `count` and its `matches`. Use it instead of `json_path`. Example: `[\"$..ville\", \"$[0].client.nom\"]`.",
+      "indent": "How the result is laid out: `2` or `4` spaces, `tab`, or `none` for a single line. Default: `2`. Only with `json_path`."
     },
     "limits": [
       "Text is never equal to a number: the filter `@.total > 10` does not find `\"12\"` written in quotation marks.",
       "Functions such as `length()` are not supported.",
       "Upper and lower case letters and accents count in names. If nothing matches, the answer is an empty list with a warning.",
-      "A JSON document that contains a number too large to keep exactly is refused, so that a rounded value is never returned."
+      "A JSON document that contains a number too large to keep exactly is refused, so that a rounded value is never returned.",
+      "With `json_paths`, a path that finds nothing or fails does not stop the others: each path has its own answer."
     ],
     "faq": [
       {
@@ -457,13 +459,22 @@
       "check {\"age\":\"x\"} with the 2020-12 schema {\"properties\":{\"age\":{\"type\":\"integer\"}}}"
     ],
     "parameters": {
-      "draft": "The version of JSON Schema. Required if the schema does not name it in `$schema`. If both are given, they must agree."
+      "text": "The JSON data itself, if it is short. For the data, give exactly one of `text`, `path`, `texts` and `paths`.",
+      "path": "The full path of the file that holds the data, instead of `text`.",
+      "encoding": "The encoding of the data file or files. Default: `utf-8`.",
+      "texts": "Instead of `text`: from 1 to 100 JSON documents given as text, each checked against the same schema. The schema is compiled once. Each document gets its own answer, in the same order.",
+      "paths": "Instead of `path`: from 1 to 100 full paths of JSON files, each checked against the same schema, which is compiled once. A file that cannot be read fails alone and does not stop the others.",
+      "draft": "The version of JSON Schema. Required if the schema does not name it in `$schema`. If both are given, they must agree.",
+      "text_b": "The schema itself, if it is short. Give `text_b` or `path_b`, not both.",
+      "path_b": "The full path of the file that holds the schema, instead of `text_b`.",
+      "encoding_b": "The encoding of the schema file, only with `path_b`. Default: `utf-8`."
     },
     "limits": [
       "The data comes first, the schema second.",
       "A schema that points to a web address with `$ref` is refused, because the tool downloads nothing.",
       "An unknown rule, such as `typ` instead of `type`, stops the check: the tool does not answer \"valid\" if the schema was not applied in full.",
-      "Formats such as `email` and `date` are really checked, whereas other programs may ignore them."
+      "Formats such as `email` and `date` are really checked, whereas other programs may ignore them.",
+      "With `texts` or `paths`, the answer counts the documents checked, valid, invalid and those that could not be checked, then gives the first errors of each document."
     ],
     "faq": [
       {

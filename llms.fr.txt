@@ -1,6 +1,6 @@
 # Toolset
 
-> Toolset est un skill pour Claude Code qui ajoute 120 outils locaux : calculs, finance, unités, dates, tirages, encodages, textes, CSV, JSON, PDF et QR codes. L'utilisateur le lance avec `/toolset`. Les calculs sont faits par un programme Node.js sur son ordinateur. Version 0.1.0, 20 décembre 2026.
+> Toolset est un skill pour Claude Code qui ajoute 128 outils locaux : calculs, finance, unités, dates, tirages, encodages, textes, CSV, JSON, PDF, QR codes, codes-barres et SQL. L'utilisateur le lance avec `/toolset`. Les calculs sont faits par un programme Node.js sur son ordinateur. Version 0.1.0, 20 décembre 2026.
 
 - Il ne se déclenche jamais seul : Claude ne peut pas le lancer de lui-même.
 - `/toolset` suivi d'une demande laisse Claude choisir l'outil. `/toolset vat 1200 20 add` lance un seul outil.
@@ -11,6 +11,7 @@
 ## Guide
 
 - [Installer et utiliser Toolset](docs/fr/toolset.md): installation, exemples, sécurité, liste complète et questions fréquentes
+- [Lot et liste des outils](docs/fr/batch.md): lancer de 1 à 100 appels dans une seule demande, et lire la liste des outils en JSON
 
 ## Calculs et statistiques
 
@@ -113,6 +114,7 @@
 - [Trier et filtrer un fichier CSV par colonne](docs/fr/outils/sort-filter-trier-filtrer-lignes-csv.md): Garde les lignes d'un CSV qui répondent à une condition (contient, égal, supérieur à) et trie-les par texte, nombre ou date, avec les décimales à virgule.
 - [Fusionner des colonnes CSV : nom et prénom, adresse, date](docs/fr/outils/merge-columns-fusionner-colonnes-csv.md): Réunis deux colonnes ou plus d'un CSV dans une nouvelle, avec le séparateur de ton choix : nom complet, adresse sur une ligne, date AAAA-MM-JJ.
 - [Séparer une colonne CSV en plusieurs : nom, date, référence](docs/fr/outils/split-column-separer-colonne-csv.md): Découpe une colonne d'un CSV en 2 à 12 colonnes selon un espace, une barre, un tiret ou une expression régulière, et nomme chaque partie.
+- [Nettoyer, trier et fusionner un CSV en une seule passe](docs/fr/outils/transform-csv-csv-plusieurs-etapes-en-une-passe.md): Enchaîne jusqu'à 20 étapes CSV : nettoyer, dédoublonner, combler, trier, fusionner ou découper. Le tableau est lu une fois et écrit une fois.
 - [Convertir un CSV en JSON sans perdre les zéros des codes](docs/fr/outils/csv-to-json-convertir-tableau-objets.md): Transforme un CSV en JSON : liste d'objets, listes simples, objet à clés ou NDJSON. Les codes postaux et les références gardent leurs zéros au début.
 - [Convertir un JSON imbriqué en CSV pour Excel](docs/fr/outils/json-to-csv-convertir-donnees-excel.md): Transforme un JSON, par exemple la réponse d'une API, en tableau CSV. Les objets imbriqués deviennent des colonnes comme client.nom et client.ville.
 
@@ -166,7 +168,20 @@
 - [Créer un QR code en fichier PNG ou SVG](docs/fr/outils/create-qr-creer-qr-code-png-svg.md): Générateur de QR code pour adresses web, Wi-Fi et tout texte. Crée jusqu'à 100 fichiers PNG ou SVG d'un coup, sur ton ordinateur, avec les bons réglages.
 - [Lire ou scanner un QR code depuis une image (PNG ou JPEG)](docs/fr/outils/read-qr-lire-qr-code-image.md): Lit les QR codes d'une image PNG ou JPEG, capture d'écran, scan ou photo, et en donne le texte. Tout se passe sur ton ordinateur, sans navigateur.
 
+## Codes-barres
+
+- [Lire un code-barres dans une image PNG ou JPEG](docs/fr/outils/read-barcode-lire-code-barres-image-png-jpeg.md): Lit les codes EAN, UPC, Code 128, Data Matrix, PDF417, Aztec et autres dans des images PNG ou JPEG, sur ton ordinateur. Jusqu'à 100 images.
+- [Créer un code-barres en fichier PNG ou SVG](docs/fr/outils/create-barcode-creer-code-barres-png-svg.md): Générateur de codes-barres EAN, UPC, Code 128, Code 39, ITF, Data Matrix, PDF417 et Aztec. Jusqu'à 100 fichiers PNG ou SVG d'un coup.
+
 ## Empreintes et doublons de fichiers
 
 - [Vérifier l'empreinte SHA-256 ou MD5 d'un fichier](docs/fr/outils/checksum-file-verifier-empreinte-sha256-md5.md): Calcule l'empreinte SHA-256, SHA-512, SHA-1 ou MD5 d'un fichier et compare-la à celle publiée par l'éditeur pour contrôler un téléchargement.
 - [Trouver les fichiers en double dans un dossier](docs/fr/outils/find-duplicate-files-trouver-fichiers-en-double.md): Repère les fichiers au contenu identique dans un ou plusieurs dossiers, même sous des noms différents, et calcule la place à récupérer. Rien n'est effacé.
+
+## SQL
+
+- [Mettre en forme du SQL pour le lire, ou sur une seule ligne](docs/fr/outils/format-sql-formateur-sql-mise-en-forme.md): Formateur SQL pour PostgreSQL, MySQL, SQLite et SQL Server. Met une requête en forme pour la lire, ou sur une ligne, sans l'exécuter.
+- [Vérifier du SQL : erreurs, écritures risquées et lentes](docs/fr/outils/check-sql-verificateur-sql-erreurs-risques.md): Vérificateur SQL : erreurs de syntaxe, DELETE sans WHERE, = NULL, injection et écritures lentes, avec conseils et corrections. Il n'exécute jamais le SQL.
+- [Remplacer les valeurs d'une requête SQL par des paramètres](docs/fr/outils/parameterize-sql-sql-remplacer-valeurs-parametres.md): Remplace les valeurs d'une requête SQL par des paramètres ($1, ?, @p1) et les liste, pour quatre bases SQL. N'exécute jamais le SQL.
+- [Mettre entre guillemets les noms et valeurs SQL pour ta base](docs/fr/outils/quote-sql-sql-entre-guillemets-noms-valeurs.md): Met entre guillemets les noms de tables et de colonnes, et écrit les valeurs avec les bons échappements. Jusqu'à 1 000 éléments, jamais exécutés.
+- [Transformer du CSV ou du JSON en INSERT ou en listes IN](docs/fr/outils/data-to-sql-csv-json-vers-sql-insert.md): Transforme des lignes CSV ou JSON en INSERT, ou une liste de valeurs en clause IN, pour quatre bases SQL. Le SQL n'est jamais exécuté.

@@ -2,7 +2,7 @@
   "name": "toolset",
   "version": "0.1.0",
   "private": true,
-  "description": "120 local tools for Claude Code: calculations, money, dates, CSV, JSON, PDF and QR codes",
+  "description": "128 local tools for Claude Code: calculations, money, dates, CSV, JSON, PDF, QR codes, barcodes and SQL",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {

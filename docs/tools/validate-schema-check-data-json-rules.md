@@ -37,12 +37,14 @@ Or call this tool directly by its name:
 
 | Parameter | Value | Required | Description |
 |---|---|---|---|
-| `text` | text | One of the two | The content itself, if it is short. Give `text` or `path`, not both. |
-| `path` | text | One of the two | The full path of the file to read, instead of `text`. |
-| `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | No | The encoding of the file, only with `path`. Default: `utf-8`. |
-| `text_b` | text | One of the two | The second content, if it is short. Give `text_b` or `path_b`, not both. |
-| `path_b` | text | One of the two | The full path of the second file, instead of `text_b`. |
-| `encoding_b` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | No | The encoding of the second file, only with `path_b`. Default: `utf-8`. |
+| `text` | text | No | The JSON data itself, if it is short. For the data, give exactly one of `text`, `path`, `texts` and `paths`. |
+| `path` | text | No | The full path of the file that holds the data, instead of `text`. |
+| `texts` | list: text | No | Instead of `text`: from 1 to 100 JSON documents given as text, each checked against the same schema. The schema is compiled once. Each document gets its own answer, in the same order. |
+| `paths` | list: text | No | Instead of `path`: from 1 to 100 full paths of JSON files, each checked against the same schema, which is compiled once. A file that cannot be read fails alone and does not stop the others. |
+| `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | No | The encoding of the data file or files. Default: `utf-8`. |
+| `text_b` | text | No | The schema itself, if it is short. Give `text_b` or `path_b`, not both. |
+| `path_b` | text | No | The full path of the file that holds the schema, instead of `text_b`. |
+| `encoding_b` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | No | The encoding of the schema file, only with `path_b`. Default: `utf-8`. |
 | `draft` | `draft-07`, `2020-12` | No | The version of JSON Schema. Required if the schema does not name it in `$schema`. If both are given, they must agree. |
 | `output_path` | text | No | The full path of a new file for the result. An existing file is never replaced. |
 
@@ -91,6 +93,7 @@ The data has one error: the required field `actif` is missing from the root of t
 - A schema that points to a web address with `$ref` is refused, because the tool downloads nothing.
 - An unknown rule, such as `typ` instead of `type`, stops the check: the tool does not answer "valid" if the schema was not applied in full.
 - Formats such as `email` and `date` are really checked, whereas other programs may ignore them.
+- With `texts` or `paths`, the answer counts the documents checked, valid, invalid and those that could not be checked, then gives the first errors of each document.
 
 ## Frequently asked questions
 
@@ -110,4 +113,4 @@ Because a schema allows additional fields by default. To forbid them, add `"addi
 
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-120-tools)
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

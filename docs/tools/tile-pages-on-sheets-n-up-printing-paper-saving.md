@@ -37,14 +37,17 @@ Or call this tool directly by its name:
 
 | Parameter | Value | Required | Description |
 |---|---|---|---|
-| `path` | text | Yes | The full path of the starting PDF. |
+| `path` | text | No | The full path of the starting PDF. |
 | `pages_per_sheet` | `2`, `4`, `6`, `9` | Yes | The number of pages on each sheet. |
 | `sheet_size` | `A4`, `Letter` | Yes | The size of the sheet. |
 | `orientation` | `auto`, `portrait`, `landscape` | No | The direction of the sheet: `portrait`, `landscape` or `auto`. Default: `auto`, landscape for 2 and 6 pages, portrait for 4 and 9. |
 | `margin_pt` | number | No | The margin around the sheet, in points. Default: 18 points, or 6.35 mm. |
 | `gutter_pt` | number | No | The space between pages, in points. Default: 10 points, or about 3.5 mm. |
 | `draw_borders` | `true` or `false` | No | `true` draws a grey frame where each page sits. Default: `false`. |
-| `output_path` | text | Yes | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. |
+| `output_path` | text | No | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`. |
+| `paths` | list: text | No | Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others. |
+| `output_folder` | text | No | With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file. |
+| `suffix` | text | No | With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`. |
 
 You do not have to write these names: Claude fills them in from your sentence. If a required value is missing, it asks you for it.
 
@@ -99,6 +102,7 @@ The 6 pages fit on 3 A4 sheets in landscape, with no empty slot. If you print do
 - Pages run from left to right, then from top to bottom. This is not a booklet to fold: for that, use `make_booklet`.
 - With the default margins, an A4 page is reduced to about 66% of its size at 2 per sheet, and to 46% at 4 per sheet.
 - The new file loses links, comments, bookmarks and properties. A document with form fields is refused until it is flattened.
+- Several files at once: give `paths` with `output_folder` and, if you want, `suffix`. Each file is made into its own new file and has its own answer.
 
 ## Frequently asked questions
 
@@ -118,4 +122,4 @@ No, the tool only accepts 2, 4, 6 or 9 pages per sheet. Any other value is refus
 
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-120-tools)
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

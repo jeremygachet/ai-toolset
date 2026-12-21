@@ -1,18 +1,18 @@
 ---
-title: "Toolset: 120 local tools for Claude Code"
-description: "Install and use Toolset in Claude Code: 120 local tools for calculations, finance, dates, CSV, JSON, PDF files and QR codes, with examples."
+title: "Toolset: 128 local tools for Claude Code"
+description: "Install and use Toolset in Claude Code: 128 local tools for calculations, finance, dates, CSV, JSON, PDF files, QR codes, barcodes and SQL, with examples."
 lang: en
 ---
 
-# Toolset: 120 local tools for Claude Code
+# Toolset: 128 local tools for Claude Code
 
 [Français](fr/toolset.md)
 
-Toolset adds 120 tools to Claude Code that run on your computer: calculations, finance, dates, units, text, CSV, JSON, PDF and QR codes. You type `/toolset` followed by your request. Claude picks the right tool, a program does the calculation, and Claude answers from the exact result.
+Toolset adds 128 tools to Claude Code that run on your computer: calculations, finance, dates, units, text, CSV, JSON, PDF, QR codes, barcodes and SQL. You type `/toolset` followed by your request. Claude picks the right tool, a program does the calculation, and Claude answers from the exact result.
 
 A language model can make mistakes when it counts days or sorts a table. Toolset hands these operations to a program, which gives the same result every time for the same values, except for random draws.
 
-**On this page:** [Install](#install-toolset) · [Use](#use-toolset) · [Examples](#examples) · [Files and security](#files-and-security) · [All the tools](#complete-list-of-the-120-tools) · [Frequently asked questions](#frequently-asked-questions)
+**On this page:** [Install](#install-toolset) · [Use](#use-toolset) · [Examples](#examples) · [Files and security](#files-and-security) · [All the tools](#complete-list-of-the-128-tools) · [Frequently asked questions](#frequently-asked-questions)
 
 ## At a glance
 
@@ -20,7 +20,7 @@ A language model can make mistakes when it counts days or sorts a table. Toolset
 |---|---|
 | What is it? | A skill for Claude Code, with its local program |
 | How do I start it? | `/toolset` followed by a request, or by the name of a tool |
-| How many tools? | 120, in 13 families |
+| How many tools? | 128, in 15 families |
 | What do I need? | Claude Code and Node.js 24 or later |
 | Does it start on its own? | No, only when you type `/toolset` |
 | Where are the calculations done? | On your computer |
@@ -106,7 +106,7 @@ Result: 60 working days. The tool does not know public holidays: give their date
 /toolset remove duplicates from C:/Documents/ventes.csv, sort by amount descending and save to C:/Documents/ventes-triees.csv
 ```
 
-Claude chains [two tools](#csv-tables): `handle_duplicates`, then `sort_filter`. The original file does not change.
+Claude chains [two tools](#csv-tables), `handle_duplicates` then `sort_filter`, or runs both as steps of `transform_csv`, which reads and writes the table once. The original file does not change.
 
 ### Read, split or compare PDFs
 
@@ -126,6 +126,32 @@ Claude chains [two tools](#csv-tables): `handle_duplicates`, then `sort_filter`.
 
 Version, error correction and mask are chosen automatically. You can fix them: "version 5, level H".
 
+### Create and read barcodes
+
+```text
+/toolset make an EAN-13 barcode for 590123412345 in C:/Documents
+/toolset read the barcode in C:/Documents/etiquette-ean13.png
+/toolset make Code 128 labels as SVG for REF-001 and REF-002 in C:/Documents/codes
+```
+
+12 formats are known, including EAN, UPC, Code 128, Data Matrix, PDF417 and Aztec. A barcode can be read wrong: check the text before you use it for stock or payment.
+
+### Format and check SQL
+
+```text
+/toolset check this SQL: SELECT * FROM orders WHERE total = NULL
+/toolset format C:/Documents/rapport.sql for PostgreSQL
+/toolset turn C:/Documents/ventes.csv into INSERT statements for the table sales
+```
+
+The [SQL tools](#sql) only read and rewrite SQL text. They never run it, do not see your database and cannot prove that a query is safe. Test on a copy of the data.
+
+### Run many calls at once
+
+One request can hold from 1 to 100 calls: `{"batch":[{"id":"a","operation":"percentage","args":{"percent":15,"whole":240}}, ...]}`. The answer has `ok`, `failed` and `results`, with one result for each call, in order. A call that fails stops no other, and each call has its own time limit. If the answer is longer than 20,000 characters, add `output_path` to write it to a new file, or the answer is refused with `TOO_LARGE`. Claude uses it by itself when it helps. The [batch page](batch.md) gives the form and a real answer.
+
+Other programs can read the list of tools as JSON with `list --json`, or from the file `program/tools.json` of the installed skill.
+
 ### Call a tool by name
 
 ```text
@@ -134,7 +160,7 @@ Version, error correction and mask are chosen automatically. You can fix them: "
 /toolset calculate_age 1981-03-14 2026-12-20
 ```
 
-Each tool has a page with its parameters and a full example: follow the links in the [list](#complete-list-of-the-120-tools).
+Each tool has a page with its parameters and a full example: follow the links in the [list](#complete-list-of-the-128-tools).
 
 ## Files and security
 
@@ -145,7 +171,7 @@ Each tool has a page with its parameters and a full example: follow the links in
 - **Limits:** 100 MB per file, 10 seconds per calculation and 60 seconds for long operations.
 - **Privacy:** calculations run on your computer. The result, and any text extracted from a file, enter your conversation with Claude like anything else Claude reads.
 
-## Complete list of the 120 tools
+## Complete list of the 128 tools
 
 Each tool name leads to its page: purpose, parameters, example with its result, limits and frequently asked questions.
 
@@ -266,6 +292,7 @@ Each tool name leads to its page: purpose, parameters, example with its result, 
 | [`sort_filter`](tools/sort-filter-order-rows-by-condition-csv.md) | Filter and sort the rows of a CSV file | `/toolset keep the sales over €450 in C:/Documents/ventes.csv` |
 | [`merge_columns`](tools/merge-columns-join-fields-full-name-date.md) | Merge several CSV columns into a new column | `/toolset join Client and Ville into Libellé, with a dash, in C:/Documents/ventes.csv` |
 | [`split_column`](tools/split-column-divide-cell-into-parts-csv.md) | Split one CSV column into several new columns: name, date or reference parts | `/toolset split Date into Jour, Mois, Année in C:/Documents/factures-dates-francaises.csv` |
+| [`transform_csv`](tools/transform-csv-csv-several-steps-one-pass.md) | Run several steps on one CSV table, which is read once and written once: clean, sort, merge, split, and more | `/toolset remove duplicates from C:/Documents/ventes.csv then sort by amount descending` |
 | [`csv_to_json`](tools/csv-to-json-table-rows-as-objects-ndjson.md) | Convert a CSV file to JSON, keeping the leading zeros of codes | `/toolset convert C:/Documents/ventes.csv to JSON` |
 | [`json_to_csv`](tools/json-to-csv-api-data-spreadsheet-excel.md) | Convert nested JSON to a CSV table, with one row per object and one column per field | `/toolset convert C:/Documents/commandes.json to CSV for French-language Excel` |
 
@@ -275,14 +302,14 @@ Each tool name leads to its page: purpose, parameters, example with its result, 
 |---|---|---|
 | [`format_json`](tools/format-json-indent-minify-sort-keys.md) | Format or compact JSON and sort its keys, without changing any values | `/toolset format C:/Documents/produit-ancien.json with 2 spaces` |
 | [`validate_syntax`](tools/validate-syntax-json-error-line-column.md) | Check JSON syntax and locate the first error | `/toolset check that C:/Documents/commandes.json is valid JSON` |
-| [`query_path`](tools/query-path-extract-values-jsonpath.md) | Extract values from JSON with a JSONPath expression | `/toolset list the cities in C:/Documents/commandes.json` |
+| [`query_path`](tools/query-path-extract-values-jsonpath.md) | Extract values from JSON with a JSONPath expression, or with several | `/toolset list the cities in C:/Documents/commandes.json` |
 | [`flatten_json`](tools/flatten-json-nested-keys-dot-paths.md) | Flatten nested JSON into single-level keys such as a.b.0 | `/toolset flatten C:/Documents/commandes.json` |
 | [`unflatten_json`](tools/unflatten-json-dot-keys-to-nested-objects.md) | Rebuild nested JSON from flattened keys such as a.b.0 | `/toolset restore the structure of {"client.nom":"Durand","client.ville":"Lyon"}` |
 | [`escape_string`](tools/escape-string-json-text-quotes-backslashes.md) | Escape text so it can sit inside a JSON string | `/toolset escape this text for JSON: He said "yes"` |
 | [`unescape_string`](tools/unescape-string-decode-escaped-text-unicode.md) | Recover readable text from an escaped JSON string | `/toolset decode this JSON string: Bonjour\nvoici le caf\u00e9` |
 | [`infer_typescript`](tools/infer-typescript-json-to-interfaces-types.md) | Create the TypeScript types of a sample JSON document | `/toolset create the TypeScript interfaces of C:/Documents/commandes.json` |
 | [`compare_json`](tools/compare-json-diff-two-files-changes.md) | Compare two JSON documents and list the differences | `/toolset compare C:/Documents/produit-ancien.json and C:/Documents/produit-nouveau.json` |
-| [`validate_schema`](tools/validate-schema-check-data-json-rules.md) | Check JSON data against a JSON Schema, draft-07 or 2020-12 | `/toolset validate C:/Documents/produit-nouveau.json with C:/Documents/produit-schema.json` |
+| [`validate_schema`](tools/validate-schema-check-data-json-rules.md) | Check JSON data, one document or several, against a JSON Schema, draft-07 or 2020-12 | `/toolset validate C:/Documents/produit-nouveau.json with C:/Documents/produit-schema.json` |
 | [`infer_schema`](tools/infer-schema-generate-from-sample-data.md) | Create a JSON Schema from a sample JSON document | `/toolset create a 2020-12 JSON Schema from C:/Documents/commandes.json` |
 
 ### PDF pages
@@ -327,12 +354,29 @@ Each tool name leads to its page: purpose, parameters, example with its result, 
 | [`create_qr`](tools/create-qr-qr-code-generator-png-svg.md) | Create one or more QR codes as PNG or SVG files, with the best settings chosen automatically | `/toolset make a QR code for https://example.com in C:/Documents/site.png` |
 | [`read_qr`](tools/read-qr-read-qr-code-from-image.md) | Read the content of the QR codes in a PNG or JPEG image, from its pixels, without a browser | `/toolset read the QR code in C:/Documents/affiche-qr.png` |
 
+### Barcodes
+
+| Tool | What it does | Example |
+|---|---|---|
+| [`read_barcode`](tools/read-barcode-read-barcode-from-image.md) | Read the barcodes (EAN, UPC, Code 128, Data Matrix, PDF417, Aztec...) in PNG or JPEG images | `/toolset read the barcode in C:/Documents/etiquette-ean13.png` |
+| [`create_barcode`](tools/create-barcode-barcode-generator-png-svg.md) | Create barcode images (EAN, UPC, Code 128, Data Matrix, PDF417, Aztec...) as PNG or SVG, one for each text | `/toolset make an EAN-13 barcode for 590123412345 in C:/Documents` |
+
 ### File checksums and duplicates
 
 | Tool | What it does | Example |
 |---|---|---|
 | [`checksum_file`](tools/checksum-file-verify-download-hash-sha256-md5.md) | Calculate a file's checksum (SHA-256, MD5...) and compare it with the expected value | `/toolset calculate the SHA-256 of C:/Documents/contrat.pdf` |
 | [`find_duplicate_files`](tools/find-duplicate-files-identical-content-folder-scan.md) | Find duplicate files in a folder and calculate the space the extra copies use | `/toolset find the duplicate files in C:/Documents/dossier` |
+
+### SQL
+
+| Tool | What it does | Example |
+|---|---|---|
+| [`format_sql`](tools/format-sql-sql-formatter-beautifier.md) | Format SQL text, one text or many, for reading or as one compact line, in 5 dialects, without running it | `/toolset format this SQL for PostgreSQL: select id,name from users where age>30` |
+| [`check_sql`](tools/check-sql-sql-checker-syntax-risky-queries.md) | Check SQL text for syntax errors and risky or slow writing, with advice and safe fixes, without running it | `/toolset check this SQL: SELECT * FROM orders WHERE total = NULL` |
+| [`parameterize_sql`](tools/parameterize-sql-sql-parameterize-placeholders.md) | Replace the values written in SQL text with placeholders and list the values, in the style of the dialect | `/toolset parameterize: SELECT * FROM users WHERE email = 'a@b.com'` |
+| [`quote_sql`](tools/quote-sql-sql-quote-names-and-values.md) | Quote SQL names and values for a dialect, with the escapes that PostgreSQL, MySQL, SQLite and SQL Server need | `/toolset quote the names public.users and order for PostgreSQL` |
+| [`data_to_sql`](tools/data-to-sql-csv-json-to-sql-insert.md) | Turn CSV or JSON rows into INSERT statements, or a list of values into an IN clause, for 5 SQL dialects | `/toolset turn C:/Documents/ventes.csv into INSERTs for the table sales` |
 
 ## Frequently asked questions
 

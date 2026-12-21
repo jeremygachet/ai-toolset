@@ -37,7 +37,7 @@ Or call this tool directly by its name:
 
 | Parameter | Value | Required | Description |
 |---|---|---|---|
-| `path` | text | Yes | The full path of the starting PDF. |
+| `path` | text | No | The full path of the starting PDF. |
 | `top` | number | Yes | The space to add at the top. `0` to add nothing. |
 | `right` | number | Yes | The space to add on the right. |
 | `bottom` | number | Yes | The space to add at the bottom. |
@@ -45,7 +45,10 @@ Or call this tool directly by its name:
 | `unit` | `pt`, `mm`, `in` | Yes | The unit for the four measurements: `mm`, `in` (inch, 25.4 mm) or `pt` (point, 1/72 of an inch). |
 | `pages` | text | No | The pages to enlarge, such as `"1-3,5"`, `odd` (odd pages) or `even` (even pages), each named once. Default: all pages. |
 | `background_color` | text | No | The colour of the margins, in `#RRGGBB` format, such as `#F2F2F2` for a light grey. Default: white. |
-| `output_path` | text | Yes | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. |
+| `output_path` | text | No | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`. |
+| `paths` | list: text | No | Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others. |
+| `output_folder` | text | No | With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file. |
+| `suffix` | text | No | With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`. |
 
 You do not have to write these names: Claude fills them in from your sentence. If a required value is missing, it asks you for it.
 
@@ -103,6 +106,7 @@ The 6 pages go from 210 to 225 mm wide. The new 15 mm strip is white, and the te
 - The final page is larger than the starting paper. To print on A4, follow up with `resize_pages`.
 - The changed pages lose their links and comments. The file loses its bookmarks, attachments and properties, and signatures are no longer valid.
 - A page with form fields is refused. Flatten the form first with `flatten_form_fields`.
+- Several files at once: give `paths` with `output_folder` and, if you want, `suffix`. Each file is made into its own new file and has its own answer.
 
 ## Frequently asked questions
 
@@ -122,4 +126,4 @@ Do two passes: the left margin on the odd pages (`odd`), then the right margin o
 
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-120-tools)
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

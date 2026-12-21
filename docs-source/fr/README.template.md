@@ -2,12 +2,14 @@
 
 [English](README.md)
 
-Toolset est un skill pour Claude Code. Il donne à Claude {{COUNT}} outils exacts pour calculer, compter des jours, convertir des unités, nettoyer un CSV, contrôler du JSON, découper un PDF, ou créer et lire des QR codes. Les calculs se font sur ton ordinateur, et seulement quand tu tapes `/toolset`.
+Toolset est un skill pour Claude Code. Il donne à Claude {{COUNT}} outils exacts pour calculer, compter des jours, convertir des unités, nettoyer un CSV, contrôler du JSON, découper un PDF, créer et lire des QR codes et des codes-barres, ou vérifier et mettre en forme du SQL. Les calculs se font sur ton ordinateur, et seulement quand tu tapes `/toolset`.
 
 ```text
 /toolset combien de jours ouvrés du 4 janvier au 26 mars 2027, les deux jours compris, sans jour férié ?
 /toolset trie C:/Documents/ventes.csv par montant décroissant
 /toolset vat 1200 20 add
+/toolset lis le code-barres de C:/Documents/etiquette-ean13.png
+/toolset vérifie ce SQL : SELECT * FROM orders WHERE total = NULL
 ```
 
 **[Lire le guide : installation, utilisation et liste complète](docs/fr/toolset.md)**
@@ -29,6 +31,16 @@ Puis, dans Claude Code :
 ```text
 /toolset list
 ```
+
+## Nouveautés de la v2
+
+- **Démarrage plus rapide.** La plupart des appels tournent dans un seul processus, qui lit un catalogue et ne charge que la famille de l'outil.
+- **[Lot](docs/fr/batch.md).** Une demande peut lancer de 1 à 100 appels, avec une réponse pour chacun.
+- **Champs multiples.** Un appel peut prendre plusieurs valeurs : `paths` pour les fichiers PDF, `json_paths`, `units`, `kinds`, `algorithms`, `texts` pour plusieurs documents.
+- **Outils de codes-barres.** [`read_barcode`](docs/fr/outils/read-barcode-lire-code-barres-image-png-jpeg.md) et [`create_barcode`](docs/fr/outils/create-barcode-creer-code-barres-png-svg.md) gèrent 12 formats, en PNG et en SVG.
+- **Outils SQL.** Mettre en forme, vérifier, paramétrer, mettre entre guillemets et transformer des données en SQL. Ils ne font que lire et réécrire le texte, et ne l'exécutent jamais.
+- **[`transform_csv`](docs/fr/outils/transform-csv-csv-plusieurs-etapes-en-une-passe.md).** Jusqu'à 20 étapes CSV, avec une lecture et une écriture du tableau.
+- **Un programme plus petit et moins de paquets.** Le code et les paquets inutilisés, comme js-yaml, fast-xml-parser, jsbarcode et fflate, ont disparu.
 
 ## Que sait faire Toolset ?
 
@@ -61,4 +73,4 @@ Chaque outil a [sa fiche](docs/fr/toolset.md#liste-complète-des-{{COUNT}}-outil
 
 Toolset est sous [licence Apache 2.0](LICENSE), © 2026 Jérémy Gachet (jaycreation).
 
-Les moteurs viennent de [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), sous [licence MIT](vendor/jellykit/LICENSE), © 2026 Vishal Arora, avec des corrections. Le lecteur de QR codes est [qr](https://github.com/paulmillr/qr), sous [licence MIT](vendor/paulmillr-qr/LICENSE-MIT), © 2023 Paul Miller. Toolset n'est affilié ni à JellyKit ni à Anthropic.
+Les moteurs viennent de [JellyKit](https://github.com/jellykitsite/jellykitsite.github.io), sous [licence MIT](vendor/jellykit/LICENSE), © 2026 Vishal Arora, avec des corrections. Le lecteur de QR codes est [qr](https://github.com/paulmillr/qr), sous [licence MIT](vendor/paulmillr-qr/LICENSE-MIT), © 2023 Paul Miller. Le lecteur de codes-barres est une variante de [@zxing/library](https://github.com/zxing-js/library), sous [licence Apache 2.0](vendor/zxing-js-library/LICENSE), et le générateur de codes-barres est [bwip-js](https://github.com/metafloor/bwip-js), sous [licence MIT](vendor/bwip-js/LICENSE), © 2011-2026 Mark Warren. Toolset n'est affilié ni à JellyKit ni à Anthropic.

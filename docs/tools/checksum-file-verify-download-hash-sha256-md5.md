@@ -39,7 +39,7 @@ Or call this tool directly by its name:
 |---|---|---|---|
 | `path` | text | Yes | The full path of the file to check. Any file type is suitable. |
 | `algorithm` | `md5`, `sha1`, `sha256`, `sha384`, `sha512` | No | The calculation method, the same as the one used for the expected checksum. Without a particular instruction, use `sha256`. |
-| `algorithms` | list: `md5`, `sha1`, `sha256`, `sha384`, `sha512` | No | Several methods from one reading of the file: a list of `sha256`, `sha384`, `sha512`, `sha1`, `md5`. Use `algorithms` or `algorithm`, not both, and not with `expected_hash`. The result gives one checksum for each method. |
+| `algorithms` | list: `md5`, `sha1`, `sha256`, `sha384`, `sha512` | No | Several methods from one reading of the file, as a list: `["sha256", "sha1"]` gives both checksums. The methods are `sha256`, `sha384`, `sha512`, `sha1` and `md5`. Give `algorithms` or `algorithm`, not both, and not with `expected_hash`. The result gives one checksum for each method. |
 | `expected_hash` | text | No | The expected checksum, in hexadecimal, in upper or lower case. The response then contains `match`: `true` if it matches, `false` otherwise. |
 
 You do not have to write these names: Claude fills them in from your sentence. If a required value is missing, it asks you for it.
@@ -101,4 +101,4 @@ Do not open the file. Check that you are comparing the right version and the rig
 
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-120-tools)
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

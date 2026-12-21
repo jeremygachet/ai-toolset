@@ -42,7 +42,7 @@ Ou appelle cet outil directement par son nom :
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `unit` | `characters`, `words`, `lines`, `sentences`, `paragraphs` | Non | Ce qu'il faut compter : `characters` (caractères), `words` (mots), `lines` (lignes), `sentences` (phrases) ou `paragraphs` (paragraphes). |
-| `units` | liste : `characters`, `words`, `lines`, `sentences`, `paragraphs`, `all` | Non | Plusieurs unités en une lecture du texte : une liste parmi `characters`, `words`, `lines`, `sentences`, `paragraphs`, ou `["all"]` pour les cinq. Utilise `units` ou `unit`, pas les deux. Le résultat est donné pour chaque unité. |
+| `units` | liste : `characters`, `words`, `lines`, `sentences`, `paragraphs`, `all` | Non | Plusieurs unités d'une seule lecture du texte, sous forme de liste : `["words", "sentences"]` donne les deux comptes, et `["all"]` donne les cinq (`characters`, `words`, `lines`, `sentences`, `paragraphs`). Donne `units` ou `unit`, pas les deux. Le résultat a une entrée pour chaque unité. |
 | `paragraph_break` | `blank_line`, `newline` | Non | Seulement pour les paragraphes : `blank_line` si une ligne vide les sépare, `newline` si chaque retour à la ligne en commence un. Par défaut : `blank_line`. |
 
 Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
@@ -106,4 +106,4 @@ Oui dans `characters`, qui compte les signes vus par un lecteur. Certains sites 
 
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-120-outils)
+Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

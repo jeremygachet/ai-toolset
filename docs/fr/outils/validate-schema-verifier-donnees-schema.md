@@ -37,12 +37,14 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
-| `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
-| `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
-| `text_b` | texte | L'un des deux | Le second contenu, s'il est court. Donne `text_b` ou `path_b`, pas les deux. |
-| `path_b` | texte | L'un des deux | Le chemin complet du second fichier, à la place de `text_b`. |
-| `encoding_b` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du second fichier, seulement avec `path_b`. Par défaut : `utf-8`. |
+| `text` | texte | Non | Les données JSON elles-mêmes, si elles sont courtes. Donne exactement un seul de `text`, `path`, `texts` et `paths`. |
+| `path` | texte | Non | Le chemin complet du fichier qui contient les données, à la place de `text`. |
+| `texts` | liste : texte | Non | À la place de `text` : de 1 à 100 documents JSON donnés sous forme de texte, chacun contrôlé avec le même schéma. Le schéma est compilé une seule fois. Chaque document a sa propre réponse, dans le même ordre. |
+| `paths` | liste : texte | Non | À la place de `path` : de 1 à 100 chemins complets de fichiers JSON, chacun contrôlé avec le même schéma, compilé une seule fois. Un fichier qui ne peut pas être lu échoue seul et n'arrête pas les autres. |
+| `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du ou des fichiers de données. Par défaut : `utf-8`. |
+| `text_b` | texte | Non | Le schéma lui-même, s'il est court. Donne `text_b` ou `path_b`, pas les deux. |
+| `path_b` | texte | Non | Le chemin complet du fichier qui contient le schéma, à la place de `text_b`. |
+| `encoding_b` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier de schéma, seulement avec `path_b`. Par défaut : `utf-8`. |
 | `draft` | `draft-07`, `2020-12` | Non | La version de JSON Schema. Obligatoire si le schéma ne la nomme pas dans `$schema`. Si les deux sont donnés, ils doivent être d'accord. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
@@ -91,6 +93,7 @@ Les données ont une erreur : le champ obligatoire `actif` manque à la racine d
 - Un schéma qui renvoie à une adresse web avec `$ref` est refusé, car l'outil ne télécharge rien.
 - Une règle inconnue, comme `typ` au lieu de `type`, arrête le contrôle : l'outil ne répond pas « valide » si le schéma n'a pas été appliqué en entier.
 - Les formats comme `email` et `date` sont vraiment contrôlés, alors que d'autres programmes peuvent les ignorer.
+- Avec `texts` ou `paths`, la réponse compte les documents contrôlés, valides, invalides et ceux qui n'ont pas pu être contrôlés, puis donne les premières erreurs de chaque document.
 
 ## Questions fréquentes
 
@@ -110,4 +113,4 @@ Parce qu'un schéma autorise les champs supplémentaires par défaut. Pour les i
 
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-120-outils)
+Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

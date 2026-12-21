@@ -37,7 +37,7 @@ Or call this tool directly by its name:
 
 | Parameter | Value | Required | Description |
 |---|---|---|---|
-| `path` | text | Yes | The full path of the starting PDF. |
+| `path` | text | No | The full path of the starting PDF. |
 | `top` | number | Yes | The height to cut from the top of the page, as it appears on screen. `0` to cut nothing. |
 | `right` | number | Yes | The width to cut from the right. |
 | `bottom` | number | Yes | The height to cut from the bottom. |
@@ -45,7 +45,10 @@ Or call this tool directly by its name:
 | `unit` | `pt`, `mm`, `in` | Yes | The unit for the four measurements: `mm`, `in` (inch, 25.4 mm) or `pt` (point, 1/72 of an inch). |
 | `pages` | text | No | The pages to trim, such as `"1-3,5"`, `odd` (odd pages) or `even` (even pages), each named once. Default: all pages. |
 | `keep_page_box` | `true` or `false` | No | `true` shrinks only the visible area and keeps the original size stored in the page. Default: `false`, where both shrink. |
-| `output_path` | text | Yes | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. |
+| `output_path` | text | No | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`. |
+| `paths` | list: text | No | Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others. |
+| `output_folder` | text | No | With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file. |
+| `suffix` | text | No | With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`. |
 
 You do not have to write these names: Claude fills them in from your sentence. If a required value is missing, it asks you for it.
 
@@ -103,6 +106,7 @@ The 6 pages go from 210 × 297 mm to 190 × 277 mm. The text keeps its size.
 - What is cut is only hidden. Never trim a page to hide confidential information: it can be recovered.
 - The tool does not find margins by itself: you give the measurement for each side.
 - The electronic signature of a signed file is no longer valid in the copy.
+- Several files at once: give `paths` with `output_folder` and, if you want, `suffix`. Each file is made into its own new file and has its own answer.
 
 ## Frequently asked questions
 
@@ -122,4 +126,4 @@ Trimming cuts the edges and keeps the text at its size. Resizing changes the pag
 
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-120-tools)
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

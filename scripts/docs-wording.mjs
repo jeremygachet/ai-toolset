@@ -8,7 +8,7 @@ export const languages = {
   en: {
     tools: 'docs/tools',
     guide: 'docs/toolset.md',
-    templates: [['README.template.md', 'README.md'], ['toolset.template.md', 'docs/toolset.md'], ['llms.template.txt', 'llms.txt']],
+    templates: [['README.template.md', 'README.md'], ['toolset.template.md', 'docs/toolset.md'], ['batch.template.md', 'docs/batch.md'], ['llms.template.txt', 'llms.txt']],
     types: { string: 'text', number: 'number', integer: 'whole number', boolean: '`true` or `false`', array: 'list', object: 'object' },
     or: ' or ',
     listOf: (type) => `list: ${type}`,
@@ -92,7 +92,7 @@ Toolset ${version}, updated on ${updated}. [Install Toolset](../toolset.md#insta
   fr: {
     tools: 'docs/fr/outils',
     guide: 'docs/fr/toolset.md',
-    templates: [['README.template.md', 'README.fr.md'], ['toolset.template.md', 'docs/fr/toolset.md'], ['llms.template.txt', 'llms.fr.txt']],
+    templates: [['README.template.md', 'README.fr.md'], ['toolset.template.md', 'docs/fr/toolset.md'], ['batch.template.md', 'docs/fr/batch.md'], ['llms.template.txt', 'llms.fr.txt']],
     types: { string: 'texte', number: 'nombre', integer: 'nombre entier', boolean: '`true` ou `false`', array: 'liste', object: 'objet' },
     or: ' ou ',
     listOf: (type) => `liste : ${type}`,
