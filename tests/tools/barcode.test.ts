@@ -1,11 +1,11 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { readImage } from '../../src/lib/image';
 import { buildCatalog } from '../../src/lib/catalog';
 import { families } from '../../src/tools/index';
 import { call, tempFolder } from './helpers';
+import { makePng } from './png';
 
 const WARNING = 'Barcodes can be read wrong, most of all on damaged images. Check the text before you use it for stock, payment or health data.';
 
@@ -30,22 +30,11 @@ async function made(format: string, texts: string[], extra: object = {}) {
 /** The codes of one read, as they come back after JSON. */
 const codesOf = (answer: Awaited<ReturnType<typeof read>>) => (answer.untrusted_content as any[])[0].codes as Array<{ format: string; text: string; check: string; corners: Array<{ x: number; y: number }>; note?: string }>;
 
-const chunk = (type: string, data: Uint8Array) => {
-  const head = Buffer.alloc(8);
-  head.writeUInt32BE(data.length);
-  head.write(type, 4, 'latin1');
-  // The reader does not check the sums.
-  return Buffer.concat([head, data, Buffer.alloc(4)]);
-};
 /** A PNG of grey pixels, 8 bits each. */
 function greyPng(width: number, height: number, grey: Uint8Array): Uint8Array {
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width);
-  header.writeUInt32BE(height, 4);
-  header.set([8, 0, 0, 0, 0], 8);
   const rows = Buffer.alloc((width + 1) * height);
   for (let y = 0; y < height; y++) rows.set(grey.subarray(y * width, (y + 1) * width), y * (width + 1) + 1);
-  return new Uint8Array(Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', new Uint8Array())]));
+  return makePng(width, height, 8, 0, rows);
 }
 async function load(path: string) {
   return readImage(new Uint8Array(readFileSync(path)));
@@ -476,12 +465,8 @@ describe('read_barcode', () => {
         rows[y * (width * 2 + 1) + 2 + x * 2] = dark ? 255 : 0;
       }
     }
-    const header = Buffer.alloc(13);
-    header.writeUInt32BE(width);
-    header.writeUInt32BE(height, 4);
-    header.set([8, 4, 0, 0, 0], 8);
     const path = join(tempFolder(), 'clear.png');
-    writeFileSync(path, Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', new Uint8Array())]));
+    writeFileSync(path, makePng(width, height, 8, 4, rows));
     expect(codesOf(await read({ paths: [path] }))).toMatchObject([{ text: 'CLEAR 1' }]);
   });
 

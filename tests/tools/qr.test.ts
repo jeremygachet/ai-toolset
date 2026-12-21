@@ -1,10 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { deflateSync } from 'node:zlib';
 import jsQR from 'jsqr';
 import { describe, expect, it } from 'vitest';
 import { readImage } from '../../src/lib/image';
 import { call, tempFolder } from './helpers';
+import { makePng as png, pngChunk as chunk } from './png';
 
 const create = (args: object, cwd: string) => call('create_qr', args, { cwd, approved: true });
 const read = (path: string, cwd: string) => call('read_qr', { path }, { cwd });
@@ -21,21 +21,6 @@ async function made(text: string, settings: object = {}) {
   return { cwd, output_path, answer, code: (answer.result as any)?.codes[0] };
 }
 
-const chunk = (type: string, data: Uint8Array) => {
-  const head = Buffer.alloc(8);
-  head.writeUInt32BE(data.length);
-  head.write(type, 4, 'latin1');
-  // The reader does not check the sums.
-  return Buffer.concat([head, data, Buffer.alloc(4)]);
-};
-/** A PNG with the given rows, each with its filter byte. */
-function png(width: number, height: number, depth: number, colour: number, rows: Uint8Array, { interlace = 0, extra = [] as Buffer[] } = {}) {
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width);
-  header.writeUInt32BE(height, 4);
-  header.set([depth, colour, 0, 0, interlace], 8);
-  return new Uint8Array(Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), chunk('IHDR', header), ...extra, chunk('IDAT', deflateSync(rows)), chunk('IEND', new Uint8Array())]));
-}
 
 describe('create_qr', () => {
   it.each([
