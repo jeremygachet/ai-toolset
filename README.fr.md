@@ -32,6 +32,12 @@ Puis, dans Claude Code :
 /toolset list
 ```
 
+## Nouveautés de la v2.1
+
+- **Appels plus rapides avec du texte.** Un outil qui peut lire un fichier, mais qui reçoit seulement du texte, tourne maintenant dans le premier processus. Pour les 39 outils concernés (CSV, JSON, texte, SQL et d'autres), un appel prend environ 131 ms au lieu de 223 ms.
+- **Les mêmes réponses.** Un code commun pour les vérifications et les messages d'erreur remplace de nombreuses copies. Les 320 appels de référence donnent exactement les mêmes réponses qu'en v2.
+- **Audit de sécurité.** OSV-Scanner, Trivy, Gitleaks et Semgrep n'ont trouvé aucune faille dans le code ni dans les paquets.
+
 ## Nouveautés de la v2
 
 - **Démarrage plus rapide.** La plupart des appels tournent dans un seul processus, qui lit un catalogue et ne charge que la famille de l'outil.
