@@ -132,6 +132,12 @@ Non. L'image est lue par un programme sur ton ordinateur. Seul le texte renvoyé
 - [Lire ou scanner un QR code depuis une image (PNG ou JPEG)](read-qr-lire-qr-code-image.md) : `read_qr`
 - [Créer un QR code en fichier PNG ou SVG](create-qr-creer-qr-code-png-svg.md) : `create_qr`
 
+## Notes de version
+
+### Toolset 2, 21 décembre 2026
+
+- Nouvel outil.
+
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)
+Toolset 2.1.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

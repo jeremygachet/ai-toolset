@@ -1,0 +1,178 @@
+[
+  {
+    "version": "2.1",
+    "date": {
+      "en": "21 December 2026",
+      "fr": "21 décembre 2026"
+    },
+    "notes": [
+      {
+        "tools": [
+          "analyze_columns",
+          "analyze_text",
+          "change_delimiter",
+          "check_sql",
+          "clean_cells",
+          "compare_json",
+          "convert_encoding",
+          "count_text",
+          "create_barcode",
+          "csv_to_json",
+          "data_to_sql",
+          "escape_string",
+          "estimate_reading_time",
+          "extract_items",
+          "fill_or_drop_missing",
+          "find_duplicate_words",
+          "find_repeated_phrases",
+          "flatten_json",
+          "format_json",
+          "format_layout",
+          "format_sql",
+          "handle_duplicates",
+          "infer_schema",
+          "infer_typescript",
+          "json_to_csv",
+          "merge_columns",
+          "parameterize_sql",
+          "query_path",
+          "quote_sql",
+          "show_whitespace",
+          "sort_filter",
+          "split_column",
+          "transform_csv",
+          "unescape_string",
+          "unflatten_json",
+          "validate_csv",
+          "validate_schema",
+          "validate_syntax"
+        ],
+        "en": "Faster when you give text instead of a file: the call now runs in the first process, in about 130 ms instead of 220 ms.",
+        "fr": "Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms."
+      }
+    ]
+  },
+  {
+    "version": "2",
+    "date": {
+      "en": "21 December 2026",
+      "fr": "21 décembre 2026"
+    },
+    "notes": [
+      {
+        "tools": [
+          "read_barcode",
+          "create_barcode",
+          "format_sql",
+          "check_sql",
+          "parameterize_sql",
+          "quote_sql",
+          "data_to_sql",
+          "transform_csv"
+        ],
+        "en": "New tool.",
+        "fr": "Nouvel outil."
+      },
+      {
+        "tools": [
+          "hash_text"
+        ],
+        "en": "New field `algorithms`: several hashes of the same text in one call.",
+        "fr": "Nouveau champ `algorithms` : plusieurs empreintes du même texte en un seul appel."
+      },
+      {
+        "tools": [
+          "checksum_file"
+        ],
+        "en": "New field `algorithms`: several checksums of the same file, read once.",
+        "fr": "Nouveau champ `algorithms` : plusieurs empreintes du même fichier, lu une seule fois."
+      },
+      {
+        "tools": [
+          "count_text"
+        ],
+        "en": "New field `units`: several units, or all of them, from one reading of the text.",
+        "fr": "Nouveau champ `units` : plusieurs unités, ou toutes, en une seule lecture du texte."
+      },
+      {
+        "tools": [
+          "extract_items"
+        ],
+        "en": "New field `kinds`: several kinds of items from one reading of the text.",
+        "fr": "Nouveau champ `kinds` : plusieurs sortes d'éléments en une seule lecture du texte."
+      },
+      {
+        "tools": [
+          "query_path"
+        ],
+        "en": "New field `json_paths`: several paths in the same document, which is read once.",
+        "fr": "Nouveau champ `json_paths` : plusieurs chemins dans le même document, lu une seule fois."
+      },
+      {
+        "tools": [
+          "validate_schema"
+        ],
+        "en": "New fields `texts` and `paths`: several documents against the same schema in one call.",
+        "fr": "Nouveaux champs `texts` et `paths` : plusieurs documents comparés au même schéma en un seul appel."
+      },
+      {
+        "tools": [
+          "split_pdf"
+        ],
+        "en": "New field `paths`: several PDF files in one call.",
+        "fr": "Nouveau champ `paths` : plusieurs fichiers PDF en un seul appel."
+      },
+      {
+        "tools": [
+          "extract_pages",
+          "delete_pages",
+          "reorder_pages",
+          "arrange_pages",
+          "duplicate_pages",
+          "rotate_pages",
+          "crop_pages",
+          "add_margins",
+          "resize_pages",
+          "tile_pages_on_sheets",
+          "make_booklet",
+          "flatten_form_fields"
+        ],
+        "en": "New fields `paths`, `output_folder` and `suffix`: several PDF files in one call, with the new files in a folder or named with a suffix.",
+        "fr": "Nouveaux champs `paths`, `output_folder` et `suffix` : plusieurs fichiers PDF en un seul appel, avec les nouveaux fichiers dans un dossier ou nommés avec un suffixe."
+      },
+      {
+        "tools": [
+          "extract_pages",
+          "delete_pages",
+          "reorder_pages",
+          "arrange_pages",
+          "duplicate_pages",
+          "rotate_pages",
+          "crop_pages",
+          "add_margins",
+          "resize_pages",
+          "tile_pages_on_sheets",
+          "make_booklet",
+          "flatten_form_fields"
+        ],
+        "en": "Faster: the PDF file is opened once and handed to the engine.",
+        "fr": "Plus rapide : le fichier PDF est ouvert une seule fois et passé au moteur."
+      },
+      {
+        "tools": [
+          "compare_text",
+          "inspect_all"
+        ],
+        "en": "Faster: each file is read once.",
+        "fr": "Plus rapide : chaque fichier est lu une seule fois."
+      },
+      {
+        "tools": [
+          "analyze_text"
+        ],
+        "en": "Faster: the words and characters of the text are cut once.",
+        "fr": "Plus rapide : les mots et les caractères du texte sont découpés une seule fois."
+      }
+    ]
+  }
+]

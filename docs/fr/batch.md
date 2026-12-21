@@ -117,4 +117,4 @@ node "$HOME/.claude/skills/toolset/program/toolset.mjs" list --json math
 
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Retour au guide](toolset.md) · [Retour à la page d'accueil du projet](../../README.fr.md)
+Toolset 2.1.0, mis à jour le 21 décembre 2026. [Retour au guide](toolset.md) · [Retour à la page d'accueil du projet](../../README.fr.md)

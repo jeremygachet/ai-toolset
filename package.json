@@ -1,6 +1,6 @@
 {
   "name": "toolset",
-  "version": "0.1.0",
+  "version": "2.1.0",
   "private": true,
   "description": "128 local tools for Claude Code: calculations, money, dates, CSV, JSON, PDF, QR codes, barcodes and SQL",
   "type": "module",

@@ -194,6 +194,12 @@ Look at `properties` in the answer: the `author` field appears there if the file
 - [Check a PDF's version and whether it is password-protected](show-version-pdf-format-encryption-check.md): `show_version`
 - [PDF page count, paper size and orientation](page-sizes-pdf-count-format-orientation.md): `page_sizes`
 
+## Release notes
+
+### Toolset 2, 21 December 2026
+
+- Faster: each file is read once.
+
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

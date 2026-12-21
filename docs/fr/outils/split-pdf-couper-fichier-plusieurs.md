@@ -111,6 +111,12 @@ Non, `split_pdf` compte seulement les pages. Pour savoir ce qui rend un fichier 
 - [Fusionner des PDF en un seul fichier dans Claude Code](merge-pdfs-fusionner-plusieurs-fichiers.md) : `merge_pdfs`
 - [PDF trop lourd : trouver ce qui prend de la place](analyze-file-size-pdf-trop-lourd-analyser-poids.md) : `analyze_file_size`
 
+## Notes de version
+
+### Toolset 2, 21 décembre 2026
+
+- Nouveau champ `paths` : plusieurs fichiers PDF en un seul appel.
+
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)
+Toolset 2.1.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

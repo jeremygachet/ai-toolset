@@ -4,6 +4,7 @@
 // The French pages take the values of the examples from the English files, unless the French file gives its own.
 // Every example really runs, on a copy of docs/examples. With family names, only their pages are written.
 // --check writes nothing and fails when a page is out of date.
+// docs-source/releases.json gives the release notes: for each version, notes that name their tools, in both languages.
 // In a family file, "_shared": { "parameters": {...} } gives a text to each field that a tool of the family has and does not describe itself; a tool's own text always wins.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -41,6 +42,14 @@ const { families, allFields, perform, writeNewFiles } = await (async () => {
 const readJson = (...path) => JSON.parse(readFileSync(at(...path), 'utf8'));
 const { version, repository } = readJson('package.json');
 const count = families.reduce((sum, { operations }) => sum + operations.length, 0);
+const releases = readJson('docs-source', 'releases.json');
+const toolNames = new Set(families.flatMap(({ operations }) => operations.map(({ name }) => name)));
+for (const { version: release, notes } of releases) for (const { tools } of notes) for (const tool of tools) if (!toolNames.has(tool)) problems.push(`docs-source/releases.json: ${release} names ${tool}, which is not a tool`);
+/** The notes of one tool, newest version first, in one language. */
+const releaseNotes = (name, lang) =>
+  releases
+    .map(({ version: release, date, notes }) => ({ version: release, date: date[lang], lines: notes.filter(({ tools }) => tools.includes(name)).map((note) => note[lang]) }))
+    .filter(({ lines }) => lines.length);
 const unknown = wanted.filter((id) => !families.some((family) => family.id === id));
 if (unknown.length) throw new Error(`Unknown family ${unknown.join(', ')}. Families: ${families.map(({ id }) => id).join(', ')}`);
 
@@ -169,7 +178,7 @@ async function toolPages(family, operation) {
     const title = language.familyTitle(family);
     const other = written.find((one) => one.lang !== lang).language;
     output.set(pagePath(language, name), language.page({
-      name, content, family: title, familyAnchor: anchor(title), rows: rows.join('\n'), response, related, version, updated: language.updated, count,
+      name, content, family: title, familyAnchor: anchor(title), rows: rows.join('\n'), response, related, version, updated: language.updated, count, releases: releaseNotes(name, lang),
       other: posix.relative(language.tools, pagePath(other, name))
     }));
   }

@@ -118,6 +118,13 @@ Choose the short edge in the printer settings. The sheets are in landscape, and 
 - [PDF page count, paper size and orientation](page-sizes-pdf-count-format-orientation.md): `page_sizes`
 - [Change PDF page size to A4, A5, A3 or Letter](resize-pages-change-paper-size-a4-letter.md): `resize_pages`
 
+## Release notes
+
+### Toolset 2, 21 December 2026
+
+- New fields `paths`, `output_folder` and `suffix`: several PDF files in one call, with the new files in a folder or named with a suffix.
+- Faster: the PDF file is opened once and handed to the engine.
+
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

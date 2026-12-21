@@ -103,6 +103,13 @@ L'outil refuse et rappelle le nombre de pages du document. Il ne crée pas de fi
 - [Diviser un PDF en plusieurs fichiers, par page ou par plage](split-pdf-couper-fichier-plusieurs.md) : `split_pdf`
 - [Extraire le texte d'un PDF, en entier ou page par page](extract-text-extraire-texte-pages.md) : `extract_text`
 
+## Notes de version
+
+### Toolset 2, 21 décembre 2026
+
+- Nouveaux champs `paths`, `output_folder` et `suffix` : plusieurs fichiers PDF en un seul appel, avec les nouveaux fichiers dans un dossier ou nommés avec un suffixe.
+- Plus rapide : le fichier PDF est ouvert une seule fois et passé au moteur.
+
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)
+Toolset 2.1.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

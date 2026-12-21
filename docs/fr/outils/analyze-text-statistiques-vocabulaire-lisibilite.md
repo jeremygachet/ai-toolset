@@ -203,6 +203,16 @@ C'est la part de mots différents dans un texte. Avec 4 mots distincts sur 6, el
 - [Trouver les mots répétés dans un texte](find-duplicate-words-reperer-mots-repetes.md) : `find_duplicate_words`
 - [Calculer le temps de lecture d'un texte ou d'un discours](estimate-reading-time-temps-lecture-discours.md) : `estimate_reading_time`
 
+## Notes de version
+
+### Toolset 2.1, 21 décembre 2026
+
+- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+
+### Toolset 2, 21 décembre 2026
+
+- Plus rapide : les mots et les caractères du texte sont découpés une seule fois.
+
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)
+Toolset 2.1.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

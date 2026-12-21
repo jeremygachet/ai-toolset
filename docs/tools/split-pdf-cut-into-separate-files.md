@@ -111,6 +111,12 @@ No, `split_pdf` only counts pages. To see what makes a file heavy, use `analyze_
 - [Merge PDF files into one, choosing pages from each file](merge-pdfs-combine-files-select-pages.md): `merge_pdfs`
 - [PDF too large? Find what takes up the most space](analyze-file-size-pdf-too-heavy-what-weighs.md): `analyze_file_size`
 
+## Release notes
+
+### Toolset 2, 21 December 2026
+
+- New field `paths`: several PDF files in one call.
+
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

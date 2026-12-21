@@ -410,4 +410,4 @@ Les moteurs viennent de [JellyKit](https://github.com/jellykitsite/jellykitsite.
 
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Retour à l'accueil du projet](../../README.fr.md)
+Toolset 2.1.0, mis à jour le 21 décembre 2026. [Retour à l'accueil du projet](../../README.fr.md)

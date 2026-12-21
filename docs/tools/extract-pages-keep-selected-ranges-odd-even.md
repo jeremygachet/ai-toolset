@@ -103,6 +103,13 @@ The tool refuses and reminds you how many pages the document has. It does not cr
 - [Split PDF into multiple files by page or page range](split-pdf-cut-into-separate-files.md): `split_pdf`
 - [Extract text from a PDF, all pages or page by page](extract-text-read-pdf-pages.md): `extract_text`
 
+## Release notes
+
+### Toolset 2, 21 December 2026
+
+- New fields `paths`, `output_folder` and `suffix`: several PDF files in one call, with the new files in a folder or named with a suffix.
+- Faster: the PDF file is opened once and handed to the engine.
+
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

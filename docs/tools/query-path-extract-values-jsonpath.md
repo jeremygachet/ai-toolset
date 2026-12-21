@@ -106,6 +106,16 @@ Join them with `&&` (and) or `||` (or) inside the filter. For example, `$[?(@.cl
 - [Convert nested JSON to a CSV file for Excel](json-to-csv-api-data-spreadsheet-excel.md): `json_to_csv`
 - [Sort and filter CSV rows by column and condition](sort-filter-order-rows-by-condition-csv.md): `sort_filter`
 
+## Release notes
+
+### Toolset 2.1, 21 December 2026
+
+- Faster when you give text instead of a file: the call now runs in the first process, in about 130 ms instead of 220 ms.
+
+### Toolset 2, 21 December 2026
+
+- New field `json_paths`: several paths in the same document, which is read once.
+
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

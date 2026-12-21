@@ -113,6 +113,16 @@ Yes. Give the file in `path`: every statement is laid out, and the answer gives 
 - [Replace values in SQL with placeholders](parameterize-sql-sql-parameterize-placeholders.md): `parameterize_sql`
 - [Quote SQL names and values for your database](quote-sql-sql-quote-names-and-values.md): `quote_sql`
 
+## Release notes
+
+### Toolset 2.1, 21 December 2026
+
+- Faster when you give text instead of a file: the call now runs in the first process, in about 130 ms instead of 220 ms.
+
+### Toolset 2, 21 December 2026
+
+- New tool.
+
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

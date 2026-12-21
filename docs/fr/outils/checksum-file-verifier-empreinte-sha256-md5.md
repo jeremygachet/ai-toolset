@@ -99,6 +99,12 @@ N'ouvre pas le fichier. Vérifie que tu compares la bonne version et la bonne m�
 - [Trouver les fichiers en double dans un dossier](find-duplicate-files-trouver-fichiers-en-double.md) : `find_duplicate_files`
 - [Calculer l'empreinte SHA-256 ou MD5 d'un texte](hash-text-empreinte-sha256-md5-texte.md) : `hash_text`
 
+## Notes de version
+
+### Toolset 2, 21 décembre 2026
+
+- Nouveau champ `algorithms` : plusieurs empreintes du même fichier, lu une seule fois.
+
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)
+Toolset 2.1.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

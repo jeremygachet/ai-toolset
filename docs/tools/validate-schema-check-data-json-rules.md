@@ -111,6 +111,16 @@ Because a schema allows additional fields by default. To forbid them, add `"addi
 - [Validate JSON and find the syntax error](validate-syntax-json-error-line-column.md): `validate_syntax`
 - [Compare two JSON files and see the differences](compare-json-diff-two-files-changes.md): `compare_json`
 
+## Release notes
+
+### Toolset 2.1, 21 December 2026
+
+- Faster when you give text instead of a file: the call now runs in the first process, in about 130 ms instead of 220 ms.
+
+### Toolset 2, 21 December 2026
+
+- New fields `texts` and `paths`: several documents against the same schema in one call.
+
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

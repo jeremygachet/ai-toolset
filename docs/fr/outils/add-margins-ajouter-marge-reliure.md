@@ -124,6 +124,13 @@ Fais deux passages : la marge à gauche sur les pages impaires (`odd`), puis la 
 - [Convertir un PDF en A4, A5, A3 ou Letter](resize-pages-convertir-format-a4-letter.md) : `resize_pages`
 - [Aplatir un formulaire PDF pour le rendre non modifiable](flatten-form-fields-aplatir-formulaire-rempli.md) : `flatten_form_fields`
 
+## Notes de version
+
+### Toolset 2, 21 décembre 2026
+
+- Nouveaux champs `paths`, `output_folder` et `suffix` : plusieurs fichiers PDF en un seul appel, avec les nouveaux fichiers dans un dossier ou nommés avec un suffixe.
+- Plus rapide : le fichier PDF est ouvert une seule fois et passé au moteur.
+
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)
+Toolset 2.1.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

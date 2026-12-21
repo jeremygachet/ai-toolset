@@ -105,6 +105,13 @@ Non, il fige seulement les valeurs déjà saisies. Remplis le formulaire dans to
 - [Convertir un PDF en A4, A5, A3 ou Letter](resize-pages-convertir-format-a4-letter.md) : `resize_pages`
 - [Mettre 2, 4, 6 ou 9 pages par feuille dans un PDF](tile-pages-on-sheets-plusieurs-pages-par-feuille.md) : `tile_pages_on_sheets`
 
+## Notes de version
+
+### Toolset 2, 21 décembre 2026
+
+- Nouveaux champs `paths`, `output_folder` et `suffix` : plusieurs fichiers PDF en un seul appel, avec les nouveaux fichiers dans un dossier ou nommés avec un suffixe.
+- Plus rapide : le fichier PDF est ouvert une seule fois et passé au moteur.
+
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)
+Toolset 2.1.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

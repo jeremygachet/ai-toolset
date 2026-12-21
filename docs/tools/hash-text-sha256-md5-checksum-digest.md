@@ -99,6 +99,12 @@ Most often, an invisible character changes everything: a line break at the end, 
 - [Encode and decode Base64, URL, HTML, hex or Morse](convert-encoding-base64-url-html-morse.md): `convert_encoding`
 - [Show invisible characters, tabs and non-breaking spaces](show-whitespace-invisible-characters-tabs-line-endings.md): `show_whitespace`
 
+## Release notes
+
+### Toolset 2, 21 December 2026
+
+- New field `algorithms`: several hashes of the same text in one call.
+
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

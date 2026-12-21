@@ -95,6 +95,12 @@ Remove its name from the `required` list of the object. The field stays describe
 - [Generate TypeScript interfaces from JSON](infer-typescript-json-to-interfaces-types.md): `infer_typescript`
 - [Convert CSV to JSON and keep leading zeros in codes](csv-to-json-table-rows-as-objects-ndjson.md): `csv_to_json`
 
+## Release notes
+
+### Toolset 2.1, 21 December 2026
+
+- Faster when you give text instead of a file: the call now runs in the first process, in about 130 ms instead of 220 ms.
+
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

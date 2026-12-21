@@ -91,6 +91,12 @@ No. `json_to_csv` flattens nested objects itself and creates one row per item. F
 - [Extract data from JSON with JSONPath](query-path-extract-values-jsonpath.md): `query_path`
 - [Convert nested JSON to a CSV file for Excel](json-to-csv-api-data-spreadsheet-excel.md): `json_to_csv`
 
+## Release notes
+
+### Toolset 2.1, 21 December 2026
+
+- Faster when you give text instead of a file: the call now runs in the first process, in about 130 ms instead of 220 ms.
+
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

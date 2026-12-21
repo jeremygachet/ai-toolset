@@ -34,7 +34,7 @@ Then, in Claude Code:
 
 ## What is new in v2.1
 
-- **Faster calls with text.** A tool that can read a file, but is given only text, now runs in the first process. For the 39 tools concerned (CSV, JSON, text, SQL and others), a call takes about 131 ms instead of 223 ms.
+- **Faster calls with text.** A tool that can read a file, but is given only text, now runs in the first process. For the 38 tools concerned (CSV, JSON, text, SQL and others), a call takes about 131 ms instead of 223 ms.
 - **The same answers.** Shared code for checks and error messages replaces many copies. The 320 reference calls give exactly the same answers as in v2.
 - **Security audit.** OSV-Scanner, Trivy, Gitleaks and Semgrep found no vulnerability in the code or the packages.
 

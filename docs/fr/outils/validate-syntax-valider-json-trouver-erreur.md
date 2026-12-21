@@ -104,6 +104,12 @@ Oui pour la syntaxe, mais c'est risqué : la plupart des programmes gardent seul
 - [Valider un JSON avec un schéma JSON Schema](validate-schema-verifier-donnees-schema.md) : `validate_schema`
 - [Vérifier un fichier CSV et trouver les lignes mal formées](validate-csv-verifier-fichier-erreurs-lignes.md) : `validate_csv`
 
+## Notes de version
+
+### Toolset 2.1, 21 décembre 2026
+
+- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)
+Toolset 2.1.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

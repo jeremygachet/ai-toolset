@@ -3,6 +3,9 @@ const json = (value) => ['```json', JSON.stringify(value, null, 2), '```'].join(
 const bullets = (lines) => lines.map((line) => `- ${line}`).join('\n');
 const head = (lang, { title, description }) => `---\ntitle: ${JSON.stringify(title)}\ndescription: ${JSON.stringify(description)}\nlang: ${lang}\n---`;
 const questions = (faq) => faq.map(({ q, a }) => `### ${q}\n\n${a}`).join('\n\n');
+/** The release notes of a tool, or nothing when it has none. */
+const notes = (heading, releases) =>
+  releases.length ? `## ${heading}\n\n${releases.map(({ version, date, lines }) => `### Toolset ${version}, ${date}\n\n${bullets(lines)}`).join('\n\n')}\n\n` : '';
 
 export const languages = {
   en: {
@@ -26,7 +29,7 @@ export const languages = {
     },
     listHead: '| Tool | What it does | Example |',
     folder: 'cd path/to/the/toolset/folder',
-    page: ({ name, content, family, familyAnchor, rows, response, related, other, version, updated, count }) => `${head('en', content)}
+    page: ({ name, content, family, familyAnchor, rows, response, related, other, version, updated, count, releases }) => `${head('en', content)}
 
 [Français](${other})
 
@@ -84,7 +87,7 @@ ${questions(content.faq)}
 
 ${related.map(({ tool, title, file }) => `- [${title}](${file}): \`${tool}\``).join('\n')}
 
----
+${notes('Release notes', releases)}---
 
 Toolset ${version}, updated on ${updated}. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-${count}-tools)
 `
@@ -110,7 +113,7 @@ Toolset ${version}, updated on ${updated}. [Install Toolset](../toolset.md#insta
     },
     listHead: '| Outil | Ce qu\'il fait | Exemple |',
     folder: 'cd chemin/du/dossier/toolset',
-    page: ({ name, content, family, familyAnchor, rows, response, related, other, version, updated, count }) => `${head('fr', content)}
+    page: ({ name, content, family, familyAnchor, rows, response, related, other, version, updated, count, releases }) => `${head('fr', content)}
 
 [English](${other})
 
@@ -168,7 +171,7 @@ ${questions(content.faq)}
 
 ${related.map(({ tool, title, file }) => `- [${title}](${file}) : \`${tool}\``).join('\n')}
 
----
+${notes('Notes de version', releases)}---
 
 Toolset ${version}, mis à jour le ${updated}. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-${count}-outils)
 `

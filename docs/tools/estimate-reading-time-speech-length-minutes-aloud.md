@@ -104,6 +104,12 @@ About 5 minutes silently, at 200 words per minute. Aloud, at 130 words per minut
 - [Analyse a text: frequent words, sentences, vocabulary](analyze-text-vocabulary-readability-frequent-words.md): `analyze_text`
 - [Add hours and minutes: total and decimal hours](add-subtract-durations-hours-minutes-total-decimal.md): `add_subtract_durations`
 
+## Release notes
+
+### Toolset 2.1, 21 December 2026
+
+- Faster when you give text instead of a file: the call now runs in the first process, in about 130 ms instead of 220 ms.
+
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

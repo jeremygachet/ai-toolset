@@ -194,6 +194,12 @@ Regarde `properties` dans la réponse : le champ `author` y figure si le fichier
 - [Connaître la version d'un PDF et savoir s'il est protégé](show-version-version-fichier-protege.md) : `show_version`
 - [Connaître le nombre de pages et le format d'un PDF](page-sizes-nombre-pages-dimensions.md) : `page_sizes`
 
+## Notes de version
+
+### Toolset 2, 21 décembre 2026
+
+- Plus rapide : chaque fichier est lu une seule fois.
+
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)
+Toolset 2.1.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

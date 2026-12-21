@@ -99,6 +99,12 @@ Do not open the file. Check that you are comparing the right version and the rig
 - [Find duplicate files in folders, even with different names](find-duplicate-files-identical-content-folder-scan.md): `find_duplicate_files`
 - [Calculate a SHA-256 or MD5 hash of text](hash-text-sha256-md5-checksum-digest.md): `hash_text`
 
+## Release notes
+
+### Toolset 2, 21 December 2026
+
+- New field `algorithms`: several checksums of the same file, read once.
+
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

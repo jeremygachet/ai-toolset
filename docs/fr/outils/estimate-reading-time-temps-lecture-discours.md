@@ -104,6 +104,12 @@ Environ 5 minutes en silence, à 200 mots par minute. À voix haute, à 130 mots
 - [Analyser un texte : mots fréquents, phrases, vocabulaire](analyze-text-statistiques-vocabulaire-lisibilite.md) : `analyze_text`
 - [Additionner des heures et des minutes : total et décimales](add-subtract-durations-additionner-heures-minutes.md) : `add_subtract_durations`
 
+## Notes de version
+
+### Toolset 2.1, 21 décembre 2026
+
+- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)
+Toolset 2.1.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

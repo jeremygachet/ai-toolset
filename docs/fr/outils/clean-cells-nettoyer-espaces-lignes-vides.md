@@ -116,6 +116,12 @@ Souvent à cause d'un espace en trop à la fin ou au milieu d'une des deux cellu
 - [Remplir les cellules vides d'un CSV ou supprimer ces lignes](fill-or-drop-missing-remplir-cellules-vides.md) : `fill_or_drop_missing`
 - [Voir les espaces insécables et caractères invisibles](show-whitespace-afficher-espaces-insecables-tabulations.md) : `show_whitespace`
 
+## Notes de version
+
+### Toolset 2.1, 21 décembre 2026
+
+- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)
+Toolset 2.1.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

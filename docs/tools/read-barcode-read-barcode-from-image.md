@@ -132,6 +132,12 @@ No. The image is read by a program on your computer. Only the text that the tool
 - [Read or scan a QR code from an image (PNG or JPEG)](read-qr-read-qr-code-from-image.md): `read_qr`
 - [Create a QR code as a PNG or SVG file](create-qr-qr-code-generator-png-svg.md): `create_qr`
 
+## Release notes
+
+### Toolset 2, 21 December 2026
+
+- New tool.
+
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

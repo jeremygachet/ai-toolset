@@ -99,6 +99,12 @@ Le plus souvent, un caractère invisible change tout : un retour à la ligne à 
 - [Encoder et décoder en Base64, URL, HTML, hexa ou Morse](convert-encoding-encoder-decoder-base64-url-html.md) : `convert_encoding`
 - [Voir les espaces insécables et caractères invisibles](show-whitespace-afficher-espaces-insecables-tabulations.md) : `show_whitespace`
 
+## Notes de version
+
+### Toolset 2, 21 décembre 2026
+
+- Nouveau champ `algorithms` : plusieurs empreintes du même texte en un seul appel.
+
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)
+Toolset 2.1.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

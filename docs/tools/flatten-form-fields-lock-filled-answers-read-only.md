@@ -105,6 +105,13 @@ No, it only locks the values already entered. Fill in the form in your PDF reade
 - [Change PDF page size to A4, A5, A3 or Letter](resize-pages-change-paper-size-a4-letter.md): `resize_pages`
 - [Put 2, 4, 6 or 9 PDF pages on one sheet to save paper](tile-pages-on-sheets-n-up-printing-paper-saving.md): `tile_pages_on_sheets`
 
+## Release notes
+
+### Toolset 2, 21 December 2026
+
+- New fields `paths`, `output_folder` and `suffix`: several PDF files in one call, with the new files in a folder or named with a suffix.
+- Faster: the PDF file is opened once and handed to the engine.
+
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

@@ -119,6 +119,16 @@ Put your list in a text file and ask for the emails "without duplicates". Addres
 - [Count words, characters, lines or paragraphs in text](count-text-characters-words-sentences-lines.md): `count_text`
 - [Remove duplicate rows from a CSV file, or mark them](handle-duplicates-remove-repeated-rows-csv.md): `handle_duplicates`
 
+## Release notes
+
+### Toolset 2.1, 21 December 2026
+
+- Faster when you give text instead of a file: the call now runs in the first process, in about 130 ms instead of 220 ms.
+
+### Toolset 2, 21 December 2026
+
+- New field `kinds`: several kinds of items from one reading of the text.
+
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
+Toolset 2.1.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)
