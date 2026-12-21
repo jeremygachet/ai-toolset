@@ -1,5 +1,5 @@
 import Papa from 'papaparse';
-import { format as sqlFormatterLib, type KeywordCase, type SqlLanguage } from 'sql-formatter';
+import type { KeywordCase, SqlLanguage } from 'sql-formatter';
 import { parseJsonExact } from './json-core';
 import { LineIndex, lex, type SqlDialect, type Token } from './sql-lexer';
 
@@ -378,7 +378,8 @@ const unclosed = (sql: string, token: Token): Error => {
 /** The prefixes N, X and B of a string, which the formatter cuts off from the string in some dialects. */
 const prefixed = (tokens: Token[]) => tokens.filter((t) => t.t === 'string' && /^[NnXxBb]'/.test(t.s)).length;
 
-export function formatSqlQuery(
+/** The formatter (339 KB) is loaded here and nowhere else: the other tools never ask for it. */
+export async function formatSqlQuery(
   input: string,
   options: {
     language?: SqlFormatLanguage;
@@ -388,7 +389,7 @@ export function formatSqlQuery(
     /** The width in characters up to which a bracket stays on one line. */
     expressionWidth?: number;
   } = {}
-): string {
+): Promise<string> {
   const trimmed = input.trim();
   if (!trimmed) {
     throw new Error('SQL input is empty.');
@@ -399,6 +400,7 @@ export function formatSqlQuery(
   const open = before.find((t) => t.open);
   if (open) throw unclosed(trimmed, open);
   let formatted: string;
+  const { format: sqlFormatterLib } = await import('sql-formatter');
   try {
     formatted = sqlFormatterLib(trimmed, {
       language: language as SqlLanguage,
