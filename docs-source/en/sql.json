@@ -1,4 +1,12 @@
 {
+  "_shared": {
+    "parameters": {
+      "dialect": "The SQL language: `standard` (read like PostgreSQL), `postgresql`, `mysql`, `sqlite` or `transactsql` (SQL Server). Default: `standard`.",
+      "encoding": "The encoding of the file or files, only with `path` or `paths`. Default: `utf-8`.",
+      "text": "The SQL itself, if it is short. Give exactly one of `text`, `path`, `texts` and `paths`.",
+      "path": "The full path of the file that holds the SQL, instead of `text`."
+    }
+  },
   "format_sql": {
     "slug": "sql-formatter-beautifier",
     "title": "Format SQL for reading, or on one line",
@@ -15,12 +23,8 @@
       "put the query in C:/Documents/requete.sql on one line"
     ],
     "parameters": {
-      "text": "The SQL itself, if it is short. Give exactly one of `text`, `path`, `texts` and `paths`.",
-      "path": "The full path of the file that holds the SQL, instead of `text`.",
-      "encoding": "The encoding of the file or files, only with `path` or `paths`. Default: `utf-8`.",
       "texts": "Instead of `text`: from 1 to 100 SQL texts. Each one gets its own answer, in the same order.",
       "paths": "Instead of `path`: from 1 to 100 full paths of files that hold SQL. Each file gets its own answer.",
-      "dialect": "The SQL language: `standard` (read like PostgreSQL), `postgresql`, `mysql`, `sqlite` or `transactsql` (SQL Server). Default: `standard`.",
       "keyword_case": "The case of keywords such as SELECT: `upper`, `lower` or `preserve`. Names always keep their case. Default: `upper`.",
       "indent": "The number of spaces for each level, from 1 to 8. Default: 2.",
       "use_tabs": "`true` to indent with tabs instead of spaces.",
@@ -78,9 +82,6 @@
       "fix what is safe to fix in C:/Documents/requete.sql"
     ],
     "parameters": {
-      "text": "The SQL itself, if it is short. Give exactly one of `text`, `path`, `texts` and `paths`.",
-      "path": "The full path of the file that holds the SQL, instead of `text`.",
-      "encoding": "The encoding of the file or files, only with `path` or `paths`. Default: `utf-8`.",
       "texts": "Instead of `text`: from 1 to 100 SQL texts. Each one gets its own report.",
       "paths": "Instead of `path`: from 1 to 100 full paths of files that hold SQL. Each file gets its own report.",
       "dialect": "The SQL language: `standard` (read like PostgreSQL), `postgresql`, `mysql`, `sqlite` or `transactsql` (SQL Server). Default: `standard`. The syntax and some rules depend on it.",
@@ -146,12 +147,8 @@
       "use question marks for the values in this MySQL query"
     ],
     "parameters": {
-      "text": "The SQL itself, if it is short. Give exactly one of `text`, `path`, `texts` and `paths`.",
-      "path": "The full path of the file that holds the SQL, instead of `text`.",
-      "encoding": "The encoding of the file or files, only with `path` or `paths`. Default: `utf-8`.",
       "texts": "Instead of `text`: from 1 to 100 SQL texts. Each one gets its own answer.",
       "paths": "Instead of `path`: from 1 to 100 full paths of files that hold SQL. Each file gets its own answer.",
-      "dialect": "The SQL language: `standard` (read like PostgreSQL), `postgresql`, `mysql`, `sqlite` or `transactsql` (SQL Server). Default: `standard`.",
       "style": "The look of the placeholders: `auto` (default: `$1` for PostgreSQL, `?` for MySQL, SQLite and standard, `@p1` for SQL Server), `question` (`?`), `numbered` (`$1`, or `?1` in SQLite), `named` (`:p1`) or `at` (`@p1`).",
       "keep_numbers_in": "The numbers that stay in the text, because they shape the query: `limit` (after LIMIT, OFFSET, TOP and FETCH), `order_by` (positions in ORDER BY and GROUP BY) and `types` (sizes such as VARCHAR(10)). Default: all three. Give `[]` to move every number."
     },
@@ -206,7 +203,6 @@
       "quote every line of C:/Documents/colonnes.txt as column names for SQL Server"
     ],
     "parameters": {
-      "dialect": "The SQL language: `standard` (read like PostgreSQL), `postgresql`, `mysql`, `sqlite` or `transactsql` (SQL Server). Default: `standard`.",
       "identifiers": "From 1 to 1,000 names of tables and columns, such as `public.users`.",
       "values": "From 1 to 1,000 values: text, numbers, true or false, null, and objects or lists (written as JSON text).",
       "text": "Instead of `identifiers` or `values`: one name or one value on each line. Needs `lines_as`.",
@@ -277,11 +273,9 @@
     "parameters": {
       "text": "The CSV or JSON rows for `insert`, or the values for `in_list`, if short. Give exactly one of `text`, `path`, `texts` and `paths`.",
       "path": "The full path of the file that holds the data, instead of `text`.",
-      "encoding": "The encoding of the file or files, only with `path` or `paths`. Default: `utf-8`.",
       "texts": "Only with `insert`: from 1 to 100 contents, written into one table. Instead of `text`.",
       "paths": "Only with `insert`: from 1 to 100 full paths of files, written into one table. Instead of `path`.",
       "kind": "`insert`: INSERT statements from the rows of a CSV or JSON content. `in_list`: an IN (...) list from values separated by commas, tabs or lines.",
-      "dialect": "The SQL language: `standard` (read like PostgreSQL), `postgresql`, `mysql`, `sqlite` or `transactsql` (SQL Server). Default: `standard`.",
       "table": "`insert`: the table, such as `public.users`. Default: `records`.",
       "batch_size": "`insert`: the number of rows in one INSERT, from 1 to 1,000. Default: 100. SQL Server accepts at most 1,000.",
       "delimiter": "`insert`, CSV: what separates the cells: `comma`, `semicolon`, `tab`, `pipe`, `colon`, `space` or `auto`. Default: `auto`.",

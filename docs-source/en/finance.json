@@ -1,4 +1,10 @@
 {
+  "_shared": {
+    "parameters": {
+      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2.",
+      "schedule": "The table of growth: `none` for no table, `yearly` one row per year, `per_period` one row per month. Default: `none`."
+    }
+  },
   "loan": {
     "slug": "monthly-repayment-amortisation-schedule",
     "title": "Loan payment calculator and amortisation schedule",
@@ -21,8 +27,7 @@
       "extra_payment_per_period": "An amount paid on top of each instalment. The loan then ends sooner.",
       "payment_frequency": "The payment rhythm: `monthly` every month, `biweekly` every two weeks (term a multiple of 6 months), `weekly` every week (term a multiple of 3 months). Default: `monthly`.",
       "origination_fee": "The arrangement fee, as an amount. It is added to the total cost, not to the amount borrowed.",
-      "schedule": "The amortisation schedule: `none` for no table, `yearly` one row per year, `per_period` one row per instalment. A table that is too long is refused: choose `yearly` instead. Default: `none`.",
-      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+      "schedule": "The amortisation schedule: `none` for no table, `yearly` one row per year, `per_period` one row per instalment. A table that is too long is refused: choose `yearly` instead. Default: `none`."
     },
     "limits": [
       "The rate is nominal: it is divided by 12 for monthly payments. This is not the APR (TAEG in France).",
@@ -85,8 +90,7 @@
       "monthly_hoa": "The service charges (charges de copropriété), as an amount per month.",
       "pmi_rate_percent": "An insurance specific to US loans, as a percentage of the loan per year. It only counts if the loan exceeds 80% of the price. Leave this field empty for a French loan.",
       "extra_monthly_payment": "An amount repaid on top each month. The loan then ends sooner.",
-      "schedule": "The amortisation schedule: `none` for no table, `yearly` one row per year, `per_period` one row per month. Default: `none`.",
-      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+      "schedule": "The amortisation schedule: `none` for no table, `yearly` one row per year, `per_period` one row per month. Default: `none`."
     },
     "limits": [
       "`monthly_payment` covers only principal and interest. `total_monthly_payment` adds the extra amounts you entered.",
@@ -147,9 +151,7 @@
       "annual_rate_percent": "The nominal rate per year: 5 means 5%. The tool accepts 0 to 200%.",
       "years": "The term in years, up to 100. It must give a whole number of months: 1.5 gives 18 months.",
       "compounding": "How often interest is added: `annually` each year, `semi_annually` every six months, `quarterly` every quarter, `monthly` each month, `daily` each day, `continuous` continuously.",
-      "monthly_contribution": "A deposit at the end of each month. For a deposit at the start of the month, use `recurring_investment`.",
-      "schedule": "The table of growth: `none` for no table, `yearly` one row per year, `per_period` one row per month. Default: `none`.",
-      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+      "monthly_contribution": "A deposit at the end of each month. For a deposit at the start of the month, use `recurring_investment`."
     },
     "limits": [
       "The rate is nominal: with monthly compounding, it is divided by 12. The answer also gives the effective rate over one year.",
@@ -202,8 +204,7 @@
     "parameters": {
       "principal": "The starting sum, greater than 0.",
       "annual_rate_percent": "The rate per year: 5 means 5%. The tool accepts 0 to 500%.",
-      "years": "The term in years, up to 100. A fraction is allowed: 0.5 for six months, 0.25 for three months.",
-      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+      "years": "The term in years, up to 100. A fraction is allowed: 0.5 for six months, 0.25 for three months."
     },
     "limits": [
       "The principal is assumed to stay whole until the end. For a loan repaid gradually, use `loan`.",
@@ -257,9 +258,7 @@
       "monthly_investment": "The amount paid in at the start of each month.",
       "annual_return_percent": "The assumed return per year: 5 means 5%. The tool accepts 0 to 100%.",
       "years": "The term in years, up to 60. It must give a whole number of months: 1.5 gives 18 months.",
-      "annual_step_up_percent": "The yearly increase in the payment, as a percentage. Default: 0.",
-      "schedule": "The table of growth: `none` for no table, `yearly` one row per year, `per_period` one row per month. Default: `none`.",
-      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+      "annual_step_up_percent": "The yearly increase in the payment, as a percentage. Default: 0."
     },
     "limits": [
       "The return is an assumption you choose. A real investment varies and can lose value.",
@@ -311,9 +310,7 @@
       "target_amount": "The sum to reach.",
       "annual_return_percent": "The interest rate per year: 2 means 2%. Enter 0 for savings without interest. Maximum: 100%.",
       "months": "The time in months, from 1 to 1200.",
-      "current_savings": "The savings already available. Default: 0.",
-      "schedule": "The table of growth: `none` for no table, `yearly` one row per year, `per_period` one row per month. Default: `none`.",
-      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+      "current_savings": "The savings already available. Default: 0."
     },
     "limits": [
       "Payments are made at the end of each month and the annual rate is divided by 12. A real savings account may count interest differently.",
@@ -414,8 +411,7 @@
     "parameters": {
       "amount": "The price or sum today.",
       "annual_inflation_percent": "The assumed inflation per year: 3 means 3%. From -50 to 200; a negative value is a fall in prices.",
-      "years": "The number of years, up to 150.",
-      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+      "years": "The number of years, up to 150."
     },
     "limits": [
       "The rate is an assumption you provide: the tool holds no official statistics and does not forecast inflation.",
@@ -512,8 +508,7 @@
       "original_price": "The price before the discount.",
       "discount_percent": "The discount, from 0 to 100: 25 means 25%.",
       "extra_discount_percent": "A second discount, from 0 to 100, applied to the price already reduced.",
-      "tax_percent": "A tax added after the discounts, from 0 to 100. Do not give it if the price already includes tax (TTC).",
-      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+      "tax_percent": "A tax added after the discounts, from 0 to 100. Do not give it if the price already includes tax (TTC)."
     },
     "limits": [
       "The tax is added on top: with a price shown including tax (TTC), it would be counted twice.",
@@ -564,8 +559,7 @@
     "parameters": {
       "amount": "The starting amount: excluding tax (HT) with `add`, including tax (TTC) with `remove`.",
       "vat_rate_percent": "The VAT rate, from 0 to 100: 20 means 20%, 5.5 means 5.5%.",
-      "mode": "The direction of the calculation: `add` adds VAT to an amount excluding tax, `remove` takes it out of an amount including tax.",
-      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+      "mode": "The direction of the calculation: `add` adds VAT to an amount excluding tax, `remove` takes it out of an amount including tax."
     },
     "limits": [
       "The tool does not choose the rate: it depends on the product, the service and the country.",
@@ -618,8 +612,7 @@
       "people": "The number of people, from 1 to 200. Default: 1.",
       "tax_percent": "A tax to add to the bill, from 0 to 100. Do not give it if the bill already includes tax.",
       "tip_on_pre_tax": "`true` to calculate the tip on the amount before tax, `false` on the amount with tax. Only with `tax_percent`. Default: `true`.",
-      "round_per_person": "Rounding of each share: `none` no rounding, `up_to_whole` up to the next whole amount, `nearest_whole` to the nearest whole amount. Default: `none`.",
-      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+      "round_per_person": "Rounding of each share: `none` no rounding, `up_to_whole` up to the next whole amount, `nearest_whole` to the nearest whole amount. Default: `none`."
     },
     "limits": [
       "Tax is added on top of the amount given. Do not count it twice.",
@@ -674,8 +667,7 @@
       "tax_percent": "A tax to add to the amount, from 0 to 100. Default: 0. Do not give it if the amount already includes tax.",
       "tip_percent": "A tip calculated on the amount excluding tax, from 0 to 200. Default: 0.",
       "extra_fee": "Fees for the whole bill, as an amount, for example a delivery charge.",
-      "round_per_person": "Rounding of each share: `none` no rounding, `up_to_whole` up to the next whole amount, `up_to_half` up to the next half (33.33 becomes 33.50). Default: `none`.",
-      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+      "round_per_person": "Rounding of each share: `none` no rounding, `up_to_whole` up to the next whole amount, `up_to_half` up to the next half (33.33 becomes 33.50). Default: `none`."
     },
     "limits": [
       "All shares are equal: the tool does not count what each person ordered.",
@@ -787,8 +779,7 @@
       "watts": "The power of the appliance in watts, shown on its label. 1 kW is 1,000 W.",
       "hours_per_day": "The hours of use per day, up to 24. A fraction is allowed: 0.5 for 30 minutes.",
       "days_per_month": "The days of use per month, up to 31.",
-      "rate_per_kwh": "The price of one kWh, in your currency. It is written on your bill or contract.",
-      "decimals": "The number of decimal places for amounts, from 0 to 6. Default: 2."
+      "rate_per_kwh": "The price of one kWh, in your currency. It is written on your bill or contract."
     },
     "limits": [
       "A year counts as 12 times the month given. For heating used for 5 months, multiply the monthly cost by 5 instead.",

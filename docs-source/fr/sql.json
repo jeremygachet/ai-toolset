@@ -1,4 +1,12 @@
 {
+  "_shared": {
+    "parameters": {
+      "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`.",
+      "encoding": "L'encodage du fichier ou des fichiers, seulement avec `path` ou `paths`. Par défaut : `utf-8`.",
+      "text": "Le SQL lui-même, s'il est court. Donne exactement un seul de `text`, `path`, `texts` et `paths`.",
+      "path": "Le chemin complet du fichier qui contient le SQL, à la place de `text`."
+    }
+  },
   "format_sql": {
     "slug": "formateur-sql-mise-en-forme",
     "title": "Mettre en forme du SQL pour le lire, ou sur une seule ligne",
@@ -15,12 +23,8 @@
       "mets la requête de C:/Documents/requete.sql sur une seule ligne"
     ],
     "parameters": {
-      "text": "Le SQL lui-même, s'il est court. Donne exactement un seul de `text`, `path`, `texts` et `paths`.",
-      "path": "Le chemin complet du fichier qui contient le SQL, à la place de `text`.",
-      "encoding": "L'encodage du fichier ou des fichiers, seulement avec `path` ou `paths`. Par défaut : `utf-8`.",
       "texts": "À la place de `text` : de 1 à 100 textes SQL. Chacun a sa propre réponse, dans le même ordre.",
       "paths": "À la place de `path` : de 1 à 100 chemins complets de fichiers qui contiennent du SQL. Chaque fichier a sa propre réponse.",
-      "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`.",
       "keyword_case": "La casse des mots-clés comme SELECT : `upper`, `lower` ou `preserve`. Les noms gardent toujours leur casse. Par défaut : `upper`.",
       "indent": "Le nombre d'espaces de chaque niveau, de 1 à 8. Par défaut : 2.",
       "use_tabs": "`true` pour indenter avec des tabulations au lieu d'espaces.",
@@ -50,11 +54,7 @@
     "direct": "format_sql \"select id,name from users u join orders o on o.user_id=u.id where o.total>100 order by name\" postgresql",
     "example": {
       "request": "Tu demandes : « Mets en forme ce SQL pour PostgreSQL : select id,name from users u join orders o on o.user_id=u.id where o.total>100 order by name »",
-      "explanation": "Le résultat est dans `untrusted_content` : chaque clause commence une ligne, les mots-clés sont en capitales et la jointure est indentée. `changed` vaut `true` car la mise en forme n'est pas celle de l'entrée. L'avertissement rappelle que les outils SQL n'exécutent jamais le SQL.",
-      "args": {
-        "text": "select id,name from users u join orders o on o.user_id=u.id where o.total>100 order by name",
-        "dialect": "postgresql"
-      }
+      "explanation": "Le résultat est dans `untrusted_content` : chaque clause commence une ligne, les mots-clés sont en capitales et la jointure est indentée. `changed` vaut `true` car la mise en forme n'est pas celle de l'entrée. L'avertissement rappelle que les outils SQL n'exécutent jamais le SQL."
     },
     "related": [
       "check_sql",
@@ -78,9 +78,6 @@
       "corrige ce qui peut l'être sans risque dans C:/Documents/requete.sql"
     ],
     "parameters": {
-      "text": "Le SQL lui-même, s'il est court. Donne exactement un seul de `text`, `path`, `texts` et `paths`.",
-      "path": "Le chemin complet du fichier qui contient le SQL, à la place de `text`.",
-      "encoding": "L'encodage du fichier ou des fichiers, seulement avec `path` ou `paths`. Par défaut : `utf-8`.",
       "texts": "À la place de `text` : de 1 à 100 textes SQL. Chacun a son propre rapport.",
       "paths": "À la place de `path` : de 1 à 100 chemins complets de fichiers qui contiennent du SQL. Chaque fichier a son propre rapport.",
       "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`. La syntaxe et certaines règles en dépendent.",
@@ -119,10 +116,7 @@
     "direct": "check_sql \"SELECT * FROM orders WHERE total = NULL\" standard",
     "example": {
       "request": "Tu demandes : « Vérifie ce SQL : SELECT * FROM orders WHERE total = NULL »",
-      "explanation": "La syntaxe est `ok`, et il y a deux constats. `select-star` est un conseil, à la ligne 1, colonne 8. `equals-null` est une erreur à la colonne 34 : `= NULL` n'est jamais vrai. Sa `fix` a le type `changes-result`, car écrire `IS NULL` change les lignes renvoyées. `corrected` vaut `false`, car `apply` n'a pas été demandé.",
-      "args": {
-        "text": "SELECT * FROM orders WHERE total = NULL"
-      }
+      "explanation": "La syntaxe est `ok`, et il y a deux constats. `select-star` est un conseil, à la ligne 1, colonne 8. `equals-null` est une erreur à la colonne 34 : `= NULL` n'est jamais vrai. Sa `fix` a le type `changes-result`, car écrire `IS NULL` change les lignes renvoyées. `corrected` vaut `false`, car `apply` n'a pas été demandé."
     },
     "related": [
       "format_sql",
@@ -146,12 +140,8 @@
       "utilise des points d'interrogation pour les valeurs de cette requête MySQL"
     ],
     "parameters": {
-      "text": "Le SQL lui-même, s'il est court. Donne exactement un seul de `text`, `path`, `texts` et `paths`.",
-      "path": "Le chemin complet du fichier qui contient le SQL, à la place de `text`.",
-      "encoding": "L'encodage du fichier ou des fichiers, seulement avec `path` ou `paths`. Par défaut : `utf-8`.",
       "texts": "À la place de `text` : de 1 à 100 textes SQL. Chacun a sa propre réponse.",
       "paths": "À la place de `path` : de 1 à 100 chemins complets de fichiers qui contiennent du SQL. Chaque fichier a sa propre réponse.",
-      "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`.",
       "style": "L'aspect des paramètres : `auto` (par défaut : `$1` pour PostgreSQL, `?` pour MySQL, SQLite et standard, `@p1` pour SQL Server), `question` (`?`), `numbered` (`$1`, ou `?1` dans SQLite), `named` (`:p1`) ou `at` (`@p1`).",
       "keep_numbers_in": "Les nombres qui restent dans le texte, parce qu'ils façonnent la requête : `limit` (après LIMIT, OFFSET, TOP et FETCH), `order_by` (positions dans ORDER BY et GROUP BY) et `types` (tailles comme VARCHAR(10)). Par défaut : les trois. Donne `[]` pour transformer tous les nombres."
     },
@@ -178,11 +168,7 @@
     "direct": "parameterize_sql \"SELECT * FROM users WHERE email = 'a@b.com' AND age > 30 LIMIT 10\" postgresql",
     "example": {
       "request": "Tu demandes : « Paramètre ce SQL pour PostgreSQL : SELECT * FROM users WHERE email = 'a@b.com' AND age > 30 LIMIT 10 »",
-      "explanation": "Les deux valeurs sont devenues `$1` et `$2`, et `values` les liste dans l'ordre : le texte `a@b.com` et le nombre 30. Le `10` après LIMIT reste dans le texte et figure dans `kept_in_text`. Le second avertissement rappelle qu'un paramètre ne peut pas remplacer un nom ni une liste entière.",
-      "args": {
-        "text": "SELECT * FROM users WHERE email = 'a@b.com' AND age > 30 LIMIT 10",
-        "dialect": "postgresql"
-      }
+      "explanation": "Les deux valeurs sont devenues `$1` et `$2`, et `values` les liste dans l'ordre : le texte `a@b.com` et le nombre 30. Le `10` après LIMIT reste dans le texte et figure dans `kept_in_text`. Le second avertissement rappelle qu'un paramètre ne peut pas remplacer un nom ni une liste entière."
     },
     "related": [
       "check_sql",
@@ -206,7 +192,6 @@
       "mets entre guillemets chaque ligne de C:/Documents/colonnes.txt comme noms de colonnes pour SQL Server"
     ],
     "parameters": {
-      "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`.",
       "identifiers": "De 1 à 1 000 noms de tables et de colonnes, comme `public.users`.",
       "values": "De 1 à 1 000 valeurs : texte, nombres, true ou false, null, et objets ou listes (écrits en texte JSON).",
       "text": "À la place de `identifiers` ou `values` : un nom ou une valeur par ligne. Demande `lines_as`.",
@@ -239,19 +224,7 @@
     "direct": "quote_sql postgresql",
     "example": {
       "request": "Tu demandes : « Mets entre guillemets les noms public.users et order, et les valeurs O'Brien, 42 et null, pour PostgreSQL. »",
-      "explanation": "Chaque nom est mis entre guillemets en deux parties, au point, et `order`, un mot réservé, est aussi mis entre guillemets. L'apostrophe dans O'Brien est doublée, le nombre reste nu et la valeur vide devient `NULL`.",
-      "args": {
-        "dialect": "postgresql",
-        "identifiers": [
-          "public.users",
-          "order"
-        ],
-        "values": [
-          "O'Brien",
-          42,
-          null
-        ]
-      }
+      "explanation": "Chaque nom est mis entre guillemets en deux parties, au point, et `order`, un mot réservé, est aussi mis entre guillemets. L'apostrophe dans O'Brien est doublée, le nombre reste nu et la valeur vide devient `NULL`."
     },
     "related": [
       "parameterize_sql",
@@ -277,11 +250,9 @@
     "parameters": {
       "text": "Les lignes CSV ou JSON pour `insert`, ou les valeurs pour `in_list`, si elles sont courtes. Donne exactement un seul de `text`, `path`, `texts` et `paths`.",
       "path": "Le chemin complet du fichier qui contient les données, à la place de `text`.",
-      "encoding": "L'encodage du fichier ou des fichiers, seulement avec `path` ou `paths`. Par défaut : `utf-8`.",
       "texts": "Seulement avec `insert` : de 1 à 100 contenus, écrits dans une même table. À la place de `text`.",
       "paths": "Seulement avec `insert` : de 1 à 100 chemins complets de fichiers, écrits dans une même table. À la place de `path`.",
       "kind": "`insert` : des instructions INSERT à partir des lignes d'un contenu CSV ou JSON. `in_list` : une liste IN (...) à partir de valeurs séparées par des virgules, des tabulations ou des retours à la ligne.",
-      "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`.",
       "table": "`insert` : la table, comme `public.users`. Par défaut : `records`.",
       "batch_size": "`insert` : le nombre de lignes dans un INSERT, de 1 à 1 000. Par défaut : 100. SQL Server accepte au plus 1 000.",
       "delimiter": "`insert`, CSV : ce qui sépare les cellules : `comma`, `semicolon`, `tab`, `pipe`, `colon`, `space` ou `auto`. Par défaut : `auto`.",
@@ -320,17 +291,7 @@
     "direct": "data_to_sql insert C:/Documents/ventes.csv postgresql sales",
     "example": {
       "request": "Tu demandes : « Transforme C:/Documents/ventes.csv en instructions INSERT pour la table sales dans PostgreSQL, et ne garde que le client et la ville. »",
-      "explanation": "Les 5 lignes sont dans une seule instruction INSERT, avec les deux colonnes que tu as choisies. Les noms sont mis entre guillemets à la manière de PostgreSQL et les accents sont conservés.",
-      "args": {
-        "kind": "insert",
-        "path": "C:/Documents/ventes.csv",
-        "table": "sales",
-        "dialect": "postgresql",
-        "columns": [
-          "Client",
-          "Ville"
-        ]
-      }
+      "explanation": "Les 5 lignes sont dans une seule instruction INSERT, avec les deux colonnes que tu as choisies. Les noms sont mis entre guillemets à la manière de PostgreSQL et les accents sont conservés."
     },
     "related": [
       "quote_sql",

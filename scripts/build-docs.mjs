@@ -4,6 +4,7 @@
 // The French pages take the values of the examples from the English files, unless the French file gives its own.
 // Every example really runs, on a copy of docs/examples. With family names, only their pages are written.
 // --check writes nothing and fails when a page is out of date.
+// In a family file, "_shared": { "parameters": {...} } gives a text to each field that a tool of the family has and does not describe itself; a tool's own text always wins.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
@@ -47,7 +48,11 @@ if (unknown.length) throw new Error(`Unknown family ${unknown.join(', ')}. Famil
 const textsOf = (lang) =>
   Object.assign({}, ...families.map(({ id, operations }) => {
     if (!existsSync(at('docs-source', lang, `${id}.json`))) return {};
-    const texts = readJson('docs-source', lang, `${id}.json`);
+    const { _shared, ...texts } = readJson('docs-source', lang, `${id}.json`);
+    for (const operation of operations) {
+      const own = texts[operation.name];
+      if (own) own.parameters = { ...Object.fromEntries(Object.keys(operation.fields).filter((field) => _shared?.parameters?.[field]).map((field) => [field, _shared.parameters[field]])), ...own.parameters };
+    }
     const extra = Object.keys(texts).filter((name) => !operations.some((operation) => operation.name === name));
     if (extra.length) problems.push(`docs-source/${lang}/${id}.json names unknown tools: ${extra.join(', ')}`);
     return texts;
@@ -57,6 +62,7 @@ const english = textsOf('en');
 for (const [lang, language] of Object.entries(languages)) {
   const { updated, families: titles } = readJson('docs-source', lang, 'info.json');
   const texts = lang === 'en' ? english : textsOf(lang);
+  if (lang !== 'en') for (const [name, own] of Object.entries(texts)) if (own.example?.args !== undefined && JSON.stringify(own.example.args) === JSON.stringify(english[name]?.example?.args)) problems.push(`docs-source/${lang}: ${name} example.args is the same as in English, remove it`);
   Object.assign(language, {
     updated,
     familyTitle: ({ id, title }) => titles?.[id] ?? title,
