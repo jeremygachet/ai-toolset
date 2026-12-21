@@ -37,14 +37,14 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | Non | The JSON data itself, if it is short. For the data, give exactly one of `text`, `path`, `texts` and `paths`. |
-| `path` | texte | Non | The full path of the file that holds the data, instead of `text`. |
-| `texts` | liste : texte | Non | Instead of `text`: from 1 to 100 JSON documents given as text, each checked against the same schema. The schema is compiled once. Each document gets its own answer, in the same order. |
-| `paths` | liste : texte | Non | Instead of `path`: from 1 to 100 full paths of JSON files, each checked against the same schema, which is compiled once. A file that cannot be read fails alone and does not stop the others. |
-| `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | The encoding of the data file or files. Default: `utf-8`. |
-| `text_b` | texte | Non | The schema itself, if it is short. Give `text_b` or `path_b`, not both. |
-| `path_b` | texte | Non | The full path of the file that holds the schema, instead of `text_b`. |
-| `encoding_b` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | The encoding of the schema file, only with `path_b`. Default: `utf-8`. |
+| `text` | texte | Non | Les données JSON elles-mêmes, si elles sont courtes. Donne exactement un seul de `text`, `path`, `texts` et `paths`. |
+| `path` | texte | Non | Le chemin complet du fichier qui contient les données, à la place de `text`. |
+| `texts` | liste : texte | Non | À la place de `text` : de 1 à 100 documents JSON donnés sous forme de texte, chacun contrôlé avec le même schéma. Le schéma est compilé une seule fois. Chaque document a sa propre réponse, dans le même ordre. |
+| `paths` | liste : texte | Non | À la place de `path` : de 1 à 100 chemins complets de fichiers JSON, chacun contrôlé avec le même schéma, compilé une seule fois. Un fichier qui ne peut pas être lu échoue seul et n'arrête pas les autres. |
+| `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du ou des fichiers de données. Par défaut : `utf-8`. |
+| `text_b` | texte | Non | Le schéma lui-même, s'il est court. Donne `text_b` ou `path_b`, pas les deux. |
+| `path_b` | texte | Non | Le chemin complet du fichier qui contient le schéma, à la place de `text_b`. |
+| `encoding_b` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier de schéma, seulement avec `path_b`. Par défaut : `utf-8`. |
 | `draft` | `draft-07`, `2020-12` | Non | La version de JSON Schema. Obligatoire si le schéma ne la nomme pas dans `$schema`. Si les deux sont donnés, ils doivent être d'accord. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
@@ -93,6 +93,7 @@ Les données ont une erreur : le champ obligatoire `actif` manque à la racine d
 - Un schéma qui renvoie à une adresse web avec `$ref` est refusé, car l'outil ne télécharge rien.
 - Une règle inconnue, comme `typ` au lieu de `type`, arrête le contrôle : l'outil ne répond pas « valide » si le schéma n'a pas été appliqué en entier.
 - Les formats comme `email` et `date` sont vraiment contrôlés, alors que d'autres programmes peuvent les ignorer.
+- Avec `texts` ou `paths`, la réponse compte les documents contrôlés, valides, invalides et ceux qui n'ont pas pu être contrôlés, puis donne les premières erreurs de chaque document.
 
 ## Questions fréquentes
 

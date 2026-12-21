@@ -4,7 +4,7 @@ description: "Quotes table and column names and writes text values with the righ
 lang: en
 ---
 
-[Français](../fr/outils/quote-sql-sql-quote-names-and-values.md)
+[Français](../fr/outils/quote-sql-sql-entre-guillemets-noms-valeurs.md)
 
 # Quote SQL names and values for your database
 

@@ -4,7 +4,7 @@ description: "Turns the values written in a SQL query into placeholders such as 
 lang: en
 ---
 
-[Français](../fr/outils/parameterize-sql-sql-parameterize-placeholders.md)
+[Français](../fr/outils/parameterize-sql-sql-remplacer-valeurs-parametres.md)
 
 # Replace values in SQL with placeholders
 

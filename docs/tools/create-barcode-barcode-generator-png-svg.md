@@ -4,7 +4,7 @@ description: "Barcode generator for EAN-13, EAN-8, UPC, Code 128, Code 39, ITF, 
 lang: en
 ---
 
-[Français](../fr/outils/create-barcode-barcode-generator-png-svg.md)
+[Français](../fr/outils/create-barcode-creer-code-barres-png-svg.md)
 
 # Create a barcode as a PNG or SVG file
 

@@ -41,9 +41,9 @@ Ou appelle cet outil directement par son nom :
 | `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
-| `json_path` | texte | Non | L'expression JSONPath. `$` est la racine, `.nom` un champ, `[0]` un élément de liste, `[*]` tous les éléments, `..nom` un champ à tous les niveaux et `[?(@.prix < 30)]` un filtre. |
-| `json_paths` | liste : texte | Non | Several JSONPath expressions for the same document, from 1 to 100. The document is read once and each expression gets its own answer, with its `count` and its `matches`. Use it instead of `json_path`. Example: `["$..ville", "$[0].client.nom"]`. |
-| `indent` | `2`, `4`, `tab`, `none` | Non | La présentation du résultat : `2` ou `4` espaces, `tab` ou `none` pour une seule ligne. Par défaut : `2`. |
+| `json_path` | texte | Non | L'expression JSONPath. `$` est la racine, `.nom` un champ, `[0]` un élément de liste, `[*]` tous les éléments, `..nom` un champ à tous les niveaux et `[?(@.prix < 30)]` un filtre. Donne `json_path` ou `json_paths`, pas les deux. |
+| `json_paths` | liste : texte | Non | Plusieurs expressions JSONPath pour le même document, de 1 à 100. Le document est lu une fois et chaque expression a sa propre réponse, avec son `count` et ses `matches`. À utiliser à la place de `json_path`. Exemple : `["$..ville", "$[0].client.nom"]`. |
+| `indent` | `2`, `4`, `tab`, `none` | Non | La présentation du résultat : `2` ou `4` espaces, `tab` ou `none` pour une seule ligne. Par défaut : `2`. Seulement avec `json_path`. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
 Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
@@ -84,6 +84,7 @@ Une seule commande dépasse 10 : celle de Durand, à 12,5.
 - Les fonctions comme `length()` ne sont pas acceptées.
 - Majuscules et accents comptent dans les noms. Si rien ne correspond, la réponse est une liste vide avec un avertissement.
 - Un JSON qui contient un nombre trop grand pour être gardé exactement est refusé, pour ne pas renvoyer une valeur arrondie.
+- Avec `json_paths`, un chemin qui ne trouve rien ou qui échoue n'arrête pas les autres : chaque chemin a sa propre réponse.
 
 ## Questions fréquentes
 

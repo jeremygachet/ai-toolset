@@ -39,7 +39,7 @@ Ou appelle cet outil directement par son nom :
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
 | `path` | texte | Non | Le chemin complet du PDF à couper. |
-| `paths` | liste : texte | Non | Instead of `path`: from 2 to 50 full paths of PDF files, each split with the same settings into the same folder (`output_path`). Give `path` or `paths`, not both. |
+| `paths` | liste : texte | Non | À la place de `path` : de 2 à 50 chemins complets de fichiers PDF, chacun découpé avec les mêmes réglages dans le même dossier (`output_path`). Donne `path` ou `paths`, pas les deux. |
 | `split_mode` | `ranges`, `every_n`, `single_pages` | Oui | La façon de couper : `ranges` suit tes plages de pages, `every_n` coupe à intervalle régulier, `single_pages` fait un fichier par page. |
 | `page_ranges` | liste : texte | Non | Seulement avec `ranges`, et obligatoire dans ce cas : une plage par nouveau fichier, comme `["1-2","3,5-last"]`. Une virgule reste à l'intérieur du même fichier. |
 | `pages_per_file` | nombre entier | Non | Seulement avec `every_n`, et obligatoire dans ce cas : le nombre de pages de chaque fichier. Le dernier peut en avoir moins. |
@@ -93,6 +93,7 @@ Le contrat de 6 pages donne 3 fichiers de 2 pages. Leur nom indique les pages qu
 - L'outil choisit les noms des fichiers. Si l'un d'eux existe déjà dans le dossier, il n'en crée aucun.
 - Avec des plages, il signale les pages oubliées et celles qui servent plusieurs fois.
 - Les nouveaux fichiers perdent les signets, les pièces jointes et les propriétés. Les formulaires ne peuvent plus être remplis et les signatures ne sont plus valides.
+- Avec `paths`, la même découpe est appliquée à chaque fichier, et les nouveaux fichiers vont dans le même dossier. Leurs noms commencent par le nom de chaque fichier d'entrée.
 
 ## Questions fréquentes
 

@@ -4,7 +4,7 @@ description: "Turns CSV or JSON rows into INSERT statements, or a list of values
 lang: en
 ---
 
-[Français](../fr/outils/data-to-sql-csv-json-to-sql-insert.md)
+[Français](../fr/outils/data-to-sql-csv-json-vers-sql-insert.md)
 
 # Turn CSV or JSON into SQL INSERT or IN lists
 

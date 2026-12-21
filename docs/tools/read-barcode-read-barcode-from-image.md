@@ -4,7 +4,7 @@ description: "Reads EAN, UPC, Code 128, Code 39, Data Matrix, PDF417, Aztec and 
 lang: en
 ---
 
-[Français](../fr/outils/read-barcode-read-barcode-from-image.md)
+[Français](../fr/outils/read-barcode-lire-code-barres-image-png-jpeg.md)
 
 # Read a barcode from a PNG or JPEG image
 

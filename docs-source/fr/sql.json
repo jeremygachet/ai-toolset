@@ -1,0 +1,341 @@
+{
+  "format_sql": {
+    "slug": "formateur-sql-mise-en-forme",
+    "title": "Mettre en forme du SQL pour le lire, ou sur une seule ligne",
+    "description": "Formateur SQL pour PostgreSQL, MySQL, SQLite et SQL Server. Met une requête en forme pour la lire, ou sur une ligne, sans l'exécuter.",
+    "answer": "`format_sql` met du texte SQL en forme pour qu'il soit facile à lire : une clause par ligne, mots-clés en capitales, un retrait fixe. Il sait aussi mettre une requête sur une seule ligne compacte. Il connaît PostgreSQL, MySQL, SQLite et SQL Server. Il ne fait que réécrire le texte : le SQL n'est jamais exécuté.",
+    "uses": [
+      "Rendre lisible une longue requête issue d'un journal ou d'un ORM, avant une relecture.",
+      "Donner à chaque fichier d'un projet la même mise en forme, jusqu'à 100 fichiers en une demande.",
+      "Mettre une requête sur une ligne pour la coller dans un fichier de configuration ou une commande shell."
+    ],
+    "requests": [
+      "mets en forme ce SQL pour PostgreSQL : select id,name from users where age>30",
+      "mets en forme C:/Documents/rapport.sql avec 4 espaces et les mots-clés en minuscules",
+      "mets la requête de C:/Documents/requete.sql sur une seule ligne"
+    ],
+    "parameters": {
+      "text": "Le SQL lui-même, s'il est court. Donne exactement un seul de `text`, `path`, `texts` et `paths`.",
+      "path": "Le chemin complet du fichier qui contient le SQL, à la place de `text`.",
+      "encoding": "L'encodage du fichier ou des fichiers, seulement avec `path` ou `paths`. Par défaut : `utf-8`.",
+      "texts": "À la place de `text` : de 1 à 100 textes SQL. Chacun a sa propre réponse, dans le même ordre.",
+      "paths": "À la place de `path` : de 1 à 100 chemins complets de fichiers qui contiennent du SQL. Chaque fichier a sa propre réponse.",
+      "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`.",
+      "keyword_case": "La casse des mots-clés comme SELECT : `upper`, `lower` ou `preserve`. Les noms gardent toujours leur casse. Par défaut : `upper`.",
+      "indent": "Le nombre d'espaces de chaque niveau, de 1 à 8. Par défaut : 2.",
+      "use_tabs": "`true` pour indenter avec des tabulations au lieu d'espaces.",
+      "layout": "`expanded` : une clause par ligne (par défaut). `compact` : toute la requête sur une seule ligne, sans les commentaires, sauf les indices et les commentaires conditionnels MySQL, qui changent ce qui s'exécute.",
+      "max_line": "En mise en forme `expanded`, la largeur jusqu'à laquelle une parenthèse reste sur une ligne, de 20 à 200. Par défaut : 50."
+    },
+    "limits": [
+      "L'outil ne fait que lire et réécrire le texte SQL. Il ne l'exécute jamais, ne voit pas ta base de données et ne peut pas prouver qu'une requête est juste ou sûre.",
+      "Un texte qui n'est pas du SQL valide pour le dialecte choisi est refusé, avec l'endroit du problème : il n'est pas mis en forme au hasard.",
+      "Donne le bon `dialect` pour les noms entre guillemets, `LIMIT` et `TOP`, et les autres écritures qui diffèrent d'une base à l'autre.",
+      "La mise en forme compacte supprime les commentaires, qui peuvent contenir des notes utiles. Garde le texte en mise en forme `expanded` si tu en as besoin."
+    ],
+    "faq": [
+      {
+        "q": "L'outil modifie-t-il ce que fait ma requête ?",
+        "a": "Non. Seuls les espaces, les retours à la ligne et la casse des mots-clés changent. Les noms, les valeurs et l'ordre des clauses restent les mêmes."
+      },
+      {
+        "q": "Mon SQL est-il envoyé à un site web ?",
+        "a": "Non. Le texte est mis en forme par un programme sur ton ordinateur. Il entre dans ta conversation avec Claude comme tout ce que tu y écris : ne colle donc pas un vrai mot de passe."
+      },
+      {
+        "q": "Peut-il mettre en forme un fichier entier de nombreuses instructions ?",
+        "a": "Oui. Donne le fichier dans `path` : chaque instruction est mise en forme, et la réponse donne leur nombre. Pour plusieurs fichiers, utilise `paths`."
+      }
+    ],
+    "direct": "format_sql \"select id,name from users u join orders o on o.user_id=u.id where o.total>100 order by name\" postgresql",
+    "example": {
+      "request": "Tu demandes : « Mets en forme ce SQL pour PostgreSQL : select id,name from users u join orders o on o.user_id=u.id where o.total>100 order by name »",
+      "explanation": "Le résultat est dans `untrusted_content` : chaque clause commence une ligne, les mots-clés sont en capitales et la jointure est indentée. `changed` vaut `true` car la mise en forme n'est pas celle de l'entrée. L'avertissement rappelle que les outils SQL n'exécutent jamais le SQL.",
+      "args": {
+        "text": "select id,name from users u join orders o on o.user_id=u.id where o.total>100 order by name",
+        "dialect": "postgresql"
+      }
+    },
+    "related": [
+      "check_sql",
+      "parameterize_sql",
+      "quote_sql"
+    ]
+  },
+  "check_sql": {
+    "slug": "verificateur-sql-erreurs-risques",
+    "title": "Vérifier du SQL : erreurs, écritures risquées et lentes",
+    "description": "Vérificateur SQL : erreurs de syntaxe, DELETE sans WHERE, = NULL, injection et écritures lentes, avec conseils et corrections. Il n'exécute jamais le SQL.",
+    "answer": "`check_sql` lit du texte SQL et signale les erreurs de syntaxe ainsi que les écritures risquées ou lentes, comme un DELETE sans WHERE, `= NULL`, une valeur collée dans le texte ou un `LIKE` qui commence par `%`. Chaque constat a une règle, une gravité, un emplacement et un conseil. Il peut aussi donner le texte avec des corrections sûres. Il n'exécute jamais le SQL.",
+    "uses": [
+      "Vérifier une requête avant qu'elle parte vers une base, surtout une requête qui modifie ou supprime des données.",
+      "Relire un fichier de migration ou une requête produite par un programme, avec les mêmes règles à chaque fois.",
+      "Repérer les endroits où une valeur est collée dans le texte au lieu d'être envoyée comme paramètre."
+    ],
+    "requests": [
+      "vérifie ce SQL : SELECT * FROM orders WHERE total = NULL",
+      "vérifie C:/Documents/migration.sql pour SQL Server et n'affiche que les avertissements et les erreurs",
+      "corrige ce qui peut l'être sans risque dans C:/Documents/requete.sql"
+    ],
+    "parameters": {
+      "text": "Le SQL lui-même, s'il est court. Donne exactement un seul de `text`, `path`, `texts` et `paths`.",
+      "path": "Le chemin complet du fichier qui contient le SQL, à la place de `text`.",
+      "encoding": "L'encodage du fichier ou des fichiers, seulement avec `path` ou `paths`. Par défaut : `utf-8`.",
+      "texts": "À la place de `text` : de 1 à 100 textes SQL. Chacun a son propre rapport.",
+      "paths": "À la place de `path` : de 1 à 100 chemins complets de fichiers qui contiennent du SQL. Chaque fichier a son propre rapport.",
+      "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`. La syntaxe et certaines règles en dépendent.",
+      "apply": "`none` : seulement un rapport (par défaut). `safe` : donne aussi le texte avec les corrections qui ne peuvent pas changer ce que renvoie une requête correcte. `all` : ajoute les corrections qui le peuvent, comme `= NULL` remplacé par `IS NULL`. La réponse indique les corrections appliquées.",
+      "rules": "Seulement ces règles, par identifiant, comme `write-without-where`. La liste figure dans « Bon à savoir ». Pas avec `skip`.",
+      "skip": "Laisse de côté ces règles, par identifiant. Pas avec `rules`.",
+      "hints": "`true` pour ajouter deux règles souvent justes mais pas toujours : `literal-value` et `union-all-possible`. Par défaut : `false`.",
+      "min_severity": "Le constat le moins grave à donner : `advice`, `warning` ou `error`. Par défaut : `advice`, qui donne tout.",
+      "output_path": "Le chemin complet d'un nouveau fichier. Avec un seul texte et `apply` à `safe` ou `all` : le SQL corrigé. Sinon : le rapport complet en JSON, avec tous les constats. Un fichier existant n'est jamais remplacé."
+    },
+    "limits": [
+      "L'outil ne fait que lire du texte. Il n'exécute jamais le SQL, ne voit ni ta base ni tes tables, et ne peut pas prouver qu'une requête est juste ou sûre. Une requête sans constat n'est pas prouvée sûre pour autant.",
+      "Erreurs de syntaxe : `syntax-error` (le texte ne suit pas le dialecte, près de cet endroit) et `unterminated` (un guillemet, un commentaire ou une parenthèse qui n'est pas fermé).",
+      "Lignes perdues ou modifiées : `write-without-where` (UPDATE ou DELETE sans WHERE), `destructive-statement` (DROP, TRUNCATE et similaires), `insert-without-columns` (INSERT qui ne nomme pas les colonnes).",
+      "Résultats faux : `equals-null` (`= NULL` n'est jamais vrai), `null-in-list`, `not-in-subquery` (un seul NULL vide la réponse), `cartesian-join` (une jointure sans condition), `distinct-with-join`, `having-without-group-by`, `limit-without-order`, `derived-table-alias-missing` (une sous-requête dans FROM sans alias).",
+      "Injection et sécurité : `injection-pattern` (comme `OR 1=1`), `concatenated-value` (une valeur collée dans le texte), `dynamic-sql` (du SQL construit comme texte), et avec `hints`, `literal-value`.",
+      "Vitesse : `leading-wildcard-like` (`LIKE '%x'`), `function-on-column` (une fonction autour d'une colonne dans un filtre), `order-by-random`, `select-star`, `unqualified-column`, `nolock-hint`, et avec `hints`, `union-all-possible`.",
+      "Noms et types : `reserved-word-name`, `varchar-without-length`, `float-for-money`, `table-without-primary-key`, `mixed-quoting`, `like-without-wildcard`, `order-by-position`, `implicit-join` et `dialect-feature` (une fonction que ton dialecte n'a pas).",
+      "Une correction a un type. `same-result` ne peut pas changer ce que renvoie une requête correcte (une position dans ORDER BY remplacée par la colonne, un alias ajouté). `changes-result` le peut (`= NULL` devient `IS NULL`) : lis le texte avant de l'exécuter.",
+      "Gravité : `error` est presque toujours une erreur, `warning` est un risque à lire avec attention, `advice` est une habitude qui coûte plus tard."
+    ],
+    "faq": [
+      {
+        "q": "L'outil exécute-t-il ma requête pour la tester ?",
+        "a": "Non. Il ne lit que le texte : rien n'est modifié et aucune donnée n'est lue. Pour savoir si une requête est juste, teste-la sur une copie de tes données."
+      },
+      {
+        "q": "Pourquoi `= NULL` est-il compté comme une erreur ?",
+        "a": "En SQL, une comparaison avec NULL n'est jamais vraie. `WHERE total = NULL` ne renvoie aucune ligne, même quand certains totaux sont vides. L'écriture juste est `IS NULL`."
+      },
+      {
+        "q": "Un rapport sans constat veut-il dire que ma requête est sûre ?",
+        "a": "Non. Les règles repèrent des motifs connus, pas tous les problèmes. Pour te protéger contre l'injection, envoie les valeurs comme paramètres depuis ton programme (`parameterize_sql` montre comment)."
+      }
+    ],
+    "direct": "check_sql \"SELECT * FROM orders WHERE total = NULL\" standard",
+    "example": {
+      "request": "Tu demandes : « Vérifie ce SQL : SELECT * FROM orders WHERE total = NULL »",
+      "explanation": "La syntaxe est `ok`, et il y a deux constats. `select-star` est un conseil, à la ligne 1, colonne 8. `equals-null` est une erreur à la colonne 34 : `= NULL` n'est jamais vrai. Sa `fix` a le type `changes-result`, car écrire `IS NULL` change les lignes renvoyées. `corrected` vaut `false`, car `apply` n'a pas été demandé.",
+      "args": {
+        "text": "SELECT * FROM orders WHERE total = NULL"
+      }
+    },
+    "related": [
+      "format_sql",
+      "parameterize_sql",
+      "quote_sql"
+    ]
+  },
+  "parameterize_sql": {
+    "slug": "sql-remplacer-valeurs-parametres",
+    "title": "Remplacer les valeurs d'une requête SQL par des paramètres",
+    "description": "Remplace les valeurs d'une requête SQL par des paramètres ($1, ?, @p1) et les liste, pour quatre bases SQL. N'exécute jamais le SQL.",
+    "answer": "`parameterize_sql` remplace les valeurs écrites dans une requête SQL, comme `'a@b.com'` ou `30`, par des paramètres dans le style de ta base : `$1` pour PostgreSQL, `?` pour MySQL et SQLite, `@p1` pour SQL Server. Il donne le nouveau texte et la liste des valeurs, pour que ton programme puisse les envoyer comme paramètres.",
+    "uses": [
+      "Transformer une requête où des valeurs sont écrites en dur en une requête que ton code peut exécuter en toute sécurité, avec des paramètres.",
+      "Supprimer un risque d'injection repéré par `check_sql`, où une valeur est collée dans le texte.",
+      "Voir quelles valeurs contient une longue requête, dans l'ordre."
+    ],
+    "requests": [
+      "paramètre : SELECT * FROM users WHERE email = 'a@b.com'",
+      "remplace les valeurs de C:/Documents/requete.sql par des paramètres nommés",
+      "utilise des points d'interrogation pour les valeurs de cette requête MySQL"
+    ],
+    "parameters": {
+      "text": "Le SQL lui-même, s'il est court. Donne exactement un seul de `text`, `path`, `texts` et `paths`.",
+      "path": "Le chemin complet du fichier qui contient le SQL, à la place de `text`.",
+      "encoding": "L'encodage du fichier ou des fichiers, seulement avec `path` ou `paths`. Par défaut : `utf-8`.",
+      "texts": "À la place de `text` : de 1 à 100 textes SQL. Chacun a sa propre réponse.",
+      "paths": "À la place de `path` : de 1 à 100 chemins complets de fichiers qui contiennent du SQL. Chaque fichier a sa propre réponse.",
+      "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`.",
+      "style": "L'aspect des paramètres : `auto` (par défaut : `$1` pour PostgreSQL, `?` pour MySQL, SQLite et standard, `@p1` pour SQL Server), `question` (`?`), `numbered` (`$1`, ou `?1` dans SQLite), `named` (`:p1`) ou `at` (`@p1`).",
+      "keep_numbers_in": "Les nombres qui restent dans le texte, parce qu'ils façonnent la requête : `limit` (après LIMIT, OFFSET, TOP et FETCH), `order_by` (positions dans ORDER BY et GROUP BY) et `types` (tailles comme VARCHAR(10)). Par défaut : les trois. Donne `[]` pour transformer tous les nombres."
+    },
+    "limits": [
+      "Un paramètre remplace une seule valeur. Il ne peut pas remplacer un nom de table ou de colonne, un sens de tri (ASC ou DESC) ni une liste IN entière : mets un paramètre pour chaque élément d'une liste, et choisis les noms et les sens dans une liste fixe de ton programme.",
+      "Les nombres qui façonnent la requête restent dans le texte et sont listés dans `kept_in_text`. Modifie `keep_numbers_in` si ta base permet de les envoyer comme paramètres.",
+      "L'outil ne fait que réécrire le texte. Il n'exécute pas le SQL et ne peut pas prouver que la nouvelle requête est juste : teste-la sur une copie de tes données.",
+      "Vérifie que le style des paramètres est celui de ton pilote de base de données. Certains pilotes utilisent d'autres marques."
+    ],
+    "faq": [
+      {
+        "q": "Pourquoi utiliser des paramètres plutôt que les valeurs dans le texte ?",
+        "a": "Avec un paramètre, la base de données ne lit jamais la valeur comme du SQL : une valeur comme `x'; DROP TABLE users; --` n'est alors qu'une donnée. C'est la défense habituelle contre l'injection SQL."
+      },
+      {
+        "q": "Un paramètre peut-il remplacer un nom de colonne ?",
+        "a": "Non. Les noms, les sens de tri et les mots-clés ne peuvent pas être des paramètres. S'ils viennent d'un utilisateur, choisis-les dans une liste fixe de ton programme."
+      },
+      {
+        "q": "L'ordre des valeurs compte-t-il ?",
+        "a": "Oui. Dans `values`, le premier élément va au premier paramètre, et ainsi de suite. Avec des paramètres de type `$1`, le numéro indique la place."
+      }
+    ],
+    "direct": "parameterize_sql \"SELECT * FROM users WHERE email = 'a@b.com' AND age > 30 LIMIT 10\" postgresql",
+    "example": {
+      "request": "Tu demandes : « Paramètre ce SQL pour PostgreSQL : SELECT * FROM users WHERE email = 'a@b.com' AND age > 30 LIMIT 10 »",
+      "explanation": "Les deux valeurs sont devenues `$1` et `$2`, et `values` les liste dans l'ordre : le texte `a@b.com` et le nombre 30. Le `10` après LIMIT reste dans le texte et figure dans `kept_in_text`. Le second avertissement rappelle qu'un paramètre ne peut pas remplacer un nom ni une liste entière.",
+      "args": {
+        "text": "SELECT * FROM users WHERE email = 'a@b.com' AND age > 30 LIMIT 10",
+        "dialect": "postgresql"
+      }
+    },
+    "related": [
+      "check_sql",
+      "quote_sql",
+      "data_to_sql"
+    ]
+  },
+  "quote_sql": {
+    "slug": "sql-entre-guillemets-noms-valeurs",
+    "title": "Mettre entre guillemets les noms et valeurs SQL pour ta base",
+    "description": "Met entre guillemets les noms de tables et de colonnes, et écrit les valeurs avec les bons échappements. Jusqu'à 1 000 éléments, jamais exécutés.",
+    "answer": "`quote_sql` met entre guillemets les noms et les valeurs SQL comme ta base l'exige. Un nom comme `public.users` devient `\"public\".\"users\"` dans PostgreSQL et `` `public`.`users` `` dans MySQL. Un texte comme `O'Brien` devient `'O''Brien'`. Il traite jusqu'à 1 000 éléments à la fois et n'exécute jamais le SQL.",
+    "uses": [
+      "Écrire un nom de table ou de colonne qui est un mot réservé, comme `order`, ou qui contient un espace ou une majuscule.",
+      "Mettre une valeur avec un guillemet ou une barre oblique inverse dans un script écrit à la main.",
+      "Mettre entre guillemets toute une colonne de noms ou de valeurs copiée depuis un fichier, une par ligne."
+    ],
+    "requests": [
+      "mets entre guillemets les noms public.users et order pour PostgreSQL",
+      "écris O'Brien, 42 et null comme valeurs SQL pour MySQL",
+      "mets entre guillemets chaque ligne de C:/Documents/colonnes.txt comme noms de colonnes pour SQL Server"
+    ],
+    "parameters": {
+      "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`.",
+      "identifiers": "De 1 à 1 000 noms de tables et de colonnes, comme `public.users`.",
+      "values": "De 1 à 1 000 valeurs : texte, nombres, true ou false, null, et objets ou listes (écrits en texte JSON).",
+      "text": "À la place de `identifiers` ou `values` : un nom ou une valeur par ligne. Demande `lines_as`.",
+      "path": "Le chemin complet d'un fichier avec un nom ou une valeur par ligne, à la place de `text`. Demande `lines_as`.",
+      "encoding": "L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`.",
+      "lines_as": "Ce que sont les lignes de `text` ou de `path` : `identifiers` ou `values`.",
+      "split_dots": "`true` pour mettre `schema.table` entre guillemets en deux noms. Par défaut : `true`. Donne `false` pour un nom qui contient un point.",
+      "value_type": "Comment lire chaque valeur : `auto` (par défaut, selon son type), `text`, `number`, `boolean`, `timestamp` (texte ISO 8601) ou `bytes_hex` (texte hexadécimal). Un nombre écrit en texte reste exact."
+    },
+    "limits": [
+      "Écrire les valeurs à la main dans le texte est ce que l'OWASP déconseille : une seule valeur oubliée suffit pour une injection. Envoie les valeurs comme paramètres (`parameterize_sql` montre comment) et utilise cet outil pour les noms, qui ne peuvent pas être des paramètres.",
+      "Donne le bon `dialect` : chaque base met les noms entre guillemets et échappe le texte à sa façon, et a sa propre longueur maximale de nom.",
+      "L'outil ne fait qu'écrire du texte. Il n'exécute jamais le SQL et ne connaît pas tes tables.",
+      "Donne `identifiers` ou `values`, ou `text` ou `path` avec `lines_as`, mais pas plusieurs à la fois."
+    ],
+    "faq": [
+      {
+        "q": "Les guillemets me protègent-ils de l'injection SQL ?",
+        "a": "Seulement en partie. Mettre entre guillemets un nom pris dans une liste fixe ne pose pas de problème. Pour une valeur qui vient d'un utilisateur, envoie-la comme paramètre, car une seule valeur oubliée suffit pour une injection."
+      },
+      {
+        "q": "Pourquoi les noms sont-ils mis entre guillemets différemment selon la base ?",
+        "a": "PostgreSQL et SQLite utilisent des guillemets doubles, MySQL des accents graves et SQL Server des crochets. L'outil suit le style du dialecte que tu choisis."
+      },
+      {
+        "q": "Que devient un nombre écrit en texte ?",
+        "a": "Avec `auto`, il reste exact : les chiffres ne sont pas arrondis. Utilise `value_type` `text` si tu veux qu'il soit mis entre guillemets comme texte."
+      }
+    ],
+    "direct": "quote_sql postgresql",
+    "example": {
+      "request": "Tu demandes : « Mets entre guillemets les noms public.users et order, et les valeurs O'Brien, 42 et null, pour PostgreSQL. »",
+      "explanation": "Chaque nom est mis entre guillemets en deux parties, au point, et `order`, un mot réservé, est aussi mis entre guillemets. L'apostrophe dans O'Brien est doublée, le nombre reste nu et la valeur vide devient `NULL`.",
+      "args": {
+        "dialect": "postgresql",
+        "identifiers": [
+          "public.users",
+          "order"
+        ],
+        "values": [
+          "O'Brien",
+          42,
+          null
+        ]
+      }
+    },
+    "related": [
+      "parameterize_sql",
+      "data_to_sql",
+      "check_sql"
+    ]
+  },
+  "data_to_sql": {
+    "slug": "csv-json-vers-sql-insert",
+    "title": "Transformer du CSV ou du JSON en INSERT ou en listes IN",
+    "description": "Transforme des lignes CSV ou JSON en INSERT, ou une liste de valeurs en clause IN, pour quatre bases SQL. Le SQL n'est jamais exécuté.",
+    "answer": "`data_to_sql` écrit du SQL à partir de données. Avec `insert`, il transforme les lignes d'un fichier CSV ou JSON en instructions INSERT, par lots de lignes et, si tu le demandes, avec un CREATE TABLE. Avec `in_list`, il transforme des valeurs séparées par des virgules, des tabulations ou des retours à la ligne en une clause `WHERE colonne IN (...)`. Il n'exécute jamais le SQL.",
+    "uses": [
+      "Charger un export CSV dans une table, avec les instructions INSERT écrites pour toi.",
+      "Transformer une colonne d'identifiants copiée depuis un tableur en liste IN.",
+      "Préparer les mêmes données pour une autre base en changeant seulement le dialecte."
+    ],
+    "requests": [
+      "transforme C:/Documents/ventes.csv en INSERT pour la table sales",
+      "écris WHERE id IN (...) pour 12, 15, 18",
+      "fais un CREATE TABLE et les INSERT pour C:/Documents/commandes.json dans SQLite"
+    ],
+    "parameters": {
+      "text": "Les lignes CSV ou JSON pour `insert`, ou les valeurs pour `in_list`, si elles sont courtes. Donne exactement un seul de `text`, `path`, `texts` et `paths`.",
+      "path": "Le chemin complet du fichier qui contient les données, à la place de `text`.",
+      "encoding": "L'encodage du fichier ou des fichiers, seulement avec `path` ou `paths`. Par défaut : `utf-8`.",
+      "texts": "Seulement avec `insert` : de 1 à 100 contenus, écrits dans une même table. À la place de `text`.",
+      "paths": "Seulement avec `insert` : de 1 à 100 chemins complets de fichiers, écrits dans une même table. À la place de `path`.",
+      "kind": "`insert` : des instructions INSERT à partir des lignes d'un contenu CSV ou JSON. `in_list` : une liste IN (...) à partir de valeurs séparées par des virgules, des tabulations ou des retours à la ligne.",
+      "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`.",
+      "table": "`insert` : la table, comme `public.users`. Par défaut : `records`.",
+      "batch_size": "`insert` : le nombre de lignes dans un INSERT, de 1 à 1 000. Par défaut : 100. SQL Server accepte au plus 1 000.",
+      "delimiter": "`insert`, CSV : ce qui sépare les cellules : `comma`, `semicolon`, `tab`, `pipe`, `colon`, `space` ou `auto`. Par défaut : `auto`.",
+      "has_header": "`insert`, CSV : `true` si la première ligne contient les noms des colonnes. Par défaut : `true`. Avec `false`, les colonnes s'appellent `col_1`, `col_2`...",
+      "columns": "`insert` : seulement ces colonnes, dans cet ordre.",
+      "rename": "`insert` : de nouveaux noms pour les colonnes, sous la forme `{\"ancien\":\"nouveau\"}`.",
+      "types": "`insert`, CSV : `auto` (par défaut) lit les nombres, `true`, `false` et les cellules vides ; `text` garde chaque cellule comme texte.",
+      "include_create_table": "`insert` : `true` pour écrire aussi un CREATE TABLE, avec des types devinés à partir des données.",
+      "column": "`in_list` : la colonne, pour écrire `WHERE colonne IN (...)`.",
+      "not_in": "`in_list` : `true` pour écrire NOT IN.",
+      "value_type": "`in_list` : `auto` (par défaut) écrit les nombres nus quand toutes les valeurs sont des nombres, `text` met tout entre guillemets, `number` écrit tout nu.",
+      "unique": "`in_list` : `true` pour supprimer les valeurs répétées.",
+      "multiline": "`in_list` : `true` pour écrire une valeur par ligne."
+    },
+    "limits": [
+      "L'outil ne fait qu'écrire du texte. Il n'exécute jamais le SQL, et les types devinés d'un CREATE TABLE sont un point de départ, pas une conception.",
+      "Dans un CSV, les cellules vides et le mot `null` deviennent NULL, `true` et `false` deviennent des booléens, et les nombres entiers ou décimaux d'au plus 15 chiffres deviennent des nombres. Utilise `types` `text` pour garder chaque cellule en texte. Un nombre comme `1200,50` avec une virgule décimale reste du texte.",
+      "Un numéro de téléphone ou un code qui commence par un zéro doit rester du texte : utilise `types` `text`, sinon il peut perdre son zéro.",
+      "SQL Server accepte au plus 1 000 lignes dans un INSERT. Une liste de valeurs trop longue dans une clause IN peut aussi être refusée par certaines bases.",
+      "Vérifie les instructions INSERT sur une copie de la table avant de les exécuter sur de vraies données."
+    ],
+    "faq": [
+      {
+        "q": "L'outil charge-t-il les données dans ma base ?",
+        "a": "Non. Il ne fait qu'écrire le texte SQL. Tu l'exécutes toi-même, après l'avoir relu, sur la base de ton choix."
+      },
+      {
+        "q": "Peut-il écrire les instructions pour une autre base ?",
+        "a": "Oui. Change `dialect` : les noms sont mis entre guillemets et les valeurs écrites comme la base choisie l'exige."
+      },
+      {
+        "q": "Comment écrire une liste IN à partir d'une colonne de tableur ?",
+        "a": "Copie la colonne, donne-la comme `text` avec `kind` `in_list` et le nom de la colonne. Les valeurs sont lues à partir des lignes, des tabulations ou des virgules."
+      }
+    ],
+    "direct": "data_to_sql insert C:/Documents/ventes.csv postgresql sales",
+    "example": {
+      "request": "Tu demandes : « Transforme C:/Documents/ventes.csv en instructions INSERT pour la table sales dans PostgreSQL, et ne garde que le client et la ville. »",
+      "explanation": "Les 5 lignes sont dans une seule instruction INSERT, avec les deux colonnes que tu as choisies. Les noms sont mis entre guillemets à la manière de PostgreSQL et les accents sont conservés.",
+      "args": {
+        "kind": "insert",
+        "path": "C:/Documents/ventes.csv",
+        "table": "sales",
+        "dialect": "postgresql",
+        "columns": [
+          "Client",
+          "Ville"
+        ]
+      }
+    },
+    "related": [
+      "quote_sql",
+      "parameterize_sql",
+      "csv_to_json"
+    ]
+  }
+}

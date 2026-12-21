@@ -1,6 +1,6 @@
 ---
 title: "Toolset : 128 outils locaux pour Claude Code"
-description: "Installe et utilise Toolset dans Claude Code : 128 outils locaux pour les calculs, la finance, les dates, les CSV, le JSON, les PDF et les QR codes, avec exemples."
+description: "Installe et utilise Toolset dans Claude Code : 128 outils locaux pour les calculs, la finance, les dates, les CSV, le JSON, les PDF, les QR codes, les codes-barres et le SQL, avec exemples."
 lang: fr
 ---
 
@@ -8,7 +8,7 @@ lang: fr
 
 [English](../toolset.md)
 
-Toolset ajoute à Claude Code 128 outils qui tournent sur ton ordinateur : calculs, finance, dates, unités, textes, CSV, JSON, PDF et QR codes. Tu tapes `/toolset` suivi de ta demande. Claude choisit le bon outil, un programme fait le calcul, puis Claude répond à partir du résultat exact.
+Toolset ajoute à Claude Code 128 outils qui tournent sur ton ordinateur : calculs, finance, dates, unités, textes, CSV, JSON, PDF, QR codes, codes-barres et SQL. Tu tapes `/toolset` suivi de ta demande. Claude choisit le bon outil, un programme fait le calcul, puis Claude répond à partir du résultat exact.
 
 Un modèle de langage peut se tromper en comptant des jours ou en triant un tableau. Toolset confie ces opérations à un programme, qui donne le même résultat à chaque fois pour les mêmes valeurs, sauf pour les tirages au hasard.
 
@@ -20,7 +20,7 @@ Un modèle de langage peut se tromper en comptant des jours ou en triant un tabl
 |---|---|
 | Qu'est-ce que c'est ? | Un skill pour Claude Code, avec son programme local |
 | Comment le lancer ? | `/toolset` suivi d'une demande, ou du nom d'un outil |
-| Combien d'outils ? | 128, en 13 familles |
+| Combien d'outils ? | 128, en 15 familles |
 | Que faut-il ? | Claude Code et Node.js 24 ou plus récent |
 | Se lance-t-il tout seul ? | Non, seulement quand tu tapes `/toolset` |
 | Où se font les calculs ? | Sur ton ordinateur |
@@ -106,7 +106,7 @@ Résultat : 60 jours ouvrés. L'outil ne connaît pas les jours fériés : donne
 /toolset retire les doublons de C:/Documents/ventes.csv, trie par montant décroissant et enregistre dans C:/Documents/ventes-triees.csv
 ```
 
-Claude enchaîne [deux outils](#tableaux-csv) : `handle_duplicates`, puis `sort_filter`. Le fichier de départ ne change pas.
+Claude enchaîne [deux outils](#tableaux-csv), `handle_duplicates` puis `sort_filter`, ou lance les deux comme étapes de `transform_csv`, qui lit et écrit le tableau une seule fois. Le fichier de départ ne change pas.
 
 ### Lire, découper ou comparer des PDF
 
@@ -125,6 +125,32 @@ Claude enchaîne [deux outils](#tableaux-csv) : `handle_duplicates`, puis `sort_
 ```
 
 La version, la correction d'erreur et le masque sont choisis automatiquement. Tu peux les fixer : « version 5, niveau H ».
+
+### Créer et lire des codes-barres
+
+```text
+/toolset fais un code-barres EAN-13 pour 590123412345 dans C:/Documents
+/toolset lis le code-barres de C:/Documents/etiquette-ean13.png
+/toolset fais des étiquettes Code 128 en SVG pour REF-001 et REF-002 dans C:/Documents/codes
+```
+
+12 formats sont connus, dont EAN, UPC, Code 128, Data Matrix, PDF417 et Aztec. Un code-barres peut être mal lu : vérifie le texte avant de l'utiliser pour un stock ou un paiement.
+
+### Mettre en forme et vérifier du SQL
+
+```text
+/toolset vérifie ce SQL : SELECT * FROM orders WHERE total = NULL
+/toolset mets en forme C:/Documents/rapport.sql pour PostgreSQL
+/toolset transforme C:/Documents/ventes.csv en instructions INSERT pour la table sales
+```
+
+Les [outils SQL](#sql) ne font que lire et réécrire le texte SQL. Ils ne l'exécutent jamais, ne voient pas ta base et ne peuvent pas prouver qu'une requête est sûre. Teste sur une copie des données.
+
+### Lancer plusieurs appels d'un coup
+
+Une demande peut contenir de 1 à 100 appels : `{"batch":[{"id":"a","operation":"percentage","args":{"percent":15,"whole":240}}, ...]}`. La réponse a `ok`, `failed` et `results`, avec un résultat pour chaque appel, dans l'ordre. Un appel qui échoue n'en arrête aucun autre, et chaque appel a son propre délai. Si la réponse dépasse 20 000 caractères, ajoute `output_path` pour l'écrire dans un nouveau fichier, sinon elle est refusée avec `TOO_LARGE`. Claude s'en sert lui-même quand c'est utile. La [page dédiée au lot](batch.md) donne le formulaire et une vraie réponse.
+
+Tu peux aussi lire la liste des outils en JSON, avec `list --json`, ou dans le fichier `program/tools.json` de la skill installée.
 
 ### Appeler un outil par son nom
 
@@ -266,7 +292,7 @@ Le nom de chaque outil mène à sa fiche : utilité, paramètres, exemple avec s
 | [`sort_filter`](outils/sort-filter-trier-filtrer-lignes-csv.md) | Filtrer et trier les lignes d'un CSV | `/toolset garde les ventes de plus de 450 € dans C:/Documents/ventes.csv` |
 | [`merge_columns`](outils/merge-columns-fusionner-colonnes-csv.md) | Réunir plusieurs colonnes d'un CSV en une nouvelle | `/toolset réunis Client et Ville en Libellé, avec un tiret, dans C:/Documents/ventes.csv` |
 | [`split_column`](outils/split-column-separer-colonne-csv.md) | Diviser une colonne d'un CSV en plusieurs | `/toolset sépare Date en Jour, Mois, Année dans C:/Documents/factures-dates-francaises.csv` |
-| [`transform_csv`](outils/transform-csv-csv-several-steps-one-pass.md) | Run several steps on one CSV table, which is read once and written once: clean, sort, merge, split, and more | `/toolset remove duplicates from C:/Documents/ventes.csv then sort by amount descending` |
+| [`transform_csv`](outils/transform-csv-csv-plusieurs-etapes-en-une-passe.md) | Run several steps on one CSV table, which is read once and written once: clean, sort, merge, split, and more | `/toolset supprime les doublons de C:/Documents/ventes.csv puis trie par montant` |
 | [`csv_to_json`](outils/csv-to-json-convertir-tableau-objets.md) | Convertir un CSV en JSON | `/toolset convertis C:/Documents/ventes.csv en JSON` |
 | [`json_to_csv`](outils/json-to-csv-convertir-donnees-excel.md) | Convertir un JSON en CSV | `/toolset convertis C:/Documents/commandes.json en CSV pour Excel français` |
 
@@ -328,12 +354,12 @@ Le nom de chaque outil mène à sa fiche : utilité, paramètres, exemple avec s
 | [`create_qr`](outils/create-qr-creer-qr-code-png-svg.md) | Créer des QR codes en PNG ou SVG à partir d'un lien, d'un Wi-Fi ou d'un texte | `/toolset fais un QR code pour https://example.com dans C:/Documents/site.png` |
 | [`read_qr`](outils/read-qr-lire-qr-code-image.md) | Lire les QR codes d'une image PNG ou JPEG et en donner le texte | `/toolset lis le QR code dans C:/Documents/affiche-qr.png` |
 
-### Barcodes
+### Codes-barres
 
 | Outil | Ce qu'il fait | Exemple |
 |---|---|---|
-| [`read_barcode`](outils/read-barcode-read-barcode-from-image.md) | Read the barcodes (EAN, UPC, Code 128, Data Matrix, PDF417, Aztec...) in PNG or JPEG images | `/toolset read the barcode in C:/Documents/etiquette-ean13.png` |
-| [`create_barcode`](outils/create-barcode-barcode-generator-png-svg.md) | Create barcode images (EAN, UPC, Code 128, Data Matrix, PDF417, Aztec...) as PNG or SVG, one for each text | `/toolset make an EAN-13 barcode for 590123412345 in C:/Documents` |
+| [`read_barcode`](outils/read-barcode-lire-code-barres-image-png-jpeg.md) | Read the barcodes (EAN, UPC, Code 128, Data Matrix, PDF417, Aztec...) in PNG or JPEG images | `/toolset lis le code-barres de C:/Documents/etiquette-ean13.png` |
+| [`create_barcode`](outils/create-barcode-creer-code-barres-png-svg.md) | Create barcode images (EAN, UPC, Code 128, Data Matrix, PDF417, Aztec...) as PNG or SVG, one for each text | `/toolset fais un code-barres EAN-13 pour 590123412345 dans C:/Documents` |
 
 ### Empreintes et doublons de fichiers
 
@@ -346,11 +372,11 @@ Le nom de chaque outil mène à sa fiche : utilité, paramètres, exemple avec s
 
 | Outil | Ce qu'il fait | Exemple |
 |---|---|---|
-| [`format_sql`](outils/format-sql-sql-formatter-beautifier.md) | Format SQL text, one text or many, for reading or as one compact line, in 5 dialects, without running it | `/toolset format this SQL for PostgreSQL: select id,name from users where age>30` |
-| [`check_sql`](outils/check-sql-sql-checker-syntax-risky-queries.md) | Check SQL text for syntax errors and risky or slow writing, with advice and safe fixes, without running it | `/toolset check this SQL: SELECT * FROM orders WHERE total = NULL` |
-| [`parameterize_sql`](outils/parameterize-sql-sql-parameterize-placeholders.md) | Replace the values written in SQL text with placeholders and list the values, in the style of the dialect | `/toolset parameterize: SELECT * FROM users WHERE email = 'a@b.com'` |
-| [`quote_sql`](outils/quote-sql-sql-quote-names-and-values.md) | Quote SQL names and values for a dialect, with the escapes that PostgreSQL, MySQL, SQLite and SQL Server need | `/toolset quote the names public.users and order for PostgreSQL` |
-| [`data_to_sql`](outils/data-to-sql-csv-json-to-sql-insert.md) | Turn CSV or JSON rows into INSERT statements, or a list of values into an IN clause, for 5 SQL dialects | `/toolset turn C:/Documents/ventes.csv into INSERTs for the table sales` |
+| [`format_sql`](outils/format-sql-formateur-sql-mise-en-forme.md) | Format SQL text, one text or many, for reading or as one compact line, in 5 dialects, without running it | `/toolset mets en forme ce SQL pour PostgreSQL : select id,name from users where age>30` |
+| [`check_sql`](outils/check-sql-verificateur-sql-erreurs-risques.md) | Check SQL text for syntax errors and risky or slow writing, with advice and safe fixes, without running it | `/toolset vérifie ce SQL : SELECT * FROM orders WHERE total = NULL` |
+| [`parameterize_sql`](outils/parameterize-sql-sql-remplacer-valeurs-parametres.md) | Replace the values written in SQL text with placeholders and list the values, in the style of the dialect | `/toolset paramètre : SELECT * FROM users WHERE email = 'a@b.com'` |
+| [`quote_sql`](outils/quote-sql-sql-entre-guillemets-noms-valeurs.md) | Quote SQL names and values for a dialect, with the escapes that PostgreSQL, MySQL, SQLite and SQL Server need | `/toolset mets entre guillemets les noms public.users et order pour PostgreSQL` |
+| [`data_to_sql`](outils/data-to-sql-csv-json-vers-sql-insert.md) | Turn CSV or JSON rows into INSERT statements, or a list of values into an IN clause, for 5 SQL dialects | `/toolset transforme C:/Documents/ventes.csv en INSERT pour la table sales` |
 
 ## Questions fréquentes
 

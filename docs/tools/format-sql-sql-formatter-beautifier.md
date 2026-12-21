@@ -4,7 +4,7 @@ description: "SQL formatter and beautifier for PostgreSQL, MySQL, SQLite and SQL
 lang: en
 ---
 
-[Français](../fr/outils/format-sql-sql-formatter-beautifier.md)
+[Français](../fr/outils/format-sql-formateur-sql-mise-en-forme.md)
 
 # Format SQL for reading, or on one line
 

@@ -4,7 +4,7 @@ description: "Runs up to 20 CSV steps in a row: clean cells, remove duplicates, 
 lang: en
 ---
 
-[Français](../fr/outils/transform-csv-csv-several-steps-one-pass.md)
+[Français](../fr/outils/transform-csv-csv-plusieurs-etapes-en-une-passe.md)
 
 # Clean, sort and merge a CSV in several steps, in one go
 

@@ -39,7 +39,7 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `text` | texte | Oui | Le texte exact, lu en UTF-8. Chaque espace et chaque majuscule comptent. |
 | `algorithm` | `md5`, `sha1`, `sha256`, `sha384`, `sha512` | Non | La méthode : `sha256`, `sha384` ou `sha512`. `sha1` et `md5` existent pour d'anciens systèmes et ne sont pas sûrs. |
-| `algorithms` | liste : `md5`, `sha1`, `sha256`, `sha384`, `sha512` | Non | Plusieurs méthodes pour le même texte : une liste parmi `sha256`, `sha384`, `sha512`, `sha1`, `md5`. Utilise `algorithms` ou `algorithm`, pas les deux. Le résultat donne une empreinte par méthode. |
+| `algorithms` | liste : `md5`, `sha1`, `sha256`, `sha384`, `sha512` | Non | Plusieurs méthodes pour le même texte, sous forme de liste : `["sha256", "md5"]` donne les deux empreintes. Les méthodes sont `sha256`, `sha384`, `sha512`, `sha1` et `md5`. Donne `algorithms` ou `algorithm`, pas les deux. Le résultat donne une empreinte pour chaque méthode. |
 | `digest_format` | `hex`, `base64` | Non | L'écriture du résultat : `hex` (hexadécimal) ou `base64`. Par défaut : `hex`. |
 
 Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.

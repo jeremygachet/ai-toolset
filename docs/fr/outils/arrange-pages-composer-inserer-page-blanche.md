@@ -39,10 +39,10 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `path` | texte | Non | Le chemin complet du PDF de départ. |
 | `page_plan` | liste : `page` (facultatif) nombre entier ; `rotate` (facultatif) `90`, `180`, `270` ; `blank` (facultatif) `true` ou `false` | Oui | Les pages du nouveau fichier, dans l'ordre. Un élément est soit `page`, le numéro dans l'original, avec `rotate` si besoin, soit `blank` à `true`, seul, pour une page blanche. `rotate` tourne dans le sens des aiguilles d'une montre. |
-| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. |
-| `paths` | liste : texte | Non | Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others. |
-| `output_folder` | texte | Non | With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file. |
-| `suffix` | texte | Non | With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`. |
+| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`. |
+| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
+| `output_folder` | texte | Non | Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier. |
+| `suffix` | texte | Non | Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`. |
 
 Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
 
@@ -100,6 +100,7 @@ Le nouveau fichier a 3 pages : la page 1, une page blanche et la page 2 tournée
 - Une page blanche prend le format de la page 1 de l'original.
 - Les pages absentes du plan ne sont pas reprises. La réponse en donne la liste dans `pages_left_out` : regarde-la avant d'envoyer le fichier.
 - Le nouveau fichier perd les signets, les pièces jointes, les liens entre pages et les propriétés. Les formulaires ne peuvent plus être remplis et les signatures ne sont plus valides.
+- Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
 
 ## Questions fréquentes
 

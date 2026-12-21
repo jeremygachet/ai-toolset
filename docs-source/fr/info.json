@@ -13,6 +13,8 @@
     "pdf-pages": "Pages de PDF",
     "pdf-read": "Lire un PDF",
     "qr": "QR codes",
-    "files": "Empreintes et doublons de fichiers"
+    "files": "Empreintes et doublons de fichiers",
+    "barcode": "Codes-barres",
+    "sql": "SQL"
   }
 }

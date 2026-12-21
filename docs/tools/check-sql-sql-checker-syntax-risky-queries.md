@@ -4,7 +4,7 @@ description: "SQL checker: finds syntax errors, a DELETE without WHERE, = NULL, 
 lang: en
 ---
 
-[Français](../fr/outils/check-sql-sql-checker-syntax-risky-queries.md)
+[Français](../fr/outils/check-sql-verificateur-sql-erreurs-risques.md)
 
 # Check SQL for errors, risky and slow writing
 
