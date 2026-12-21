@@ -37,10 +37,13 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `path` | texte | Oui | Le chemin complet du PDF de départ. |
+| `path` | texte | Non | Le chemin complet du PDF de départ. |
 | `repeat_count` | nombre entier | Non | Le nombre total de fois où le document entier apparaît, de 2 à 20, la première comprise. Donne `repeat_count` ou `page_copies`, pas les deux. |
 | `page_copies` | liste : nombre entier | Non | Le nombre d'exemplaires de chaque page, dans l'ordre, de 1 à 20 : `[2,1,1]` double la première page d'un document de 3 pages. Il faut un nombre pour chaque page. |
-| `output_path` | texte | Oui | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. |
+| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. |
+| `paths` | liste : texte | Non | Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others. |
+| `output_folder` | texte | Non | With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file. |
+| `suffix` | texte | Non | With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`. |
 
 Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
 
@@ -105,4 +108,4 @@ Dis quelle page doubler. Claude remplit un nombre pour chaque page : dans un doc
 
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-120-outils)
+Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

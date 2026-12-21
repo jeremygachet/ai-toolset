@@ -16,6 +16,7 @@ const at = (...parts) => join(root, ...parts);
 const isCheck = process.argv.includes('--check');
 const wanted = process.argv.slice(2).filter((word) => word !== '--check');
 const problems = [];
+const untranslated = new Set();
 
 // The folder is inside the project, so that the bundle finds pdfjs-dist.
 mkdirSync(at('dist'), { recursive: true });
@@ -66,10 +67,12 @@ for (const [lang, language] of Object.entries(languages)) {
     familyTitle: ({ id, title }) => titles?.[id] ?? title,
     summary: ({ name, title }) => texts[name]?.summary ?? title,
     text(name) {
-      const own = texts[name];
       const base = english[name];
-      if (!own || !base) return undefined;
-      return { ...base, ...own, example: { ...base.example, ...own.example }, file: `${name.replaceAll('_', '-')}-${own.slug}.md` };
+      if (!base) return undefined;
+      // A tool that has no text in this language yet, or a field that is not translated yet, shows the English one.
+      const own = texts[name] ?? {};
+      if (!texts[name]) untranslated.add(`${lang}:${name}`);
+      return { ...base, ...own, parameters: { ...base.parameters, ...own.parameters }, example: { ...base.example, ...own.example }, file: `${name.replaceAll('_', '-')}-${own.slug ?? base.slug}.md` };
     }
   });
 }
@@ -208,6 +211,8 @@ if (!wanted.length && !problems.length) {
         .join('\n\n')
     };
     for (const [template, target] of language.templates) {
+      // A page that is not translated yet is left out of this language, until its template exists.
+      if (!existsSync(at('docs-source', lang, template))) continue;
       const source = readFileSync(at('docs-source', lang, template), 'utf8').replaceAll('\r\n', '\n');
       output.set(target, source.replace(/\{\{([A-Z]+)\}\}/g, (_all, key) => values[key] ?? problems.push(`${target}: unknown {{${key}}}`)));
     }

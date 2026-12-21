@@ -38,7 +38,8 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `path` | texte | Oui | Le chemin complet du PDF à couper. |
+| `path` | texte | Non | Le chemin complet du PDF à couper. |
+| `paths` | liste : texte | Non | Instead of `path`: from 2 to 50 full paths of PDF files, each split with the same settings into the same folder (`output_path`). Give `path` or `paths`, not both. |
 | `split_mode` | `ranges`, `every_n`, `single_pages` | Oui | La façon de couper : `ranges` suit tes plages de pages, `every_n` coupe à intervalle régulier, `single_pages` fait un fichier par page. |
 | `page_ranges` | liste : texte | Non | Seulement avec `ranges`, et obligatoire dans ce cas : une plage par nouveau fichier, comme `["1-2","3,5-last"]`. Une virgule reste à l'intérieur du même fichier. |
 | `pages_per_file` | nombre entier | Non | Seulement avec `every_n`, et obligatoire dans ce cas : le nombre de pages de chaque fichier. Le dernier peut en avoir moins. |
@@ -111,4 +112,4 @@ Non, `split_pdf` compte seulement les pages. Pour savoir ce qui rend un fichier 
 
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-120-outils)
+Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

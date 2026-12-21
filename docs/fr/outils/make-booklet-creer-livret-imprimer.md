@@ -37,11 +37,14 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `path` | texte | Oui | Le chemin complet du PDF de départ, avec ses pages dans l'ordre normal de lecture. |
+| `path` | texte | Non | Le chemin complet du PDF de départ, avec ses pages dans l'ordre normal de lecture. |
 | `sheet_size` | `A4`, `Letter` | Oui | Le format de la feuille avant le pliage. Une feuille A4 pliée donne un livret A5. |
 | `margin_pt` | nombre | Non | La marge autour de la feuille, en points. Par défaut : 12 points, soit environ 4,2 mm. |
 | `draw_fold_line` | `true` ou `false` | Non | `true` trace une ligne grise à l'endroit du pli. Par défaut : `false`. |
-| `output_path` | texte | Oui | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. |
+| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. |
+| `paths` | liste : texte | Non | Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others. |
+| `output_folder` | texte | Non | With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file. |
+| `suffix` | texte | Non | With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`. |
 
 Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
 
@@ -116,4 +119,4 @@ Choisis le bord court dans les réglages de l'imprimante. Les feuilles sont en p
 
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-120-outils)
+Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

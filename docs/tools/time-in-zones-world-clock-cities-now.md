@@ -109,4 +109,4 @@ It is `Indian/Reunion`, at UTC+04:00. The gap with Paris is 3 hours in winter an
 
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-120-tools)
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

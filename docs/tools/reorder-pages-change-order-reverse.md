@@ -37,9 +37,12 @@ Or call this tool directly by its name:
 
 | Parameter | Value | Required | Description |
 |---|---|---|---|
-| `path` | text | Yes | The full path of the starting PDF. |
+| `path` | text | No | The full path of the starting PDF. |
 | `order` | text | Yes | The new order, where each page of the document appears only once: `"5,1-4"`, or `reverse` to reverse it. A range such as `5-3` runs backwards. |
-| `output_path` | text | Yes | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. |
+| `output_path` | text | No | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`. |
+| `paths` | list: text | No | Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others. |
+| `output_folder` | text | No | With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file. |
+| `suffix` | text | No | With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`. |
 
 You do not have to write these names: Claude fills them in from your sentence. If a required value is missing, it asks you for it.
 
@@ -82,6 +85,7 @@ The signature page opens the new file, followed by pages 1 to 5. `original_pages
 - The order must cover the whole document. To keep only part of it, use `extract_pages`, which also accepts a free order.
 - The printed page numbers do not change.
 - The new file loses bookmarks, attachments, links between pages and properties. Signatures are no longer valid.
+- Several files at once: give `paths` with `output_folder` and, if you want, `suffix`. Each file is made into its own new file and has its own answer.
 
 ## Frequently asked questions
 
@@ -101,4 +105,4 @@ Ask Claude to reverse the page order: it uses the value `reverse`. If each page 
 
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-120-tools)
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

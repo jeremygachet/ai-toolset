@@ -41,8 +41,9 @@ Or call this tool directly by its name:
 | `text` | text | One of the two | The content itself, if it is short. Give `text` or `path`, not both. |
 | `path` | text | One of the two | The full path of the file to read, instead of `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | No | The encoding of the file, only with `path`. Default: `utf-8`. |
-| `json_path` | text | Yes | The JSONPath expression. `$` is the root, `.nom` a field, `[0]` a list item, `[*]` every item, `..nom` a field at every level and `[?(@.prix < 30)]` a filter. |
-| `indent` | `2`, `4`, `tab`, `none` | No | How the result is laid out: `2` or `4` spaces, `tab`, or `none` for a single line. Default: `2`. |
+| `json_path` | text | No | The JSONPath expression. `$` is the root, `.nom` a field, `[0]` a list item, `[*]` every item, `..nom` a field at every level and `[?(@.prix < 30)]` a filter. Give `json_path` or `json_paths`, not both. |
+| `json_paths` | list: text | No | Several JSONPath expressions for the same document, from 1 to 100. The document is read once and each expression gets its own answer, with its `count` and its `matches`. Use it instead of `json_path`. Example: `["$..ville", "$[0].client.nom"]`. |
+| `indent` | `2`, `4`, `tab`, `none` | No | How the result is laid out: `2` or `4` spaces, `tab`, or `none` for a single line. Default: `2`. Only with `json_path`. |
 | `output_path` | text | No | The full path of a new file for the result. An existing file is never replaced. |
 
 You do not have to write these names: Claude fills them in from your sentence. If a required value is missing, it asks you for it.
@@ -83,6 +84,7 @@ Only one order exceeds 10: Durand's, at 12.5.
 - Functions such as `length()` are not supported.
 - Upper and lower case letters and accents count in names. If nothing matches, the answer is an empty list with a warning.
 - A JSON document that contains a number too large to keep exactly is refused, so that a rounded value is never returned.
+- With `json_paths`, a path that finds nothing or fails does not stop the others: each path has its own answer.
 
 ## Frequently asked questions
 
@@ -106,4 +108,4 @@ Join them with `&&` (and) or `||` (or) inside the filter. For example, `$[?(@.cl
 
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-120-tools)
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

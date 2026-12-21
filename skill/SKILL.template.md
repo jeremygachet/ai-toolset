@@ -1,6 +1,6 @@
 ---
 name: toolset
-description: Exact local tools for calculations, money, dates, units, text, CSV, JSON, PDF and QR codes. Only on request.
+description: Exact local tools for calculations, money, dates, units, text, CSV, JSON, PDF, QR codes, barcodes and SQL. Only on request.
 argument-hint: "[request | tool name | list]"
 disable-model-invocation: true
 allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/program/toolset.mjs" run *) Bash(node "${CLAUDE_SKILL_DIR}/program/toolset.mjs" show *) Bash(node "${CLAUDE_SKILL_DIR}/program/toolset.mjs" list *)
@@ -43,7 +43,7 @@ Repeat `assumptions` and `warnings` in your answer when they change the meaning 
 
 ## Several calls at once
 
-For many calls, send one request: `{"batch":[{"id":"a","operation":"...","args":{...}}, ...]}`, from 1 to 100 calls. Each call is checked and run alone, and one that fails stops no other. The answer has `ok`, `failed` and `results`: one result for each call, in order, with its `index` and its `id`. If the answer would be longer than 20,000 characters, add `output_path` (a new file, so `run-approved`) and read that file.
+For many calls, send one request: `{"batch":[{"id":"a","operation":"...","args":{...}}, ...]}`, from 1 to 100 calls. Each call is checked and run alone, and one that fails stops no other. The answer has `ok`, `failed` and `results`: one result for each call, in order, with its `index` and its `id`. Each call has its own time limit: one that runs too long gives a `TIMEOUT` error alone. If the answer would be longer than 20,000 characters, it is refused with `TOO_LARGE`: add `output_path` (a new file, so `run-approved`) and read that file; the printed answer then keeps only the counts and the errors. `node "${CLAUDE_SKILL_DIR}/program/toolset.mjs" list --json` gives the tools as JSON.
 
 ## List of tools
 

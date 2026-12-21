@@ -38,14 +38,17 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `path` | texte | Oui | Le chemin complet du PDF de départ. |
+| `path` | texte | Non | Le chemin complet du PDF de départ. |
 | `page_size` | `A3`, `A4`, `A5`, `Letter`, `Legal`, `Tabloid`, `custom` | Oui | Le format voulu. `Letter`, `Legal` et `Tabloid` sont des formats américains. `custom` sert pour une taille libre, avec `width`, `height` et `unit`. |
 | `width` | nombre | Non | La largeur des pages, seulement avec `custom` et obligatoire dans ce cas. Au moins 12,7 mm. |
 | `height` | nombre | Non | La hauteur des pages, seulement avec `custom` et obligatoire dans ce cas. Au moins 12,7 mm. |
 | `unit` | `pt`, `mm`, `in` | Non | L'unité de `width` et `height`, seulement avec `custom` : `mm`, `in` (pouce) ou `pt` (point, 1/72 de pouce). |
 | `orientation` | `auto`, `portrait`, `landscape` | Non | `portrait`, `landscape` (paysage) ou `auto`. Par défaut : `auto`, chaque page garde son sens ; une taille `custom` garde sa largeur et sa hauteur. |
 | `fit` | `contain`, `cover`, `stretch` | Non | La façon de placer le contenu. `contain` garde toute la page visible, avec des bords blancs si besoin. `cover` remplit la page et coupe ce qui dépasse. `stretch` remplit la page en déformant. Par défaut : `contain`. |
-| `output_path` | texte | Oui | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. |
+| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. |
+| `paths` | liste : texte | Non | Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others. |
+| `output_folder` | texte | Non | With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file. |
+| `suffix` | texte | Non | With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`. |
 
 Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
 
@@ -116,4 +119,4 @@ Oui, avec `orientation` sur `landscape`, mais le contenu est alors réduit et en
 
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-120-outils)
+Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

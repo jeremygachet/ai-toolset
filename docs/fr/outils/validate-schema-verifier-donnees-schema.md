@@ -37,12 +37,14 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
-| `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
-| `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
-| `text_b` | texte | L'un des deux | Le second contenu, s'il est court. Donne `text_b` ou `path_b`, pas les deux. |
-| `path_b` | texte | L'un des deux | Le chemin complet du second fichier, à la place de `text_b`. |
-| `encoding_b` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du second fichier, seulement avec `path_b`. Par défaut : `utf-8`. |
+| `text` | texte | Non | The JSON data itself, if it is short. For the data, give exactly one of `text`, `path`, `texts` and `paths`. |
+| `path` | texte | Non | The full path of the file that holds the data, instead of `text`. |
+| `texts` | liste : texte | Non | Instead of `text`: from 1 to 100 JSON documents given as text, each checked against the same schema. The schema is compiled once. Each document gets its own answer, in the same order. |
+| `paths` | liste : texte | Non | Instead of `path`: from 1 to 100 full paths of JSON files, each checked against the same schema, which is compiled once. A file that cannot be read fails alone and does not stop the others. |
+| `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | The encoding of the data file or files. Default: `utf-8`. |
+| `text_b` | texte | Non | The schema itself, if it is short. Give `text_b` or `path_b`, not both. |
+| `path_b` | texte | Non | The full path of the file that holds the schema, instead of `text_b`. |
+| `encoding_b` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | The encoding of the schema file, only with `path_b`. Default: `utf-8`. |
 | `draft` | `draft-07`, `2020-12` | Non | La version de JSON Schema. Obligatoire si le schéma ne la nomme pas dans `$schema`. Si les deux sont donnés, ils doivent être d'accord. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
@@ -110,4 +112,4 @@ Parce qu'un schéma autorise les champs supplémentaires par défaut. Pour les i
 
 ---
 
-Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-120-outils)
+Toolset 0.1.0, mis à jour le 20 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-128-outils)

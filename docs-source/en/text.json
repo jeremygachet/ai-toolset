@@ -16,7 +16,7 @@
     ],
     "parameters": {
       "unit": "What to count: `characters`, `words`, `lines`, `sentences` or `paragraphs`.",
-      "units": "Several units from one reading of the text: a list of `characters`, `words`, `lines`, `sentences`, `paragraphs`, or `[\"all\"]` for the five. Use `units` or `unit`, not both. The result is given for each unit.",
+      "units": "Several units from one reading of the text, as a list: `[\"words\", \"sentences\"]` gives both counts, and `[\"all\"]` gives the five (`characters`, `words`, `lines`, `sentences`, `paragraphs`). Give `units` or `unit`, not both. The result has one entry for each unit.",
       "paragraph_break": "Only for paragraphs: `blank_line` if a blank line separates them, `newline` if each line break starts one. Default: `blank_line`."
     },
     "limits": [
@@ -274,7 +274,7 @@
     ],
     "parameters": {
       "kind": "What to pull out: `emails` (email addresses), `urls` (links), `hashtags` or `mentions` (accounts preceded by @).",
-      "kinds": "Several kinds from one reading of the text: a list of `emails`, `urls`, `hashtags`, `mentions`. Use `kinds` or `kind`, not both. The result is given for each kind. No `cursor`: for long lists, use `output_path`, which then has a line `[kind]` before the items of each kind.",
+      "kinds": "Several kinds from one reading of the text, as a list: `[\"emails\", \"urls\"]` gives the addresses and the links, and the result is given for each kind. The kinds are `emails`, `urls`, `hashtags` and `mentions`. Give `kinds` or `kind`, not both. No `cursor` here: for long lists, use `output_path`, which then has a line `[kind]` before the items of each kind.",
       "deduplicate": "`true` to list each item once, with its number of occurrences. Default: `false`.",
       "sort": "The order: `appearance` (order in the text), `asc` (A to Z) or `desc` (Z to A). Default: `appearance`.",
       "case_sensitive": "`true` to tell upper and lower case apart. Default: `false`. Refused for links, where upper case always counts.",

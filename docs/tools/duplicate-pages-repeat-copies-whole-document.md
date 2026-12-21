@@ -37,10 +37,13 @@ Or call this tool directly by its name:
 
 | Parameter | Value | Required | Description |
 |---|---|---|---|
-| `path` | text | Yes | The full path of the starting PDF. |
+| `path` | text | No | The full path of the starting PDF. |
 | `repeat_count` | whole number | No | The total number of times the whole document appears, from 2 to 20, counting the first one. Give `repeat_count` or `page_copies`, not both. |
 | `page_copies` | list: whole number | No | The number of copies of each page, in order, from 1 to 20: `[2,1,1]` doubles the first page of a 3-page document. You need one number for each page. |
-| `output_path` | text | Yes | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. |
+| `output_path` | text | No | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`. |
+| `paths` | list: text | No | Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others. |
+| `output_folder` | text | No | With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file. |
+| `suffix` | text | No | With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`. |
 
 You do not have to write these names: Claude fills them in from your sentence. If a required value is missing, it asks you for it.
 
@@ -86,6 +89,7 @@ The annex has 2 pages, so the new file has 6. The copies follow one another in f
 - The numbers are totals, not additions: 3 gives three copies, not three more.
 - With `page_copies`, the copies of the same page follow one another: page 1, page 1, page 2.
 - The new file loses bookmarks, attachments and properties. Signatures are no longer valid.
+- Several files at once: give `paths` with `output_folder` and, if you want, `suffix`. Each file is made into its own new file and has its own answer.
 
 ## Frequently asked questions
 
@@ -105,4 +109,4 @@ Tell Claude which page to double. Claude fills in a number for each page: in a 4
 
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-120-tools)
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

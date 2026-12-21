@@ -39,7 +39,7 @@ Or call this tool directly by its name:
 |---|---|---|---|
 | `text` | text | Yes | The exact text, read as UTF-8. Every space and every capital letter counts. |
 | `algorithm` | `md5`, `sha1`, `sha256`, `sha384`, `sha512` | No | The method: `sha256`, `sha384` or `sha512`. `sha1` and `md5` exist for old systems and are not safe. |
-| `algorithms` | list: `md5`, `sha1`, `sha256`, `sha384`, `sha512` | No | Several methods for the same text: a list of `sha256`, `sha384`, `sha512`, `sha1`, `md5`. Use `algorithms` or `algorithm`, not both. The result gives one hash for each method. |
+| `algorithms` | list: `md5`, `sha1`, `sha256`, `sha384`, `sha512` | No | Several methods for the same text, as a list: `["sha256", "md5"]` gives both hashes. The methods are `sha256`, `sha384`, `sha512`, `sha1` and `md5`. Give `algorithms` or `algorithm`, not both. The result gives one hash for each method. |
 | `digest_format` | `hex`, `base64` | No | The form of the result: `hex` (hexadecimal) or `base64`. Default: `hex`. |
 
 You do not have to write these names: Claude fills them in from your sentence. If a required value is missing, it asks you for it.
@@ -101,4 +101,4 @@ Most often, an invisible character changes everything: a line break at the end, 
 
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-120-tools)
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

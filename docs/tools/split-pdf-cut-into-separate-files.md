@@ -38,7 +38,8 @@ Or call this tool directly by its name:
 
 | Parameter | Value | Required | Description |
 |---|---|---|---|
-| `path` | text | Yes | The full path of the PDF to split. |
+| `path` | text | No | The full path of the PDF to split. |
+| `paths` | list: text | No | Instead of `path`: from 2 to 50 full paths of PDF files, each split with the same settings into the same folder (`output_path`). Give `path` or `paths`, not both. |
 | `split_mode` | `ranges`, `every_n`, `single_pages` | Yes | How to split: `ranges` follows your page ranges, `every_n` cuts at regular intervals, `single_pages` makes one file per page. |
 | `page_ranges` | list: text | No | Only with `ranges`, and required in that case: one range per new file, such as `["1-2","3,5-last"]`. A comma stays inside the same file. |
 | `pages_per_file` | whole number | No | Only with `every_n`, and required in that case: the number of pages in each file. The last one may have fewer. |
@@ -92,6 +93,7 @@ The 6-page contract gives 3 files of 2 pages each. Their names show the pages th
 - The tool chooses the file names. If one of them already exists in the folder, it creates none of them.
 - With ranges, it flags pages left out and pages used more than once.
 - The new files lose bookmarks, attachments and properties. Forms can no longer be filled in and signatures are no longer valid.
+- With `paths`, the same split is applied to every file and the new files go to the same folder. Their names start with the name of each input file.
 
 ## Frequently asked questions
 
@@ -111,4 +113,4 @@ No, `split_pdf` only counts pages. To see what makes a file heavy, use `analyze_
 
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-120-tools)
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

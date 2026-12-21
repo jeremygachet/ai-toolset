@@ -37,9 +37,12 @@ Or call this tool directly by its name:
 
 | Parameter | Value | Required | Description |
 |---|---|---|---|
-| `path` | text | Yes | The full path of the starting PDF. |
+| `path` | text | No | The full path of the starting PDF. |
 | `page_plan` | list: `page` (optional) whole number ; `rotate` (optional) `90`, `180`, `270` ; `blank` (optional) `true` or `false` | Yes | The pages of the new file, in order. Each item is either `page`, its number in the original, with `rotate` if needed, or `blank` set to `true` on its own, for a blank page. `rotate` turns clockwise. |
-| `output_path` | text | Yes | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. |
+| `output_path` | text | No | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`. |
+| `paths` | list: text | No | Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others. |
+| `output_folder` | text | No | With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file. |
+| `suffix` | text | No | With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`. |
 
 You do not have to write these names: Claude fills them in from your sentence. If a required value is missing, it asks you for it.
 
@@ -97,6 +100,7 @@ The new file has 3 pages: page 1, a blank page and page 2 turned a quarter turn.
 - A blank page takes the size of page 1 of the original.
 - Pages missing from the plan are not carried over. The response lists them in `pages_left_out`: check it before you send the file.
 - The new file loses bookmarks, attachments, links between pages and properties. Form fields can no longer be filled in and signatures are no longer valid.
+- Several files at once: give `paths` with `output_folder` and, if you want, `suffix`. Each file is made into its own new file and has its own answer.
 
 ## Frequently asked questions
 
@@ -116,4 +120,4 @@ Not directly: `arrange_pages` reads only one file. First combine the two documen
 
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-120-tools)
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

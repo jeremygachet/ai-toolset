@@ -1,16 +1,18 @@
 # Toolset
 
-> Toolset is a skill for Claude Code that adds 120 local tools: calculations, finance, units, dates, random draws, encodings, text, CSV, JSON, PDF and QR codes. You start it with `/toolset`. Calculations are done by a Node.js program on your computer. Version 0.1.0, 20 December 2026.
+> Toolset is a skill for Claude Code that adds 128 local tools: calculations, finance, units, dates, random draws, encodings, text, CSV, JSON, PDF, QR codes, barcodes and SQL. You start it with `/toolset`. Calculations are done by a Node.js program on your computer. Version 0.1.0, 20 December 2026.
 
 - It never starts on its own: Claude cannot start it by itself.
 - `/toolset` followed by a request lets Claude choose the tool. `/toolset vat 1200 20 add` runs a single tool.
 - You need Claude Code and Node.js 24 or later.
 - An existing file is never replaced.
+- One request can run 1 to 100 calls (a batch), and `list --json` gives the tools as JSON.
 - Scanned PDFs and Excel files are not read directly.
 
 ## Guide
 
 - [Install and use Toolset](docs/toolset.md): installation, examples, security, complete list and frequently asked questions
+- [Batch and tool list](docs/batch.md): run 1 to 100 calls in one request, and read the tools as JSON
 
 ## Calculations and statistics
 
@@ -113,6 +115,7 @@
 - [Sort and filter CSV rows by column and condition](docs/tools/sort-filter-order-rows-by-condition-csv.md): Keeps the CSV rows that meet a condition, such as contains, equals or greater than, and sorts them by text, number or date, even decimals written with a comma.
 - [Merge CSV columns into one: full name, address, date](docs/tools/merge-columns-join-fields-full-name-date.md): Joins two or more columns of a CSV into a new one, with the separator you choose: full name, one-line address, date as YYYY-MM-DD.
 - [Split a CSV column into several: name, date, reference](docs/tools/split-column-divide-cell-into-parts-csv.md): Splits a CSV column into 2 to 12 columns at a space, slash, dash or regular expression, and names each part.
+- [Clean, sort and merge a CSV in several steps, in one go](docs/tools/transform-csv-csv-several-steps-one-pass.md): Runs up to 20 CSV steps in a row: clean cells, remove duplicates, fill gaps, sort, merge or split columns. The table is read once and written once.
 - [Convert CSV to JSON and keep leading zeros in codes](docs/tools/csv-to-json-table-rows-as-objects-ndjson.md): Converts a CSV file to JSON: a list of objects, simple lists, a keyed object or NDJSON. Postcodes and references keep their leading zeros.
 - [Convert nested JSON to a CSV file for Excel](docs/tools/json-to-csv-api-data-spreadsheet-excel.md): Turns JSON, such as an API response, into a CSV table. Nested objects become columns such as client.nom and client.ville.
 
@@ -166,7 +169,20 @@
 - [Create a QR code as a PNG or SVG file](docs/tools/create-qr-qr-code-generator-png-svg.md): QR code generator for web addresses, Wi-Fi access and any text. Makes up to 100 PNG or SVG files at once, on your computer, with the settings chosen for you.
 - [Read or scan a QR code from an image (PNG or JPEG)](docs/tools/read-qr-read-qr-code-from-image.md): Reads the QR codes in a PNG or JPEG image, a screenshot, a scan or a photo, and gives their text. It works on your computer, without a browser or an app.
 
+## Barcodes
+
+- [Read a barcode from a PNG or JPEG image](docs/tools/read-barcode-read-barcode-from-image.md): Reads EAN, UPC, Code 128, Code 39, Data Matrix, PDF417, Aztec and other barcodes in PNG or JPEG files, on your computer. Up to 100 images, with a check.
+- [Create a barcode as a PNG or SVG file](docs/tools/create-barcode-barcode-generator-png-svg.md): Barcode generator for EAN-13, EAN-8, UPC, Code 128, Code 39, ITF, Codabar, Data Matrix, PDF417 and Aztec. Up to 100 PNG or SVG files at once, on your computer.
+
 ## File checksums and duplicates
 
 - [Verify a file's SHA-256 or MD5 checksum](docs/tools/checksum-file-verify-download-hash-sha256-md5.md): Calculates a file's SHA-256, SHA-512, SHA-1 or MD5 checksum and compares it with the one the publisher gives, to check a download.
 - [Find duplicate files in folders, even with different names](docs/tools/find-duplicate-files-identical-content-folder-scan.md): Finds files with identical content in one or more folders, even under different names, and works out the space to recover. Nothing is deleted.
+
+## SQL
+
+- [Format SQL for reading, or on one line](docs/tools/format-sql-sql-formatter-beautifier.md): SQL formatter and beautifier for PostgreSQL, MySQL, SQLite and SQL Server. Lays out a query for reading or on one line, with no database and without running it.
+- [Check SQL for errors, risky and slow writing](docs/tools/check-sql-sql-checker-syntax-risky-queries.md): SQL checker: finds syntax errors, a DELETE without WHERE, = NULL, injection patterns and slow writing, with advice and safe fixes. It never runs the SQL.
+- [Replace values in SQL with placeholders](docs/tools/parameterize-sql-sql-parameterize-placeholders.md): Turns the values written in a SQL query into placeholders such as $1, ? or @p1 and lists them, for PostgreSQL, MySQL, SQLite and SQL Server. Never runs the SQL.
+- [Quote SQL names and values for your database](docs/tools/quote-sql-sql-quote-names-and-values.md): Quotes table and column names and writes text values with the right escapes for PostgreSQL, MySQL, SQLite and SQL Server. Up to 1,000 items, never run.
+- [Turn CSV or JSON into SQL INSERT or IN lists](docs/tools/data-to-sql-csv-json-to-sql-insert.md): Turns CSV or JSON rows into INSERT statements, or a list of values into an IN clause, for PostgreSQL, MySQL, SQLite and SQL Server. It never runs the SQL.

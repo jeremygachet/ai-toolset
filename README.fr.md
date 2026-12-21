@@ -1,8 +1,8 @@
-# Toolset : 120 outils locaux pour Claude Code
+# Toolset : 128 outils locaux pour Claude Code
 
 [English](README.md)
 
-Toolset est un skill pour Claude Code. Il donne à Claude 120 outils exacts pour calculer, compter des jours, convertir des unités, nettoyer un CSV, contrôler du JSON, découper un PDF, ou créer et lire des QR codes. Les calculs se font sur ton ordinateur, et seulement quand tu tapes `/toolset`.
+Toolset est un skill pour Claude Code. Il donne à Claude 128 outils exacts pour calculer, compter des jours, convertir des unités, nettoyer un CSV, contrôler du JSON, découper un PDF, ou créer et lire des QR codes. Les calculs se font sur ton ordinateur, et seulement quand tu tapes `/toolset`.
 
 ```text
 /toolset combien de jours ouvrés du 4 janvier au 26 mars 2027, les deux jours compris, sans jour férié ?
@@ -41,14 +41,16 @@ Puis, dans Claude Code :
 | [Tirages et identifiants](docs/fr/toolset.md#tirages-et-identifiants) | 7 | `random_numbers`, `roll_dice`, `pick_items`, `random_names`… |
 | [Empreintes et encodages de texte](docs/fr/toolset.md#empreintes-et-encodages-de-texte) | 4 | `convert_encoding`, `hash_text`, `decode_jwt`, `inspect_unicode` |
 | [Compter et analyser un texte](docs/fr/toolset.md#compter-et-analyser-un-texte) | 7 | `count_text`, `estimate_reading_time`, `analyze_text`, `find_duplicate_words`… |
-| [Tableaux CSV](docs/fr/toolset.md#tableaux-csv) | 12 | `analyze_columns`, `validate_csv`, `clean_cells`, `change_delimiter`… |
+| [Tableaux CSV](docs/fr/toolset.md#tableaux-csv) | 13 | `analyze_columns`, `validate_csv`, `clean_cells`, `change_delimiter`… |
 | [JSON](docs/fr/toolset.md#json) | 11 | `format_json`, `validate_syntax`, `query_path`, `flatten_json`… |
 | [Pages de PDF](docs/fr/toolset.md#pages-de-pdf) | 15 | `merge_pdfs`, `split_pdf`, `extract_pages`, `delete_pages`… |
 | [Lire un PDF](docs/fr/toolset.md#lire-un-pdf) | 10 | `extract_text`, `count_words`, `compare_text`, `page_sizes`… |
 | [QR codes](docs/fr/toolset.md#qr-codes) | 2 | `create_qr`, `read_qr` |
+| [Barcodes](docs/fr/toolset.md#barcodes) | 2 | `read_barcode`, `create_barcode` |
 | [Empreintes et doublons de fichiers](docs/fr/toolset.md#empreintes-et-doublons-de-fichiers) | 2 | `checksum_file`, `find_duplicate_files` |
+| [SQL](docs/fr/toolset.md#sql) | 5 | `format_sql`, `check_sql`, `parameterize_sql`, `quote_sql`… |
 
-Chaque outil a [sa fiche](docs/fr/toolset.md#liste-complète-des-120-outils), avec ses paramètres, un exemple et ses limites.
+Chaque outil a [sa fiche](docs/fr/toolset.md#liste-complète-des-128-outils), avec ses paramètres, un exemple et ses limites.
 
 ## Ce qui distingue Toolset
 

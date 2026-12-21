@@ -37,11 +37,14 @@ Or call this tool directly by its name:
 
 | Parameter | Value | Required | Description |
 |---|---|---|---|
-| `path` | text | Yes | The full path of the starting PDF, with its pages in normal reading order. |
+| `path` | text | No | The full path of the starting PDF, with its pages in normal reading order. |
 | `sheet_size` | `A4`, `Letter` | Yes | The size of the sheet before folding. A folded A4 sheet gives an A5 booklet. |
 | `margin_pt` | number | No | The margin around the sheet, in points. Default: 12 points, or about 4.2 mm. |
 | `draw_fold_line` | `true` or `false` | No | `true` draws a grey line where the fold goes. Default: `false`. |
-| `output_path` | text | Yes | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. |
+| `output_path` | text | No | The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`. |
+| `paths` | list: text | No | Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others. |
+| `output_folder` | text | No | With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file. |
+| `suffix` | text | No | With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`. |
 
 You do not have to write these names: Claude fills them in from your sentence. If a required value is missing, it asks you for it.
 
@@ -97,6 +100,7 @@ You need 2 sheets of paper and 2 blank pages. `sides_left_right` shows what is p
 - All the sheets are meant to be stacked, then folded together down the middle.
 - The order suits left-to-right reading.
 - The new file loses links, comments, bookmarks and properties. A document with form fields is refused until it is flattened.
+- Several files at once: give `paths` with `output_folder` and, if you want, `suffix`. Each file is made into its own new file and has its own answer.
 
 ## Frequently asked questions
 
@@ -116,4 +120,4 @@ Choose the short edge in the printer settings. The sheets are in landscape, and 
 
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-120-tools)
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

@@ -1,6 +1,6 @@
 # Toolset
 
-> Toolset est un skill pour Claude Code qui ajoute 120 outils locaux : calculs, finance, unités, dates, tirages, encodages, textes, CSV, JSON, PDF et QR codes. L'utilisateur le lance avec `/toolset`. Les calculs sont faits par un programme Node.js sur son ordinateur. Version 0.1.0, 20 décembre 2026.
+> Toolset est un skill pour Claude Code qui ajoute 128 outils locaux : calculs, finance, unités, dates, tirages, encodages, textes, CSV, JSON, PDF et QR codes. L'utilisateur le lance avec `/toolset`. Les calculs sont faits par un programme Node.js sur son ordinateur. Version 0.1.0, 20 décembre 2026.
 
 - Il ne se déclenche jamais seul : Claude ne peut pas le lancer de lui-même.
 - `/toolset` suivi d'une demande laisse Claude choisir l'outil. `/toolset vat 1200 20 add` lance un seul outil.
@@ -113,6 +113,7 @@
 - [Trier et filtrer un fichier CSV par colonne](docs/fr/outils/sort-filter-trier-filtrer-lignes-csv.md): Garde les lignes d'un CSV qui répondent à une condition (contient, égal, supérieur à) et trie-les par texte, nombre ou date, avec les décimales à virgule.
 - [Fusionner des colonnes CSV : nom et prénom, adresse, date](docs/fr/outils/merge-columns-fusionner-colonnes-csv.md): Réunis deux colonnes ou plus d'un CSV dans une nouvelle, avec le séparateur de ton choix : nom complet, adresse sur une ligne, date AAAA-MM-JJ.
 - [Séparer une colonne CSV en plusieurs : nom, date, référence](docs/fr/outils/split-column-separer-colonne-csv.md): Découpe une colonne d'un CSV en 2 à 12 colonnes selon un espace, une barre, un tiret ou une expression régulière, et nomme chaque partie.
+- [Clean, sort and merge a CSV in several steps, in one go](docs/fr/outils/transform-csv-csv-several-steps-one-pass.md): Runs up to 20 CSV steps in a row: clean cells, remove duplicates, fill gaps, sort, merge or split columns. The table is read once and written once.
 - [Convertir un CSV en JSON sans perdre les zéros des codes](docs/fr/outils/csv-to-json-convertir-tableau-objets.md): Transforme un CSV en JSON : liste d'objets, listes simples, objet à clés ou NDJSON. Les codes postaux et les références gardent leurs zéros au début.
 - [Convertir un JSON imbriqué en CSV pour Excel](docs/fr/outils/json-to-csv-convertir-donnees-excel.md): Transforme un JSON, par exemple la réponse d'une API, en tableau CSV. Les objets imbriqués deviennent des colonnes comme client.nom et client.ville.
 
@@ -166,7 +167,20 @@
 - [Créer un QR code en fichier PNG ou SVG](docs/fr/outils/create-qr-creer-qr-code-png-svg.md): Générateur de QR code pour adresses web, Wi-Fi et tout texte. Crée jusqu'à 100 fichiers PNG ou SVG d'un coup, sur ton ordinateur, avec les bons réglages.
 - [Lire ou scanner un QR code depuis une image (PNG ou JPEG)](docs/fr/outils/read-qr-lire-qr-code-image.md): Lit les QR codes d'une image PNG ou JPEG, capture d'écran, scan ou photo, et en donne le texte. Tout se passe sur ton ordinateur, sans navigateur.
 
+## Barcodes
+
+- [Read a barcode from a PNG or JPEG image](docs/fr/outils/read-barcode-read-barcode-from-image.md): Reads EAN, UPC, Code 128, Code 39, Data Matrix, PDF417, Aztec and other barcodes in PNG or JPEG files, on your computer. Up to 100 images, with a check.
+- [Create a barcode as a PNG or SVG file](docs/fr/outils/create-barcode-barcode-generator-png-svg.md): Barcode generator for EAN-13, EAN-8, UPC, Code 128, Code 39, ITF, Codabar, Data Matrix, PDF417 and Aztec. Up to 100 PNG or SVG files at once, on your computer.
+
 ## Empreintes et doublons de fichiers
 
 - [Vérifier l'empreinte SHA-256 ou MD5 d'un fichier](docs/fr/outils/checksum-file-verifier-empreinte-sha256-md5.md): Calcule l'empreinte SHA-256, SHA-512, SHA-1 ou MD5 d'un fichier et compare-la à celle publiée par l'éditeur pour contrôler un téléchargement.
 - [Trouver les fichiers en double dans un dossier](docs/fr/outils/find-duplicate-files-trouver-fichiers-en-double.md): Repère les fichiers au contenu identique dans un ou plusieurs dossiers, même sous des noms différents, et calcule la place à récupérer. Rien n'est effacé.
+
+## SQL
+
+- [Format SQL for reading, or on one line](docs/fr/outils/format-sql-sql-formatter-beautifier.md): SQL formatter and beautifier for PostgreSQL, MySQL, SQLite and SQL Server. Lays out a query for reading or on one line, with no database and without running it.
+- [Check SQL for errors, risky and slow writing](docs/fr/outils/check-sql-sql-checker-syntax-risky-queries.md): SQL checker: finds syntax errors, a DELETE without WHERE, = NULL, injection patterns and slow writing, with advice and safe fixes. It never runs the SQL.
+- [Replace values in SQL with placeholders](docs/fr/outils/parameterize-sql-sql-parameterize-placeholders.md): Turns the values written in a SQL query into placeholders such as $1, ? or @p1 and lists them, for PostgreSQL, MySQL, SQLite and SQL Server. Never runs the SQL.
+- [Quote SQL names and values for your database](docs/fr/outils/quote-sql-sql-quote-names-and-values.md): Quotes table and column names and writes text values with the right escapes for PostgreSQL, MySQL, SQLite and SQL Server. Up to 1,000 items, never run.
+- [Turn CSV or JSON into SQL INSERT or IN lists](docs/fr/outils/data-to-sql-csv-json-to-sql-insert.md): Turns CSV or JSON rows into INSERT statements, or a list of values into an IN clause, for PostgreSQL, MySQL, SQLite and SQL Server. It never runs the SQL.

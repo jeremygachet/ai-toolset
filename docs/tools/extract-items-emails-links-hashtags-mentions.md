@@ -42,7 +42,7 @@ Or call this tool directly by its name:
 | `path` | text | One of the two | The full path of the file to read, instead of `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | No | The encoding of the file, only with `path`. Default: `utf-8`. |
 | `kind` | `emails`, `urls`, `hashtags`, `mentions` | No | What to pull out: `emails` (email addresses), `urls` (links), `hashtags` or `mentions` (accounts preceded by @). |
-| `kinds` | list: `emails`, `urls`, `hashtags`, `mentions` | No | Several kinds from one reading of the text: a list of `emails`, `urls`, `hashtags`, `mentions`. Use `kinds` or `kind`, not both. The result is given for each kind. No `cursor`: for long lists, use `output_path`, which then has a line `[kind]` before the items of each kind. |
+| `kinds` | list: `emails`, `urls`, `hashtags`, `mentions` | No | Several kinds from one reading of the text, as a list: `["emails", "urls"]` gives the addresses and the links, and the result is given for each kind. The kinds are `emails`, `urls`, `hashtags` and `mentions`. Give `kinds` or `kind`, not both. No `cursor` here: for long lists, use `output_path`, which then has a line `[kind]` before the items of each kind. |
 | `deduplicate` | `true` or `false` | No | `true` to list each item once, with its number of occurrences. Default: `false`. |
 | `sort` | `appearance`, `asc`, `desc` | No | The order: `appearance` (order in the text), `asc` (A to Z) or `desc` (Z to A). Default: `appearance`. |
 | `case_sensitive` | `true` or `false` | No | `true` to tell upper and lower case apart. Default: `false`. Refused for links, where upper case always counts. |
@@ -121,4 +121,4 @@ Put your list in a text file and ask for the emails "without duplicates". Addres
 
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-120-tools)
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

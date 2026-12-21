@@ -42,7 +42,7 @@ Or call this tool directly by its name:
 | `path` | text | One of the two | The full path of the file to read, instead of `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | No | The encoding of the file, only with `path`. Default: `utf-8`. |
 | `unit` | `characters`, `words`, `lines`, `sentences`, `paragraphs` | No | What to count: `characters`, `words`, `lines`, `sentences` or `paragraphs`. |
-| `units` | list: `characters`, `words`, `lines`, `sentences`, `paragraphs`, `all` | No | Several units from one reading of the text: a list of `characters`, `words`, `lines`, `sentences`, `paragraphs`, or `["all"]` for the five. Use `units` or `unit`, not both. The result is given for each unit. |
+| `units` | list: `characters`, `words`, `lines`, `sentences`, `paragraphs`, `all` | No | Several units from one reading of the text, as a list: `["words", "sentences"]` gives both counts, and `["all"]` gives the five (`characters`, `words`, `lines`, `sentences`, `paragraphs`). Give `units` or `unit`, not both. The result has one entry for each unit. |
 | `paragraph_break` | `blank_line`, `newline` | No | Only for paragraphs: `blank_line` if a blank line separates them, `newline` if each line break starts one. Default: `blank_line`. |
 
 You do not have to write these names: Claude fills them in from your sentence. If a required value is missing, it asks you for it.
@@ -106,4 +106,4 @@ Yes in `characters`, which counts the symbols a reader sees. Some sites count di
 
 ---
 
-Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-120-tools)
+Toolset 0.1.0, updated on 20 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-128-tools)

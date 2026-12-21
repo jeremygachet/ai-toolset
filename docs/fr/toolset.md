@@ -1,18 +1,18 @@
 ---
-title: "Toolset : 120 outils locaux pour Claude Code"
-description: "Installe et utilise Toolset dans Claude Code : 120 outils locaux pour les calculs, la finance, les dates, les CSV, le JSON, les PDF et les QR codes, avec exemples."
+title: "Toolset : 128 outils locaux pour Claude Code"
+description: "Installe et utilise Toolset dans Claude Code : 128 outils locaux pour les calculs, la finance, les dates, les CSV, le JSON, les PDF et les QR codes, avec exemples."
 lang: fr
 ---
 
-# Toolset : 120 outils locaux pour Claude Code
+# Toolset : 128 outils locaux pour Claude Code
 
 [English](../toolset.md)
 
-Toolset ajoute à Claude Code 120 outils qui tournent sur ton ordinateur : calculs, finance, dates, unités, textes, CSV, JSON, PDF et QR codes. Tu tapes `/toolset` suivi de ta demande. Claude choisit le bon outil, un programme fait le calcul, puis Claude répond à partir du résultat exact.
+Toolset ajoute à Claude Code 128 outils qui tournent sur ton ordinateur : calculs, finance, dates, unités, textes, CSV, JSON, PDF et QR codes. Tu tapes `/toolset` suivi de ta demande. Claude choisit le bon outil, un programme fait le calcul, puis Claude répond à partir du résultat exact.
 
 Un modèle de langage peut se tromper en comptant des jours ou en triant un tableau. Toolset confie ces opérations à un programme, qui donne le même résultat à chaque fois pour les mêmes valeurs, sauf pour les tirages au hasard.
 
-**Sur cette page :** [Installer](#installer-toolset) · [Utiliser](#utiliser-toolset) · [Exemples](#exemples-dutilisation) · [Fichiers et sécurité](#fichiers-et-sécurité) · [Tous les outils](#liste-complète-des-120-outils) · [Questions fréquentes](#questions-fréquentes)
+**Sur cette page :** [Installer](#installer-toolset) · [Utiliser](#utiliser-toolset) · [Exemples](#exemples-dutilisation) · [Fichiers et sécurité](#fichiers-et-sécurité) · [Tous les outils](#liste-complète-des-128-outils) · [Questions fréquentes](#questions-fréquentes)
 
 ## L'essentiel
 
@@ -20,7 +20,7 @@ Un modèle de langage peut se tromper en comptant des jours ou en triant un tabl
 |---|---|
 | Qu'est-ce que c'est ? | Un skill pour Claude Code, avec son programme local |
 | Comment le lancer ? | `/toolset` suivi d'une demande, ou du nom d'un outil |
-| Combien d'outils ? | 120, en 13 familles |
+| Combien d'outils ? | 128, en 13 familles |
 | Que faut-il ? | Claude Code et Node.js 24 ou plus récent |
 | Se lance-t-il tout seul ? | Non, seulement quand tu tapes `/toolset` |
 | Où se font les calculs ? | Sur ton ordinateur |
@@ -134,7 +134,7 @@ La version, la correction d'erreur et le masque sont choisis automatiquement. Tu
 /toolset calculate_age 1981-03-14 2026-12-20
 ```
 
-Chaque outil a une fiche avec ses paramètres et un exemple complet : suis les liens de la [liste](#liste-complète-des-120-outils).
+Chaque outil a une fiche avec ses paramètres et un exemple complet : suis les liens de la [liste](#liste-complète-des-128-outils).
 
 ## Fichiers et sécurité
 
@@ -145,7 +145,7 @@ Chaque outil a une fiche avec ses paramètres et un exemple complet : suis les l
 - **Limites :** 100 Mo par fichier, 10 secondes par calcul et 60 secondes pour les opérations longues.
 - **Confidentialité :** les calculs se font sur ton ordinateur. Le résultat, et le texte extrait d'un fichier, entrent dans ta conversation avec Claude comme tout ce que Claude lit.
 
-## Liste complète des 120 outils
+## Liste complète des 128 outils
 
 Le nom de chaque outil mène à sa fiche : utilité, paramètres, exemple avec son résultat, limites et questions fréquentes.
 
@@ -266,6 +266,7 @@ Le nom de chaque outil mène à sa fiche : utilité, paramètres, exemple avec s
 | [`sort_filter`](outils/sort-filter-trier-filtrer-lignes-csv.md) | Filtrer et trier les lignes d'un CSV | `/toolset garde les ventes de plus de 450 € dans C:/Documents/ventes.csv` |
 | [`merge_columns`](outils/merge-columns-fusionner-colonnes-csv.md) | Réunir plusieurs colonnes d'un CSV en une nouvelle | `/toolset réunis Client et Ville en Libellé, avec un tiret, dans C:/Documents/ventes.csv` |
 | [`split_column`](outils/split-column-separer-colonne-csv.md) | Diviser une colonne d'un CSV en plusieurs | `/toolset sépare Date en Jour, Mois, Année dans C:/Documents/factures-dates-francaises.csv` |
+| [`transform_csv`](outils/transform-csv-csv-several-steps-one-pass.md) | Run several steps on one CSV table, which is read once and written once: clean, sort, merge, split, and more | `/toolset remove duplicates from C:/Documents/ventes.csv then sort by amount descending` |
 | [`csv_to_json`](outils/csv-to-json-convertir-tableau-objets.md) | Convertir un CSV en JSON | `/toolset convertis C:/Documents/ventes.csv en JSON` |
 | [`json_to_csv`](outils/json-to-csv-convertir-donnees-excel.md) | Convertir un JSON en CSV | `/toolset convertis C:/Documents/commandes.json en CSV pour Excel français` |
 
@@ -327,12 +328,29 @@ Le nom de chaque outil mène à sa fiche : utilité, paramètres, exemple avec s
 | [`create_qr`](outils/create-qr-creer-qr-code-png-svg.md) | Créer des QR codes en PNG ou SVG à partir d'un lien, d'un Wi-Fi ou d'un texte | `/toolset fais un QR code pour https://example.com dans C:/Documents/site.png` |
 | [`read_qr`](outils/read-qr-lire-qr-code-image.md) | Lire les QR codes d'une image PNG ou JPEG et en donner le texte | `/toolset lis le QR code dans C:/Documents/affiche-qr.png` |
 
+### Barcodes
+
+| Outil | Ce qu'il fait | Exemple |
+|---|---|---|
+| [`read_barcode`](outils/read-barcode-read-barcode-from-image.md) | Read the barcodes (EAN, UPC, Code 128, Data Matrix, PDF417, Aztec...) in PNG or JPEG images | `/toolset read the barcode in C:/Documents/etiquette-ean13.png` |
+| [`create_barcode`](outils/create-barcode-barcode-generator-png-svg.md) | Create barcode images (EAN, UPC, Code 128, Data Matrix, PDF417, Aztec...) as PNG or SVG, one for each text | `/toolset make an EAN-13 barcode for 590123412345 in C:/Documents` |
+
 ### Empreintes et doublons de fichiers
 
 | Outil | Ce qu'il fait | Exemple |
 |---|---|---|
 | [`checksum_file`](outils/checksum-file-verifier-empreinte-sha256-md5.md) | Calculer l'empreinte d'un fichier (SHA-256, MD5...) et la comparer à celle attendue | `/toolset calcule le SHA-256 de C:/Documents/contrat.pdf` |
 | [`find_duplicate_files`](outils/find-duplicate-files-trouver-fichiers-en-double.md) | Trouver les fichiers au contenu identique dans des dossiers ou une liste de fichiers | `/toolset trouve les fichiers en double dans C:/Documents/dossier` |
+
+### SQL
+
+| Outil | Ce qu'il fait | Exemple |
+|---|---|---|
+| [`format_sql`](outils/format-sql-sql-formatter-beautifier.md) | Format SQL text, one text or many, for reading or as one compact line, in 5 dialects, without running it | `/toolset format this SQL for PostgreSQL: select id,name from users where age>30` |
+| [`check_sql`](outils/check-sql-sql-checker-syntax-risky-queries.md) | Check SQL text for syntax errors and risky or slow writing, with advice and safe fixes, without running it | `/toolset check this SQL: SELECT * FROM orders WHERE total = NULL` |
+| [`parameterize_sql`](outils/parameterize-sql-sql-parameterize-placeholders.md) | Replace the values written in SQL text with placeholders and list the values, in the style of the dialect | `/toolset parameterize: SELECT * FROM users WHERE email = 'a@b.com'` |
+| [`quote_sql`](outils/quote-sql-sql-quote-names-and-values.md) | Quote SQL names and values for a dialect, with the escapes that PostgreSQL, MySQL, SQLite and SQL Server need | `/toolset quote the names public.users and order for PostgreSQL` |
+| [`data_to_sql`](outils/data-to-sql-csv-json-to-sql-insert.md) | Turn CSV or JSON rows into INSERT statements, or a list of values into an IN clause, for 5 SQL dialects | `/toolset turn C:/Documents/ventes.csv into INSERTs for the table sales` |
 
 ## Questions fréquentes
 
