@@ -1,4 +1,4 @@
-import { checkFields, explain } from './check';
+import { checkFields, explain, isRecord } from './check';
 import { createContext, readText } from './files';
 import { allFields, type Args, card, type Family, type Field, type Operation, type OutputFile, ToolError } from './operation';
 
@@ -100,8 +100,8 @@ const BAD_CALL = 'The request must be {"operation":"...","args":{...}} and nothi
 
 function toCall(request: unknown): { operation: string; args: Args } {
   const { operation, args = {}, ...rest } = (request ?? {}) as Record<string, unknown>;
-  if (typeof operation !== 'string' || typeof args !== 'object' || args === null || Array.isArray(args) || Object.keys(rest).length) throw new ToolError('INVALID_INPUT', BAD_CALL);
-  return { operation, args: args as Args };
+  if (typeof operation !== 'string' || !isRecord(args) || Object.keys(rest).length) throw new ToolError('INVALID_INPUT', BAD_CALL);
+  return { operation, args };
 }
 
 export function parseRequest(json: string): { operation: string; args: Args } {
@@ -125,8 +125,8 @@ export type Input = { kind: 'call'; operation: string; args: Args } | { kind: 'b
 /** A call, or a batch of 1 to 100 calls. With resume, the batch may be empty: the calls that are left to run can be none. */
 export function parseInput(json: string, resume = false): Input {
   const request = parseJson(json);
-  if (typeof request !== 'object' || request === null || Array.isArray(request) || !Object.hasOwn(request, 'batch')) return { kind: 'call', ...toCall(request) };
-  const { batch, output_path: outputPath, ...rest } = request as Record<string, unknown>;
+  if (!isRecord(request) || !Object.hasOwn(request, 'batch')) return { kind: 'call', ...toCall(request) };
+  const { batch, output_path: outputPath, ...rest } = request;
   if (Object.keys(rest).length || (outputPath !== undefined && typeof outputPath !== 'string')) {
     throw new ToolError('INVALID_INPUT', 'A batch must be {"batch":[...]} and, if wanted, output_path (text), and nothing else');
   }
@@ -134,7 +134,7 @@ export function parseInput(json: string, resume = false): Input {
     throw new ToolError('INVALID_INPUT', `batch must be a list of 1 to ${MAX_BATCH} calls`, 'Send {"batch":[{"id":"a","operation":"...","args":{...}}, ...]}.');
   }
   const items = batch.map((raw, index): BatchItem => {
-    const { id, ...call } = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : { operation: undefined };
+    const { id, ...call } = isRecord(raw) ? raw : { operation: undefined };
     try {
       if (id !== undefined && typeof id !== 'string') throw new ToolError('INVALID_INPUT', 'id must be text');
       return { index, raw, ...(id !== undefined && { id: id as string }), call: toCall(call) };

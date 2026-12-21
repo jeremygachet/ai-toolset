@@ -10,6 +10,8 @@ export interface Mistake {
 
 const escape = (key: string): string => key.replaceAll('~', '~0').replaceAll('/', '~1');
 const kindOf = (value: unknown): string => (value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value);
+/** A plain object: not null, not a list. */
+export const isRecord = (value: unknown): value is Record<string, unknown> => kindOf(value) === 'object';
 const isType = (type: string, value: unknown): boolean => (type === 'integer' ? Number.isInteger(value) : type === 'number' ? typeof value === 'number' && Number.isFinite(value) : kindOf(value) === type);
 /** Length in characters, as Ajv counts: an emoji is one. */
 const length = (text: string): number => {
@@ -40,8 +42,8 @@ export function check(schema: Field, data: unknown, instancePath = '', mistakes:
     if (schema.maxItems !== undefined && data.length > schema.maxItems) fail('maxItems', { limit: schema.maxItems }, `must NOT have more than ${schema.maxItems} items`);
     if (schema.minItems !== undefined && data.length < schema.minItems) fail('minItems', { limit: schema.minItems }, `must NOT have fewer than ${schema.minItems} items`);
     if (schema.items) data.forEach((item, i) => check(schema.items!, item, `${instancePath}/${i}`, mistakes));
-  } else if (kindOf(data) === 'object') {
-    const object = data as Record<string, unknown>;
+  } else if (isRecord(data)) {
+    const object = data;
     for (const missingProperty of schema.required ?? []) if (!Object.hasOwn(object, missingProperty)) fail('required', { missingProperty }, `must have required property '${missingProperty}'`);
     const known = schema.properties ?? {};
     const extra = schema.additionalProperties;
