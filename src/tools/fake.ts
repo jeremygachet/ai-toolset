@@ -3,7 +3,7 @@ import { type Args, type Context, type Family, type Field, type Outcome, ToolErr
 import { invalid, onlyFor } from '../lib/validate';
 
 // Faker is loaded only when a fake tool runs, and never at the top of a module that other tools load.
-const library = () => import('@faker-js/faker');
+const library = () => import('../lib/faker-locales');
 const csvEngine = () => import('../../vendor/jellykit/engines/csv-json-engine');
 const sqlEngine = () => import('../../vendor/jellykit/engines/sql-engine');
 

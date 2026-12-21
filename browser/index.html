@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Toolset in the browser: test page</title>
+<style>
+  body{font:16px/1.5 system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem}
+  label{display:block;margin:1rem 0 .3rem}
+  select,textarea{width:100%;box-sizing:border-box;font:inherit}
+  textarea,pre{font:14px/1.5 ui-monospace,monospace}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #8886;padding:1rem;min-height:3rem}
+</style>
+<h1>Toolset in the browser</h1>
+<p>Test page. Everything runs on this device: no text and no file is sent.</p>
+<label for="tool">Tool</label><select id="tool"></select>
+<label for="files">Files, read as /in/name. New files go to /out/name.</label><input id="files" type="file" multiple>
+<label for="args">Settings, as JSON</label><textarea id="args" rows="8" spellcheck="false"></textarea>
+<p><button id="run">Run</button> <button id="stop">Stop</button></p>
+<pre id="result" role="status"></pre>
+<div id="made"></div>
+<script type="module">
+  import { createToolset } from './toolset.mjs';
+  const $ = (id) => document.getElementById(id);
+  const toolset = createToolset();
+  const { families, operations } = await toolset.catalog();
+  for (const { title, operations: names } of families) {
+    const group = Object.assign(document.createElement('optgroup'), { label: title });
+    group.append(...names.map((name) => new Option(name)));
+    $('tool').append(group);
+  }
+  const show = () => ($('args').value = JSON.stringify(operations[$('tool').value].example, null, 2));
+  $('tool').onchange = show;
+  show();
+  $('stop').onclick = () => toolset.cancel();
+  $('run').onclick = async () => {
+    $('result').textContent = 'Working…';
+    $('made').replaceChildren();
+    const picked = Object.fromEntries([...$('files').files].map((file) => [file.name, file]));
+    const { response, files } = await toolset.run(`{"operation":${JSON.stringify($('tool').value)},"args":${$('args').value}}`, picked);
+    $('result').textContent = JSON.stringify(response, null, 2);
+    for (const [path, bytes] of Object.entries(files)) {
+      const name = path.split('/').pop();
+      const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([bytes])), download: name, textContent: `Download ${name}` });
+      $('made').append(link, document.createElement('br'));
+    }
+  };
+</script>
+</html>

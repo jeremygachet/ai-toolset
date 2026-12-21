@@ -11,5 +11,5 @@
     "strict": true,
     "types": ["node"]
   },
-  "include": ["vendor", "src", "tests", "types"]
+  "include": ["vendor", "src", "browser", "tests", "types"]
 }
