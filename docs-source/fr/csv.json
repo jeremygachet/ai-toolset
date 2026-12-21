@@ -603,28 +603,7 @@
     "direct": "transform_csv C:/Documents/ventes.csv semicolon true",
     "example": {
       "request": "Tu demandes : « Supprime les doublons de C:/Documents/ventes.csv, puis trie-le par montant, du plus élevé au plus bas. »",
-      "explanation": "Deux étapes ont tourné sur une seule lecture du fichier. La première a supprimé la ligne en double, donc 5 lignes sont devenues 4. La seconde a trié les montants comme des nombres avec une virgule décimale : 2300,10 vient en premier. Le tableau est dans `untrusted_content`. Ajoute `output_path` pour l'enregistrer dans un nouveau fichier.",
-      "args": {
-        "path": "C:/Documents/ventes.csv",
-        "delimiter": "semicolon",
-        "steps": [
-          {
-            "operation": "handle_duplicates",
-            "args": {
-              "mode": "remove"
-            }
-          },
-          {
-            "operation": "sort_filter",
-            "args": {
-              "sort_column": "Montant",
-              "sort_direction": "desc",
-              "sort_type": "number",
-              "decimal_separator": "comma"
-            }
-          }
-        ]
-      }
+      "explanation": "Deux étapes ont tourné sur une seule lecture du fichier. La première a supprimé la ligne en double, donc 5 lignes sont devenues 4. La seconde a trié les montants comme des nombres avec une virgule décimale : 2300,10 vient en premier. Le tableau est dans `untrusted_content`. Ajoute `output_path` pour l'enregistrer dans un nouveau fichier."
     },
     "related": [
       "handle_duplicates",

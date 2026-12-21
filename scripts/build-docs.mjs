@@ -57,6 +57,7 @@ const english = textsOf('en');
 for (const [lang, language] of Object.entries(languages)) {
   const { updated, families: titles } = readJson('docs-source', lang, 'info.json');
   const texts = lang === 'en' ? english : textsOf(lang);
+  if (lang !== 'en') for (const [name, own] of Object.entries(texts)) if (own.example?.args !== undefined && JSON.stringify(own.example.args) === JSON.stringify(english[name]?.example?.args)) problems.push(`docs-source/${lang}: ${name} example.args is the same as in English, remove it`);
   Object.assign(language, {
     updated,
     familyTitle: ({ id, title }) => titles?.[id] ?? title,

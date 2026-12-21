@@ -50,11 +50,7 @@
     "direct": "format_sql \"select id,name from users u join orders o on o.user_id=u.id where o.total>100 order by name\" postgresql",
     "example": {
       "request": "Tu demandes : « Mets en forme ce SQL pour PostgreSQL : select id,name from users u join orders o on o.user_id=u.id where o.total>100 order by name »",
-      "explanation": "Le résultat est dans `untrusted_content` : chaque clause commence une ligne, les mots-clés sont en capitales et la jointure est indentée. `changed` vaut `true` car la mise en forme n'est pas celle de l'entrée. L'avertissement rappelle que les outils SQL n'exécutent jamais le SQL.",
-      "args": {
-        "text": "select id,name from users u join orders o on o.user_id=u.id where o.total>100 order by name",
-        "dialect": "postgresql"
-      }
+      "explanation": "Le résultat est dans `untrusted_content` : chaque clause commence une ligne, les mots-clés sont en capitales et la jointure est indentée. `changed` vaut `true` car la mise en forme n'est pas celle de l'entrée. L'avertissement rappelle que les outils SQL n'exécutent jamais le SQL."
     },
     "related": [
       "check_sql",
@@ -119,10 +115,7 @@
     "direct": "check_sql \"SELECT * FROM orders WHERE total = NULL\" standard",
     "example": {
       "request": "Tu demandes : « Vérifie ce SQL : SELECT * FROM orders WHERE total = NULL »",
-      "explanation": "La syntaxe est `ok`, et il y a deux constats. `select-star` est un conseil, à la ligne 1, colonne 8. `equals-null` est une erreur à la colonne 34 : `= NULL` n'est jamais vrai. Sa `fix` a le type `changes-result`, car écrire `IS NULL` change les lignes renvoyées. `corrected` vaut `false`, car `apply` n'a pas été demandé.",
-      "args": {
-        "text": "SELECT * FROM orders WHERE total = NULL"
-      }
+      "explanation": "La syntaxe est `ok`, et il y a deux constats. `select-star` est un conseil, à la ligne 1, colonne 8. `equals-null` est une erreur à la colonne 34 : `= NULL` n'est jamais vrai. Sa `fix` a le type `changes-result`, car écrire `IS NULL` change les lignes renvoyées. `corrected` vaut `false`, car `apply` n'a pas été demandé."
     },
     "related": [
       "format_sql",
@@ -178,11 +171,7 @@
     "direct": "parameterize_sql \"SELECT * FROM users WHERE email = 'a@b.com' AND age > 30 LIMIT 10\" postgresql",
     "example": {
       "request": "Tu demandes : « Paramètre ce SQL pour PostgreSQL : SELECT * FROM users WHERE email = 'a@b.com' AND age > 30 LIMIT 10 »",
-      "explanation": "Les deux valeurs sont devenues `$1` et `$2`, et `values` les liste dans l'ordre : le texte `a@b.com` et le nombre 30. Le `10` après LIMIT reste dans le texte et figure dans `kept_in_text`. Le second avertissement rappelle qu'un paramètre ne peut pas remplacer un nom ni une liste entière.",
-      "args": {
-        "text": "SELECT * FROM users WHERE email = 'a@b.com' AND age > 30 LIMIT 10",
-        "dialect": "postgresql"
-      }
+      "explanation": "Les deux valeurs sont devenues `$1` et `$2`, et `values` les liste dans l'ordre : le texte `a@b.com` et le nombre 30. Le `10` après LIMIT reste dans le texte et figure dans `kept_in_text`. Le second avertissement rappelle qu'un paramètre ne peut pas remplacer un nom ni une liste entière."
     },
     "related": [
       "check_sql",
@@ -239,19 +228,7 @@
     "direct": "quote_sql postgresql",
     "example": {
       "request": "Tu demandes : « Mets entre guillemets les noms public.users et order, et les valeurs O'Brien, 42 et null, pour PostgreSQL. »",
-      "explanation": "Chaque nom est mis entre guillemets en deux parties, au point, et `order`, un mot réservé, est aussi mis entre guillemets. L'apostrophe dans O'Brien est doublée, le nombre reste nu et la valeur vide devient `NULL`.",
-      "args": {
-        "dialect": "postgresql",
-        "identifiers": [
-          "public.users",
-          "order"
-        ],
-        "values": [
-          "O'Brien",
-          42,
-          null
-        ]
-      }
+      "explanation": "Chaque nom est mis entre guillemets en deux parties, au point, et `order`, un mot réservé, est aussi mis entre guillemets. L'apostrophe dans O'Brien est doublée, le nombre reste nu et la valeur vide devient `NULL`."
     },
     "related": [
       "parameterize_sql",
@@ -320,17 +297,7 @@
     "direct": "data_to_sql insert C:/Documents/ventes.csv postgresql sales",
     "example": {
       "request": "Tu demandes : « Transforme C:/Documents/ventes.csv en instructions INSERT pour la table sales dans PostgreSQL, et ne garde que le client et la ville. »",
-      "explanation": "Les 5 lignes sont dans une seule instruction INSERT, avec les deux colonnes que tu as choisies. Les noms sont mis entre guillemets à la manière de PostgreSQL et les accents sont conservés.",
-      "args": {
-        "kind": "insert",
-        "path": "C:/Documents/ventes.csv",
-        "table": "sales",
-        "dialect": "postgresql",
-        "columns": [
-          "Client",
-          "Ville"
-        ]
-      }
+      "explanation": "Les 5 lignes sont dans une seule instruction INSERT, avec les deux colonnes que tu as choisies. Les noms sont mis entre guillemets à la manière de PostgreSQL et les accents sont conservés."
     },
     "related": [
       "quote_sql",

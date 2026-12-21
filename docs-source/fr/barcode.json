@@ -45,12 +45,7 @@
     "direct": "read_barcode C:/Documents/etiquette-ean13.png ean13",
     "example": {
       "request": "Tu demandes : « Lis le code-barres de C:/Documents/etiquette-ean13.png. »",
-      "explanation": "L'image contient un seul code EAN-13, 5901234123457, et sa clé de contrôle est juste (`check` vaut `ok`). Les `corners` donnent la place du code dans l'image, en pixels. Les deux avertissements sont toujours donnés : une lecture peut être fausse, et certains formats n'ont pas de clé de contrôle.",
-      "args": {
-        "paths": [
-          "C:/Documents/etiquette-ean13.png"
-        ]
-      }
+      "explanation": "L'image contient un seul code EAN-13, 5901234123457, et sa clé de contrôle est juste (`check` vaut `ok`). Les `corners` donnent la place du code dans l'image, en pixels. Les deux avertissements sont toujours donnés : une lecture peut être fausse, et certains formats n'ont pas de clé de contrôle."
     },
     "related": [
       "create_barcode",
@@ -110,14 +105,7 @@
     "direct": "create_barcode ean13 590123412345 C:/Documents",
     "example": {
       "request": "Tu demandes : « Fais un code-barres EAN-13 pour 590123412345 dans C:/Documents. »",
-      "explanation": "L'outil a ajouté le 13e chiffre, 7, si bien que le fichier contient 5901234123457. Le fichier est un PNG de 346 sur 211 pixels, dans le dossier que tu as indiqué. Les avertissements te demandent de vérifier le texte avant de l'utiliser pour un stock ou un paiement.",
-      "args": {
-        "format": "ean13",
-        "texts": [
-          "590123412345"
-        ],
-        "output_dir": "C:/Documents"
-      }
+      "explanation": "L'outil a ajouté le 13e chiffre, 7, si bien que le fichier contient 5901234123457. Le fichier est un PNG de 346 sur 211 pixels, dans le dossier que tu as indiqué. Les avertissements te demandent de vérifier le texte avant de l'utiliser pour un stock ou un paiement."
     },
     "related": [
       "read_barcode",
