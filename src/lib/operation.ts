@@ -107,6 +107,15 @@ export function perItem(error: unknown): ToolError {
 /** The same error, with the item or the step that it belongs to in front of its message. */
 export const prefixed = (label: string, error: ToolError): ToolError => new ToolError(error.code, `${label}: ${error.message}`, error.fix);
 
+/** Runs the work of one item; with several items, a ToolError gets the item's name in front. */
+export function inItem<T>(label: string, many: boolean, work: () => T): T {
+  try {
+    return work();
+  } catch (error) {
+    throw many && error instanceof ToolError ? prefixed(label, error) : error;
+  }
+}
+
 export const ENCODINGS = ['utf-8', 'utf-16le', 'utf-16be', 'windows-1252'];
 
 /** All fields of an operation, with those that source and savable add. */

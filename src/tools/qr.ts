@@ -1,5 +1,5 @@
 import type { GreyImage } from '../lib/image';
-import { type Context, type Family, type OutputFile, prefixed, ToolError } from '../lib/operation';
+import { type Context, type Family, type OutputFile, inItem, ToolError } from '../lib/operation';
 import { invalid } from '../lib/validate';
 
 type Level = 'L' | 'M' | 'Q' | 'H';
@@ -260,13 +260,7 @@ export const qr: Family = {
         const [make, { writePng }] = await Promise.all([encoder(), import('../lib/image')]);
         const files: OutputFile[] = [];
         const made = codes.map(({ text }: { text: string }, i: number) => {
-          let code: ReturnType<typeof encode>;
-          try {
-            code = encode(make, text, settings);
-          } catch (error) {
-            if (codes.length > 1 && error instanceof ToolError) throw prefixed(`codes.${i}`, error);
-            throw error;
-          }
+          const code = inItem(`codes.${i}`, codes.length > 1, () => encode(make, text, settings));
           const { size, data } = code.modules;
           const isDark = (column: number, row: number) => {
             const [x, y] = [column - margin, row - margin];

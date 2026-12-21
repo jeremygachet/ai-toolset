@@ -1,5 +1,5 @@
 import { basename, join } from 'node:path';
-import { type Context, type Family, type OutputFile, perItem, prefixed, ToolError } from '../lib/operation';
+import { type Context, type Family, type OutputFile, inItem, perItem, prefixed, ToolError } from '../lib/operation';
 import { invalid } from '../lib/validate';
 
 /** The same two lines at the end of every answer: a read can be wrong, and some formats cannot notice it. */
@@ -350,14 +350,7 @@ export const barcode: Family = {
         if (format === 'aztec' && error_correction !== undefined && error_correction < 1) throw invalid('For Aztec, error_correction is a percent from 1 to 99');
         const folder = await context.checkFolder(output_dir);
         const width = String((texts as string[]).length).length;
-        const prepared = (texts as string[]).map((text, i) => {
-          try {
-            return prepare(format, text);
-          } catch (error) {
-            if (texts.length > 1 && error instanceof ToolError) throw prefixed(`texts.${i}`, error);
-            throw error;
-          }
-        });
+        const prepared = (texts as string[]).map((text, i) => inItem(`texts.${i}`, texts.length > 1, () => prepare(format, text)));
         const targets: string[] = [];
         for (const [i, { encoded }] of prepared.entries()) {
           const name = `${format}-${String(i + 1).padStart(width, '0')}${slug(encoded) ? `-${slug(encoded)}` : ''}.${image}`;
