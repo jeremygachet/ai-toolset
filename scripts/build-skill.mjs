@@ -106,6 +106,9 @@ for (const name of [...packages].sort()) {
 }
 const qrLicence = await readFile(new URL('vendor/paulmillr-qr/LICENSE-MIT', root), 'utf8');
 notices.push(`## qr 0.7.2 (MIT OR Apache-2.0)\n\n${qrLicence.trim()}`);
+const [zxingLicence, zxingNotice, bwipLicence] = await Promise.all(['vendor/zxing-js-library/LICENSE', 'vendor/zxing-js-library/NOTICE', 'vendor/bwip-js/LICENSE'].map((file) => readFile(new URL(file, root), 'utf8')));
+notices.push(`## zxing-js-library, a fork of @zxing/library 0.23.0 (Apache-2.0)\n\n${zxingLicence.trim()}\n\n${zxingNotice.trim()}`);
+notices.push(`## bwip-js 4.11.4 (MIT)\n\n${bwipLicence.trim()}`);
 await writeFile(new URL('THIRD_PARTY_NOTICES.md', out), `# Packages inside this program\n\nThe fonts and character maps of pdfjs-dist have their own licences, in its folders standard_fonts and cmaps.\n\n${notices.join('\n\n')}\n`);
 await cp(new URL('vendor/jellykit/LICENSE', root), new URL('LICENSE-jellykit', out));
 for (const file of ['LICENSE', 'NOTICE']) await cp(new URL(file, root), new URL(file, out));
