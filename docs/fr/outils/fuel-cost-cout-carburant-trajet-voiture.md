@@ -109,4 +109,4 @@ Environ 7,84 litres aux 100 km avec le gallon américain, et 9,42 avec le gallon
 
 ---
 
-Toolset 2.2.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-129-outils)
+Toolset 2.3.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-129-outils)

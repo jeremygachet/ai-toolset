@@ -104,4 +104,4 @@ Use `simplify_or_split_ratio` for two people: €1,500 in a 2:3 ratio gives €6
 
 ---
 
-Toolset 2.2.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-129-tools)
+Toolset 2.3.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-129-tools)

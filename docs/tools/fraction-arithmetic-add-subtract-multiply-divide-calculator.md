@@ -96,4 +96,4 @@ Multiply by the flipped fraction. 3/4 ÷ 1/8 becomes 3/4 × 8/1, which is 6: the
 
 ---
 
-Toolset 2.2.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-129-tools)
+Toolset 2.3.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-129-tools)

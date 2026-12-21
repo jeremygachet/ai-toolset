@@ -32,6 +32,12 @@ Puis, dans Claude Code :
 /toolset list
 ```
 
+## Nouveautés de la v2.3
+
+- **Les outils dans ton navigateur.** Chaque page d'outil du [site](https://jeremygachet.github.io/fr/toolset/) peut maintenant lancer son outil, sur ton appareil : rien de ce que tu écris ou choisis n'est envoyé.
+- **Une version navigateur à part.** Les mêmes {{COUNT}} outils, pour tes propres pages web : voir [son guide](browser/README.md). Installer le skill pour Claude ne l'inclut jamais.
+- **Un skill plus léger.** Le programme passe de 12 Mo à 9,5 Mo : `fake_dataset` et `fake_values` n'embarquent plus que les 7 langues qu'ils parlent.
+
 ## Nouveautés de la v2.2
 
 - **Fausses données de test.** [`fake_dataset`](docs/fr/outils/fake-dataset-faux-jeux-de-donnees-clients-commandes.md) crée jusqu'à 1 000 lignes d'un tableau tout fait : personnes, clients, utilisateurs, entreprises, adresses, produits, commandes, transactions, articles de blog ou lignes de journal. [`fake_values`](docs/fr/outils/fake-values-generateur-fausses-donnees-colonnes.md) crée des lignes avec les colonnes que tu décris. Les deux utilisent Faker, parlent 7 langues, donnent du JSON, du CSV ou du SQL, et redonnent les mêmes lignes avec une `seed`.

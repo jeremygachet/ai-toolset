@@ -93,4 +93,4 @@ C'est l'inverse de la puissance positive. 2 puissance -3 vaut 1 divisé par 2 pu
 
 ---
 
-Toolset 2.2.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-129-outils)
+Toolset 2.3.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-129-outils)

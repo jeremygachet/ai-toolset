@@ -32,6 +32,12 @@ Then, in Claude Code:
 /toolset list
 ```
 
+## What is new in v2.3
+
+- **The tools in your browser.** Every tool page of [the site](https://jeremygachet.github.io/toolset/) can now run its tool, on your device: nothing you type or pick is sent.
+- **A separate browser version.** The same 129 tools, for your own web pages: see [its guide](browser/README.md). Installing the skill for Claude never includes it.
+- **A lighter skill.** The program goes from 12 MB to 9.5 MB: `fake_dataset` and `fake_values` now carry only the 7 languages they speak.
+
 ## What is new in v2.2
 
 - **Fake test data.** [`fake_dataset`](docs/tools/fake-dataset-fake-dataset-people-orders-logs.md) makes up to 1,000 rows of a ready-made table: people, customers, users, companies, addresses, products, orders, transactions, blog posts or log lines. [`fake_values`](docs/tools/fake-values-fake-data-generator-columns.md) makes rows from the columns you describe. Both use Faker, speak 7 languages, give JSON, CSV or SQL, and give the same rows again with a `seed`.

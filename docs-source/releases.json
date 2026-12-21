@@ -1,5 +1,22 @@
 [
   {
+    "version": "2.3",
+    "date": {
+      "en": "21 December 2026",
+      "fr": "21 décembre 2026"
+    },
+    "notes": [
+      {
+        "tools": [
+          "fake_values",
+          "fake_dataset"
+        ],
+        "en": "Lighter: the program now carries only the 7 languages that the tool speaks.",
+        "fr": "Plus léger : le programme n'embarque plus que les 7 langues que l'outil parle."
+      }
+    ]
+  },
+  {
     "version": "2.2",
     "date": {
       "en": "21 December 2026",

@@ -121,4 +121,4 @@ Réunis-les dans l'ordre année, mois, jour avec un tiret. 2026, 02 et 03 donnen
 
 ---
 
-Toolset 2.2.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-129-outils)
+Toolset 2.3.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-129-outils)

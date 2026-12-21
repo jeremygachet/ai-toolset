@@ -416,4 +416,4 @@ The engines come from [JellyKit](https://github.com/jellykitsite/jellykitsite.gi
 
 ---
 
-Toolset 2.2.0, updated on 21 December 2026. [Back to the project home page](../README.md)
+Toolset 2.3.0, updated on 21 December 2026. [Back to the project home page](../README.md)

@@ -176,10 +176,14 @@ Yes. Set `format` to `sql`, and give a `table` name if you want one. Without it,
 
 ## Release notes
 
+### Toolset 2.3, 21 December 2026
+
+- Lighter: the program now carries only the 7 languages that the tool speaks.
+
 ### Toolset 2.2, 21 December 2026
 
 - New tool.
 
 ---
 
-Toolset 2.2.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-129-tools)
+Toolset 2.3.0, updated on 21 December 2026. [Install Toolset](../toolset.md#install-toolset) · [All tools](../toolset.md#complete-list-of-the-129-tools)

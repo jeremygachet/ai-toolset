@@ -176,10 +176,14 @@ Oui. Mets `format` à `sql`, et donne un nom de `table` si tu veux. Sans nom, la
 
 ## Notes de version
 
+### Toolset 2.3, 21 décembre 2026
+
+- Plus léger : le programme n'embarque plus que les 7 langues que l'outil parle.
+
 ### Toolset 2.2, 21 décembre 2026
 
 - Nouvel outil.
 
 ---
 
-Toolset 2.2.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-129-outils)
+Toolset 2.3.0, mis à jour le 21 décembre 2026. [Installer Toolset](../toolset.md#installer-toolset) · [Tous les outils](../toolset.md#liste-complète-des-129-outils)
