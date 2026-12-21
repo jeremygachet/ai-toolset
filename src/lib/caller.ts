@@ -1,7 +1,7 @@
 import { type ChildProcess, fork } from 'node:child_process';
-import { checkArgs, describeFailure, type Failure, perform, type Performed, type Response, unknownOperation } from './core';
+import { checkArgs, describeFailure, type Failure, type Performed, type Response, unknownOperation } from './core';
 import type { Catalog, CatalogOperation } from './catalog';
-import { loadFamily } from './family';
+import { performLoaded } from './family';
 import { writeNewFiles } from './files';
 import { type Args, ToolError } from './operation';
 import { type Job, type Slot, Watchdog } from './watchdog';
@@ -74,10 +74,7 @@ export class Caller {
     // Until its answer, nothing else may run: the time limit is of this call.
     if (hang(operation) !== undefined) for (;;);
     try {
-      await loadFamily(entry.family);
-      return await perform(operation, args, { cwd: this.options.cwd, approved: this.options.approved });
-    } catch (error) {
-      return { failure: describeFailure(error, operation) };
+      return await performLoaded(entry.family, operation, args, { cwd: this.options.cwd, approved: this.options.approved });
     } finally {
       this.watchdog.finish();
     }
