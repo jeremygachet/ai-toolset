@@ -1,5 +1,6 @@
 import { readText } from '../lib/files';
 import { type Args, type Context, type Family, type Field, ToolError } from '../lib/operation';
+import { check, onlyFor } from '../lib/validate';
 
 // Engines load only when an operation runs, so that the list stays fast.
 const engine = () => import('../../vendor/jellykit/engines/json-core');
@@ -16,16 +17,6 @@ export const engineIndent = (indent = '2') => INDENTS[indent];
 
 const keySeparator: Field = { type: 'string', minLength: 1, description: 'Goes between the names of a nested key. Default ".".' };
 const draftField: Field = { type: 'string', enum: ['draft-07', '2020-12'] };
-
-export function check(isRight: boolean, message: string, fix?: string): void {
-  if (!isRight) throw new ToolError('INVALID_INPUT', message, fix);
-}
-
-/** Fields that fit one choice only are refused for the others, because they would have no effect. */
-export function onlyFor(args: Args, names: string[], fits: boolean, choice: string): void {
-  const extra = names.find((name) => args[name] !== undefined);
-  check(fits || extra === undefined, `${extra} is only for ${choice}`);
-}
 
 const ENCODINGS = ['utf-8', 'utf-16le', 'utf-16be', 'windows-1252'];
 /** Of each document that fails several checks, only this many are listed. */

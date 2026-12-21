@@ -1,5 +1,6 @@
 import { readText } from '../lib/files';
 import { type Args, type Context, type Family, type Field, type Operation, type Outcome, type OutputFile, ToolError } from '../lib/operation';
+import { check, onlyFor, refuse } from '../lib/validate';
 
 // Engines load only when an operation runs, so that the list stays fast. The parser builds load one at a time, from the check.
 const engine = () => import('../../vendor/jellykit/engines/sql-engine');
@@ -31,17 +32,6 @@ const inputFields: Record<string, Field> = {
 };
 const SOURCE_HINT = 'exactly one of text, path, texts, paths';
 
-const fail = (message: string, fix?: string): never => {
-  throw new ToolError('INVALID_INPUT', message, fix);
-};
-const check = (isRight: boolean, message: string, fix?: string): void => {
-  if (!isRight) fail(message, fix);
-};
-/** Fields that fit one choice only are refused for the others, because they would have no effect. */
-function onlyFor(args: Args, names: string[], fits: boolean, choice: string): void {
-  const extra = names.find((name) => args[name] !== undefined);
-  check(fits || extra === undefined, `${extra} is only for ${choice}`);
-}
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 interface Source {
@@ -417,7 +407,7 @@ const operations: Operation[] = [
       check(identifiers.length + values.length > 0, 'There is nothing to quote');
       check(value_type === 'auto' || values.length > 0, 'value_type is only for values');
       const { quoteSqlIdentifier, quoteSqlValue } = await engine();
-      const at = (list: string, i: number, error: unknown): never => fail(`${list}[${i}]: ${message(error)}`);
+      const at = (list: string, i: number, error: unknown): never => refuse(`${list}[${i}]: ${message(error)}`);
       const quotedNames = identifiers.map((name, i) => {
         try {
           return quoteSqlIdentifier(name, chosen, { splitDots: split_dots });
@@ -507,7 +497,7 @@ const operations: Operation[] = [
       let totalRows = 0;
       let totalStatements = 0;
       for (const { item, text, failure } of sources) {
-        if (text === undefined) return fail(`${item}: ${failure}`);
+        if (text === undefined) return refuse(`${item}: ${failure}`);
         try {
           let { columns, rows } = isJson(text) ? readJsonTable(text) : readCsvTable(text, { delimiter: args.delimiter === undefined || args.delimiter === 'auto' ? undefined : DELIMITERS[args.delimiter], hasHeader: args.has_header, types: args.types, notes: warnings });
           if (isJson(text)) onlyFor(args, ['delimiter', 'has_header', 'types'], false, 'CSV input');

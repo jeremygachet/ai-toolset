@@ -1,5 +1,6 @@
 import { type Args, type Family, type Field, type Operation, type Outcome, ToolError } from '../lib/operation';
-import { check, engineIndent, FROM_TEXT, indentField, onlyFor } from './json';
+import { check, onlyFor } from '../lib/validate';
+import { engineIndent, FROM_TEXT, indentField } from './json';
 
 // Engines load only when an operation runs, so that the list stays fast.
 const engine = () => import('../../vendor/jellykit/engines/csv-json-engine');

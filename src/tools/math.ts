@@ -1,4 +1,5 @@
-import { type Family, type Field, ToolError } from '../lib/operation';
+import type { Family, Field } from '../lib/operation';
+import { invalid } from '../lib/validate';
 import { tidy } from './values';
 
 // Engines load only when an operation runs, so that the list stays fast.
@@ -9,8 +10,6 @@ const number: Field = { type: 'number' };
 const positive: Field = { type: 'number', exclusiveMinimum: 0 };
 const numberOrText: Field = { type: ['number', 'string'], description: 'A plain number; between quotes above 2^53.' };
 const values: Field = { type: 'array', items: number, minItems: 1 };
-
-const invalid = (message: string, fix?: string) => new ToolError('INVALID_INPUT', message, fix);
 
 /** An exact decimal text as a number, or still as text when a number would lose digits. */
 function exactNumber(text: string): number | string {
