@@ -3,7 +3,7 @@ import Ajv from 'ajv';
 import { Validator } from '@cfworker/json-schema';
 import { validator } from '@exodus/schemasafe';
 import { cold, countFunctionCalls, importBundle, random, same, warm, weigh } from './lib.mjs';
-import { check as ownCheck } from './own-check.mjs';
+import { check as ownCheck } from '../src/lib/check.ts';
 import { codeFact, packageFact } from './pkg-facts.mjs';
 
 const ROOT = new URL('../', import.meta.url);
@@ -365,7 +365,7 @@ export default async function ({ quick, times }) {
     ajv: { label: 'ajv, compiled at each call (as today)', line: "import Ajv from 'ajv'; globalThis.use = Ajv;", call: "const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true }); ajv.addKeyword('card'); const validate = ajv.compile(schema); validate(args);", pkg: 'ajv' },
     cfworker: { label: '@cfworker/json-schema', line: "import { Validator } from '@cfworker/json-schema'; globalThis.use = Validator;", call: "new Validator(schema, '7', false).validate(args);", pkg: '@cfworker/json-schema' },
     schemasafe: { label: '@exodus/schemasafe', line: "import { validator } from '@exodus/schemasafe'; globalThis.use = validator;", call: 'validator(schema, { includeErrors: true, allErrors: true, allowUnusedKeywords: true })(args);', pkg: '@exodus/schemasafe' },
-    own: { label: 'own checker (bench/own-check.mjs)', line: "import { check } from './own-check.mjs'; globalThis.use = check;", call: 'check(schema, args);', pkg: undefined }
+    own: { label: 'own checker (src/lib/check.ts)', line: "import { check } from '../src/lib/check.ts'; globalThis.use = check;", call: 'check(schema, args);', pkg: undefined }
   };
   const bySize = prepared.toSorted((a, b) => Object.keys(a.schema.properties).length - Object.keys(b.schema.properties).length);
   const typical = bySize[bySize.length >> 1];
