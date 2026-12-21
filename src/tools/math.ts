@@ -1,13 +1,12 @@
 import type { Family, Field } from '../lib/operation';
 import { exactlyOne, invalid } from '../lib/validate';
-import { tidy } from './values';
+import { positive, tidy } from './values';
 
 // Engines load only when an operation runs, so that the list stays fast.
 const engine = () => import('../../vendor/jellykit/engines/math-calculators');
 const listEngine = () => import('../../vendor/jellykit/engines/stats');
 
 const number: Field = { type: 'number' };
-const positive: Field = { type: 'number', exclusiveMinimum: 0 };
 const numberOrText: Field = { type: ['number', 'string'], description: 'A plain number; between quotes above 2^53.' };
 const values: Field = { type: 'array', items: number, minItems: 1 };
 

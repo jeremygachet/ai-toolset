@@ -1,12 +1,12 @@
 import { type Args, type Family, type Field, type Operation, type Outcome, prefixed, ToolError } from '../lib/operation';
 import { check, onlyFor } from '../lib/validate';
 import { engineIndent, FROM_TEXT, indentField } from './json';
+import { DELIMITERS } from './values';
 
 // Engines load only when an operation runs, so that the list stays fast.
 const engine = () => import('../../vendor/jellykit/engines/csv-json-engine');
 type Engine = Awaited<ReturnType<typeof engine>>;
 
-const DELIMITERS: Record<string, string> = { comma: ',', semicolon: ';', tab: '\t', pipe: '|', colon: ':', space: ' ' };
 const delimiter: Field = {
   type: 'string',
   enum: [...Object.keys(DELIMITERS), 'auto'],

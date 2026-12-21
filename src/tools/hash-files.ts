@@ -2,13 +2,13 @@ import { lstat, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type Context, type Family, isCode, ToolError } from '../lib/operation';
 import { exactlyOne } from '../lib/validate';
+import { HASH_ALGORITHMS } from './values';
 
 /** Together with the short lists below, this stays under the limit of a result. */
 const PAGE_LENGTH = 8_000;
 const SHORT_LIST = 10;
 
 const show = (path: string) => (process.platform === 'win32' ? path.replaceAll('\\', '/') : path);
-const ALGORITHMS = ['md5', 'sha1', 'sha256', 'sha384', 'sha512'];
 
 interface Found {
   files: Array<{ path: string; size: number }>;
@@ -119,8 +119,8 @@ export const hashFiles: Family = {
       title: "Calculate a file's checksum (SHA-256, MD5...) and compare it with the expected value",
       fields: {
         path: { type: 'string', description: 'Absolute path of the file.' },
-        algorithm: { type: 'string', enum: ALGORITHMS },
-        algorithms: { type: 'array', items: { type: 'string', enum: ALGORITHMS }, minItems: 1, maxItems: 5, description: 'Several checksums from one read of the file. Instead of algorithm.' },
+        algorithm: { type: 'string', enum: HASH_ALGORITHMS },
+        algorithms: { type: 'array', items: { type: 'string', enum: HASH_ALGORITHMS }, minItems: 1, maxItems: 5, description: 'Several checksums from one read of the file. Instead of algorithm.' },
         expected_hash: { type: 'string', description: 'In hexadecimal. The result then says whether it matches. With algorithm only.' }
       },
       required: ['path'],

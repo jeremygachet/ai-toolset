@@ -1,6 +1,7 @@
 import { readText, readTextOrFailure } from '../lib/files';
 import { type Args, type Context, ENCODINGS, type Family, type Field, type Operation, type Outcome, type OutputFile, ToolError } from '../lib/operation';
 import { check, checkSingleSource, onlyFor, refuse } from '../lib/validate';
+import { DELIMITERS } from './values';
 
 // Engines load only when an operation runs, so that the list stays fast. The parser builds load one at a time, from the check.
 const engine = () => import('../../vendor/jellykit/engines/sql-engine');
@@ -246,7 +247,6 @@ async function checkOne(text: string, args: Args, budget: { left: number }): Pro
 // data_to_sql
 // ---------------------------------------------------------------------------
 
-const DELIMITERS: Record<string, string> = { comma: ',', semicolon: ';', tab: '\t', pipe: '|', colon: ':', space: ' ' };
 
 /** The text of one input that is read as rows. */
 function isJson(text: string): boolean {

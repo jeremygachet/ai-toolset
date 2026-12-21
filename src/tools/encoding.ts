@@ -1,12 +1,12 @@
 import { type Args, type Family, type Outcome, ToolError } from '../lib/operation';
 import { exactlyOne } from '../lib/validate';
+import { HASH_ALGORITHMS } from './values';
 import type { M41RunOptions } from '../../vendor/jellykit/engines/encoding-base';
 
 const converter = () => import('../../vendor/jellykit/engines/encoding-base');
 const crypto = () => import('../../vendor/jellykit/engines/encoding-crypto');
 
 /** The formats, with the name that the engine uses. */
-const DIGESTS = ['md5', 'sha1', 'sha256', 'sha384', 'sha512'];
 
 const FORMATS = {
   base64: 'base64',
@@ -179,8 +179,8 @@ export const encoding: Family = {
       title: 'Calculate the hash of a text with SHA-256, MD5 and other algorithms',
       fields: {
         text: { type: 'string', description: 'Exactly this text, as UTF-8. No line break is added. For a file, use checksum_file.' },
-        algorithm: { type: 'string', enum: DIGESTS },
-        algorithms: { type: 'array', items: { type: 'string', enum: DIGESTS }, minItems: 1, maxItems: 5, description: 'Several hashes of the same text. Instead of algorithm.' },
+        algorithm: { type: 'string', enum: HASH_ALGORITHMS },
+        algorithms: { type: 'array', items: { type: 'string', enum: HASH_ALGORITHMS }, minItems: 1, maxItems: 5, description: 'Several hashes of the same text. Instead of algorithm.' },
         digest_format: { type: 'string', enum: ['hex', 'base64'], description: 'Default hex.' }
       },
       required: ['text'],
