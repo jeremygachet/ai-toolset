@@ -1,16 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { call } from './helpers';
+import { call, callError as error, callResult as result } from './helpers';
 
-const result = async (operation: string, args: object) => {
-  const answer = await call(operation, args);
-  expect(answer.error).toBeUndefined();
-  return answer.result as Record<string, any>;
-};
-const error = async (operation: string, args: object) => {
-  const answer = await call(operation, args);
-  expect(answer.result, JSON.stringify(args)).toBeUndefined();
-  return answer.error!;
-};
 
 describe('random_numbers', () => {
   it('draws whole numbers with both bounds', async () => {

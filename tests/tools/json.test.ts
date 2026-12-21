@@ -4,10 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { card } from '../../src/lib/operation';
 import { json } from '../../src/tools/json';
-import { call, tempFolder } from './helpers';
+import { call, contentOf as content, messageOf as message, tempFolder } from './helpers';
 
-const content = async (operation: string, args: object) => (await call(operation, args)).untrusted_content;
-const message = async (operation: string, args: object) => (await call(operation, args)).error?.message;
 
 describe('json', () => {
   it('runs every example of the list', async () => {

@@ -2,11 +2,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { csv } from '../../src/tools/csv';
-import { call, tempFolder } from './helpers';
+import { call, contentOf as content, messageOf as message, tempFolder } from './helpers';
 
 const COMMA = { delimiter: 'comma', has_header: true };
-const content = async (operation: string, args: object) => (await call(operation, args)).untrusted_content;
-const message = async (operation: string, args: object) => (await call(operation, args)).error?.message;
 
 /** The fewest other fields for each operation that reads a CSV with the columns a and b. */
 const READERS: Record<string, object> = {
