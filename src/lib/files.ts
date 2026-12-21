@@ -166,3 +166,17 @@ export async function readTextOrFailure(context: Context, path: string, encoding
     return { failure: perItem(error).message };
   }
 }
+
+/**
+ * The text of each of several documents, or the reason why it cannot be read.
+ * A file that is refused or needs approval stops the whole call; any other problem belongs to its document.
+ */
+export async function readEach(context: Context, args: Args, notes: string[]): Promise<Array<string | { failure: string }>> {
+  const fromPaths: string[] | undefined = args.paths;
+  const own: string[] = [];
+  const documents = await Promise.all(
+    (fromPaths ?? (args.texts as string[])).map(async (entry) => (fromPaths ? readTextOrFailure(context, entry, args.encoding, own) : entry))
+  );
+  notes.push(...new Set(own));
+  return documents;
+}

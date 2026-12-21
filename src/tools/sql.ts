@@ -1,4 +1,4 @@
-import { readText, readTextOrFailure } from '../lib/files';
+import { readEach, readText } from '../lib/files';
 import { type Args, type Context, ENCODINGS, type Family, type Field, type Operation, type Outcome, type OutputFile, ToolError } from '../lib/operation';
 import { check, checkSingleSource, invalid, onlyFor, refuse } from '../lib/validate';
 import { DELIMITERS } from './values';
@@ -51,20 +51,11 @@ async function readSources(args: Args, context: Context, notes: string[], limit:
     if (problem) throw new ToolError(text.trim() ? 'TOO_LARGE' : 'INVALID_INPUT', problem, text.trim() ? 'Cut the text in parts, or ask for a smaller file.' : 'Give the SQL in text or path.');
     return { many: false, sources: [{ text }] };
   }
-  const own: string[] = [];
   let total = 0;
-  const sources = await Promise.all(
-    (args.paths ?? args.texts).map(async (entry: string, index: number): Promise<Source> => {
-      const item = args.paths ? entry : `texts[${index}]`;
-      let text = entry;
-      if (args.paths) {
-        const read = await readTextOrFailure(context, entry, args.encoding, own);
-        if (typeof read !== 'string') return { item, failure: read.failure };
-        text = read;
-      }
-      return { item, text };
-    })
-  );
+  const sources = (await readEach(context, args, notes)).map((read, index): Source => {
+    const item = args.paths ? args.paths[index] : `texts[${index}]`;
+    return typeof read === 'string' ? { item, text: read } : { item, failure: read.failure };
+  });
   for (const source of sources) {
     if (source.text === undefined) continue;
     total += source.text.length;
@@ -74,7 +65,6 @@ async function readSources(args: Args, context: Context, notes: string[], limit:
       source.text = undefined;
     }
   }
-  notes.push(...new Set(own));
   return { many: true, sources };
 }
 
