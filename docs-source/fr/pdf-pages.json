@@ -1,4 +1,13 @@
 {
+  "_shared": {
+    "parameters": {
+      "paths": "À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres.",
+      "output_folder": "Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier.",
+      "suffix": "Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`.",
+      "output_path": "Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`.",
+      "path": "Le chemin complet du PDF de départ."
+    }
+  },
   "merge_pdfs": {
     "slug": "fusionner-plusieurs-fichiers",
     "title": "Fusionner des PDF en un seul fichier dans Claude Code",
@@ -104,12 +113,7 @@
       "garde les pages impaires de C:/Documents/contrat.pdf dans C:/Documents/impaires.pdf"
     ],
     "parameters": {
-      "path": "Le chemin complet du PDF de départ.",
-      "pages": "Les pages à garder : `\"1-3,5,8-last\"`, `all`, `odd` (impaires) ou `even` (paires). La première page porte le numéro 1. L'ordre et les répétitions sont gardés, et `5-3` va à l'envers.",
-      "output_path": "Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`.",
-      "paths": "À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres.",
-      "output_folder": "Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier.",
-      "suffix": "Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`."
+      "pages": "Les pages à garder : `\"1-3,5,8-last\"`, `all`, `odd` (impaires) ou `even` (paires). La première page porte le numéro 1. L'ordre et les répétitions sont gardés, et `5-3` va à l'envers."
     },
     "example": {
       "request": "Tu demandes : « Extrais les pages 3 et 4 du contrat. »",
@@ -148,12 +152,7 @@
       "supprime la dernière page de C:/Documents/annexe.pdf et enregistre le résultat dans C:/Documents/annexe-a.pdf"
     ],
     "parameters": {
-      "path": "Le chemin complet du PDF de départ.",
-      "pages": "Les pages à retirer : `\"1-3,5,8-last\"`, `odd` (impaires) ou `even` (paires). Chaque page est nommée une seule fois.",
-      "output_path": "Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`.",
-      "paths": "À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres.",
-      "output_folder": "Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier.",
-      "suffix": "Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`."
+      "pages": "Les pages à retirer : `\"1-3,5,8-last\"`, `odd` (impaires) ou `even` (paires). Chaque page est nommée une seule fois."
     },
     "example": {
       "request": "Tu demandes : « Enlève les pages 5 et 6 du contrat. »",
@@ -193,12 +192,7 @@
       "mets la page 6 de C:/Documents/contrat.pdf en premier et enregistre dans C:/Documents/signatures-devant.pdf"
     ],
     "parameters": {
-      "path": "Le chemin complet du PDF de départ.",
-      "order": "Le nouvel ordre, où chaque page du document apparaît une seule fois : `\"5,1-4\"`, ou `reverse` pour inverser. Une plage comme `5-3` va à l'envers.",
-      "output_path": "Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`.",
-      "paths": "À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres.",
-      "output_folder": "Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier.",
-      "suffix": "Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`."
+      "order": "Le nouvel ordre, où chaque page du document apparaît une seule fois : `\"5,1-4\"`, ou `reverse` pour inverser. Une plage comme `5-3` va à l'envers."
     },
     "example": {
       "request": "Tu demandes : « Mets la page 6 du contrat en premier. »",
@@ -238,12 +232,7 @@
     ],
     "direct": "arrange_pages C:/Documents/annexe.pdf [1, blanche, 2] C:/Documents/annexe-recto.pdf",
     "parameters": {
-      "path": "Le chemin complet du PDF de départ.",
-      "page_plan": "Les pages du nouveau fichier, dans l'ordre. Un élément est soit `page`, le numéro dans l'original, avec `rotate` si besoin, soit `blank` à `true`, seul, pour une page blanche. `rotate` tourne dans le sens des aiguilles d'une montre.",
-      "output_path": "Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`.",
-      "paths": "À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres.",
-      "output_folder": "Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier.",
-      "suffix": "Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`."
+      "page_plan": "Les pages du nouveau fichier, dans l'ordre. Un élément est soit `page`, le numéro dans l'original, avec `rotate` si besoin, soit `blank` à `true`, seul, pour une page blanche. `rotate` tourne dans le sens des aiguilles d'une montre."
     },
     "example": {
       "request": "Tu demandes : « Dans l'annexe, ajoute une page blanche après la page 1 et tourne la page 2 vers la droite. »",
@@ -282,13 +271,8 @@
       "dans C:/Documents/annexe.pdf, mets la page 1 en deux exemplaires et la page 2 en un seul, dans C:/Documents/copies.pdf"
     ],
     "parameters": {
-      "path": "Le chemin complet du PDF de départ.",
       "repeat_count": "Le nombre total de fois où le document entier apparaît, de 2 à 20, la première comprise. Donne `repeat_count` ou `page_copies`, pas les deux.",
-      "page_copies": "Le nombre d'exemplaires de chaque page, dans l'ordre, de 1 à 20 : `[2,1,1]` double la première page d'un document de 3 pages. Il faut un nombre pour chaque page.",
-      "output_path": "Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`.",
-      "paths": "À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres.",
-      "output_folder": "Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier.",
-      "suffix": "Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`."
+      "page_copies": "Le nombre d'exemplaires de chaque page, dans l'ordre, de 1 à 20 : `[2,1,1]` double la première page d'un document de 3 pages. Il faut un nombre pour chaque page."
     },
     "example": {
       "request": "Tu demandes : « Je veux l'annexe en 3 exemplaires dans un seul fichier. »",
@@ -327,13 +311,8 @@
       "retourne toutes les pages de C:/Documents/versos.pdf de 180 degrés dans C:/Documents/versos-droits.pdf"
     ],
     "parameters": {
-      "path": "Le chemin complet du PDF de départ.",
       "degrees": "L'angle, dans le sens des aiguilles d'une montre : `90` vers la droite, `270` vers la gauche, `180` pour un demi-tour. Il s'ajoute à la rotation actuelle.",
-      "pages": "Les pages à tourner, comme `\"1-3,5\"`, `odd` (impaires) ou `even` (paires), chacune nommée une fois. Par défaut : toutes les pages.",
-      "output_path": "Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`.",
-      "paths": "À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres.",
-      "output_folder": "Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier.",
-      "suffix": "Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`."
+      "pages": "Les pages à tourner, comme `\"1-3,5\"`, `odd` (impaires) ou `even` (paires), chacune nommée une fois. Par défaut : toutes les pages."
     },
     "example": {
       "request": "Tu demandes : « Tourne la page 2 du contrat d'un quart de tour à droite. »",
@@ -413,18 +392,13 @@
       "coupe 2 cm en haut de la page 1 de C:/Documents/rapport.pdf et rien ailleurs, dans C:/Documents/rapport-rogne.pdf"
     ],
     "parameters": {
-      "path": "Le chemin complet du PDF de départ.",
       "top": "La hauteur à couper en haut de la page, telle qu'elle s'affiche. `0` pour ne rien couper.",
       "right": "La largeur à couper à droite.",
       "bottom": "La hauteur à couper en bas.",
       "left": "La largeur à couper à gauche.",
       "unit": "L'unité des quatre mesures : `mm`, `in` (pouce, 25,4 mm) ou `pt` (point, 1/72 de pouce).",
       "pages": "Les pages à rogner, comme `\"1-3,5\"`, `odd` (impaires) ou `even` (paires), chacune nommée une fois. Par défaut : toutes les pages.",
-      "keep_page_box": "`true` réduit seulement la zone visible et garde la taille d'origine enregistrée dans la page. Par défaut : `false`, les deux rétrécissent.",
-      "output_path": "Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`.",
-      "paths": "À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres.",
-      "output_folder": "Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier.",
-      "suffix": "Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`."
+      "keep_page_box": "`true` réduit seulement la zone visible et garde la taille d'origine enregistrée dans la page. Par défaut : `false`, les deux rétrécissent."
     },
     "example": {
       "request": "Tu demandes : « Rogne 10 mm de chaque côté du contrat. »",
@@ -463,18 +437,13 @@
       "ajoute 4 cm à droite de C:/Documents/contrat.pdf pour mes notes, rien ailleurs, dans C:/Documents/notes.pdf"
     ],
     "parameters": {
-      "path": "Le chemin complet du PDF de départ.",
       "top": "L'espace à ajouter en haut. `0` pour ne rien ajouter.",
       "right": "L'espace à ajouter à droite.",
       "bottom": "L'espace à ajouter en bas.",
       "left": "L'espace à ajouter à gauche.",
       "unit": "L'unité des quatre mesures : `mm`, `in` (pouce, 25,4 mm) ou `pt` (point, 1/72 de pouce).",
       "pages": "Les pages à agrandir, comme `\"1-3,5\"`, `odd` (impaires) ou `even` (paires), chacune nommée une fois. Par défaut : toutes les pages.",
-      "background_color": "La couleur des marges, au format `#RRGGBB`, comme `#F2F2F2` pour un gris clair. Par défaut : blanc.",
-      "output_path": "Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`.",
-      "paths": "À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres.",
-      "output_folder": "Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier.",
-      "suffix": "Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`."
+      "background_color": "La couleur des marges, au format `#RRGGBB`, comme `#F2F2F2` pour un gris clair. Par défaut : blanc."
     },
     "example": {
       "request": "Tu demandes : « Ajoute 15 mm à gauche du contrat pour la reliure. »",
@@ -514,17 +483,12 @@
       "mets C:/Documents/rapport.pdf en pages de 200 x 200 mm dans C:/Documents/carre.pdf"
     ],
     "parameters": {
-      "path": "Le chemin complet du PDF de départ.",
       "page_size": "Le format voulu. `Letter`, `Legal` et `Tabloid` sont des formats américains. `custom` sert pour une taille libre, avec `width`, `height` et `unit`.",
       "width": "La largeur des pages, seulement avec `custom` et obligatoire dans ce cas. Au moins 12,7 mm.",
       "height": "La hauteur des pages, seulement avec `custom` et obligatoire dans ce cas. Au moins 12,7 mm.",
       "unit": "L'unité de `width` et `height`, seulement avec `custom` : `mm`, `in` (pouce) ou `pt` (point, 1/72 de pouce).",
       "orientation": "`portrait`, `landscape` (paysage) ou `auto`. Par défaut : `auto`, chaque page garde son sens ; une taille `custom` garde sa largeur et sa hauteur.",
-      "fit": "La façon de placer le contenu. `contain` garde toute la page visible, avec des bords blancs si besoin. `cover` remplit la page et coupe ce qui dépasse. `stretch` remplit la page en déformant. Par défaut : `contain`.",
-      "output_path": "Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`.",
-      "paths": "À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres.",
-      "output_folder": "Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier.",
-      "suffix": "Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`."
+      "fit": "La façon de placer le contenu. `contain` garde toute la page visible, avec des bords blancs si besoin. `cover` remplit la page et coupe ce qui dépasse. `stretch` remplit la page en déformant. Par défaut : `contain`."
     },
     "example": {
       "request": "Tu demandes : « Passe cette lettre américaine au format A4. »",
@@ -563,17 +527,12 @@
       "mets 4 pages par feuille A4 de C:/Documents/rapport.pdf, avec un cadre autour de chacune, dans C:/Documents/rapport-4.pdf"
     ],
     "parameters": {
-      "path": "Le chemin complet du PDF de départ.",
       "pages_per_sheet": "Le nombre de pages sur chaque feuille.",
       "sheet_size": "Le format de la feuille.",
       "orientation": "Le sens de la feuille : `portrait`, `landscape` (paysage) ou `auto`. Par défaut : `auto`, paysage pour 2 et 6 pages, portrait pour 4 et 9.",
       "margin_pt": "La marge autour de la feuille, en points. Par défaut : 18 points, soit 6,35 mm.",
       "gutter_pt": "L'espace entre les pages, en points. Par défaut : 10 points, soit environ 3,5 mm.",
-      "draw_borders": "`true` trace un cadre gris à l'emplacement de chaque page. Par défaut : `false`.",
-      "output_path": "Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`.",
-      "paths": "À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres.",
-      "output_folder": "Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier.",
-      "suffix": "Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`."
+      "draw_borders": "`true` trace un cadre gris à l'emplacement de chaque page. Par défaut : `false`."
     },
     "example": {
       "request": "Tu demandes : « Mets le contrat sur des feuilles A4, 2 pages par feuille. »",
@@ -615,11 +574,7 @@
       "path": "Le chemin complet du PDF de départ, avec ses pages dans l'ordre normal de lecture.",
       "sheet_size": "Le format de la feuille avant le pliage. Une feuille A4 pliée donne un livret A5.",
       "margin_pt": "La marge autour de la feuille, en points. Par défaut : 12 points, soit environ 4,2 mm.",
-      "draw_fold_line": "`true` trace une ligne grise à l'endroit du pli. Par défaut : `false`.",
-      "output_path": "Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`.",
-      "paths": "À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres.",
-      "output_folder": "Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier.",
-      "suffix": "Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`."
+      "draw_fold_line": "`true` trace une ligne grise à l'endroit du pli. Par défaut : `false`."
     },
     "example": {
       "request": "Tu demandes : « Fais un livret A4 avec le contrat. »",
@@ -659,11 +614,7 @@
       "aplatis C:/Documents/formulaire.pdf pour que les réponses ne soient plus modifiables, dans C:/Documents/formulaire-final.pdf"
     ],
     "parameters": {
-      "path": "Le chemin complet du formulaire PDF, déjà rempli.",
-      "output_path": "Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`.",
-      "paths": "À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres.",
-      "output_folder": "Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier.",
-      "suffix": "Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`."
+      "path": "Le chemin complet du formulaire PDF, déjà rempli."
     },
     "example": {
       "request": "Tu demandes : « Fige ce formulaire pour que personne ne change les réponses. »",

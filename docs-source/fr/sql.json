@@ -1,4 +1,12 @@
 {
+  "_shared": {
+    "parameters": {
+      "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`.",
+      "encoding": "L'encodage du fichier ou des fichiers, seulement avec `path` ou `paths`. Par défaut : `utf-8`.",
+      "text": "Le SQL lui-même, s'il est court. Donne exactement un seul de `text`, `path`, `texts` et `paths`.",
+      "path": "Le chemin complet du fichier qui contient le SQL, à la place de `text`."
+    }
+  },
   "format_sql": {
     "slug": "formateur-sql-mise-en-forme",
     "title": "Mettre en forme du SQL pour le lire, ou sur une seule ligne",
@@ -15,12 +23,8 @@
       "mets la requête de C:/Documents/requete.sql sur une seule ligne"
     ],
     "parameters": {
-      "text": "Le SQL lui-même, s'il est court. Donne exactement un seul de `text`, `path`, `texts` et `paths`.",
-      "path": "Le chemin complet du fichier qui contient le SQL, à la place de `text`.",
-      "encoding": "L'encodage du fichier ou des fichiers, seulement avec `path` ou `paths`. Par défaut : `utf-8`.",
       "texts": "À la place de `text` : de 1 à 100 textes SQL. Chacun a sa propre réponse, dans le même ordre.",
       "paths": "À la place de `path` : de 1 à 100 chemins complets de fichiers qui contiennent du SQL. Chaque fichier a sa propre réponse.",
-      "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`.",
       "keyword_case": "La casse des mots-clés comme SELECT : `upper`, `lower` ou `preserve`. Les noms gardent toujours leur casse. Par défaut : `upper`.",
       "indent": "Le nombre d'espaces de chaque niveau, de 1 à 8. Par défaut : 2.",
       "use_tabs": "`true` pour indenter avec des tabulations au lieu d'espaces.",
@@ -74,9 +78,6 @@
       "corrige ce qui peut l'être sans risque dans C:/Documents/requete.sql"
     ],
     "parameters": {
-      "text": "Le SQL lui-même, s'il est court. Donne exactement un seul de `text`, `path`, `texts` et `paths`.",
-      "path": "Le chemin complet du fichier qui contient le SQL, à la place de `text`.",
-      "encoding": "L'encodage du fichier ou des fichiers, seulement avec `path` ou `paths`. Par défaut : `utf-8`.",
       "texts": "À la place de `text` : de 1 à 100 textes SQL. Chacun a son propre rapport.",
       "paths": "À la place de `path` : de 1 à 100 chemins complets de fichiers qui contiennent du SQL. Chaque fichier a son propre rapport.",
       "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`. La syntaxe et certaines règles en dépendent.",
@@ -139,12 +140,8 @@
       "utilise des points d'interrogation pour les valeurs de cette requête MySQL"
     ],
     "parameters": {
-      "text": "Le SQL lui-même, s'il est court. Donne exactement un seul de `text`, `path`, `texts` et `paths`.",
-      "path": "Le chemin complet du fichier qui contient le SQL, à la place de `text`.",
-      "encoding": "L'encodage du fichier ou des fichiers, seulement avec `path` ou `paths`. Par défaut : `utf-8`.",
       "texts": "À la place de `text` : de 1 à 100 textes SQL. Chacun a sa propre réponse.",
       "paths": "À la place de `path` : de 1 à 100 chemins complets de fichiers qui contiennent du SQL. Chaque fichier a sa propre réponse.",
-      "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`.",
       "style": "L'aspect des paramètres : `auto` (par défaut : `$1` pour PostgreSQL, `?` pour MySQL, SQLite et standard, `@p1` pour SQL Server), `question` (`?`), `numbered` (`$1`, ou `?1` dans SQLite), `named` (`:p1`) ou `at` (`@p1`).",
       "keep_numbers_in": "Les nombres qui restent dans le texte, parce qu'ils façonnent la requête : `limit` (après LIMIT, OFFSET, TOP et FETCH), `order_by` (positions dans ORDER BY et GROUP BY) et `types` (tailles comme VARCHAR(10)). Par défaut : les trois. Donne `[]` pour transformer tous les nombres."
     },
@@ -195,7 +192,6 @@
       "mets entre guillemets chaque ligne de C:/Documents/colonnes.txt comme noms de colonnes pour SQL Server"
     ],
     "parameters": {
-      "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`.",
       "identifiers": "De 1 à 1 000 noms de tables et de colonnes, comme `public.users`.",
       "values": "De 1 à 1 000 valeurs : texte, nombres, true ou false, null, et objets ou listes (écrits en texte JSON).",
       "text": "À la place de `identifiers` ou `values` : un nom ou une valeur par ligne. Demande `lines_as`.",
@@ -254,11 +250,9 @@
     "parameters": {
       "text": "Les lignes CSV ou JSON pour `insert`, ou les valeurs pour `in_list`, si elles sont courtes. Donne exactement un seul de `text`, `path`, `texts` et `paths`.",
       "path": "Le chemin complet du fichier qui contient les données, à la place de `text`.",
-      "encoding": "L'encodage du fichier ou des fichiers, seulement avec `path` ou `paths`. Par défaut : `utf-8`.",
       "texts": "Seulement avec `insert` : de 1 à 100 contenus, écrits dans une même table. À la place de `text`.",
       "paths": "Seulement avec `insert` : de 1 à 100 chemins complets de fichiers, écrits dans une même table. À la place de `path`.",
       "kind": "`insert` : des instructions INSERT à partir des lignes d'un contenu CSV ou JSON. `in_list` : une liste IN (...) à partir de valeurs séparées par des virgules, des tabulations ou des retours à la ligne.",
-      "dialect": "Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`.",
       "table": "`insert` : la table, comme `public.users`. Par défaut : `records`.",
       "batch_size": "`insert` : le nombre de lignes dans un INSERT, de 1 à 1 000. Par défaut : 100. SQL Server accepte au plus 1 000.",
       "delimiter": "`insert`, CSV : ce qui sépare les cellules : `comma`, `semicolon`, `tab`, `pipe`, `colon`, `space` ou `auto`. Par défaut : `auto`.",

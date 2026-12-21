@@ -1,4 +1,10 @@
 {
+  "_shared": {
+    "parameters": {
+      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2.",
+      "schedule": "Le tableau d'évolution : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par mois. Par défaut : `none`."
+    }
+  },
   "loan": {
     "slug": "mensualite-pret-tableau-amortissement",
     "title": "Calculer la mensualité d'un prêt et son tableau d'amortissement",
@@ -22,8 +28,7 @@
       "extra_payment_per_period": "Un montant versé en plus à chaque échéance. Le prêt se termine alors plus tôt.",
       "payment_frequency": "Le rythme des paiements : `monthly` chaque mois, `biweekly` toutes les deux semaines (durée multiple de 6 mois), `weekly` chaque semaine (durée multiple de 3 mois). Par défaut : `monthly`.",
       "origination_fee": "Les frais de dossier, en montant. Ils s'ajoutent au coût total, pas au capital emprunté.",
-      "schedule": "Le tableau d'amortissement : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par échéance. Un tableau trop long est refusé : choisis alors `yearly`. Par défaut : `none`.",
-      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+      "schedule": "Le tableau d'amortissement : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par échéance. Un tableau trop long est refusé : choisis alors `yearly`. Par défaut : `none`."
     },
     "example": {
       "request": "Tu demandes : « Quelle mensualité pour 15 000 € à 4,5 % sur 48 mois, avec le tableau par année ? »",
@@ -75,8 +80,7 @@
       "monthly_hoa": "Les charges de copropriété, en montant par mois.",
       "pmi_rate_percent": "Une assurance propre aux prêts américains, en pourcentage du prêt par an. Elle compte seulement si le prêt dépasse 80 % du prix. Laisse ce champ vide pour un prêt français.",
       "extra_monthly_payment": "Un montant remboursé en plus chaque mois. Le prêt se termine alors plus tôt.",
-      "schedule": "Le tableau d'amortissement : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par mois. Par défaut : `none`.",
-      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+      "schedule": "Le tableau d'amortissement : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par mois. Par défaut : `none`."
     },
     "example": {
       "request": "Tu demandes : « J'achète un bien à 250 000 € avec 50 000 € d'apport, à 3,5 % sur 20 ans. Compte 1 200 € de taxe foncière et 480 € d'assurance par an, et 90 € de charges par mois. »",
@@ -123,9 +127,7 @@
       "annual_rate_percent": "Le taux nominal par an : 5 veut dire 5 %. L'outil accepte de 0 à 200 %.",
       "years": "La durée en années, 100 au plus. Elle doit tomber sur un nombre entier de mois : 1.5 fait 18 mois.",
       "compounding": "Le rythme d'ajout des intérêts : `annually` chaque année, `semi_annually` chaque semestre, `quarterly` chaque trimestre, `monthly` chaque mois, `daily` chaque jour, `continuous` en continu.",
-      "monthly_contribution": "Un versement à la fin de chaque mois. Pour un versement au début du mois, utilise `recurring_investment`.",
-      "schedule": "Le tableau d'évolution : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par mois. Par défaut : `none`.",
-      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+      "monthly_contribution": "Un versement à la fin de chaque mois. Pour un versement au début du mois, utilise `recurring_investment`."
     },
     "example": {
       "request": "Tu demandes : « Que deviennent 5 000 € à 3 % par an pendant 5 ans ? Montre chaque année. »",
@@ -166,8 +168,7 @@
     "parameters": {
       "principal": "Le capital de départ, plus grand que 0.",
       "annual_rate_percent": "Le taux par an : 5 veut dire 5 %. L'outil accepte de 0 à 500 %.",
-      "years": "La durée en années, 100 au plus. Une fraction est permise : 0.5 pour six mois, 0.25 pour trois mois.",
-      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+      "years": "La durée en années, 100 au plus. Une fraction est permise : 0.5 pour six mois, 0.25 pour trois mois."
     },
     "example": {
       "request": "Tu demandes : « Quels intérêts simples pour 2 000 € prêtés à 4 % pendant 18 mois ? »",
@@ -211,9 +212,7 @@
       "monthly_investment": "Le montant versé au début de chaque mois.",
       "annual_return_percent": "Le rendement supposé par an : 5 veut dire 5 %. L'outil accepte de 0 à 100 %.",
       "years": "La durée en années, 60 au plus. Elle doit tomber sur un nombre entier de mois : 1.5 fait 18 mois.",
-      "annual_step_up_percent": "La hausse du versement chaque année, en pourcentage. Par défaut : 0.",
-      "schedule": "Le tableau d'évolution : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par mois. Par défaut : `none`.",
-      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+      "annual_step_up_percent": "La hausse du versement chaque année, en pourcentage. Par défaut : 0."
     },
     "example": {
       "request": "Tu demandes : « Combien donnent 200 € versés chaque début de mois pendant 15 ans, à 4 % par an ? »",
@@ -255,9 +254,7 @@
       "target_amount": "La somme à atteindre.",
       "annual_return_percent": "Le taux d'intérêt par an : 2 veut dire 2 %. Mets 0 pour une épargne sans intérêts. Maximum : 100 %.",
       "months": "Le délai en mois, de 1 à 1200.",
-      "current_savings": "L'épargne déjà disponible. Par défaut : 0.",
-      "schedule": "Le tableau d'évolution : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par mois. Par défaut : `none`.",
-      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+      "current_savings": "L'épargne déjà disponible. Par défaut : 0."
     },
     "example": {
       "request": "Tu demandes : « J'ai 1 500 € et je veux 10 000 € dans 3 ans, avec un livret à 2 %. Combien par mois ? »",
@@ -337,8 +334,7 @@
     "parameters": {
       "amount": "Le prix ou la somme d'aujourd'hui.",
       "annual_inflation_percent": "Le taux d'inflation supposé par an : 3 veut dire 3 %. De -50 à 200 ; une valeur négative est une baisse des prix.",
-      "years": "Le nombre d'années, 150 au plus.",
-      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+      "years": "Le nombre d'années, 150 au plus."
     },
     "example": {
       "request": "Tu demandes : « Avec 2 % d'inflation par an, que deviennent 1 000 € en 20 ans ? »",
@@ -417,8 +413,7 @@
       "original_price": "Le prix avant remise.",
       "discount_percent": "La remise, de 0 à 100 : 25 veut dire 25 %.",
       "extra_discount_percent": "Une seconde remise, de 0 à 100, appliquée au prix déjà réduit.",
-      "tax_percent": "Une taxe ajoutée après les remises, de 0 à 100. Ne la donne pas si le prix est déjà TTC.",
-      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+      "tax_percent": "Une taxe ajoutée après les remises, de 0 à 100. Ne la donne pas si le prix est déjà TTC."
     },
     "example": {
       "request": "Tu demandes : « Un manteau à 120 € est à -30 %, avec 10 % de plus en caisse. Combien je paie ? »",
@@ -459,8 +454,7 @@
     "parameters": {
       "amount": "Le montant de départ : HT avec `add`, TTC avec `remove`.",
       "vat_rate_percent": "Le taux de TVA, de 0 à 100 : 20 veut dire 20 %, 5.5 veut dire 5,5 %.",
-      "mode": "Le sens du calcul : `add` ajoute la TVA à un montant HT, `remove` la retire d'un montant TTC.",
-      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+      "mode": "Le sens du calcul : `add` ajoute la TVA à un montant HT, `remove` la retire d'un montant TTC."
     },
     "example": {
       "request": "Tu demandes : « Combien font 1 250 € HT avec 20 % de TVA ? »",
@@ -503,8 +497,7 @@
       "people": "Le nombre de personnes, de 1 à 200. Par défaut : 1.",
       "tax_percent": "Une taxe à ajouter à l'addition, de 0 à 100. Ne la donne pas si l'addition comprend déjà la taxe.",
       "tip_on_pre_tax": "`true` pour calculer le pourboire sur le montant hors taxe, `false` sur le montant avec taxe. Seulement avec `tax_percent`. Par défaut : `true`.",
-      "round_per_person": "L'arrondi de chaque part : `none` sans arrondi, `up_to_whole` au montant entier supérieur, `nearest_whole` au montant entier le plus proche. Par défaut : `none`.",
-      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+      "round_per_person": "L'arrondi de chaque part : `none` sans arrondi, `up_to_whole` au montant entier supérieur, `nearest_whole` au montant entier le plus proche. Par défaut : `none`."
     },
     "example": {
       "request": "Tu demandes : « Addition de 84 € pour 4, 10 % de pourboire, arrondis la part de chacun à l'euro supérieur. »",
@@ -548,8 +541,7 @@
       "tax_percent": "Une taxe à ajouter au montant, de 0 à 100. Par défaut : 0. Ne la donne pas si le montant est déjà TTC.",
       "tip_percent": "Un pourboire calculé sur le montant hors taxe, de 0 à 200. Par défaut : 0.",
       "extra_fee": "Des frais pour toute l'addition, en montant, par exemple une livraison.",
-      "round_per_person": "L'arrondi de chaque part : `none` sans arrondi, `up_to_whole` au montant entier supérieur, `up_to_half` au demi supérieur (33,33 devient 33,50). Par défaut : `none`.",
-      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+      "round_per_person": "L'arrondi de chaque part : `none` sans arrondi, `up_to_whole` au montant entier supérieur, `up_to_half` au demi supérieur (33,33 devient 33,50). Par défaut : `none`."
     },
     "example": {
       "request": "Tu demandes : « Partage 126 € entre 5 personnes, en arrondissant à l'euro supérieur. »",
@@ -631,8 +623,7 @@
       "watts": "La puissance de l'appareil en watts, indiquée sur son étiquette. 1 kW fait 1000 W.",
       "hours_per_day": "Le nombre d'heures d'usage par jour, 24 au plus. Une fraction est permise : 0.5 pour 30 minutes.",
       "days_per_month": "Le nombre de jours d'usage par mois, 31 au plus.",
-      "rate_per_kwh": "Le prix d'un kWh, dans ta monnaie. Il est écrit sur ta facture ou ton contrat.",
-      "decimals": "Le nombre de décimales des montants, de 0 à 6. Par défaut : 2."
+      "rate_per_kwh": "Le prix d'un kWh, dans ta monnaie. Il est écrit sur ta facture ou ton contrat."
     },
     "example": {
       "request": "Tu demandes : « Combien coûte un radiateur de 1 500 W allumé 2 heures par jour, 30 jours par mois, à 0,25 € le kWh ? »",

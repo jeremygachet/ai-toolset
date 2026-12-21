@@ -1,4 +1,13 @@
 {
+  "_shared": {
+    "parameters": {
+      "paths": "Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others.",
+      "output_folder": "With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file.",
+      "suffix": "With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`.",
+      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`.",
+      "path": "The full path of the starting PDF."
+    }
+  },
   "merge_pdfs": {
     "slug": "combine-files-select-pages",
     "title": "Merge PDF files into one, choosing pages from each file",
@@ -126,12 +135,7 @@
       "keep the odd pages of C:/Documents/contrat.pdf in C:/Documents/impaires.pdf"
     ],
     "parameters": {
-      "path": "The full path of the starting PDF.",
-      "pages": "The pages to keep: `\"1-3,5,8-last\"`, `all`, `odd` (odd pages) or `even` (even pages). The first page is number 1. The order and any repeats are kept, and `5-3` runs backwards.",
-      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`.",
-      "paths": "Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others.",
-      "output_folder": "With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file.",
-      "suffix": "With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`."
+      "pages": "The pages to keep: `\"1-3,5,8-last\"`, `all`, `odd` (odd pages) or `even` (even pages). The first page is number 1. The order and any repeats are kept, and `5-3` runs backwards."
     },
     "limits": [
       "The numbers refer to the position in the file, not the numbers printed at the bottom of the pages.",
@@ -180,12 +184,7 @@
       "delete the last page of C:/Documents/annexe.pdf and save the result in C:/Documents/annexe-a.pdf"
     ],
     "parameters": {
-      "path": "The full path of the starting PDF.",
-      "pages": "The pages to remove: `\"1-3,5,8-last\"`, `odd` (odd pages) or `even` (even pages). Each page is named only once.",
-      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`.",
-      "paths": "Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others.",
-      "output_folder": "With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file.",
-      "suffix": "With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`."
+      "pages": "The pages to remove: `\"1-3,5,8-last\"`, `odd` (odd pages) or `even` (even pages). Each page is named only once."
     },
     "limits": [
       "Numbers always refer to the original document, even if you remove several pages at once.",
@@ -235,12 +234,7 @@
       "put page 6 of C:/Documents/contrat.pdf first and save it to C:/Documents/signatures-devant.pdf"
     ],
     "parameters": {
-      "path": "The full path of the starting PDF.",
-      "order": "The new order, where each page of the document appears only once: `\"5,1-4\"`, or `reverse` to reverse it. A range such as `5-3` runs backwards.",
-      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`.",
-      "paths": "Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others.",
-      "output_folder": "With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file.",
-      "suffix": "With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`."
+      "order": "The new order, where each page of the document appears only once: `\"5,1-4\"`, or `reverse` to reverse it. A range such as `5-3` runs backwards."
     },
     "limits": [
       "The order must cover the whole document. To keep only part of it, use `extract_pages`, which also accepts a free order.",
@@ -290,12 +284,7 @@
     ],
     "direct": "arrange_pages C:/Documents/annexe.pdf [1, blank, 2] C:/Documents/annexe-recto.pdf",
     "parameters": {
-      "path": "The full path of the starting PDF.",
-      "page_plan": "The pages of the new file, in order. Each item is either `page`, its number in the original, with `rotate` if needed, or `blank` set to `true` on its own, for a blank page. `rotate` turns clockwise.",
-      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`.",
-      "paths": "Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others.",
-      "output_folder": "With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file.",
-      "suffix": "With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`."
+      "page_plan": "The pages of the new file, in order. Each item is either `page`, its number in the original, with `rotate` if needed, or `blank` set to `true` on its own, for a blank page. `rotate` turns clockwise."
     },
     "limits": [
       "A blank page takes the size of page 1 of the original.",
@@ -354,13 +343,8 @@
       "in C:/Documents/annexe.pdf, make page 1 two copies and page 2 one copy, into C:/Documents/copies.pdf"
     ],
     "parameters": {
-      "path": "The full path of the starting PDF.",
       "repeat_count": "The total number of times the whole document appears, from 2 to 20, counting the first one. Give `repeat_count` or `page_copies`, not both.",
-      "page_copies": "The number of copies of each page, in order, from 1 to 20: `[2,1,1]` doubles the first page of a 3-page document. You need one number for each page.",
-      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`.",
-      "paths": "Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others.",
-      "output_folder": "With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file.",
-      "suffix": "With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`."
+      "page_copies": "The number of copies of each page, in order, from 1 to 20: `[2,1,1]` doubles the first page of a 3-page document. You need one number for each page."
     },
     "limits": [
       "The numbers are totals, not additions: 3 gives three copies, not three more.",
@@ -409,13 +393,8 @@
       "turn all pages of C:/Documents/versos.pdf 180 degrees into C:/Documents/versos-droits.pdf"
     ],
     "parameters": {
-      "path": "The full path of the starting PDF.",
       "degrees": "The angle, clockwise: `90` to the right, `270` to the left, `180` for a half turn. It is added to the current rotation.",
-      "pages": "The pages to turn, such as `\"1-3,5\"`, `odd` (odd pages) or `even` (even pages), each named once. Default: all pages.",
-      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`.",
-      "paths": "Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others.",
-      "output_folder": "With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file.",
-      "suffix": "With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`."
+      "pages": "The pages to turn, such as `\"1-3,5\"`, `odd` (odd pages) or `even` (even pages), each named once. Default: all pages."
     },
     "limits": [
       "Only quarter turns are possible: the tool does not straighten a page tilted by a few degrees.",
@@ -517,18 +496,13 @@
       "trim 2 cm from the top of page 1 of C:/Documents/rapport.pdf and nothing else, into C:/Documents/rapport-rogne.pdf"
     ],
     "parameters": {
-      "path": "The full path of the starting PDF.",
       "top": "The height to cut from the top of the page, as it appears on screen. `0` to cut nothing.",
       "right": "The width to cut from the right.",
       "bottom": "The height to cut from the bottom.",
       "left": "The width to cut from the left.",
       "unit": "The unit for the four measurements: `mm`, `in` (inch, 25.4 mm) or `pt` (point, 1/72 of an inch).",
       "pages": "The pages to trim, such as `\"1-3,5\"`, `odd` (odd pages) or `even` (even pages), each named once. Default: all pages.",
-      "keep_page_box": "`true` shrinks only the visible area and keeps the original size stored in the page. Default: `false`, where both shrink.",
-      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`.",
-      "paths": "Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others.",
-      "output_folder": "With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file.",
-      "suffix": "With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`."
+      "keep_page_box": "`true` shrinks only the visible area and keeps the original size stored in the page. Default: `false`, where both shrink."
     },
     "limits": [
       "What is cut is only hidden. Never trim a page to hide confidential information: it can be recovered.",
@@ -581,18 +555,13 @@
       "add 4 cm to the right of C:/Documents/contrat.pdf for my notes, nothing else, into C:/Documents/notes.pdf"
     ],
     "parameters": {
-      "path": "The full path of the starting PDF.",
       "top": "The space to add at the top. `0` to add nothing.",
       "right": "The space to add on the right.",
       "bottom": "The space to add at the bottom.",
       "left": "The space to add on the left.",
       "unit": "The unit for the four measurements: `mm`, `in` (inch, 25.4 mm) or `pt` (point, 1/72 of an inch).",
       "pages": "The pages to enlarge, such as `\"1-3,5\"`, `odd` (odd pages) or `even` (even pages), each named once. Default: all pages.",
-      "background_color": "The colour of the margins, in `#RRGGBB` format, such as `#F2F2F2` for a light grey. Default: white.",
-      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`.",
-      "paths": "Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others.",
-      "output_folder": "With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file.",
-      "suffix": "With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`."
+      "background_color": "The colour of the margins, in `#RRGGBB` format, such as `#F2F2F2` for a light grey. Default: white."
     },
     "limits": [
       "The final page is larger than the starting paper. To print on A4, follow up with `resize_pages`.",
@@ -646,17 +615,12 @@
       "make C:/Documents/rapport.pdf pages of 200 x 200 mm, into C:/Documents/carre.pdf"
     ],
     "parameters": {
-      "path": "The full path of the starting PDF.",
       "page_size": "The size you want. `Letter`, `Legal` and `Tabloid` are US sizes. `custom` is for a free size, with `width`, `height` and `unit`.",
       "width": "The width of the pages, only with `custom` and required in that case. At least 12.7 mm.",
       "height": "The height of the pages, only with `custom` and required in that case. At least 12.7 mm.",
       "unit": "The unit of `width` and `height`, only with `custom`: `mm`, `in` (inch) or `pt` (point, 1/72 of an inch).",
       "orientation": "`portrait`, `landscape` or `auto`. Default: `auto`, each page keeps its own direction; a `custom` size keeps its width and height.",
-      "fit": "How the content is placed. `contain` keeps the whole page visible, with white edges if needed. `cover` fills the page and cuts off what sticks out. `stretch` fills the page by distorting it. Default: `contain`.",
-      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`.",
-      "paths": "Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others.",
-      "output_folder": "With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file.",
-      "suffix": "With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`."
+      "fit": "How the content is placed. `contain` keeps the whole page visible, with white edges if needed. `cover` fills the page and cuts off what sticks out. `stretch` fills the page by distorting it. Default: `contain`."
     },
     "limits": [
       "All pages change: the tool does not let you choose some of them.",
@@ -705,17 +669,12 @@
       "put 4 pages per A4 sheet of C:/Documents/rapport.pdf, with a frame around each, into C:/Documents/rapport-4.pdf"
     ],
     "parameters": {
-      "path": "The full path of the starting PDF.",
       "pages_per_sheet": "The number of pages on each sheet.",
       "sheet_size": "The size of the sheet.",
       "orientation": "The direction of the sheet: `portrait`, `landscape` or `auto`. Default: `auto`, landscape for 2 and 6 pages, portrait for 4 and 9.",
       "margin_pt": "The margin around the sheet, in points. Default: 18 points, or 6.35 mm.",
       "gutter_pt": "The space between pages, in points. Default: 10 points, or about 3.5 mm.",
-      "draw_borders": "`true` draws a grey frame where each page sits. Default: `false`.",
-      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`.",
-      "paths": "Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others.",
-      "output_folder": "With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file.",
-      "suffix": "With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`."
+      "draw_borders": "`true` draws a grey frame where each page sits. Default: `false`."
     },
     "limits": [
       "Pages run from left to right, then from top to bottom. This is not a booklet to fold: for that, use `make_booklet`.",
@@ -768,11 +727,7 @@
       "path": "The full path of the starting PDF, with its pages in normal reading order.",
       "sheet_size": "The size of the sheet before folding. A folded A4 sheet gives an A5 booklet.",
       "margin_pt": "The margin around the sheet, in points. Default: 12 points, or about 4.2 mm.",
-      "draw_fold_line": "`true` draws a grey line where the fold goes. Default: `false`.",
-      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`.",
-      "paths": "Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others.",
-      "output_folder": "With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file.",
-      "suffix": "With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`."
+      "draw_fold_line": "`true` draws a grey line where the fold goes. Default: `false`."
     },
     "limits": [
       "Print double-sided, flipping on the short edge. With the long edge, every other side is upside down.",
@@ -822,11 +777,7 @@
       "flatten C:/Documents/formulaire.pdf so the answers can no longer be changed, into C:/Documents/formulaire-final.pdf"
     ],
     "parameters": {
-      "path": "The full path of the PDF form, already filled in.",
-      "output_path": "The full path of the new PDF, whose name ends with `.pdf`. An existing file is never replaced. Only with `path`: with `paths`, use `output_folder`.",
-      "paths": "Instead of `path` and `output_path`: from 2 to 50 full paths of PDF files, each made into its own new file with the same settings. Give `path` or `paths`, not both. A file that fails does not stop the others.",
-      "output_folder": "With `paths`: the full path of a folder that already exists. Each new file has the name of its input plus `suffix`, and never replaces a file.",
-      "suffix": "With `paths`: the text added to each name before `.pdf`. Default: `-out`. For `rapport.pdf` and `-p1`, the new file is `rapport-p1.pdf`."
+      "path": "The full path of the PDF form, already filled in."
     },
     "limits": [
       "Flattening is not protecting: editing software can still change the page itself.",
