@@ -28,7 +28,7 @@ console.log(response.result);
 // The file is named /in/<name> in the args; the new files come back under /out.
 const picked = { 'sales.csv': fileInput.files[0] };
 const { response: answer, files } = await toolset.run(
-  { operation: 'csv_to_json', args: { path: '/in/sales.csv', output_path: '/out/sales.json' } },
+  { operation: 'csv_to_json', args: { path: '/in/sales.csv', delimiter: 'auto', has_header: true, output_path: '/out/sales.json' } },
   picked
 );
 for (const [path, bytes] of Object.entries(files)) {
