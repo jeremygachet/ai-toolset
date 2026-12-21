@@ -328,14 +328,35 @@ describe('read_barcode', () => {
     const one = (await made('code128', ['First 123'], { scale: 2 })).paths[0];
     const two = (await made('code39', ['SECOND 456'], { scale: 2 })).paths[0];
     const three = (await made('aztec', ['Third 789'], { scale: 6 })).paths[0];
-    const image = await sheet([{ path: one, x: 20, y: 20 }, { path: two, x: 20, y: 300 }, { path: three, x: 892, y: 20 }], 1200, 700);
+    const four = (await made('datamatrix', ['Fourth 012'], { scale: 6 })).paths[0];
+    const image = await sheet([{ path: one, x: 20, y: 20 }, { path: two, x: 20, y: 300 }, { path: three, x: 892, y: 20 }, { path: four, x: 560, y: 380 }], 1200, 700);
     const path = join(cwd, 'sheet.png');
     writeFileSync(path, greyPng(image.width, image.height, image.grey));
     const all = await read({ paths: [path] });
-    expect(codesOf(all).map(({ format, text }) => `${format}:${text}`).sort()).toEqual(['aztec:Third 789', 'code128:First 123', 'code39:SECOND 456']);
-    expect(all.result).toEqual({ images: 1, codes: 3, failed: 0 });
+    expect(codesOf(all).map(({ format, text }) => `${format}:${text}`).sort()).toEqual(['aztec:Third 789', 'code128:First 123', 'code39:SECOND 456', 'datamatrix:Fourth 012']);
+    expect(all.result).toEqual({ images: 1, codes: 4, failed: 0 });
     const first = await read({ paths: [path], all: false });
     expect(codesOf(first)).toHaveLength(1);
+  });
+
+  it('reads a Data Matrix on a larger white page, wherever it is, and every code of a sheet of three with a Data Matrix', async () => {
+    const cwd = tempFolder();
+    const code = (await made('datamatrix', ['Third 789'], { scale: 4 })).paths[0];
+    const one = (await made('code128', ['First 123'], { scale: 2 })).paths[0];
+    const two = (await made('code39', ['SECOND 456'], { scale: 2 })).paths[0];
+    const three = (await made('datamatrix', ['Third 789'], { scale: 6 })).paths[0];
+    // A page of 700 x 640 pixels and the code in a corner, at the middle of a half, and at some other places: before, only the places
+    // in the middle of a half or a quarter of the page were read (16 of 64 on a grid).
+    for (const [x, y] of [[0, 0], [508, 448], [305, 0], [0, 305], [250, 100], [431, 211], [97, 380]]) {
+      const image = await sheet([{ path: code, x, y }], 700, 640);
+      const path = join(cwd, `page-${x}-${y}.png`);
+      writeFileSync(path, greyPng(image.width, image.height, image.grey));
+      expect(codesOf(await read({ paths: [path] })).map(({ format, text }) => `${format}:${text}`)).toEqual(['datamatrix:Third 789']);
+    }
+    const image = await sheet([{ path: one, x: 20, y: 20 }, { path: two, x: 20, y: 300 }, { path: three, x: 700, y: 400 }], 1200, 700);
+    const path = join(cwd, 'sheet3.png');
+    writeFileSync(path, greyPng(image.width, image.height, image.grey));
+    expect(codesOf(await read({ paths: [path] })).map(({ format, text }) => `${format}:${text}`).sort()).toEqual(['code128:First 123', 'code39:SECOND 456', 'datamatrix:Third 789']);
   });
 
   it('gives an empty list and a note for an image with no code, not an error', async () => {
