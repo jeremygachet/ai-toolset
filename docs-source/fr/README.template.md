@@ -67,6 +67,10 @@ Chaque outil a [sa fiche](docs/fr/toolset.md#liste-complète-des-{{COUNT}}-outil
 - **Pas de résultat faux en silence.** Une valeur douteuse donne une erreur qui explique quoi corriger. Une convention qui change le résultat est indiquée.
 - **Tes fichiers restent intacts.** Un fichier existant n'est jamais remplacé.
 
+## Utiliser dans une page web
+
+Les mêmes outils tournent aussi dans une page web, sur ton appareil : aucun texte ni aucun fichier n'est envoyé à un serveur. C'est une version à part, construite avec `npm run build:browser` ; installer le skill pour Claude ne l'inclut jamais. Voir [le guide de la version navigateur](browser/README.md).
+
 ## Développer
 
 | Commande | Effet |

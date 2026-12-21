@@ -82,6 +82,10 @@ Each tool has [its page](docs/toolset.md#complete-list-of-the-129-tools), with i
 - **No silently wrong results.** A doubtful value gives an error that explains what to fix. A convention that changes the result is stated.
 - **Your files stay intact.** An existing file is never replaced.
 
+## Use it in a web page
+
+The same tools also run in a web page, on the visitor's device: no text and no file is sent to a server. This is a separate version, built with `npm run build:browser`; installing the skill for Claude never includes it. See [the guide for the browser version](browser/README.md).
+
 ## Development
 
 | Command | Effect |
