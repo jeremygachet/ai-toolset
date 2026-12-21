@@ -1,4 +1,5 @@
-import { type Family, type Field, ToolError } from '../lib/operation';
+import type { Family, Field } from '../lib/operation';
+import { invalid } from '../lib/validate';
 import { tidy } from './values';
 
 // Engines load only when an operation runs, so that the list stays fast.
@@ -15,7 +16,7 @@ async function engineUnit(category: string, unit: string): Promise<string> {
   const renamed = category === 'volume' ? VOLUMES : {};
   const hidden = new Set(Object.values(renamed));
   const names = [...known.map(({ id }) => id).filter((id) => !hidden.has(id)), ...Object.keys(renamed)];
-  if (!names.includes(unit)) throw new ToolError('INVALID_INPUT', `There is no unit "${unit}" for ${category}`, `Units: ${names.join(', ')}.`);
+  if (!names.includes(unit)) throw invalid(`There is no unit "${unit}" for ${category}`, `Units: ${names.join(', ')}.`);
   return renamed[unit] ?? unit;
 }
 
@@ -55,7 +56,7 @@ export const units: Family = {
       required: ['number', 'from_base', 'to_base'],
       example: { number: '255', from_base: 10, to_base: 16 },
       async run({ number, from_base, to_base, uppercase }) {
-        if (/\s/.test(number.trim())) throw new ToolError('INVALID_INPUT', 'number has a space inside');
+        if (/\s/.test(number.trim())) throw invalid('number has a space inside');
         const { targetValue, truncated, isNegative } = (await engine()).convertNumberBase(number, from_base, to_base, { uppercase });
         return {
           result: { value: targetValue, base: to_base },

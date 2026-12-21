@@ -1,4 +1,5 @@
 import { type Family, type Field, type Outcome, ToolError } from '../lib/operation';
+import { invalid } from '../lib/validate';
 
 const draws = () => import('../../vendor/jellykit/engines/random-engine');
 const identifiers = () => import('../../vendor/jellykit/engines/dev-utilities');
@@ -131,7 +132,7 @@ export const random: Family = {
       required: [],
       example: { count: 2, size: 21 },
       async run({ count = 1, size = 21, alphabet = 'url_safe', custom_alphabet }): Promise<Outcome> {
-        if ((alphabet === 'custom') !== (custom_alphabet !== undefined)) throw new ToolError('INVALID_INPUT', 'alphabet "custom" and custom_alphabet go together: give both or neither');
+        if ((alphabet === 'custom') !== (custom_alphabet !== undefined)) throw invalid('alphabet "custom" and custom_alphabet go together: give both or neither');
         const batch = (await identifiers()).generateNanoids({ count, size, preset: alphabet.replace('_', '-'), customAlphabetStr: custom_alphabet });
         return {
           result: { ids: checkLength(batch.ids), entropy_bits: batch.entropyBits },

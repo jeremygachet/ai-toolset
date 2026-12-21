@@ -1,6 +1,6 @@
 import type { ScheduleRow } from '../../vendor/jellykit/engines/finance-calculators';
 import { type Family, type Field, ToolError } from '../lib/operation';
-import { exactlyOne } from '../lib/validate';
+import { exactlyOne, invalid } from '../lib/validate';
 
 // Engines load only when an operation runs, so that the list stays fast.
 const engine = () => import('../../vendor/jellykit/engines/finance-calculators');
@@ -440,7 +440,7 @@ export const finance: Family = {
       example: { bill_amount: 50, tip_percent: 20 },
       async run({ bill_amount, tip_percent, people: count = 1, tax_percent, tip_on_pre_tax, round_per_person = 'none', decimals: places }) {
         if (tip_on_pre_tax !== undefined && tax_percent === undefined) {
-          throw new ToolError('INVALID_INPUT', 'tip_on_pre_tax needs tax_percent, with bill_amount before tax', 'Give both, or leave tip_on_pre_tax out: the tip is then on the whole bill_amount.');
+          throw invalid('tip_on_pre_tax needs tax_percent, with bill_amount before tax', 'Give both, or leave tip_on_pre_tax out: the tip is then on the whole bill_amount.');
         }
         const { calculateTip } = await engine();
         let found: ReturnType<typeof calculateTip>;
@@ -457,7 +457,7 @@ export const finance: Family = {
         } catch (error) {
           // The engine names its own settings here.
           if (!/nearest whole amount/.test((error as Error).message)) throw error;
-          throw new ToolError('INVALID_INPUT', 'Rounding each share to the nearest whole amount pays less than the bill', 'Use round_per_person: up_to_whole or none.');
+          throw invalid('Rounding each share to the nearest whole amount pays less than the bill', 'Use round_per_person: up_to_whole or none.');
         }
         return {
           result: {
@@ -492,7 +492,7 @@ export const finance: Family = {
       example: { subtotal: 100, people: 4, tax_percent: 10, tip_percent: 20 },
       async run({ subtotal, people: count, tax_percent = 0, tip_percent = 0, extra_fee, round_per_person = 'none', decimals: places = 2 }) {
         if (round_per_person === 'up_to_half' && places === 0) {
-          throw new ToolError('INVALID_INPUT', 'Shares rounded to a half need at least 1 decimal', 'Leave decimals out, or use round_per_person: up_to_whole.');
+          throw invalid('Shares rounded to a half need at least 1 decimal', 'Leave decimals out, or use round_per_person: up_to_whole.');
         }
         const { calculateSplitBill, roundMoney } = await engine();
         const found = calculateSplitBill({
