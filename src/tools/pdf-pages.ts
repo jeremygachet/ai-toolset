@@ -1,6 +1,6 @@
 import { basename, join } from 'node:path';
 import type { PDFDocument } from 'pdf-lib';
-import { type Args, type Context, type Family, type Field, type Outcome, type OutputFile, ToolError } from '../lib/operation';
+import { type Args, type Context, type Family, type Field, isCode, type Outcome, type OutputFile, ToolError } from '../lib/operation';
 import { exactlyOne, onlyFor } from '../lib/validate';
 import { pageList, pagesField, pdfPath, withPdf } from './pdf-read';
 
@@ -189,7 +189,7 @@ async function overFiles(paths: string[], one: (path: string, claim: (targets: s
       entries.push({ input: path, ...(made.length === 1 ? { output: made[0].path } : { outputs: made.map((file) => file.path) }), ...(outcome.result as object) });
     } catch (error) {
       if (error instanceof TypeError || error instanceof ReferenceError || !(error instanceof Error)) throw error;
-      if (error instanceof ToolError && error.code === 'NEEDS_APPROVAL') throw error;
+      if (isCode(error, 'NEEDS_APPROVAL')) throw error;
       failed++;
       entries.push({ input: path, error: error instanceof ToolError ? error.code : 'INVALID_INPUT', message: error.message, ...(error instanceof ToolError && error.fix && { fix: error.fix }) });
     }

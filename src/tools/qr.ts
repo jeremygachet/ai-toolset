@@ -1,5 +1,5 @@
 import type { GreyImage } from '../lib/image';
-import { type Context, type Family, type OutputFile, ToolError } from '../lib/operation';
+import { type Context, type Family, type OutputFile, prefixed, ToolError } from '../lib/operation';
 
 type Level = 'L' | 'M' | 'Q' | 'H';
 /** From the strongest to the weakest correction. */
@@ -263,7 +263,7 @@ export const qr: Family = {
           try {
             code = encode(make, text, settings);
           } catch (error) {
-            if (codes.length > 1 && error instanceof ToolError) throw new ToolError(error.code, `codes.${i}: ${error.message}`, error.fix);
+            if (codes.length > 1 && error instanceof ToolError) throw prefixed(`codes.${i}`, error);
             throw error;
           }
           const { size, data } = code.modules;

@@ -1,5 +1,5 @@
 import { basename, join } from 'node:path';
-import { type Context, type Family, type OutputFile, ToolError } from '../lib/operation';
+import { type Context, type Family, type OutputFile, perItem, prefixed, ToolError } from '../lib/operation';
 
 /** The same two lines at the end of every answer: a read can be wrong, and some formats cannot notice it. */
 const WARNING = 'Barcodes can be read wrong, most of all on damaged images. Check the text before you use it for stock, payment or health data.';
@@ -142,8 +142,8 @@ async function readOne(path: string, context: Context, options: { formats?: numb
 
 /** What a failed image says, when only this image fails. Refused paths and missing approval stop the whole call. */
 function failure(error: unknown): Failed {
-  if (!(error instanceof ToolError) || error.code === 'REFUSED_PATH' || error.code === 'NEEDS_APPROVAL') throw error;
-  return { code: error.code, message: error.message, ...(error.fix && { fix: error.fix }) };
+  const known = perItem(error);
+  return { code: known.code, message: known.message, ...(known.fix && { fix: known.fix }) };
 }
 
 const NO_CODE = 'No barcode was found. Try effort thorough, give the format in formats (it is faster and surer), or use a sharper, closer picture with some empty space around the code. QR codes are read by read_qr.';
@@ -353,7 +353,7 @@ export const barcode: Family = {
           try {
             return prepare(format, text);
           } catch (error) {
-            if (texts.length > 1 && error instanceof ToolError) throw new ToolError(error.code, `texts.${i}: ${error.message}`, error.fix);
+            if (texts.length > 1 && error instanceof ToolError) throw prefixed(`texts.${i}`, error);
             throw error;
           }
         });
@@ -396,7 +396,7 @@ export const barcode: Family = {
             }
           } catch (error) {
             const known = explain(error, format, Buffer.byteLength(texts[i]));
-            throw texts.length > 1 ? new ToolError(known.code, `texts.${i}: ${known.message}`, known.fix) : known;
+            throw texts.length > 1 ? prefixed(`texts.${i}`, known) : known;
           }
           files.push({ path: targets[i], bytes });
           made.push({ file: basename(targets[i]), text: encoded, width: sides[0], height: sides[1] });

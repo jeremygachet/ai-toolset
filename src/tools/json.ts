@@ -1,5 +1,5 @@
-import { readText } from '../lib/files';
-import { type Args, type Context, type Family, type Field, ToolError } from '../lib/operation';
+import { readText, readTextOrFailure } from '../lib/files';
+import { type Args, type Context, ENCODINGS, type Family, type Field, ToolError } from '../lib/operation';
 import { check, checkSingleSource, exactlyOne, onlyFor } from '../lib/validate';
 
 // Engines load only when an operation runs, so that the list stays fast.
@@ -18,7 +18,6 @@ export const engineIndent = (indent = '2') => INDENTS[indent];
 const keySeparator: Field = { type: 'string', minLength: 1, description: 'Goes between the names of a nested key. Default ".".' };
 const draftField: Field = { type: 'string', enum: ['draft-07', '2020-12'] };
 
-const ENCODINGS = ['utf-8', 'utf-16le', 'utf-16be', 'windows-1252'];
 /** Of each document that fails several checks, only this many are listed. */
 const MAX_LISTED_ERRORS = 20;
 
@@ -30,15 +29,7 @@ async function readDocuments(context: Context, args: Args, notes: string[]): Pro
   const fromPaths: string[] | undefined = args.paths;
   const own: string[] = [];
   const documents = await Promise.all(
-    (fromPaths ?? (args.texts as string[])).map(async (entry) => {
-      if (!fromPaths) return entry;
-      try {
-        return await readText(context, { path: entry, encoding: args.encoding }, '', own);
-      } catch (error) {
-        if (!(error instanceof ToolError) || error.code === 'NEEDS_APPROVAL' || error.code === 'REFUSED_PATH') throw error;
-        return { failure: error.message };
-      }
-    })
+    (fromPaths ?? (args.texts as string[])).map(async (entry) => (fromPaths ? readTextOrFailure(context, entry, args.encoding, own) : entry))
   );
   notes.push(...new Set(own));
   return documents;

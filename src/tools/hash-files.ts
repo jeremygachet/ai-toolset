@@ -1,6 +1,6 @@
 import { lstat, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { type Context, type Family, ToolError } from '../lib/operation';
+import { type Context, type Family, isCode, ToolError } from '../lib/operation';
 import { exactlyOne } from '../lib/validate';
 
 /** Together with the short lists below, this stays under the limit of a result. */
@@ -9,7 +9,6 @@ const SHORT_LIST = 10;
 
 const show = (path: string) => (process.platform === 'win32' ? path.replaceAll('\\', '/') : path);
 const ALGORITHMS = ['md5', 'sha1', 'sha256', 'sha384', 'sha512'];
-const isCode = (error: unknown, code: string) => error instanceof ToolError && error.code === code;
 
 interface Found {
   files: Array<{ path: string; size: number }>;

@@ -1,6 +1,6 @@
 import { lstat, open, readFile, realpath, stat, unlink } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { type Args, type Context, type OutputFile, ToolError } from './operation';
+import { type Args, type Context, type OutputFile, perItem, ToolError } from './operation';
 import { exactlyOne } from './validate';
 
 export const MAX_FILE_BYTES = 100 * 1024 * 1024;
@@ -156,4 +156,13 @@ export async function readText(context: Context, args: Args, suffix = '', notes:
   }
   if (marked) notes.push(`The byte order mark at the start of path${suffix} is not part of the text.`);
   return decoded;
+}
+
+/** The text of one file of a list, or why it cannot be read. A file that is refused or needs approval stops the whole call. */
+export async function readTextOrFailure(context: Context, path: string, encoding: string | undefined, notes: string[]): Promise<string | { failure: string }> {
+  try {
+    return await readText(context, { path, encoding }, '', notes);
+  } catch (error) {
+    return { failure: perItem(error).message };
+  }
 }

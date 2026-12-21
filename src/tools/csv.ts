@@ -1,4 +1,4 @@
-import { type Args, type Family, type Field, type Operation, type Outcome, ToolError } from '../lib/operation';
+import { type Args, type Family, type Field, type Operation, type Outcome, prefixed, ToolError } from '../lib/operation';
 import { check, onlyFor } from '../lib/validate';
 import { engineIndent, FROM_TEXT, indentField } from './json';
 
@@ -708,7 +708,7 @@ const family: Family = {
               : (({ rowCount, colCount }) => ({ rows: rowCount, columns: colCount }))(csv.parseCsvData(table, { delimiter: DELIMITERS[current], hasHeader }));
             counts.push({ step: index + 1, operation: operation.name, rows, columns });
           } catch (error) {
-            if (error instanceof ToolError) throw new ToolError(error.code, `${label}: ${error.message}`, error.fix);
+            if (error instanceof ToolError) throw prefixed(label, error);
             if (error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError || !(error instanceof Error)) throw error;
             throw new ToolError('INVALID_INPUT', `${label}: ${error.message}`);
           }

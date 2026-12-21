@@ -1,5 +1,5 @@
-import { readText } from '../lib/files';
-import { type Args, type Context, type Family, type Field, type Operation, type Outcome, type OutputFile, ToolError } from '../lib/operation';
+import { readText, readTextOrFailure } from '../lib/files';
+import { type Args, type Context, ENCODINGS, type Family, type Field, type Operation, type Outcome, type OutputFile, ToolError } from '../lib/operation';
 import { check, checkSingleSource, onlyFor, refuse } from '../lib/validate';
 
 // Engines load only when an operation runs, so that the list stays fast. The parser builds load one at a time, from the check.
@@ -12,7 +12,6 @@ export const SQL_WARNING =
   'SQL tools only read and rewrite text. They do not run the SQL and do not see your database, so they cannot prove that a query is correct or safe. Read the result, send values as parameters from your program, and test on a copy of the data before you run it on real data.';
 
 const DIALECTS = ['standard', 'postgresql', 'mysql', 'sqlite', 'transactsql'];
-const ENCODINGS = ['utf-8', 'utf-16le', 'utf-16be', 'windows-1252'];
 const LANGUAGES: Record<string, string> = { standard: 'sql', postgresql: 'postgresql', mysql: 'mysql', sqlite: 'sqlite', transactsql: 'transactsql' };
 const NAMES: Record<string, string> = { standard: 'standard SQL', postgresql: 'PostgreSQL', mysql: 'MySQL', sqlite: 'SQLite', transactsql: 'SQL Server' };
 
@@ -58,12 +57,9 @@ async function readSources(args: Args, context: Context, notes: string[], limit:
       const item = args.paths ? entry : `texts[${index}]`;
       let text = entry;
       if (args.paths) {
-        try {
-          text = await readText(context, { path: entry, encoding: args.encoding }, '', own);
-        } catch (error) {
-          if (!(error instanceof ToolError) || error.code === 'NEEDS_APPROVAL' || error.code === 'REFUSED_PATH') throw error;
-          return { item, failure: error.message };
-        }
+        const read = await readTextOrFailure(context, entry, args.encoding, own);
+        if (typeof read !== 'string') return { item, failure: read.failure };
+        text = read;
       }
       return { item, text };
     })
