@@ -4,6 +4,12 @@ import * as engine from '../../vendor/jellykit/engines/text-analyze';
 
 const BOM = '\uFEFF';
 
+type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractUrls';
+const run = (kind: Kind, text: string) => {
+  const { items, notices } = engine[kind](text, { deduplicate: false });
+  return { items, notices: (notices ?? []).join('\n') };
+};
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -743,11 +749,6 @@ describe('third review', () => {
 });
 
 describe('fourth review: the item and ordinary endings make up the whole run, or a notice says so', () => {
-  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractUrls';
-  const run = (kind: Kind, text: string) => {
-    const { items, notices } = engine[kind](text, { deduplicate: false });
-    return { items, notices: (notices ?? []).join('\n') };
-  };
   const ZWSP = '\u200B';
 
   it('says so when a link goes on behind an invisible character', () => {
@@ -939,11 +940,6 @@ describe('fourth review: the item and ordinary endings make up the whole run, or
 });
 
 describe('fifth review: what stands around an item decides where it ends', () => {
-  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractUrls';
-  const run = (kind: Kind, text: string) => {
-    const { items, notices } = engine[kind](text, { deduplicate: false });
-    return { items, notices: (notices ?? []).join('\n') };
-  };
   const ZWSP = '\u200B';
 
   it('keeps the last character of a link that stands between delimiters of its own', () => {
@@ -1093,11 +1089,6 @@ describe('fifth review: what stands around an item decides where it ends', () =>
 });
 
 describe('sixth review: an ending or a \\u code with two readings always has a notice', () => {
-  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractUrls';
-  const run = (kind: Kind, text: string) => {
-    const { items, notices } = engine[kind](text, { deduplicate: false });
-    return { items, notices: (notices ?? []).join('\n') };
-  };
   /** The items that were put into the text are returned, or a notice is given. */
   const isRightOrNamed = (kind: Kind, text: string, items: string[]) => {
     const found = run(kind, text);
@@ -1182,11 +1173,6 @@ describe('sixth review: an ending or a \\u code with two readings always has a n
 });
 
 describe('seventh review: JSON is read as JSON, and a \\u code or a last mark that may mean two things is always named', () => {
-  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractUrls';
-  const run = (kind: Kind, text: string) => {
-    const { items, notices } = engine[kind](text, { deduplicate: false });
-    return { items, notices: (notices ?? []).join('\n') };
-  };
 
   it('names the last mark of a link behind an earlier mark, also when a word with _ stands between them', () => {
     for (const [text, item] of [
@@ -1270,11 +1256,6 @@ describe('seventh review: JSON is read as JSON, and a \\u code or a last mark th
 });
 
 describe('eighth review: long strings in JSON, and text in JSON that has two readings', () => {
-  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractUrls';
-  const run = (kind: Kind, text: string) => {
-    const { items, notices } = engine[kind](text, { deduplicate: false });
-    return { items, notices: (notices ?? []).join('\n') };
-  };
 
   it('reads a JSON string with millions of escapes', () => {
     const json = JSON.stringify({ body: `${'\n'.repeat(4_000_000)}jo@x.fr #été @anna 0612345678 https://x.com/a \\` });
@@ -1332,11 +1313,6 @@ describe('eighth review: long strings in JSON, and text in JSON that has two rea
 });
 
 describe('ninth review: a code such as \\n directly before an item in text that is not JSON as a whole', () => {
-  type Kind = 'extractEmails' | 'extractHashtags' | 'extractMentions' | 'extractUrls';
-  const run = (kind: Kind, text: string) => {
-    const { items, notices } = engine[kind](text, { deduplicate: false });
-    return { items, notices: (notices ?? []).join('\n') };
-  };
 
   it('reads \\f and \\b before an item as it reads \\n', () => {
     for (const code of ['\\b', '\\f', '\\n', '\\r', '\\t']) {
@@ -1364,11 +1340,6 @@ describe('ninth review: a code such as \\n directly before an item in text that 
 });
 
 describe('tenth review: a wrong item behind a code such as \\n in text that is not JSON as a whole', () => {
-  type Kind = 'extractMentions' | 'extractUrls';
-  const run = (kind: Kind, text: string) => {
-    const { items, notices } = engine[kind](text, { deduplicate: false });
-    return { items, notices: (notices ?? []).join('\n') };
-  };
 
   it('names a link that ends with _ when a _ directly behind a code could open italics', () => {
     for (const [text, link] of [
