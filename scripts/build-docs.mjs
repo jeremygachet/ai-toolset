@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
-import { base } from './esbuild-base.mjs';
+import { base as esbuildBase } from './esbuild-base.mjs';
 import { languages } from './docs-wording.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -26,7 +26,7 @@ const { families, allFields, perform, writeNewFiles } = await (async () => {
   try {
     const entry = "export { perform } from './src/lib/execute'; export { writeNewFiles } from './src/lib/files'; export { allFields } from './src/lib/operation'; export { families } from './src/tools/index';";
     await build({
-      ...base,
+      ...esbuildBase,
       stdin: { contents: entry, resolveDir: root },
       outfile: join(bundle, 'program.mjs')
     });

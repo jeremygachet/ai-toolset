@@ -5,7 +5,7 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
-import { base } from './esbuild-base.mjs';
+import { base as esbuildBase } from './esbuild-base.mjs';
 
 const root = new URL('../', import.meta.url);
 const [folder] = process.argv.slice(2);
@@ -31,7 +31,7 @@ const pdfLibFromEs = {
   }
 };
 const shared = {
-  ...base,
+  ...esbuildBase,
   absWorkingDir: fileURLToPath(root),
   outExtension: { '.js': '.mjs' },
   splitting: true,
