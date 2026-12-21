@@ -1,7 +1,6 @@
 import { build } from 'esbuild';
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { cold, random, warm, weigh } from './lib.mjs';
+import { cold, hostileRun, random, warm, weigh } from './lib.mjs';
 
 const LEVELS = ['L', 'M', 'Q', 'H'];
 const QR_LEVEL = { L: 'low', M: 'medium', Q: 'quartile', H: 'high' };
@@ -133,11 +132,7 @@ async function packages({ entry, use, pkg }) {
 }
 
 /** A hostile input in a new process, with a limit of time, so that a hang is told and does not stop this file. */
-function hostile(entry, code, seconds = 20) {
-  const run = spawnSync(process.execPath, ['--input-type=module', '-e', `${entry.dynamic}\n${code}`], { cwd: import.meta.dirname, encoding: 'utf8', timeout: seconds * 1000 });
-  if (run.error?.code === 'ETIMEDOUT') return `no answer in ${seconds} s`;
-  return run.status === 0 ? run.stdout.trim().slice(0, 80) : `crash: ${run.stderr.split('\n').find((line) => /Error/.test(line))?.slice(0, 80) ?? run.status}`;
-}
+const hostile = (entry, code, seconds = 20) => hostileRun(`${entry.dynamic}\n${code}`, seconds, 80);
 
 async function check(candidate, read) {
   const lib = await candidate.load();

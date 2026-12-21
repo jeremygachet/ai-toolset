@@ -2,6 +2,38 @@ import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
 
+/** Bundles TypeScript source for node and imports the result, so that a bench runs the project's own code. */
+export async function importBundle(contents, resolveDir, external = []) {
+  const { outputFiles } = await build({
+    stdin: { contents, loader: 'ts', resolveDir },
+    bundle: true, write: false, platform: 'node', format: 'esm', logLevel: 'error', external,
+    banner: { js: `import { createRequire as makeRequireOfBench } from 'node:module'; const require = makeRequireOfBench(${JSON.stringify(import.meta.url)});` }
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
+}
+
+export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** How many times `run` builds code with the Function constructor. */
+export function countFunctionCalls(run) {
+  const Real = globalThis.Function;
+  let count = 0;
+  globalThis.Function = new Proxy(Real, { construct: (target, args) => (count++, Reflect.construct(target, args)) });
+  try {
+    run();
+  } finally {
+    globalThis.Function = Real;
+  }
+  return count;
+}
+
+/** A hostile input in a new process, with a limit of time, so that a hang is told and does not stop the bench. */
+export function hostileRun(code, seconds, limit) {
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd: import.meta.dirname, encoding: 'utf8', timeout: seconds * 1000 });
+  if (run.error?.code === 'ETIMEDOUT') return `no answer in ${seconds} s`;
+  return run.status === 0 ? run.stdout.trim().slice(0, limit) : `crash: ${run.stderr.split('\n').find((line) => /Error/.test(line))?.slice(0, limit) ?? run.status}`;
+}
+
 /** Minified size, in KB, of what a program really loads for this import line, with the same settings as the skill. */
 export async function weigh(code) {
   const { outputFiles } = await build({ stdin: { contents: code, resolveDir: import.meta.dirname }, bundle: true, write: false, platform: 'node', format: 'esm', minifySyntax: true, minifyWhitespace: true, logLevel: 'error' });

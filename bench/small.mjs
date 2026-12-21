@@ -1,9 +1,8 @@
-import { spawnSync } from 'node:child_process';
 import { createHash, getRandomValues, hash, randomUUID } from 'node:crypto';
 import { constants, isUtf8 } from 'node:buffer';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { cold, random, warm, weigh } from './lib.mjs';
+import { cold, hostileRun, random, warm, weigh } from './lib.mjs';
 
 const engines = (name) => new URL(`../vendor/jellykit/engines/${name}.ts`, import.meta.url);
 const base = await import(engines('encoding-base'));
@@ -295,11 +294,7 @@ const installed = (name, seen = new Set()) => {
 const root = (name) => fileURLToPath(new URL(`../node_modules/${name}/`, import.meta.url));
 
 /** A hostile input in a new process, with a limit of time. */
-function hostile(code, seconds = 15) {
-  const run = spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd: import.meta.dirname, encoding: 'utf8', timeout: seconds * 1000 });
-  if (run.error?.code === 'ETIMEDOUT') return `no answer in ${seconds} s`;
-  return run.status === 0 ? run.stdout.trim().slice(0, 100) : `crash: ${run.stderr.split('\n').find((line) => /Error/.test(line))?.slice(0, 100) ?? run.status}`;
-}
+const hostile = (code, seconds = 15) => hostileRun(code, seconds, 100);
 const loadProject = (name) => `const m = await import(${JSON.stringify(engines(name).href)});`;
 
 const summary = (t, others = []) => {

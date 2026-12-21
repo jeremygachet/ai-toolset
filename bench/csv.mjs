@@ -1,6 +1,5 @@
-import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
-import { cold, random, warm, weigh } from './lib.mjs';
+import { cold, countFunctionCalls, importBundle, random, same, warm, weigh } from './lib.mjs';
 import { codeFact, packageFact } from './pkg-facts.mjs';
 import Papa from 'papaparse';
 import { parse as csvParse } from 'csv-parse/sync';
@@ -12,12 +11,7 @@ const ROOT = new URL('../', import.meta.url);
 async function projectReader() {
   const file = new URL('vendor/jellykit/engines/csv-json-engine.ts', ROOT);
   const { readFileSync } = await import('node:fs');
-  const { outputFiles } = await build({
-    stdin: { contents: `${readFileSync(file, 'utf8')}\nexport { readCsvRecords };`, loader: 'ts', resolveDir: fileURLToPath(new URL('.', file)) },
-    bundle: true, write: false, platform: 'node', format: 'esm', logLevel: 'error',
-    banner: { js: `import { createRequire } from 'node:module'; const require = createRequire(${JSON.stringify(import.meta.url)});` }
-  });
-  const { readCsvRecords } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
+  const { readCsvRecords } = await importBundle(`${readFileSync(file, 'utf8')}\nexport { readCsvRecords };`, fileURLToPath(new URL('.', file)));
   return (text, d) => {
     const { records, errors } = readCsvRecords(text.startsWith('\uFEFF') ? text.slice(1) : text, d);
     return { rows: records, errors: errors.length, codes: errors.map((e) => e.code) };
@@ -127,7 +121,6 @@ function makeBroken() {
   return cases;
 }
 
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const attempt = (run, ...args) => {
   try {
     return run(...args);
@@ -140,18 +133,6 @@ const show = (value) => JSON.stringify(value)?.slice(0, 160);
 const PROBES = [
   ['a\nb\n', ','], ['a\n\n\nb\n', ','], ['a,b\n1\n1,2,3\n', ','], ['a,b\r\n1,2\r\n', ','], ['"a\r\nb",c\r\n"d",e\r\n', ','], ['a,b"c,d', ','], ['"a"b,c\n', ','], ['a,"b', ','], ['a,b', ','], ['', ','], ['"x"', ',']
 ];
-
-function countFunctionCalls(run) {
-  const Real = globalThis.Function;
-  let count = 0;
-  globalThis.Function = new Proxy(Real, { construct: (target, args) => (count++, Reflect.construct(target, args)) });
-  try {
-    run();
-  } finally {
-    globalThis.Function = Real;
-  }
-  return count;
-}
 
 function hostileInputs() {
   return [

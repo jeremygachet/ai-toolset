@@ -5,6 +5,7 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
+import { base as esbuildBase } from './esbuild-base.mjs';
 
 const root = new URL('../', import.meta.url);
 const [folder] = process.argv.slice(2);
@@ -30,21 +31,13 @@ const pdfLibFromEs = {
   }
 };
 const shared = {
+  ...esbuildBase,
   absWorkingDir: fileURLToPath(root),
   outExtension: { '.js': '.mjs' },
-  bundle: true,
   splitting: true,
-  format: 'esm',
-  platform: 'node',
-  target: 'node24',
   minifySyntax: true,
   minifyWhitespace: true,
-  logLevel: 'warning',
-  // pdf.js is copied as it is: it is not bundled.
-  external: ['pdfjs-dist', 'pdfjs-dist/*'],
-  plugins: [pdfLibFromEs],
-  // Older packages call require, which a module does not have.
-  banner: { js: "import { createRequire as createRequireHere } from 'node:module'; const require = createRequireHere(import.meta.url);" }
+  plugins: [pdfLibFromEs]
 };
 
 // First the definitions, to know what the program must know without loading any tool.
