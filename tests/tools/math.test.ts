@@ -3,7 +3,6 @@ import { card } from '../../src/lib/operation';
 import { math } from '../../src/tools/math';
 import { call, callRefusal as refusal, callResult as result } from './helpers';
 
-
 describe('the family', () => {
   it('has the 18 operations of the catalogue, and each example works', async () => {
     expect(math.operations.map(({ name }) => name).sort()).toEqual(

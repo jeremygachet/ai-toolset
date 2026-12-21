@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { call, tempFiles, tempFolder } from './helpers';
+import { call, tempFiles } from './helpers';
 
 const convert = (format: string, direction: string, text: string, more: object = {}) => call('convert_encoding', { format, direction, text, ...more });
 const encode = async (format: string, text: string, more: object = {}) => (await convert(format, 'encode', text, more)).untrusted_content;

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { call, callError as error, callResult as result } from './helpers';
 
-
 describe('random_numbers', () => {
   it('draws whole numbers with both bounds', async () => {
     const answer = await call('random_numbers', { min: 1, max: 6, count: 500 });

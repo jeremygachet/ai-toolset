@@ -5,7 +5,7 @@ import { degrees, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFString, Stan
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it, vi } from 'vitest';
 import { pdfPages } from '../../src/tools/pdf-pages';
-import { call, tempFolder } from './helpers';
+import { call } from './helpers';
 import { A4, pdfFolder } from './pdf-fixtures';
 
 const { folder, at, save } = pdfFolder();

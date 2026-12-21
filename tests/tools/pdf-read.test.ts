@@ -1,11 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
 import { degrees, PDFDocument, PDFHexString, PDFName, PDFString, StandardFonts } from 'pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
 import { pageList } from '../../src/tools/pdf-read';
-import { call, tempFolder } from './helpers';
+import { call } from './helpers';
 import { A4, pdfFolder } from './pdf-fixtures';
 import { makePng } from './png';
 

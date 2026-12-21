@@ -1,7 +1,7 @@
-import { linkSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { linkSync, symlinkSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { call, tempFiles as folderWith, tempFolder } from './helpers';
+import { call, tempFiles as folderWith } from './helpers';
 
 const shown = (path: string) => path.replaceAll('\\', '/');
 

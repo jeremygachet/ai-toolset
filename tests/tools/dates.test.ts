@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { call, callError as error, callResult as result } from './helpers';
 
-
 describe('add_to_date', () => {
   it('moves to the month end and says so', async () => {
     expect(await call('add_to_date', { start_date: '2026-01-31', months: 1 })).toMatchObject({

@@ -21,7 +21,6 @@ async function made(text: string, settings: object = {}) {
   return { cwd, output_path, answer, code: (answer.result as any)?.codes[0] };
 }
 
-
 describe('create_qr', () => {
   it.each([
     'https://jeremygachet.github.io',

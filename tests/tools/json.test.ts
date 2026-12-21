@@ -6,7 +6,6 @@ import { card } from '../../src/lib/operation';
 import { json } from '../../src/tools/json';
 import { call, contentOf as content, messageOf as message, tempFiles, tempFolder } from './helpers';
 
-
 describe('json', () => {
   it('runs every example of the list', async () => {
     for (const { name, example } of json.operations) expect(await call(name, example), name).not.toHaveProperty('error');
