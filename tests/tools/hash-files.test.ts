@@ -1,19 +1,9 @@
 import { linkSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { call, tempFolder } from './helpers';
+import { call, tempFiles as folderWith, tempFolder } from './helpers';
 
 const shown = (path: string) => path.replaceAll('\\', '/');
-function folderWith(files: Record<string, string>) {
-  const cwd = tempFolder();
-  const paths = Object.entries(files).map(([name, text]) => {
-    const path = join(cwd, name);
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, text);
-    return path;
-  });
-  return { cwd, paths };
-}
 
 describe('checksum_file', () => {
   // Published test vectors for "abc" (RFC 1321, FIPS 180).

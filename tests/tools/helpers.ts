@@ -1,12 +1,24 @@
-import { mkdtempSync, realpathSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { expect } from 'vitest';
 import { describeFailure, type Failure, parseRequest, perform, type Response } from '../../src/lib/execute';
 import { writeNewFiles } from '../../src/lib/files';
 
 /** A new empty folder, with its long name: Windows can give C:/Users/JRMYGA~1 for the folder of temporary files. */
 export const tempFolder = () => realpathSync.native(mkdtempSync(join(tmpdir(), 'jellykit-test-')));
+
+/** A new folder with the given files, each written once, and the full path of each in the order given. */
+export function tempFiles(files: Record<string, string | Uint8Array>) {
+  const cwd = tempFolder();
+  const paths = Object.entries(files).map(([name, content]) => {
+    const path = join(cwd, name);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content);
+    return path;
+  });
+  return { cwd, paths };
+}
 
 interface Options {
   cwd?: string;

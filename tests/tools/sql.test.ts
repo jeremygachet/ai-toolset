@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SQL_WARNING } from '../../src/tools/sql';
-import { call, tempFolder } from './helpers';
+import { call, tempFiles, tempFolder } from './helpers';
 
 const DIALECTS = ['standard', 'postgresql', 'mysql', 'sqlite', 'transactsql'] as const;
 const content = (answer: { untrusted_content?: unknown }) => answer.untrusted_content as any;
@@ -374,10 +374,7 @@ describe('data_to_sql', () => {
     expect((await run({ kind: 'insert', text: ' ' })).error?.message).toMatch(/empty/);
   });
   it('joins a list of files into one script', async () => {
-    const cwd = tempFolder();
-    const [one, two] = ['one.csv', 'two.csv'].map((name) => join(cwd, name));
-    writeFileSync(one, 'a\n1');
-    writeFileSync(two, 'a\n2');
+    const { cwd, paths: [one, two] } = tempFiles({ 'one.csv': 'a\n1', 'two.csv': 'a\n2' });
     const answer = await call('data_to_sql', { kind: 'insert', paths: [one, two], table: 't' }, { cwd });
     expect(content(answer)).toBe('INSERT INTO "t" ("a") VALUES\n  (1);\n\nINSERT INTO "t" ("a") VALUES\n  (2);');
     expect(answer.result).toMatchObject({ rows: 2, statements: 2, items: [{ item: one }, { item: two }] });
