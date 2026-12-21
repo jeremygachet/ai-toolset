@@ -120,11 +120,25 @@ describe('QR codes in the built program', () => {
   });
 });
 
+describe('SQL tools in the built program', () => {
+  it.each(['standard', 'postgresql', 'mysql', 'sqlite', 'transactsql'])('checks the syntax with the parser of %s, loaded from its own file', async (dialect) => {
+    const answer = await run('check_sql', { text: 'SELECT id FORM users', dialect });
+    expect(answer).toMatchObject({ code: 0, result: { syntax: 'error', findings: expect.arrayContaining([expect.objectContaining({ rule: 'syntax-error', line: 1, column: 16 })]) } });
+    expect(answer.warnings[0]).toMatch(/^SQL tools only read and rewrite text/);
+  });
+  it('runs the five tools', async () => {
+    expect(await run('format_sql', { text: 'select a from t' })).toMatchObject({ code: 0, untrusted_content: 'SELECT\n  a\nFROM\n  t' });
+    expect(await run('parameterize_sql', { text: 'select a from t where b = 7', dialect: 'postgresql' })).toMatchObject({ code: 0, untrusted_content: { sql: 'select a from t where b = $1', values: [7] } });
+    expect(await run('quote_sql', { identifiers: ['a.b'], dialect: 'mysql' })).toMatchObject({ code: 0, untrusted_content: { identifiers: ['`a`.`b`'] } });
+    expect(await run('data_to_sql', { kind: 'in_list', text: '1,2' })).toMatchObject({ code: 0, untrusted_content: 'IN (1, 2)' });
+  });
+});
+
 describe('the skill folder', () => {
   it('has a licence for each package', () => {
     const notices = readFileSync(join(skill, 'THIRD_PARTY_NOTICES.md'), 'utf8');
     expect(notices).toContain('## pdfjs-dist');
-    for (const part of notices.split(/^## (?=\S+ \d+\.\d+\.\d+ \()/m).slice(1)) expect(part, part.slice(0, 60)).toMatch(/permission|redistribution|apache license|creative commons|licensed under/i);
+    for (const part of notices.split(/^## (?=\S+ \d+\.\d+\.\d+ \()/m).slice(1)) expect(part, part.slice(0, 60)).toMatch(/permission|redistribution|apache license|creative commons|licensed under|public domain/i);
     expect(existsSync(join(skill, 'LICENSE-jellykit'))).toBe(true);
     expect(readdirSync(join(skill, 'program/node_modules/pdfjs-dist/standard_fonts'))).toEqual(expect.arrayContaining(['LICENSE_FOXIT', 'LICENSE_LIBERATION']));
   });
