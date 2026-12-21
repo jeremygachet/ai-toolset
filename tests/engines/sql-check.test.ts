@@ -5,6 +5,7 @@ import { cases } from './sql-cases';
 import { corpus } from './sql-corpus';
 
 const DIALECT: Record<string, SqlDialect> = { std: 'standard', pg: 'postgresql', my: 'mysql', lite: 'sqlite', ms: 'transactsql' };
+const SKIP: Record<string, RegExp[]> = { transactsql: [/LIMIT/i, /\|\|/, /SELECT "id"/], mysql: [/\|\|/, /SELECT "id"/] };
 const rules = (sql: string, dialect: SqlDialect = 'standard', hints = true) => checkRules(sql, { dialect, hints }).map((f) => f.rule);
 
 describe('the rules, on the 181 cases of the design', () => {
@@ -14,8 +15,7 @@ describe('the rules, on the 181 cases of the design', () => {
 });
 
 describe('the rules, on 457 valid statements', () => {
-  const skip: Record<string, RegExp[]> = { transactsql: [/LIMIT/i, /\|\|/, /SELECT "id"/], mysql: [/\|\|/, /SELECT "id"/] };
-  const fits = (d: string, c: { d: string; sql: string }) => c.d === d && !(skip[DIALECT[d]] ?? []).some((r) => r.test(c.sql));
+  const fits = (d: string, c: { d: string; sql: string }) => c.d === d && !(SKIP[DIALECT[d]] ?? []).some((r) => r.test(c.sql));
   it('has the statements of every dialect', () => {
     expect(corpus).toHaveLength(457);
     expect(new Set(corpus.map(({ d }) => d))).toEqual(new Set(['std', 'pg', 'my', 'lite', 'ms']));
@@ -23,7 +23,7 @@ describe('the rules, on 457 valid statements', () => {
   it('gives no error on any of them, in the dialect that they are written for', () => {
     const wrong: string[] = [];
     for (const c of corpus) {
-      const dialects = c.d === 'std' ? (['standard', 'postgresql', 'mysql', 'sqlite', 'transactsql'] as const) : [DIALECT[c.d]];
+      const dialects = c.d === 'std' ? Object.values(DIALECT) : [DIALECT[c.d]];
       for (const dialect of dialects) {
         for (const f of checkRules(c.sql, { dialect, hints: true })) if (f.severity === 'error') wrong.push(`${dialect} ${f.rule} ${c.sql}`);
       }
@@ -43,12 +43,11 @@ describe('the rules, on 457 valid statements', () => {
 });
 
 describe('the syntax, from the parser of the dialect', () => {
-  const skip: Record<string, RegExp[]> = { transactsql: [/LIMIT/i, /\|\|/, /SELECT "id"/], mysql: [/\|\|/, /SELECT "id"/] };
   it.each(['std', 'pg', 'my', 'lite', 'ms'])('gives no error on the valid %s statements: what the parser cannot read is not checked', async (d) => {
     const errors: string[] = [];
-    const dialects = d === 'std' ? (['standard', 'postgresql', 'mysql', 'sqlite', 'transactsql'] as const) : [DIALECT[d]];
+    const dialects = d === 'std' ? Object.values(DIALECT) : [DIALECT[d]];
     for (const dialect of dialects) {
-      for (const c of corpus.filter((one) => one.d === d && !(skip[dialect] ?? []).some((r) => r.test(one.sql)))) {
+      for (const c of corpus.filter((one) => one.d === d && !(SKIP[dialect] ?? []).some((r) => r.test(one.sql)))) {
         const { findings } = await checkSql(c.sql, { dialect, hints: true });
         for (const f of findings) if (f.severity === 'error' && f.rule === 'syntax-error') errors.push(`${dialect}: ${c.sql}`);
       }
