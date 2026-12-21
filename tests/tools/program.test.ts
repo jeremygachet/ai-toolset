@@ -33,10 +33,15 @@ async function batch(items: unknown[], command = 'run', more: object = {}, env: 
 }
 const percent = { operation: 'percentage', args: { percent: 15, whole: 240 } };
 const words = (text: string, more: object = {}) => ({ operation: 'count_text', args: { text, unit: 'words', ...more } });
-/** A copy of the program, with its own worker: one that is changed, or that never ends for one text. */
-function copyWithWorker(change: (code: string) => string) {
+/** A copy of the program, in a new folder. */
+function copyProgram() {
   const copy = join(tempFolder(), 'toolset');
   cpSync(skill, copy, { recursive: true });
+  return copy;
+}
+/** A copy of the program, with its own worker: one that is changed, or that never ends for one text. */
+function copyWithWorker(change: (code: string) => string) {
+  const copy = copyProgram();
   const worker = join(copy, 'program', 'worker.mjs');
   writeFileSync(worker, change(readFileSync(worker, 'utf8')));
   return join(copy, 'program', 'toolset.mjs');
@@ -72,11 +77,9 @@ describe('the built program', () => {
   });
   it('stops a calculation that never ends, and says when the program itself failed', async () => {
     const broken = async (code: string) => {
-      const copy = join(tempFolder(), 'toolset');
-      cpSync(skill, copy, { recursive: true });
-      writeFileSync(join(copy, 'program', 'worker.mjs'), code);
+      const file = copyWithWorker(() => code);
       // Calls that read a file have 60 s: the test shortens it.
-      const { code: exit, out } = await start(['run'], JSON.stringify(apart), join(copy, 'program', 'toolset.mjs'), base, { TOOLSET_TEST_HANG: '3:count_text' });
+      const { code: exit, out } = await start(['run'], JSON.stringify(apart), file, base, { TOOLSET_TEST_HANG: '3:count_text' });
       return { exit, code: JSON.parse(out).error.code };
     };
     expect(await Promise.all([broken('for(;;);'), broken('process.exit(3)'), broken('import "./missing.mjs"'), broken('process.kill(process.pid, "SIGKILL")')])).toEqual([
@@ -90,11 +93,8 @@ describe('the built program', () => {
 
 describe('packages that write on the screen', () => {
   it('does not mix their lines with the answer', async () => {
-    const copy = join(tempFolder(), 'toolset');
-    cpSync(skill, copy, { recursive: true });
-    const worker = join(copy, 'program', 'worker.mjs');
-    writeFileSync(worker, `console.log('noise'); console.warn('noise');\n${readFileSync(worker, 'utf8')}`);
-    const { out, noise } = await start(['run'], JSON.stringify(apart), join(copy, 'program', 'toolset.mjs'));
+    const file = copyWithWorker((code) => `console.log('noise'); console.warn('noise');\n${code}`);
+    const { out, noise } = await start(['run'], JSON.stringify(apart), file);
     expect(JSON.parse(out).result).toMatchObject({ words: 2 });
     expect(noise).toBe('');
   });
@@ -181,8 +181,7 @@ describe('the catalog and the list for other programs', () => {
   it('gives one program per family, and a call needs only its own', async () => {
     const tools = readdirSync(join(skill, 'program', 'tools')).sort();
     expect(tools).toEqual(families.map(({ id }) => `${id}.mjs`).sort());
-    const copy = join(tempFolder(), 'toolset');
-    cpSync(skill, copy, { recursive: true });
+    const copy = copyProgram();
     for (const file of tools) if (file !== 'units.mjs') rmSync(join(copy, 'program', 'tools', file));
     const { out } = await start(['run'], JSON.stringify({ operation: 'convert_unit', args: mile }), join(copy, 'program', 'toolset.mjs'));
     expect(JSON.parse(out).result.value).toBe(1.609344);
@@ -224,8 +223,7 @@ describe('one process', () => {
     expect(JSON.parse((await start(['run'], long)).out).result).toBeDefined();
   });
   it('refuses a wrong call before anything is loaded, and says what is wrong', async () => {
-    const copy = join(tempFolder(), 'toolset');
-    cpSync(skill, copy, { recursive: true });
+    const copy = copyProgram();
     for (const file of readdirSync(join(copy, 'program', 'tools'))) rmSync(join(copy, 'program', 'tools', file));
     const empty = join(copy, 'program', 'toolset.mjs');
     const { code, out } = await start(['run'], JSON.stringify({ operation: 'percentage', args: { percent: 'x' } }), empty);
