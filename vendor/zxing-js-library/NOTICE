@@ -14,6 +14,15 @@ Changes made in this fork, branch node-lean, by Jérémy Gachet in 2026:
   text encoding files (MultiFormatReader, MultiFormatOneDReader, index), readBarcodes (retry ladder with a
   time limit, reading of every code of an image by erasing each code found, places of Data Matrix and Aztec
   codes), grey image functions, and a text of UPC-E and EAN-8 that needs two rows.
+- readBarcodes, places of Data Matrix and Aztec codes (src/node/locate.ts): the image is looked at in several sizes, so that
+  codes with any size of modules are found on a page of any size, and the cut round a code has the code in its middle, also at
+  the edge of the page (before, only codes of 1 to 3 pixels a module were found, and the others only when they happened to be
+  in the middle of a half or a quarter of the page). The erasing of a one dimensional code goes on past the middle of its end
+  patterns to the last bar, so that nothing of it is left to be taken for another code. The passes after the first cut out the
+  halves and quarters of the image only when the first code was found that way. Exceptions have no stack trace while a
+  read lasts.
+- src/node/customError.ts: the base class of the exceptions in the module of scripts/build-node.mjs (it replaces the package
+  ts-custom-error there): the readers say "not found" by throwing, thousands of times for one image.
 - scripts/build-node.mjs: one minified ES module of src/node/index.ts.
 - Tests for the changes, in src/test/core and src/test/node.
 The files that were changed from the original carry a note at the top. The original files of the library

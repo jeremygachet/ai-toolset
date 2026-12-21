@@ -30,11 +30,13 @@ const { metafile } = await build({
   minify: true,
   legalComments: 'none',
   metafile: true,
+  // The readers say "not found" by throwing, thousands of times for one image: the exception of this module has no stack trace work.
+  alias: { 'ts-custom-error': './src/node/customError.ts' },
   banner: { js: `/*! zxing-js-library node-lean, fork of @zxing/library ${version}, commit ${commit.slice(0, 12)}. Apache-2.0, see LICENSE and NOTICE. */` },
   logLevel: 'warning'
 });
 // The parts that the Node build leaves out must not be inside.
-const left = Object.keys(metafile.inputs).filter((file) => /(^|\/)(qrcode|microqr|maxicode|rss|browser|test)(\/|\.ts$)|text-encoding/i.test(file));
+const left = Object.keys(metafile.inputs).filter((file) => /(^|\/)(qrcode|microqr|maxicode|rss|browser|test)(\/|\.ts$)|text-encoding|ts-custom-error/i.test(file));
 if (left.length) throw new Error(`The module holds what the Node build leaves out:\n${left.join('\n')}`);
 for (const file of ['LICENSE', 'NOTICE']) copyFileSync(join(fork, file), join(here, file));
 
