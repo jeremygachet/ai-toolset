@@ -1,5 +1,6 @@
-import { readText } from '../lib/files';
-import { type Args, type Context, type Family, type Field, ToolError } from '../lib/operation';
+import { readText, readTextOrFailure } from '../lib/files';
+import { type Args, type Context, ENCODINGS, type Family, type Field, ToolError } from '../lib/operation';
+import { check, checkSingleSource, exactlyOne, onlyFor } from '../lib/validate';
 
 // Engines load only when an operation runs, so that the list stays fast.
 const engine = () => import('../../vendor/jellykit/engines/json-core');
@@ -17,17 +18,6 @@ export const engineIndent = (indent = '2') => INDENTS[indent];
 const keySeparator: Field = { type: 'string', minLength: 1, description: 'Goes between the names of a nested key. Default ".".' };
 const draftField: Field = { type: 'string', enum: ['draft-07', '2020-12'] };
 
-export function check(isRight: boolean, message: string, fix?: string): void {
-  if (!isRight) throw new ToolError('INVALID_INPUT', message, fix);
-}
-
-/** Fields that fit one choice only are refused for the others, because they would have no effect. */
-export function onlyFor(args: Args, names: string[], fits: boolean, choice: string): void {
-  const extra = names.find((name) => args[name] !== undefined);
-  check(fits || extra === undefined, `${extra} is only for ${choice}`);
-}
-
-const ENCODINGS = ['utf-8', 'utf-16le', 'utf-16be', 'windows-1252'];
 /** Of each document that fails several checks, only this many are listed. */
 const MAX_LISTED_ERRORS = 20;
 
@@ -39,15 +29,7 @@ async function readDocuments(context: Context, args: Args, notes: string[]): Pro
   const fromPaths: string[] | undefined = args.paths;
   const own: string[] = [];
   const documents = await Promise.all(
-    (fromPaths ?? (args.texts as string[])).map(async (entry) => {
-      if (!fromPaths) return entry;
-      try {
-        return await readText(context, { path: entry, encoding: args.encoding }, '', own);
-      } catch (error) {
-        if (!(error instanceof ToolError) || error.code === 'NEEDS_APPROVAL' || error.code === 'REFUSED_PATH') throw error;
-        return { failure: error.message };
-      }
-    })
+    (fromPaths ?? (args.texts as string[])).map(async (entry) => (fromPaths ? readTextOrFailure(context, entry, args.encoding, own) : entry))
   );
   notes.push(...new Set(own));
   return documents;
@@ -140,7 +122,7 @@ export const json: Family = {
       hint: 'exactly one of json_path and json_paths',
       example: { text: '{"books":[{"t":"A","p":25},{"t":"B","p":42}]}', json_path: '$.books[?(@.p < 30)].t' },
       async run({ json_path, json_paths, indent }, _context, text) {
-        check((json_path === undefined) !== (json_paths === undefined), 'Give exactly one of json_path and json_paths');
+        exactlyOne(json_path, json_paths, 'json_path', 'json_paths');
         onlyFor({ indent }, ['indent'], json_paths === undefined, 'json_path');
         const paths: string[] = json_paths ?? [json_path];
         const assumptions = ['The path follows RFC 9535: a text never equals a number, and != is also true when the field is missing.'];
@@ -285,9 +267,7 @@ export const json: Family = {
       example: { text: '{"age":"x"}', text_b: '{"type":"object","properties":{"age":{"type":"integer"}}}', draft: '2020-12' },
       async run(args, context) {
         const { draft, texts, paths } = args;
-        const given = ['text', 'path', 'texts', 'paths'].filter((name) => args[name] !== undefined);
-        check(given.length === 1, 'Give exactly one of text, path, texts and paths');
-        check(texts === undefined || args.encoding === undefined, 'encoding is only for path and paths');
+        checkSingleSource(args);
         const isMany = texts !== undefined || paths !== undefined;
         const notes: string[] = [];
         const text = isMany ? '' : await readText(context, args, '', notes);

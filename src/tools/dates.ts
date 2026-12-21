@@ -1,4 +1,5 @@
-import { type Args, type Family, type Field, type Outcome, ToolError } from '../lib/operation';
+import type { Args, Family, Field, Outcome } from '../lib/operation';
+import { invalid } from '../lib/validate';
 
 type Engine = typeof import('../../vendor/jellykit/engines/dates-engine');
 const engine = (): Promise<Engine> => import('../../vendor/jellykit/engines/dates-engine');
@@ -19,7 +20,7 @@ function checkDates({ parseDateYmd }: Engine, args: Args, ...names: string[]): v
     try {
       parseDateYmd(args[name]);
     } catch (error) {
-      throw new ToolError('INVALID_INPUT', `${name}: ${(error as Error).message}`, 'Give a real date as YYYY-MM-DD, such as 2026-03-31.');
+      throw invalid(`${name}: ${(error as Error).message}`, 'Give a real date as YYYY-MM-DD, such as 2026-03-31.');
     }
   }
 }
@@ -48,7 +49,7 @@ export const dates: Family = {
       example: { start_date: '2026-01-31', months: 1 },
       async run(args): Promise<Outcome> {
         const { start_date, years, months, weeks, days } = args;
-        if ([years, months, weeks, days].every((value) => value === undefined)) throw new ToolError('INVALID_INPUT', 'Give at least one of years, months, weeks and days');
+        if ([years, months, weeks, days].every((value) => value === undefined)) throw invalid('Give at least one of years, months, weeks and days');
         const loaded = await engine();
         checkDates(loaded, args, 'start_date');
         const moved = loaded.addSubtractDate(start_date, 'add', { years, months, weeks, days });
@@ -202,7 +203,7 @@ export const dates: Family = {
       hint: 'time_zone if a value has no offset',
       example: { start_datetime: '2026-03-29T01:00:00', end_datetime: '2026-03-29T04:00:00', time_zone: 'Europe/Paris' },
       async run({ start_datetime, end_datetime, time_zone }): Promise<Outcome> {
-        if ([start_datetime, end_datetime].some(isDateAlone)) throw new ToolError('INVALID_INPUT', 'Both values need a time', 'For dates alone, use date_difference.');
+        if ([start_datetime, end_datetime].some(isDateAlone)) throw invalid('Both values need a time', 'For dates alone, use date_difference.');
         const loaded = await engine();
         const { assumptions } = readInstants(loaded, [start_datetime, end_datetime], time_zone);
         const span = loaded.calculateDurationBetween(start_datetime, end_datetime, time_zone);
@@ -282,7 +283,7 @@ export const dates: Family = {
       async run({ time_zones, at_datetime }): Promise<Outcome> {
         const loaded = await engine();
         if (at_datetime !== undefined && !/(Z|[+-]\d{2}:\d{2})\s*$/.test(at_datetime)) {
-          throw new ToolError('INVALID_INPUT', 'at_datetime needs a time with Z or an offset', 'Write 2026-01-15T12:00:00Z or 2026-01-15T13:00:00+01:00. For a local time, use convert_time_zone.');
+          throw invalid('at_datetime needs a time with Z or an offset', 'Write 2026-01-15T12:00:00Z or 2026-01-15T13:00:00+01:00. For a local time, use convert_time_zone.');
         }
         const instant = at_datetime === undefined ? new Date(Math.floor(Date.now() / 1000) * 1000) : loaded.parseIsoDateTime(at_datetime).date;
         return {
@@ -307,7 +308,7 @@ export const dates: Family = {
         const forms = loaded.formatIso8601(datetime, time_zone);
         // The engine takes week and day from the UTC date, which can be the day before the local one.
         const day = forms.localOffsetIso === null ? forms.dateOnly : forms.localOffsetIso.split('T')[0];
-        if (!/^\d{4}-/.test(day) || day < '0100') throw new ToolError('INVALID_INPUT', `In ${time_zone}, this time falls outside years 0100-9999`);
+        if (!/^\d{4}-/.test(day) || day < '0100') throw invalid(`In ${time_zone}, this time falls outside years 0100-9999`);
         const { isoYear, isoWeek, isoWeekday, dayOfYear } = loaded.getIsoWeekInfo(day);
         return {
           result: {
@@ -358,7 +359,7 @@ export const dates: Family = {
         if (areDates && time_zone !== undefined) loaded.assertTimeZone(time_zone);
         const { instants, usedTimeZone, assumptions: conventions } = readInstants(loaded, values, areDates ? 'UTC' : time_zone);
         const assumptions = areDates ? ['Both values are dates alone, so whole days are counted, and time_zone changes nothing.'] : conventions;
-        if (time_zone !== undefined && !usedTimeZone) throw new ToolError('INVALID_INPUT', 'Both values carry an offset, so time_zone has no effect. Leave it out.');
+        if (time_zone !== undefined && !usedTimeZone) throw invalid('Both values carry an offset, so time_zone has no effect. Leave it out.');
         const [target, reference] = instants.map((instant) => instant.getTime());
         const relative = loaded.formatRelativeTime(target, reference, language);
         if (relative.approximate) assumptions.push('The wording is rounded, with months of 30 days and years of 365 days. diff_seconds is exact.');

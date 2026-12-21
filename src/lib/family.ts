@@ -1,5 +1,5 @@
-import { registerFamily } from './core';
-import { type Family, ToolError } from './operation';
+import { describeFailure, type Failure, perform, type Performed, registerFamily } from './core';
+import { type Args, type Family, ToolError } from './operation';
 
 const loaded = new Set<string>();
 
@@ -14,4 +14,14 @@ export async function loadFamily(id: string): Promise<void> {
     throw new ToolError('INTERNAL', `The tools of the family "${id}" cannot be loaded: ${(error as Error).message}`);
   }
   loaded.add(id);
+}
+
+/** Loads the family, then runs the operation. Any error becomes the failure of the answer. */
+export async function performLoaded(family: string, operation: string, args: Args, options: { cwd: string; approved: boolean }): Promise<Performed | { failure: Failure }> {
+  try {
+    await loadFamily(family);
+    return await perform(operation, args, options);
+  } catch (error) {
+    return { failure: describeFailure(error, operation) };
+  }
 }

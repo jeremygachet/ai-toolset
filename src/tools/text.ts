@@ -1,4 +1,5 @@
 import { type Family, type Field, type Outcome, ToolError } from '../lib/operation';
+import { check, exactlyOne } from '../lib/validate';
 
 const engine = () => import('../../vendor/jellykit/engines/text-analyze');
 
@@ -130,9 +131,9 @@ export const text: Family = {
       hint: 'exactly one of unit, units',
       example: { text: "Bonjour, l'été arrive.", unit: 'words' },
       async run({ unit, units, paragraph_break }, _context, source): Promise<Outcome> {
-        if ((unit === undefined) === (units === undefined)) throw new ToolError('INVALID_INPUT', 'Give exactly one of unit and units');
+        exactlyOne(unit, units, 'unit', 'units');
         const chosen: Unit[] = units === undefined ? [unit] : expandUnits(units);
-        if (paragraph_break !== undefined && !chosen.includes('paragraphs')) throw new ToolError('INVALID_INPUT', 'paragraph_break is only for unit paragraphs');
+        check(paragraph_break === undefined || chosen.includes('paragraphs'), 'paragraph_break is only for unit paragraphs');
         const measure = await measurer(paragraph_break === 'newline');
         if (units === undefined) return measure(unit, source);
         const parts = chosen.map((name) => [name, measure(name, source)] as const);
@@ -294,11 +295,11 @@ export const text: Family = {
       hint: 'exactly one of kind, kinds',
       example: { text: 'Write to a.b@example.com or Info@Example.org, not to a.b@example.com.', kind: 'emails' },
       async run({ kind, kinds, deduplicate = false, sort, case_sensitive, include_www, cursor: start, output_path }, context, source): Promise<Outcome> {
-        if ((kind === undefined) === (kinds === undefined)) throw new ToolError('INVALID_INPUT', 'Give exactly one of kind and kinds');
+        exactlyOne(kind, kinds, 'kind', 'kinds');
         const chosen: Kind[] = kinds ?? [kind];
         if (new Set(chosen).size !== chosen.length) throw new ToolError('INVALID_INPUT', 'kinds names a kind twice');
         if (case_sensitive !== undefined && chosen.every((name) => name === 'urls')) throw new ToolError('INVALID_INPUT', 'case_sensitive is not for urls: capitals in a link always matter');
-        if (include_www !== undefined && !chosen.includes('urls')) throw new ToolError('INVALID_INPUT', 'include_www is only for urls');
+        check(include_www === undefined || chosen.includes('urls'), 'include_www is only for urls');
         if (output_path !== undefined && start !== undefined) throw new ToolError('INVALID_INPUT', 'output_path writes the whole list, so leave cursor out');
         if (kinds !== undefined && start !== undefined) throw new ToolError('INVALID_INPUT', 'cursor reads the list of one kind in parts, so use kind, or leave cursor out');
         const target = output_path === undefined ? undefined : await context.checkOutput(output_path);

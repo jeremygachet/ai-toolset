@@ -96,7 +96,18 @@ export class ToolError extends Error {
   }
 }
 
-const ENCODINGS = ['utf-8', 'utf-16le', 'utf-16be', 'windows-1252'];
+export const isCode = (error: unknown, ...codes: string[]): error is ToolError => error instanceof ToolError && codes.includes(error.code);
+
+/** The error of one item of a list. A refused file, missing approval or a bug stops the whole call: it is thrown again. */
+export function perItem(error: unknown): ToolError {
+  if (!(error instanceof ToolError) || isCode(error, 'NEEDS_APPROVAL', 'REFUSED_PATH')) throw error;
+  return error;
+}
+
+/** The same error, with the item or the step that it belongs to in front of its message. */
+export const prefixed = (label: string, error: ToolError): ToolError => new ToolError(error.code, `${label}: ${error.message}`, error.fix);
+
+export const ENCODINGS = ['utf-8', 'utf-16le', 'utf-16be', 'windows-1252'];
 
 /** All fields of an operation, with those that source and savable add. */
 export function allFields(operation: Operation): Record<string, Field> {

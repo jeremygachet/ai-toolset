@@ -1,5 +1,7 @@
-import { readText } from '../lib/files';
-import { type Args, type Context, type Family, type Field, type Operation, type Outcome, type OutputFile, ToolError } from '../lib/operation';
+import { readText, readTextOrFailure } from '../lib/files';
+import { type Args, type Context, ENCODINGS, type Family, type Field, type Operation, type Outcome, type OutputFile, ToolError } from '../lib/operation';
+import { check, checkSingleSource, onlyFor, refuse } from '../lib/validate';
+import { DELIMITERS } from './values';
 
 // Engines load only when an operation runs, so that the list stays fast. The parser builds load one at a time, from the check.
 const engine = () => import('../../vendor/jellykit/engines/sql-engine');
@@ -11,7 +13,6 @@ export const SQL_WARNING =
   'SQL tools only read and rewrite text. They do not run the SQL and do not see your database, so they cannot prove that a query is correct or safe. Read the result, send values as parameters from your program, and test on a copy of the data before you run it on real data.';
 
 const DIALECTS = ['standard', 'postgresql', 'mysql', 'sqlite', 'transactsql'];
-const ENCODINGS = ['utf-8', 'utf-16le', 'utf-16be', 'windows-1252'];
 const LANGUAGES: Record<string, string> = { standard: 'sql', postgresql: 'postgresql', mysql: 'mysql', sqlite: 'sqlite', transactsql: 'transactsql' };
 const NAMES: Record<string, string> = { standard: 'standard SQL', postgresql: 'PostgreSQL', mysql: 'MySQL', sqlite: 'SQLite', transactsql: 'SQL Server' };
 
@@ -31,17 +32,6 @@ const inputFields: Record<string, Field> = {
 };
 const SOURCE_HINT = 'exactly one of text, path, texts, paths';
 
-const fail = (message: string, fix?: string): never => {
-  throw new ToolError('INVALID_INPUT', message, fix);
-};
-const check = (isRight: boolean, message: string, fix?: string): void => {
-  if (!isRight) fail(message, fix);
-};
-/** Fields that fit one choice only are refused for the others, because they would have no effect. */
-function onlyFor(args: Args, names: string[], fits: boolean, choice: string): void {
-  const extra = names.find((name) => args[name] !== undefined);
-  check(fits || extra === undefined, `${extra} is only for ${choice}`);
-}
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 interface Source {
@@ -53,9 +43,7 @@ interface Source {
 
 /** The texts of a call: one, or a list. A list never stops for a text that cannot be read, except when a file is refused or needs approval. */
 async function readSources(args: Args, context: Context, notes: string[], limit: number): Promise<{ many: boolean; sources: Source[] }> {
-  const given = ['text', 'path', 'texts', 'paths'].filter((name) => args[name] !== undefined);
-  check(given.length === 1, 'Give exactly one of text, path, texts and paths');
-  check(args.texts === undefined || args.encoding === undefined, 'encoding is only for path and paths');
+  checkSingleSource(args);
   const verify = (text: string): string | undefined => (!text.trim() ? 'The text is empty' : text.length > limit ? `The text has ${text.length} characters; the limit is ${limit.toLocaleString('en-US')}` : undefined);
   if (args.texts === undefined && args.paths === undefined) {
     const text = await readText(context, args, '', notes);
@@ -70,12 +58,9 @@ async function readSources(args: Args, context: Context, notes: string[], limit:
       const item = args.paths ? entry : `texts[${index}]`;
       let text = entry;
       if (args.paths) {
-        try {
-          text = await readText(context, { path: entry, encoding: args.encoding }, '', own);
-        } catch (error) {
-          if (!(error instanceof ToolError) || error.code === 'NEEDS_APPROVAL' || error.code === 'REFUSED_PATH') throw error;
-          return { item, failure: error.message };
-        }
+        const read = await readTextOrFailure(context, entry, args.encoding, own);
+        if (typeof read !== 'string') return { item, failure: read.failure };
+        text = read;
       }
       return { item, text };
     })
@@ -262,8 +247,6 @@ async function checkOne(text: string, args: Args, budget: { left: number }): Pro
 // data_to_sql
 // ---------------------------------------------------------------------------
 
-const DELIMITERS: Record<string, string> = { comma: ',', semicolon: ';', tab: '\t', pipe: '|', colon: ':', space: ' ' };
-
 /** The text of one input that is read as rows. */
 function isJson(text: string): boolean {
   return /^[\s\uFEFF]*[[{]/.test(text);
@@ -417,7 +400,7 @@ const operations: Operation[] = [
       check(identifiers.length + values.length > 0, 'There is nothing to quote');
       check(value_type === 'auto' || values.length > 0, 'value_type is only for values');
       const { quoteSqlIdentifier, quoteSqlValue } = await engine();
-      const at = (list: string, i: number, error: unknown): never => fail(`${list}[${i}]: ${message(error)}`);
+      const at = (list: string, i: number, error: unknown): never => refuse(`${list}[${i}]: ${message(error)}`);
       const quotedNames = identifiers.map((name, i) => {
         try {
           return quoteSqlIdentifier(name, chosen, { splitDots: split_dots });
@@ -507,7 +490,7 @@ const operations: Operation[] = [
       let totalRows = 0;
       let totalStatements = 0;
       for (const { item, text, failure } of sources) {
-        if (text === undefined) return fail(`${item}: ${failure}`);
+        if (text === undefined) return refuse(`${item}: ${failure}`);
         try {
           let { columns, rows } = isJson(text) ? readJsonTable(text) : readCsvTable(text, { delimiter: args.delimiter === undefined || args.delimiter === 'auto' ? undefined : DELIMITERS[args.delimiter], hasHeader: args.has_header, types: args.types, notes: warnings });
           if (isJson(text)) onlyFor(args, ['delimiter', 'has_header', 'types'], false, 'CSV input');

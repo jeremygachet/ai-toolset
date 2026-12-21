@@ -1,16 +1,14 @@
-import { type Family, type Field, ToolError } from '../lib/operation';
-import { tidy } from './values';
+import type { Family, Field } from '../lib/operation';
+import { exactlyOne, invalid } from '../lib/validate';
+import { positive, tidy } from './values';
 
 // Engines load only when an operation runs, so that the list stays fast.
 const engine = () => import('../../vendor/jellykit/engines/math-calculators');
 const listEngine = () => import('../../vendor/jellykit/engines/stats');
 
 const number: Field = { type: 'number' };
-const positive: Field = { type: 'number', exclusiveMinimum: 0 };
 const numberOrText: Field = { type: ['number', 'string'], description: 'A plain number; between quotes above 2^53.' };
 const values: Field = { type: 'array', items: number, minItems: 1 };
-
-const invalid = (message: string, fix?: string) => new ToolError('INVALID_INPUT', message, fix);
 
 /** An exact decimal text as a number, or still as text when a number would lose digits. */
 function exactNumber(text: string): number | string {
@@ -474,7 +472,7 @@ export const math: Family = {
       hint: 'percentile or score',
       example: { values: [15, 20, 35, 40, 50], percentile: 40 },
       async run({ values: list, percentile, score, method }) {
-        if ((percentile === undefined) === (score === undefined)) throw invalid('Give exactly one of percentile and score');
+        exactlyOne(percentile, score, 'percentile', 'score');
         const { computePercentile, computePercentileRank } = await listEngine();
         if (score !== undefined) {
           if (method !== undefined) throw invalid('method is only for percentile, not for score');

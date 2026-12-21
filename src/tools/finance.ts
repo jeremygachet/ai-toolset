@@ -1,15 +1,17 @@
 import type { ScheduleRow } from '../../vendor/jellykit/engines/finance-calculators';
 import { type Family, type Field, ToolError } from '../lib/operation';
+import { exactlyOne, invalid } from '../lib/validate';
+import { positive } from './values';
 
 // Engines load only when an operation runs, so that the list stays fast.
 const engine = () => import('../../vendor/jellykit/engines/finance-calculators');
 
 const amount: Field = { type: 'number', minimum: 0 };
-const positive: Field = { type: 'number', exclusiveMinimum: 0 };
 const percent: Field = { type: 'number', minimum: 0, description: '5 means 5 %.' };
 const people: Field = { type: 'integer', minimum: 1, maximum: 200 };
 const decimals: Field = { type: 'integer', minimum: 0, maximum: 6, description: 'Decimals of the money amounts. Default 2.' };
 const schedule: Field = { type: 'string', enum: ['none', 'yearly', 'per_period'], description: 'Table of the years or of every payment. Default none.' };
+const monthlySchedule: Field = { ...schedule, description: 'Table of the years or of every month. Default none.' };
 
 const ONE_BY_ONE = 'Each amount of the schedule is rounded on its own, so a row can be off by one cent.';
 const MAX_SCHEDULE_LENGTH = 18_000;
@@ -111,7 +113,7 @@ export const finance: Family = {
         home_price: positive,
         down_payment_amount: { ...amount, description: 'An amount, not a percentage.' },
         annual_rate_percent: percent,
-        term_years: { type: 'number', exclusiveMinimum: 0, maximum: 50 },
+        term_years: { ...positive, maximum: 50 },
         annual_property_tax: { ...amount, description: 'An amount per year.' },
         annual_insurance: { ...amount, description: 'Home or borrower insurance, an amount per year.' },
         monthly_hoa: { ...amount, description: 'Monthly charges of the building.' },
@@ -176,10 +178,10 @@ export const finance: Family = {
       fields: {
         principal: amount,
         annual_rate_percent: percent,
-        years: { type: 'number', exclusiveMinimum: 0, maximum: 100, description: 'A whole number of months: 1.5 is 18 months.' },
+        years: { ...positive, maximum: 100, description: 'A whole number of months: 1.5 is 18 months.' },
         compounding: { type: 'string', enum: ['annually', 'semi_annually', 'quarterly', 'monthly', 'daily', 'continuous'] },
         monthly_contribution: { ...amount, description: 'Paid at the end of each month. For the start of the month, use recurring_investment.' },
-        schedule: { ...schedule, description: 'Table of the years or of every month. Default none.' },
+        schedule: monthlySchedule,
         decimals
       },
       required: ['principal', 'annual_rate_percent', 'years', 'compounding'],
@@ -217,7 +219,7 @@ export const finance: Family = {
     {
       name: 'simple_interest',
       title: 'Calculate simple interest on a sum, with no interest on interest: the amount owed and the yearly interest',
-      fields: { principal: positive, annual_rate_percent: percent, years: { type: 'number', exclusiveMinimum: 0, maximum: 100 }, decimals },
+      fields: { principal: positive, annual_rate_percent: percent, years: { ...positive, maximum: 100 }, decimals },
       required: ['principal', 'annual_rate_percent', 'years'],
       example: { principal: 1000, annual_rate_percent: 5, years: 3 },
       async run({ principal, annual_rate_percent, years, decimals: places }) {
@@ -231,9 +233,9 @@ export const finance: Family = {
       fields: {
         monthly_investment: positive,
         annual_return_percent: percent,
-        years: { type: 'number', exclusiveMinimum: 0, maximum: 60, description: 'A whole number of months: 1.5 is 18 months.' },
+        years: { ...positive, maximum: 60, description: 'A whole number of months: 1.5 is 18 months.' },
         annual_step_up_percent: { ...percent, description: 'Yearly increase of the deposit. Default 0.' },
-        schedule: { ...schedule, description: 'Table of the years or of every month. Default none.' },
+        schedule: monthlySchedule,
         decimals
       },
       required: ['monthly_investment', 'annual_return_percent', 'years'],
@@ -269,7 +271,7 @@ export const finance: Family = {
         annual_return_percent: percent,
         months: { type: 'integer', minimum: 1, maximum: 1200 },
         current_savings: { ...amount, description: 'Default 0.' },
-        schedule: { ...schedule, description: 'Table of the years or of every month. Default none.' },
+        schedule: monthlySchedule,
         decimals
       },
       required: ['target_amount', 'annual_return_percent', 'months'],
@@ -303,7 +305,7 @@ export const finance: Family = {
     {
       name: 'cagr',
       title: 'Calculate the average annual growth rate, or CAGR, between two values over a set number of years',
-      fields: { start_value: positive, end_value: positive, years: { type: 'number', exclusiveMinimum: 0, maximum: 200 }, decimals },
+      fields: { start_value: positive, end_value: positive, years: { ...positive, maximum: 200 }, decimals },
       required: ['start_value', 'end_value', 'years'],
       example: { start_value: 1000, end_value: 2000, years: 10 },
       async run({ start_value, end_value, years, decimals: places }) {
@@ -324,7 +326,7 @@ export const finance: Family = {
       fields: {
         amount: positive,
         annual_inflation_percent: { type: 'number', minimum: -50, maximum: 200, description: '3 means 3 %.' },
-        years: { type: 'number', exclusiveMinimum: 0, maximum: 150 },
+        years: { ...positive, maximum: 150 },
         decimals
       },
       required: ['amount', 'annual_inflation_percent', 'years'],
@@ -353,15 +355,13 @@ export const finance: Family = {
       title: 'Find how many years a sum takes to double at a given rate, or the rate needed to double it in a set time',
       fields: {
         annual_rate_percent: { ...positive, maximum: 200, description: '8 means 8 %.' },
-        target_years: { type: 'number', exclusiveMinimum: 0, maximum: 200 }
+        target_years: { ...positive, maximum: 200 }
       },
       required: [],
       hint: 'exactly 1 of the 2',
       example: { annual_rate_percent: 8 },
       async run({ annual_rate_percent, target_years }) {
-        if ((annual_rate_percent === undefined) === (target_years === undefined)) {
-          throw new ToolError('INVALID_INPUT', 'Give exactly one of annual_rate_percent and target_years', 'The rate gives the years to double, and the years give the rate.');
-        }
+        exactlyOne(annual_rate_percent, target_years, 'annual_rate_percent', 'target_years', 'The rate gives the years to double, and the years give the rate.');
         const { calculateRuleOf72 } = await engine();
         const assumptions = ['Interest is added once a year.'];
         if (target_years !== undefined) {
@@ -441,7 +441,7 @@ export const finance: Family = {
       example: { bill_amount: 50, tip_percent: 20 },
       async run({ bill_amount, tip_percent, people: count = 1, tax_percent, tip_on_pre_tax, round_per_person = 'none', decimals: places }) {
         if (tip_on_pre_tax !== undefined && tax_percent === undefined) {
-          throw new ToolError('INVALID_INPUT', 'tip_on_pre_tax needs tax_percent, with bill_amount before tax', 'Give both, or leave tip_on_pre_tax out: the tip is then on the whole bill_amount.');
+          throw invalid('tip_on_pre_tax needs tax_percent, with bill_amount before tax', 'Give both, or leave tip_on_pre_tax out: the tip is then on the whole bill_amount.');
         }
         const { calculateTip } = await engine();
         let found: ReturnType<typeof calculateTip>;
@@ -458,7 +458,7 @@ export const finance: Family = {
         } catch (error) {
           // The engine names its own settings here.
           if (!/nearest whole amount/.test((error as Error).message)) throw error;
-          throw new ToolError('INVALID_INPUT', 'Rounding each share to the nearest whole amount pays less than the bill', 'Use round_per_person: up_to_whole or none.');
+          throw invalid('Rounding each share to the nearest whole amount pays less than the bill', 'Use round_per_person: up_to_whole or none.');
         }
         return {
           result: {
@@ -493,7 +493,7 @@ export const finance: Family = {
       example: { subtotal: 100, people: 4, tax_percent: 10, tip_percent: 20 },
       async run({ subtotal, people: count, tax_percent = 0, tip_percent = 0, extra_fee, round_per_person = 'none', decimals: places = 2 }) {
         if (round_per_person === 'up_to_half' && places === 0) {
-          throw new ToolError('INVALID_INPUT', 'Shares rounded to a half need at least 1 decimal', 'Leave decimals out, or use round_per_person: up_to_whole.');
+          throw invalid('Shares rounded to a half need at least 1 decimal', 'Leave decimals out, or use round_per_person: up_to_whole.');
         }
         const { calculateSplitBill, roundMoney } = await engine();
         const found = calculateSplitBill({
@@ -571,8 +571,8 @@ export const finance: Family = {
       title: "Convert an appliance's watts and hours of use into kWh and cost per month and year, at your price per kWh",
       fields: {
         watts: positive,
-        hours_per_day: { type: 'number', exclusiveMinimum: 0, maximum: 24 },
-        days_per_month: { type: 'number', exclusiveMinimum: 0, maximum: 31 },
+        hours_per_day: { ...positive, maximum: 24 },
+        days_per_month: { ...positive, maximum: 31 },
         rate_per_kwh: amount,
         decimals
       },

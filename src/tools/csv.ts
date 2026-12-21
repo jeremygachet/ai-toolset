@@ -1,11 +1,12 @@
-import { type Args, type Family, type Field, type Operation, type Outcome, ToolError } from '../lib/operation';
-import { check, engineIndent, FROM_TEXT, indentField, onlyFor } from './json';
+import { type Args, type Family, type Field, type Operation, type Outcome, prefixed, ToolError } from '../lib/operation';
+import { check, onlyFor } from '../lib/validate';
+import { engineIndent, FROM_TEXT, indentField } from './json';
+import { DELIMITERS } from './values';
 
 // Engines load only when an operation runs, so that the list stays fast.
 const engine = () => import('../../vendor/jellykit/engines/csv-json-engine');
 type Engine = Awaited<ReturnType<typeof engine>>;
 
-const DELIMITERS: Record<string, string> = { comma: ',', semicolon: ';', tab: '\t', pipe: '|', colon: ':', space: ' ' };
 const delimiter: Field = {
   type: 'string',
   enum: [...Object.keys(DELIMITERS), 'auto'],
@@ -79,11 +80,16 @@ async function onTable<T>(args: Args, text: string, named: string[], run: (csv: 
   }
 }
 
+/** What the reader of a CSV result has to know about the file. FILE_NOTES below starts the same way. */
+const LF_NOTE = 'Line breaks between records are LF in the result; the input had others.';
+const UTF8_NOTE = 'A file saved with output_path is UTF-8 without BOM. In Excel, import it as "65001: Unicode (UTF-8)", or accents will be wrong.';
+const needsUtf8Note = (output: string) => /[^\x00-\x7f]/.test(output);
+
 /** A CSV result, with what the reader has to know about the file. */
 function csvOutcome(text: string, output: string, result: unknown, assumptions: string[], warnings: string[], ending?: string): Outcome {
   const notes = [...assumptions];
-  if (text.includes('\r') && ending !== 'crlf') notes.push('Line breaks between records are LF in the result; the input had others.');
-  if (/[^\x00-\x7f]/.test(output)) notes.push('A file saved with output_path is UTF-8 without BOM. In Excel, import it as "65001: Unicode (UTF-8)", or accents will be wrong.');
+  if (text.includes('\r') && ending !== 'crlf') notes.push(LF_NOTE);
+  if (needsUtf8Note(output)) notes.push(UTF8_NOTE);
   return { result, content: output, assumptions: notes, warnings };
 }
 
@@ -707,14 +713,14 @@ const family: Family = {
               : (({ rowCount, colCount }) => ({ rows: rowCount, columns: colCount }))(csv.parseCsvData(table, { delimiter: DELIMITERS[current], hasHeader }));
             counts.push({ step: index + 1, operation: operation.name, rows, columns });
           } catch (error) {
-            if (error instanceof ToolError) throw new ToolError(error.code, `${label}: ${error.message}`, error.fix);
+            if (error instanceof ToolError) throw prefixed(label, error);
             if (error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError || !(error instanceof Error)) throw error;
             throw new ToolError('INVALID_INPUT', `${label}: ${error.message}`);
           }
         }
         if (!aligned) {
-          if (text.includes('\r') && !/\r\n/.test(table)) assumptions.push('Line breaks between records are LF in the result; the input had others.');
-          if (/[^\x00-\x7f]/.test(table)) assumptions.push('A file saved with output_path is UTF-8 without BOM. In Excel, import it as "65001: Unicode (UTF-8)", or accents will be wrong.');
+          if (text.includes('\r') && !/\r\n/.test(table)) assumptions.push(LF_NOTE);
+          if (needsUtf8Note(table)) assumptions.push(UTF8_NOTE);
         }
         const { rows, columns } = counts[counts.length - 1];
         assumptions.push('rows does not count the header. The steps run in order, and each one reads the table that the step before gave.');
