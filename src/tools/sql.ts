@@ -1,6 +1,6 @@
 import { readText } from '../lib/files';
 import { type Args, type Context, type Family, type Field, type Operation, type Outcome, type OutputFile, ToolError } from '../lib/operation';
-import { check, onlyFor, refuse } from '../lib/validate';
+import { check, checkSingleSource, onlyFor, refuse } from '../lib/validate';
 
 // Engines load only when an operation runs, so that the list stays fast. The parser builds load one at a time, from the check.
 const engine = () => import('../../vendor/jellykit/engines/sql-engine');
@@ -43,9 +43,7 @@ interface Source {
 
 /** The texts of a call: one, or a list. A list never stops for a text that cannot be read, except when a file is refused or needs approval. */
 async function readSources(args: Args, context: Context, notes: string[], limit: number): Promise<{ many: boolean; sources: Source[] }> {
-  const given = ['text', 'path', 'texts', 'paths'].filter((name) => args[name] !== undefined);
-  check(given.length === 1, 'Give exactly one of text, path, texts and paths');
-  check(args.texts === undefined || args.encoding === undefined, 'encoding is only for path and paths');
+  checkSingleSource(args);
   const verify = (text: string): string | undefined => (!text.trim() ? 'The text is empty' : text.length > limit ? `The text has ${text.length} characters; the limit is ${limit.toLocaleString('en-US')}` : undefined);
   if (args.texts === undefined && args.paths === undefined) {
     const text = await readText(context, args, '', notes);

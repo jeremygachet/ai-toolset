@@ -1,6 +1,7 @@
 import { lstat, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type Context, type Family, ToolError } from '../lib/operation';
+import { exactlyOne } from '../lib/validate';
 
 /** Together with the short lists below, this stays under the limit of a result. */
 const PAGE_LENGTH = 8_000;
@@ -128,7 +129,7 @@ export const hashFiles: Family = {
       slow: true,
       example: { path: 'C:/dossier/fichier.zip', algorithm: 'sha256' },
       async run({ path, algorithm, algorithms, expected_hash }, context) {
-        if ((algorithm === undefined) === (algorithms === undefined)) throw new ToolError('INVALID_INPUT', 'Give exactly one of algorithm and algorithms');
+        exactlyOne(algorithm, algorithms, 'algorithm', 'algorithms');
         if (algorithms !== undefined && expected_hash !== undefined) throw new ToolError('INVALID_INPUT', 'expected_hash goes with algorithm, not with algorithms');
         const file = await context.checkInput(path);
         const engine = await import('../../vendor/jellykit/engines/encoding-crypto');

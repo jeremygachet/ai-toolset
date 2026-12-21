@@ -1,6 +1,7 @@
 import { basename, join } from 'node:path';
 import type { PDFDocument } from 'pdf-lib';
 import { type Args, type Context, type Family, type Field, type Outcome, type OutputFile, ToolError } from '../lib/operation';
+import { exactlyOne, onlyFor } from '../lib/validate';
 import { pageList, pagesField, pdfPath, withPdf } from './pdf-read';
 
 const engine = () => import('../../vendor/jellykit/engines/pdf-assembly');
@@ -151,12 +152,12 @@ async function finish(target: string, { bytes, result, sizes, ...rest }: Change)
 
 /** The calls that a tool refuses before any file is read, so that a wrong call does not give a half answer. */
 function chooseFiles(args: Args): 'one' | 'several' {
-  if ((args.path === undefined) === (args.paths === undefined)) throw new ToolError('INVALID_INPUT', 'Give exactly one of path and paths');
+  exactlyOne(args.path, args.paths, 'path', 'paths');
   return args.path === undefined ? 'several' : 'one';
 }
 
 function refuseMixedFiles(args: Args, names: string[], mode: string): void {
-  for (const name of names) if (args[name] !== undefined) throw new ToolError('INVALID_INPUT', `${name} is only for ${mode}`);
+  onlyFor(args, names, false, mode);
 }
 
 /**
@@ -475,7 +476,7 @@ export const pdfPages: Family = {
       slow: true,
       example: { ...example, repeat_count: 2 },
       run: fromOne(async (pdf, { repeat_count, page_copies }) => {
-        if ((repeat_count === undefined) === (page_copies === undefined)) throw new ToolError('INVALID_INPUT', 'Give exactly one of repeat_count and page_copies');
+        exactlyOne(repeat_count, page_copies, 'repeat_count', 'page_copies');
         if (page_copies && page_copies.length !== pdf.count) {
           throw new ToolError('INVALID_INPUT', `page_copies needs one number for each page: ${pdf.count}, not ${page_copies.length}`, 'Give 1 for a page that is not repeated.');
         }

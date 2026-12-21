@@ -1,6 +1,7 @@
 import { lstat, open, readFile, realpath, stat, unlink } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { type Args, type Context, type OutputFile, ToolError } from './operation';
+import { exactlyOne } from './validate';
 
 export const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
@@ -136,7 +137,7 @@ export async function readText(context: Context, args: Args, suffix = '', notes:
   const text: string | undefined = args[`text${suffix}`];
   const path: string | undefined = args[`path${suffix}`];
   const encoding: string | undefined = args[`encoding${suffix}`];
-  if ((text === undefined) === (path === undefined)) throw new ToolError('INVALID_INPUT', `Give exactly one of text${suffix} and path${suffix}`);
+  exactlyOne(text, path, `text${suffix}`, `path${suffix}`);
   if (path === undefined) {
     if (encoding !== undefined) throw new ToolError('INVALID_INPUT', `encoding${suffix} is only for path${suffix}`);
     return text!;

@@ -1,4 +1,5 @@
 import { type Args, type Family, type Outcome, ToolError } from '../lib/operation';
+import { exactlyOne } from '../lib/validate';
 import type { M41RunOptions } from '../../vendor/jellykit/engines/encoding-base';
 
 const converter = () => import('../../vendor/jellykit/engines/encoding-base');
@@ -186,7 +187,7 @@ export const encoding: Family = {
       hint: 'exactly one of algorithm, algorithms',
       example: { text: 'hello world', algorithm: 'sha256' },
       async run({ text, algorithm, algorithms, digest_format = 'hex' }): Promise<Outcome> {
-        if ((algorithm === undefined) === (algorithms === undefined)) throw new ToolError('INVALID_INPUT', 'Give exactly one of algorithm and algorithms');
+        exactlyOne(algorithm, algorithms, 'algorithm', 'algorithms');
         const unique: string[] = [...new Set<string>(algorithms ?? [algorithm])];
         if (algorithms !== undefined && unique.length !== algorithms.length) throw new ToolError('INVALID_INPUT', 'algorithms names an algorithm twice');
         const { digestText } = await crypto();

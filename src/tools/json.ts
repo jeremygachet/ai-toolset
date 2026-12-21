@@ -1,6 +1,6 @@
 import { readText } from '../lib/files';
 import { type Args, type Context, type Family, type Field, ToolError } from '../lib/operation';
-import { check, onlyFor } from '../lib/validate';
+import { check, checkSingleSource, exactlyOne, onlyFor } from '../lib/validate';
 
 // Engines load only when an operation runs, so that the list stays fast.
 const engine = () => import('../../vendor/jellykit/engines/json-core');
@@ -131,7 +131,7 @@ export const json: Family = {
       hint: 'exactly one of json_path and json_paths',
       example: { text: '{"books":[{"t":"A","p":25},{"t":"B","p":42}]}', json_path: '$.books[?(@.p < 30)].t' },
       async run({ json_path, json_paths, indent }, _context, text) {
-        check((json_path === undefined) !== (json_paths === undefined), 'Give exactly one of json_path and json_paths');
+        exactlyOne(json_path, json_paths, 'json_path', 'json_paths');
         onlyFor({ indent }, ['indent'], json_paths === undefined, 'json_path');
         const paths: string[] = json_paths ?? [json_path];
         const assumptions = ['The path follows RFC 9535: a text never equals a number, and != is also true when the field is missing.'];
@@ -276,9 +276,7 @@ export const json: Family = {
       example: { text: '{"age":"x"}', text_b: '{"type":"object","properties":{"age":{"type":"integer"}}}', draft: '2020-12' },
       async run(args, context) {
         const { draft, texts, paths } = args;
-        const given = ['text', 'path', 'texts', 'paths'].filter((name) => args[name] !== undefined);
-        check(given.length === 1, 'Give exactly one of text, path, texts and paths');
-        check(texts === undefined || args.encoding === undefined, 'encoding is only for path and paths');
+        checkSingleSource(args);
         const isMany = texts !== undefined || paths !== undefined;
         const notes: string[] = [];
         const text = isMany ? '' : await readText(context, args, '', notes);

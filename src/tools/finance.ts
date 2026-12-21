@@ -1,5 +1,6 @@
 import type { ScheduleRow } from '../../vendor/jellykit/engines/finance-calculators';
 import { type Family, type Field, ToolError } from '../lib/operation';
+import { exactlyOne } from '../lib/validate';
 
 // Engines load only when an operation runs, so that the list stays fast.
 const engine = () => import('../../vendor/jellykit/engines/finance-calculators');
@@ -359,9 +360,7 @@ export const finance: Family = {
       hint: 'exactly 1 of the 2',
       example: { annual_rate_percent: 8 },
       async run({ annual_rate_percent, target_years }) {
-        if ((annual_rate_percent === undefined) === (target_years === undefined)) {
-          throw new ToolError('INVALID_INPUT', 'Give exactly one of annual_rate_percent and target_years', 'The rate gives the years to double, and the years give the rate.');
-        }
+        exactlyOne(annual_rate_percent, target_years, 'annual_rate_percent', 'target_years', 'The rate gives the years to double, and the years give the rate.');
         const { calculateRuleOf72 } = await engine();
         const assumptions = ['Interest is added once a year.'];
         if (target_years !== undefined) {

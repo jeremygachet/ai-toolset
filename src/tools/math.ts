@@ -1,5 +1,5 @@
 import type { Family, Field } from '../lib/operation';
-import { invalid } from '../lib/validate';
+import { exactlyOne, invalid } from '../lib/validate';
 import { tidy } from './values';
 
 // Engines load only when an operation runs, so that the list stays fast.
@@ -473,7 +473,7 @@ export const math: Family = {
       hint: 'percentile or score',
       example: { values: [15, 20, 35, 40, 50], percentile: 40 },
       async run({ values: list, percentile, score, method }) {
-        if ((percentile === undefined) === (score === undefined)) throw invalid('Give exactly one of percentile and score');
+        exactlyOne(percentile, score, 'percentile', 'score');
         const { computePercentile, computePercentileRank } = await listEngine();
         if (score !== undefined) {
           if (method !== undefined) throw invalid('method is only for percentile, not for score');
