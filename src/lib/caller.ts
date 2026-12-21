@@ -1,6 +1,6 @@
 import { type ChildProcess, fork } from 'node:child_process';
 import { checkArgs, describeFailure, type Failure, type Performed, type Response, unknownOperation } from './core';
-import type { Catalog, CatalogOperation } from './catalog';
+import { type Catalog, type CatalogOperation, touchesFiles } from './catalog';
 import { performLoaded } from './family';
 import { writeNewFiles } from './files';
 import { type Args, ToolError } from './operation';
@@ -29,7 +29,7 @@ const hang = (operation: string): number | undefined => {
 };
 
 /**
- * Runs the calls of one request. A call that reads no file runs here, guarded by a thread.
+ * Runs the calls of one request. A call that gives no file runs here, guarded by a thread.
  * The others run in a process of their own, which is reused for the next one: an endless calculation can be stopped,
  * and a crash cannot take the answer with it. In a thread, Windows ended the whole program without a word
  * in up to 8 of 100 calls that read a PDF, so a thread guards only the calls that read nothing.
@@ -47,7 +47,7 @@ export class Caller {
       const entry = this.entry(operation);
       checkArgs(entry.fields, entry.required, args);
       const seconds = hang(operation) ?? (entry.slow ? 60 : 10);
-      const answer = this.options.small && !entry.readsFiles ? await this.here(operation, entry, args, { ...slot, operation, seconds }) : await this.apart(operation, entry, args, seconds);
+      const answer = this.options.small && !touchesFiles(entry, args) ? await this.here(operation, entry, args, { ...slot, operation, seconds }) : await this.apart(operation, entry, args, seconds);
       if ('failure' in answer) return answer.failure;
       await writeNewFiles(answer.files);
       return answer.response;

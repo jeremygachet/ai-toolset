@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCatalog, readsFiles, toolDefinitions } from '../../src/lib/catalog';
+import { buildCatalog, fileFields, readsFiles, toolDefinitions, touchesFiles } from '../../src/lib/catalog';
 import type { Family, Field } from '../../src/lib/operation';
 import { families } from '../../src/tools/index';
 
@@ -48,6 +48,25 @@ describe('the catalog', () => {
   });
 });
 
+describe('the process of a call', () => {
+  it('lists the fields that name a file, in doubt included', () => {
+    expect(some('percentage').fileFields).toEqual([]);
+    expect(some('count_text').fileFields).toEqual(['path']);
+    expect(some('format_json').fileFields).toEqual(expect.arrayContaining(['path', 'output_path']));
+    expect(fileFields({ text: { type: 'string' }, list: { type: 'array', items: { type: 'object', properties: { output_path: { type: 'string' } } } } })).toEqual(['list']);
+    for (const [name, entry] of Object.entries(catalog.operations)) if (!entry.readsFiles) expect(entry.fileFields, name).toEqual([]);
+  });
+  it('sends a call to a process of its own only when it gives a file field', () => {
+    expect(touchesFiles(some('percentage'), { percent: 15, whole: 240 })).toBe(false);
+    expect(touchesFiles(some('count_text'), { text: 'two words' })).toBe(false);
+    expect(touchesFiles(some('count_text'), { path: 'a.txt' })).toBe(true);
+    expect(touchesFiles(some('format_json'), { text: '{}', output_path: 'a.json' })).toBe(true);
+    expect(touchesFiles(some('create_qr'), some('create_qr').example)).toBe(true);
+    // An operation that reads files and names no field of them always goes apart.
+    expect(touchesFiles({ readsFiles: true, fileFields: [] }, { text: 'x' })).toBe(true);
+  });
+});
+
 describe('the list of tools for other programs', () => {
   const tools = toolDefinitions(catalog);
   it('has a name, a description and the schema of the arguments for each operation', () => {
@@ -75,7 +94,7 @@ describe('a family of one operation', () => {
     const family: Family = { id: 'x', title: 'X', operations: [{ name: 'one', title: 'One', fields: { a: { type: 'string', card: 'short' } }, required: ['a'], example: { a: 'b' }, run: () => ({}) }] };
     expect(buildCatalog([family])).toEqual({
       families: [{ id: 'x', title: 'X', operations: ['one'] }],
-      operations: { one: { family: 'x', title: 'One', card: 'one a:short', fields: { a: { type: 'string', card: 'short' } }, required: ['a'], example: { a: 'b' }, readsFiles: false } }
+      operations: { one: { family: 'x', title: 'One', card: 'one a:short', fields: { a: { type: 'string', card: 'short' } }, required: ['a'], example: { a: 'b' }, readsFiles: false, fileFields: [] } }
     });
     expect(toolDefinitions(buildCatalog([family]))[0].input_schema.properties).toEqual({ a: { type: 'string' } });
   });

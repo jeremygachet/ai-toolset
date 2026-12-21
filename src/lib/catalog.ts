@@ -14,8 +14,10 @@ export interface CatalogOperation {
   fields: Record<string, Field>;
   required: string[];
   example: Args;
-  /** The call reads or writes a file, or may do: it runs in a process of its own. */
+  /** The operation can read or write a file. */
   readsFiles: boolean;
+  /** The fields that name a file, at any depth: a call that gives one of them runs in a process of its own. */
+  fileFields: string[];
 }
 
 export interface Catalog {
@@ -39,8 +41,24 @@ function mentionsFile(field: Field): boolean {
   return named || inside || /\bpaths?\b/i.test(field.description ?? '');
 }
 
+/** The fields that name a file, or may do: in doubt, a field counts as a file. */
+export function fileFields(fields: Record<string, Field>): string[] {
+  return Object.entries(fields)
+    .filter(([name, field]) => FILE_FIELDS.has(name) || mentionsFile(field))
+    .map(([name]) => name);
+}
+
 export function readsFiles(fields: Record<string, Field>, hasSource: boolean): boolean {
-  return hasSource || Object.entries(fields).some(([name, field]) => FILE_FIELDS.has(name) || mentionsFile(field));
+  return hasSource || fileFields(fields).length > 0;
+}
+
+/**
+ * The call reads or writes a file, or may do. An operation that can read a file but is given only text
+ * runs in the first process, as the operations that never read one do.
+ */
+export function touchesFiles(entry: Pick<CatalogOperation, 'readsFiles' | 'fileFields'>, args: Args): boolean {
+  if (!entry.readsFiles) return false;
+  return entry.fileFields.length === 0 || entry.fileFields.some((name) => args[name] !== undefined);
 }
 
 /** Made by the build, from the real definitions. */
@@ -59,7 +77,8 @@ export function buildCatalog(families: Family[]): Catalog {
         fields,
         required: operation.required,
         example: operation.example,
-        readsFiles: readsFiles(fields, operation.source !== undefined)
+        readsFiles: readsFiles(fields, operation.source !== undefined),
+        fileFields: fileFields(fields)
       };
     }
   }

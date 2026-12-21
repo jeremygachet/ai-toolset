@@ -47,11 +47,13 @@ function copyWithWorker(change: (code: string) => string) {
   return join(copy, 'program', 'toolset.mjs');
 }
 const mile = { category: 'length', value: 1, from_unit: 'mi', to_unit: 'km' };
-/** A call that reads a file, or may: it runs in a process of its own, and not in the first one. */
-const apart = { operation: 'count_text', args: { text: 'two words', unit: 'words' } };
+/** A call that reads a file: it runs in a process of its own, and not in the first one. */
+const apart = { operation: 'count_text', args: { path: join(base, 'deux-mots.txt'), unit: 'words' } };
 
 beforeAll(async () => {
   mkdirSync(base);
+  writeFileSync(join(base, 'deux-mots.txt'), 'two words');
+  writeFileSync(join(base, 'hang.txt'), 'hang');
   const { code, noise } = await start([skill], '', join(process.cwd(), 'scripts/build-skill.mjs'), process.cwd());
   expect(code, noise).toBe(0);
 }, 180_000);
@@ -74,6 +76,14 @@ describe('the built program', () => {
     expect(out).toContain('[units]');
     expect(out).toContain('[dates]');
     expect(out).not.toContain('[csv]');
+  });
+  it('runs a call that gives text in the first process, and a call that gives a file in a process of its own', async () => {
+    // A call that never ends is stopped in the first process only: TIMEOUT there, a result in the other.
+    const hang = { TOOLSET_TEST_HANG: '2:count_text' };
+    const text = await start(['run'], JSON.stringify(words('two words')), program, base, hang);
+    expect(JSON.parse(text.out)).toMatchObject({ operation: 'count_text', error: { code: 'TIMEOUT', message: 'Stopped after 2 s without a result' } });
+    const file = await start(['run'], JSON.stringify(apart), program, base, hang);
+    expect(JSON.parse(file.out)).toMatchObject({ operation: 'count_text', result: { words: 2 } });
   });
   it('stops a calculation that never ends, and says when the program itself failed', async () => {
     const broken = async (code: string) => {
@@ -261,8 +271,8 @@ describe('the thread that ends a call that never ends', () => {
     expect(JSON.parse(readFileSync(path, 'utf8')).results.map(({ index }: { index: number }) => index)).toEqual([0, 1]);
   });
   it('ends a call in the second process that runs too long, and goes on in a new one', async () => {
-    const slow = copyWithWorker((code) => `process.on('message', (m) => { if (m.args.text === 'hang') for (;;); });\n${code}`);
-    const answer = await batch([words('a b'), { id: 'stuck', operation: 'show_whitespace', args: { text: 'hang' } }, words('c d e'), percent, { operation: 'show_whitespace', args: { text: 'x' } }], 'run', {}, { TOOLSET_TEST_HANG: '4:show_whitespace' }, slow);
+    const slow = copyWithWorker((code) => `process.on('message', (m) => { if (String(m.args.path).endsWith('hang.txt')) for (;;); });\n${code}`);
+    const answer = await batch([words('a b'), { id: 'stuck', operation: 'show_whitespace', args: { path: join(base, 'hang.txt') } }, words('c d e'), percent, { operation: 'show_whitespace', args: { path: join(base, 'deux-mots.txt') } }], 'run', {}, { TOOLSET_TEST_HANG: '4:show_whitespace' }, slow);
     expect(answer).toMatchObject({ batch: 5, ok: 4, failed: 1 });
     expect(answer.results[1]).toMatchObject({ id: 'stuck', index: 1, operation: 'show_whitespace', error: { code: 'TIMEOUT', message: 'Stopped after 4 s without a result' } });
     expect([answer.results[0].result.words, answer.results[2].result.words]).toEqual([2, 3]);
