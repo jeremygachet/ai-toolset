@@ -7,7 +7,6 @@ const converter = () => import('../../vendor/jellykit/engines/encoding-base');
 const crypto = () => import('../../vendor/jellykit/engines/encoding-crypto');
 
 /** The formats, with the name that the engine uses. */
-
 const FORMATS = {
   base64: 'base64',
   base32: 'base32-encoder',

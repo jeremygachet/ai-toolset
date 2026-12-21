@@ -247,7 +247,6 @@ async function checkOne(text: string, args: Args, budget: { left: number }): Pro
 // data_to_sql
 // ---------------------------------------------------------------------------
 
-
 /** The text of one input that is read as rows. */
 function isJson(text: string): boolean {
   return /^[\s\uFEFF]*[[{]/.test(text);
