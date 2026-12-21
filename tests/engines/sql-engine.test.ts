@@ -94,15 +94,15 @@ describe('generateSqlInsertFromText', () => {
 });
 
 describe('formatSqlQuery', () => {
-  it('puts the clauses on their own lines with upper case keywords', () => {
-    expect(formatSqlQuery('select a,b from t where a=1')).toBe('SELECT\n  a,\n  b\nFROM\n  t\nWHERE\n  a = 1');
+  it('puts the clauses on their own lines with upper case keywords', async () => {
+    expect(await formatSqlQuery('select a,b from t where a=1')).toBe('SELECT\n  a,\n  b\nFROM\n  t\nWHERE\n  a = 1');
   });
-  it('keeps the case when asked, and uses the language', () => {
-    expect(formatSqlQuery('select 1', { keywordCase: 'lower' })).toBe('select\n  1');
-    expect(formatSqlQuery('select [a] from t', { language: 'transactsql' })).toContain('[a]');
+  it('keeps the case when asked, and uses the language', async () => {
+    expect(await formatSqlQuery('select 1', { keywordCase: 'lower' })).toBe('select\n  1');
+    expect(await formatSqlQuery('select [a] from t', { language: 'transactsql' })).toContain('[a]');
   });
-  it('fails on empty input', () => {
-    expect(() => formatSqlQuery(' ')).toThrow(/empty/);
+  it('fails on empty input', async () => {
+    await expect(formatSqlQuery(' ')).rejects.toThrow(/empty/);
   });
 });
 
@@ -266,20 +266,20 @@ describe('engine bugs: compact text', () => {
 });
 
 describe('engine bugs: format', () => {
-  it('accepts parameters of every style in every dialect, and does not change them', () => {
+  it('accepts parameters of every style in every dialect, and does not change them', async () => {
     for (const language of ['sql', 'mysql', 'postgresql', 'sqlite', 'transactsql'] as const) {
-      const sql = formatSqlQuery('select a from t where b = ? and c = :x and d = @y and e = $1', { language });
+      const sql = await formatSqlQuery('select a from t where b = ? and c = :x and d = @y and e = $1', { language });
       expect(sql, language).toMatch(/c = :x/);
       expect(sql, language).toMatch(/d = @y/);
     }
   });
-  it('keeps N, E and X prefixes against the string in PostgreSQL', () => {
-    expect(formatSqlQuery("select N'b', E'c'", { language: 'postgresql' })).toMatch(/N'b'/);
+  it('keeps N, E and X prefixes against the string in PostgreSQL', async () => {
+    expect(await formatSqlQuery("select N'b', E'c'", { language: 'postgresql' })).toMatch(/N'b'/);
   });
-  it('gives the first line of a parse error, with its line and column', () => {
+  it('gives the first line of a parse error, with its line and column', async () => {
     let message = '';
     try {
-      formatSqlQuery("select 'abc", { language: 'postgresql' });
+      await formatSqlQuery("select 'abc", { language: 'postgresql' });
     } catch (error) {
       message = (error as Error).message;
     }
