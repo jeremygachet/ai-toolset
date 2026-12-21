@@ -1,6 +1,6 @@
 # Toolset
 
-> Toolset est un skill pour Claude Code qui ajoute 128 outils locaux : calculs, finance, unités, dates, tirages, encodages, textes, CSV, JSON, PDF, QR codes, codes-barres et SQL. L'utilisateur le lance avec `/toolset`. Les calculs sont faits par un programme Node.js sur son ordinateur. Version 0.1.0, 20 décembre 2026.
+> Toolset est un skill pour Claude Code qui ajoute 128 outils locaux : calculs, finance, unités, dates, tirages, encodages, textes, CSV, JSON, PDF, QR codes, codes-barres et SQL. L'utilisateur le lance avec `/toolset`. Les calculs sont faits par un programme Node.js sur son ordinateur. Version 2.1.0, 21 décembre 2026.
 
 - Il ne se déclenche jamais seul : Claude ne peut pas le lancer de lui-même.
 - `/toolset` suivi d'une demande laisse Claude choisir l'outil. `/toolset vat 1200 20 add` lance un seul outil.
