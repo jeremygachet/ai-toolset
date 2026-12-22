@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "build": "node scripts/build-skill.mjs",
     "build:browser": "node scripts/build-browser.mjs",
+    "build:plugin": "node scripts/build-plugin.mjs",
     "docs": "node scripts/build-docs.mjs"
   },
   "dependencies": {

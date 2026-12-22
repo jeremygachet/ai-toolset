@@ -1,0 +1,6161 @@
+[
+  {
+    "name": "evaluate_expression",
+    "description": "Calculate a formula with + - * / ^, brackets, roots, logarithms and trigonometry (%=modulo, log=log10)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "expression": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Decimals with a point, no thousands separator. % is modulo, log is base 10, ^ is power. Also ! pi e tau phi; sqrt cbrt root(x, n) pow(x, y) ln log2 exp abs round floor ceil sign min max ncr(n, r) npr(n, r); sin cos tan asin acos atan sinh cosh tanh and their inverses."
+        },
+        "angle_mode": {
+          "type": "string",
+          "enum": [
+            "degrees",
+            "radians"
+          ],
+          "description": "Needed with sin, cos, tan and their inverses."
+        }
+      },
+      "required": [
+        "expression"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "percentage",
+    "description": "Calculate a percentage: 15% of 240, 36 as a share of 240, or the total of which 36 is 15% (exactly 2 of the 3)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "percent": {
+          "type": "number"
+        },
+        "part": {
+          "type": "number"
+        },
+        "whole": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "percentage_change",
+    "description": "Calculate the percentage change between two values, with the difference and the multiplier",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "number"
+        },
+        "to": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "aspect_ratio",
+    "description": "Calculate the aspect ratio of an image or screen, then the missing size to resize it without distortion (at most 1 target)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "target_width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "target_height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "simplify_or_split_ratio",
+    "description": "Simplify a ratio between two numbers, and split a total into shares that follow that ratio",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "b": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "total_to_split": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "solve_proportion",
+    "description": "Solve a rule of three a/b = c/d by finding the missing value from the other three (a/b=c/d; give the 3 other terms)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "solve_for": {
+          "type": "string",
+          "enum": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ]
+        },
+        "a": {
+          "type": "number"
+        },
+        "b": {
+          "type": "number"
+        },
+        "c": {
+          "type": "number"
+        },
+        "d": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "solve_for"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "power",
+    "description": "Calculate a power, keeping every digit when possible, with a negative or decimal exponent",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "number"
+        },
+        "exponent": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "base",
+        "exponent"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "factorial",
+    "description": "Calculate the factorial of a whole number from 0 to 1000, with all its digits and trailing zeros",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        }
+      },
+      "required": [
+        "n"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "fraction_arithmetic",
+    "description": "Add, subtract, multiply or divide two fractions, mixed or decimal numbers, with a simplified result (\"1/2\", \"1 1/2\" or \"0.75\")",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Such as 1/2, 1 1/2 or 0.75."
+        },
+        "operator": {
+          "type": "string",
+          "enum": [
+            "+",
+            "-",
+            "*",
+            "/"
+          ]
+        },
+        "right": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "left",
+        "operator",
+        "right"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gcd_lcm",
+    "description": "Calculate the GCD and LCM of a list of whole numbers, and say whether they are relatively prime",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "integers": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 100,
+          "description": "Above 2^53, between quotes.",
+          "items": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        }
+      },
+      "required": [
+        "integers"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "logarithm",
+    "description": "Calculate the logarithm of a positive number in base 10, base 2, base e (ln) or any other base",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "base": {
+          "type": [
+            "number",
+            "string"
+          ],
+          "description": "A number, or \"e\" for the natural logarithm."
+        }
+      },
+      "required": [
+        "value",
+        "base"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "modulo",
+    "description": "Calculate the quotient and remainder of a division, including with decimals or negative numbers",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "dividend": {
+          "type": [
+            "number",
+            "string"
+          ],
+          "description": "A plain number; between quotes above 2^53."
+        },
+        "divisor": {
+          "type": [
+            "number",
+            "string"
+          ],
+          "description": "A plain number; between quotes above 2^53."
+        }
+      },
+      "required": [
+        "dividend",
+        "divisor"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "check_prime_and_factor",
+    "description": "Check whether a whole number is prime, and if not, break it into its prime factors",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "integer": {
+          "type": [
+            "number",
+            "string"
+          ],
+          "description": "A plain number; between quotes above 2^53."
+        }
+      },
+      "required": [
+        "integer"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "solve_quadratic",
+    "description": "Solve a quadratic equation ax² + bx + c = 0, giving the discriminant, the roots and the vertex (ax^2+bx+c=0)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "number"
+        },
+        "b": {
+          "type": "number"
+        },
+        "c": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "c"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "roman_numeral",
+    "description": "Convert Roman numerals into a number, or a number into Roman numerals, in either direction",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": [
+            "integer",
+            "string"
+          ],
+          "description": "Such as 1994 or MCMXCIV."
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "statistics",
+    "description": "Describe a list of numbers: mean, median, standard deviation, quartiles and outliers, in one call",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "values"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "percentile",
+    "description": "Find the percentile of a list of numbers, or the rank of a value within that list (percentile or score)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "number"
+          }
+        },
+        "percentile": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "score": {
+          "type": "number",
+          "description": "Gives the rank of this value."
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "linear",
+            "nearest_position",
+            "lower",
+            "higher",
+            "midpoint"
+          ],
+          "description": "Between two values. Only with percentile. Default linear, as Excel PERCENTILE.INC."
+        }
+      },
+      "required": [
+        "values"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "weighted_average",
+    "description": "Calculate a weighted average, where each value counts according to its coefficient or weight",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Weights are relative and need not add up to 100. With labels, the share of each item is listed too.",
+          "items": {
+            "type": "object",
+            "required": [
+              "value",
+              "weight"
+            ],
+            "properties": {
+              "value": {
+                "type": "number"
+              },
+              "weight": {
+                "type": "number",
+                "minimum": 0
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "loan",
+    "description": "Calculate the monthly payment, total interest and total cost of a fixed-rate loan, with an amortisation table",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "principal": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "annual_rate_percent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "5 means 5 %."
+        },
+        "term_months": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1200
+        },
+        "extra_payment_per_period": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Paid on top of each payment."
+        },
+        "payment_frequency": {
+          "type": "string",
+          "enum": [
+            "monthly",
+            "biweekly",
+            "weekly"
+          ],
+          "description": "Default monthly. biweekly is every two weeks."
+        },
+        "origination_fee": {
+          "type": "number",
+          "minimum": 0,
+          "description": "An amount, added to the total cost and not to the loan."
+        },
+        "schedule": {
+          "type": "string",
+          "enum": [
+            "none",
+            "yearly",
+            "per_period"
+          ],
+          "description": "Table of the years or of every payment. Default none."
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Decimals of the money amounts. Default 2."
+        }
+      },
+      "required": [
+        "principal",
+        "annual_rate_percent",
+        "term_months"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "mortgage",
+    "description": "Calculate a mortgage's monthly payment from price, deposit, rate and term, with optional tax and charges",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "home_price": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "down_payment_amount": {
+          "type": "number",
+          "minimum": 0,
+          "description": "An amount, not a percentage."
+        },
+        "annual_rate_percent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "5 means 5 %."
+        },
+        "term_years": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 50
+        },
+        "annual_property_tax": {
+          "type": "number",
+          "minimum": 0,
+          "description": "An amount per year."
+        },
+        "annual_insurance": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Home or borrower insurance, an amount per year."
+        },
+        "monthly_hoa": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Monthly charges of the building."
+        },
+        "pmi_rate_percent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "US mortgage insurance, % of the loan per year. Counted only when the loan is above 80 % of the price."
+        },
+        "extra_monthly_payment": {
+          "type": "number",
+          "minimum": 0
+        },
+        "schedule": {
+          "type": "string",
+          "enum": [
+            "none",
+            "yearly",
+            "per_period"
+          ],
+          "description": "Table of the years or of every payment. Default none."
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Decimals of the money amounts. Default 2."
+        }
+      },
+      "required": [
+        "home_price",
+        "down_payment_amount",
+        "annual_rate_percent",
+        "term_years"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "compound_interest",
+    "description": "Calculate the final amount of savings at compound interest, with or without end-of-month deposits",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "principal": {
+          "type": "number",
+          "minimum": 0
+        },
+        "annual_rate_percent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "5 means 5 %."
+        },
+        "years": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "description": "A whole number of months: 1.5 is 18 months."
+        },
+        "compounding": {
+          "type": "string",
+          "enum": [
+            "annually",
+            "semi_annually",
+            "quarterly",
+            "monthly",
+            "daily",
+            "continuous"
+          ]
+        },
+        "monthly_contribution": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Paid at the end of each month. For the start of the month, use recurring_investment."
+        },
+        "schedule": {
+          "type": "string",
+          "enum": [
+            "none",
+            "yearly",
+            "per_period"
+          ],
+          "description": "Table of the years or of every month. Default none."
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Decimals of the money amounts. Default 2."
+        }
+      },
+      "required": [
+        "principal",
+        "annual_rate_percent",
+        "years",
+        "compounding"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "simple_interest",
+    "description": "Calculate simple interest on a sum, with no interest on interest: the amount owed and the yearly interest",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "principal": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "annual_rate_percent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "5 means 5 %."
+        },
+        "years": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Decimals of the money amounts. Default 2."
+        }
+      },
+      "required": [
+        "principal",
+        "annual_rate_percent",
+        "years"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "recurring_investment",
+    "description": "Calculate what a fixed payment at the start of each month grows to, at an assumed constant return (month end or starting amount: compound_interest)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "monthly_investment": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "annual_return_percent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "5 means 5 %."
+        },
+        "years": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 60,
+          "description": "A whole number of months: 1.5 is 18 months."
+        },
+        "annual_step_up_percent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Yearly increase of the deposit. Default 0."
+        },
+        "schedule": {
+          "type": "string",
+          "enum": [
+            "none",
+            "yearly",
+            "per_period"
+          ],
+          "description": "Table of the years or of every month. Default none."
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Decimals of the money amounts. Default 2."
+        }
+      },
+      "required": [
+        "monthly_investment",
+        "annual_return_percent",
+        "years"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "savings_goal",
+    "description": "Work out the monthly deposit needed to reach a savings target by a set date, with any savings already held",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "target_amount": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "annual_return_percent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "5 means 5 %."
+        },
+        "months": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1200
+        },
+        "current_savings": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Default 0."
+        },
+        "schedule": {
+          "type": "string",
+          "enum": [
+            "none",
+            "yearly",
+            "per_period"
+          ],
+          "description": "Table of the years or of every month. Default none."
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Decimals of the money amounts. Default 2."
+        }
+      },
+      "required": [
+        "target_amount",
+        "annual_return_percent",
+        "months"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "cagr",
+    "description": "Calculate the average annual growth rate, or CAGR, between two values over a set number of years",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "start_value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "end_value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "years": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 200
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Decimals of the money amounts. Default 2."
+        }
+      },
+      "required": [
+        "start_value",
+        "end_value",
+        "years"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inflation",
+    "description": "Calculate a future price and the loss of purchasing power of a sum, at an assumed yearly inflation rate",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "annual_inflation_percent": {
+          "type": "number",
+          "minimum": -50,
+          "maximum": 200,
+          "description": "3 means 3 %."
+        },
+        "years": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 150
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Decimals of the money amounts. Default 2."
+        }
+      },
+      "required": [
+        "amount",
+        "annual_inflation_percent",
+        "years"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "doubling_time",
+    "description": "Find how many years a sum takes to double at a given rate, or the rate needed to double it in a set time (exactly 1 of the 2)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "annual_rate_percent": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 200,
+          "description": "8 means 8 %."
+        },
+        "target_years": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 200
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "discount",
+    "description": "Calculate the price after a discount and the amount saved, with a second discount and tax if needed (tax_percent is added on top: only if not included)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "original_price": {
+          "type": "number",
+          "minimum": 0
+        },
+        "discount_percent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "5 means 5 %."
+        },
+        "extra_discount_percent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Applied to the price already reduced."
+        },
+        "tax_percent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Added after the discounts. Leave it out when the price includes tax."
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Decimals of the money amounts. Default 2."
+        }
+      },
+      "required": [
+        "original_price",
+        "discount_percent"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "vat",
+    "description": "Add VAT to an amount excluding tax (HT), or remove it from one including tax (TTC), with all three values (add: amount is net/HT; remove: gross/TTC)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "number",
+          "minimum": 0
+        },
+        "vat_rate_percent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "5 means 5 %."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "add",
+            "remove"
+          ]
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Decimals of the money amounts. Default 2."
+        }
+      },
+      "required": [
+        "amount",
+        "vat_rate_percent",
+        "mode"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "tip",
+    "description": "Calculate a tip as a percentage of the bill, plus the total and each person's share, with optional tax (tax_percent is added on top: only if not included)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "bill_amount": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Before tax, when tax_percent is given."
+        },
+        "tip_percent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "5 means 5 %."
+        },
+        "people": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "description": "Default 1."
+        },
+        "tax_percent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Added to the bill. Leave it out when the bill includes tax."
+        },
+        "tip_on_pre_tax": {
+          "type": "boolean",
+          "description": "Only with tax_percent. Default true."
+        },
+        "round_per_person": {
+          "type": "string",
+          "enum": [
+            "none",
+            "up_to_whole",
+            "nearest_whole"
+          ],
+          "description": "Rounds each share; the tip takes the difference. Default none."
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Decimals of the money amounts. Default 2."
+        }
+      },
+      "required": [
+        "bill_amount",
+        "tip_percent"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "split_bill",
+    "description": "Split a bill into equal shares, with tax, tip and fees, and round each share (equal shares; tax_percent is added on top: only if not included)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "subtotal": {
+          "type": "number",
+          "minimum": 0
+        },
+        "people": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "tax_percent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Added to the subtotal. Default 0."
+        },
+        "tip_percent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "On the subtotal before tax. Default 0."
+        },
+        "extra_fee": {
+          "type": "number",
+          "minimum": 0,
+          "description": "One amount for the whole bill."
+        },
+        "round_per_person": {
+          "type": "string",
+          "enum": [
+            "none",
+            "up_to_whole",
+            "up_to_half"
+          ],
+          "description": "Default none."
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Decimals of the money amounts. Default 2."
+        }
+      },
+      "required": [
+        "subtotal",
+        "people"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "compare_unit_prices",
+    "description": "Compare the price per kilo, litre, metre or piece of several products, and find the cheapest",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 50,
+          "description": "All prices in one currency. price is for the whole quantity.",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "price",
+              "quantity",
+              "unit"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "price": {
+                "type": "number",
+                "minimum": 0
+              },
+              "quantity": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "mg",
+                  "g",
+                  "kg",
+                  "oz",
+                  "lb",
+                  "ml",
+                  "l",
+                  "fl_oz_us",
+                  "gal_us",
+                  "pcs",
+                  "dozen",
+                  "cm",
+                  "m",
+                  "ft"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Decimals of the money amounts. Default 2."
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "electricity_cost",
+    "description": "Convert an appliance's watts and hours of use into kWh and cost per month and year, at your price per kWh",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "watts": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "hours_per_day": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 24
+        },
+        "days_per_month": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 31
+        },
+        "rate_per_kwh": {
+          "type": "number",
+          "minimum": 0
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Decimals of the money amounts. Default 2."
+        }
+      },
+      "required": [
+        "watts",
+        "hours_per_day",
+        "days_per_month",
+        "rate_per_kwh"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "fuel_cost",
+    "description": "Calculate the fuel a car trip needs and its cost, from distance, fuel use and fuel price, one way or return",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "distance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "distance_unit": {
+          "type": "string",
+          "enum": [
+            "km",
+            "mi"
+          ]
+        },
+        "efficiency": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "efficiency_unit": {
+          "type": "string",
+          "enum": [
+            "l_per_100km",
+            "km_per_l",
+            "mpg_us",
+            "mpg_uk"
+          ]
+        },
+        "fuel_price": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fuel_price_unit": {
+          "type": "string",
+          "enum": [
+            "per_liter",
+            "per_gallon_us"
+          ]
+        },
+        "round_trip": {
+          "type": "boolean",
+          "description": "Counts the distance twice. Default false."
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Decimals of the money amounts. Default 2."
+        }
+      },
+      "required": [
+        "distance",
+        "distance_unit",
+        "efficiency",
+        "efficiency_unit",
+        "fuel_price",
+        "fuel_price_unit"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "convert_unit",
+    "description": "Convert a length, weight, volume, area, speed, temperature or byte value",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "length",
+            "weight",
+            "volume",
+            "area",
+            "speed",
+            "temperature",
+            "bytes"
+          ]
+        },
+        "value": {
+          "type": "number"
+        },
+        "from_unit": {
+          "type": "string",
+          "description": "Such as km, mi, kg, lb, l, gal_us, C, F, MB or MiB. A wrong unit gives the list of units."
+        },
+        "to_unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "value",
+        "from_unit",
+        "to_unit"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "convert_number_base",
+    "description": "Convert a number to binary, decimal or hexadecimal, or any base from 2 to 36",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "string",
+          "minLength": 1
+        },
+        "from_base": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 36
+        },
+        "to_base": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 36
+        },
+        "uppercase": {
+          "type": "boolean",
+          "description": "Default true."
+        }
+      },
+      "required": [
+        "number",
+        "from_base",
+        "to_base"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "screen_ppi",
+    "description": "Calculate the pixel density (PPI) of a screen from its resolution and diagonal",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "width_px": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height_px": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "diagonal_inches": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "width_px",
+        "height_px",
+        "diagonal_inches"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "image_print_size",
+    "description": "Calculate the print size of an image from its pixel dimensions",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "width_px": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height_px": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "target_dpi": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "width_px",
+        "height_px",
+        "target_dpi"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "add_to_date",
+    "description": "Add or subtract years, months, weeks or days from a date (at least 1 amount, negative to subtract)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "start_date": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "years": {
+          "type": "integer",
+          "description": "Negative to go back."
+        },
+        "months": {
+          "type": "integer",
+          "description": "Negative to go back."
+        },
+        "weeks": {
+          "type": "integer",
+          "description": "Negative to go back."
+        },
+        "days": {
+          "type": "integer",
+          "description": "Negative to go back."
+        }
+      },
+      "required": [
+        "start_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "calculate_age",
+    "description": "Calculate the exact age at a date, and the next birthday",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "birth_date": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "as_of_date": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "birth_date",
+        "as_of_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "date_difference",
+    "description": "Work out the gap between two dates, in days, and in years, months and days",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "start_date": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "end_date": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "start_date",
+        "end_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "count_working_days",
+    "description": "Count working days between two dates, with public holidays deducted (no holidays built in)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "start_date": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "end_date": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "include_end_date": {
+          "type": "boolean"
+        },
+        "weekend_days": {
+          "type": "array",
+          "description": "Weekdays that are not worked.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "sunday",
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday"
+            ]
+          }
+        },
+        "holidays": {
+          "type": "array",
+          "description": "Public holidays to leave out. None are built in; [] for none.",
+          "items": {
+            "type": "string",
+            "maxLength": 40
+          }
+        }
+      },
+      "required": [
+        "start_date",
+        "end_date",
+        "include_end_date",
+        "weekend_days",
+        "holidays"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "iso_week_info",
+    "description": "Find the week number of a date, following the ISO standard",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "duration_between",
+    "description": "Calculate the time between two times, even across two days (time_zone if a value has no offset)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "start_datetime": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO 8601, such as 2026-03-29T14:30:00, with Z or an offset such as +02:00 if it has one."
+        },
+        "end_datetime": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO 8601, such as 2026-03-29T14:30:00, with Z or an offset such as +02:00 if it has one."
+        },
+        "time_zone": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "UTC or a Region/City name such as Europe/Paris. Needed for a value without offset."
+        }
+      },
+      "required": [
+        "start_datetime",
+        "end_datetime"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "add_subtract_durations",
+    "description": "Add or subtract hours and minutes, with the total and decimal hours",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "op",
+              "duration"
+            ],
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "add",
+                  "subtract"
+                ]
+              },
+              "duration": {
+                "type": "string",
+                "maxLength": 40,
+                "description": "HH:MM:SS without sign. Hours may exceed 23."
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "entries"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "convert_time_zone",
+    "description": "Convert a date and time from one time zone to another (datetime without Z or offset; zones as Europe/Paris or UTC)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "datetime": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Local time in from_time_zone, such as 2026-07-01T14:30:00, without offset. For a value ending in Z, remove the Z and use UTC."
+        },
+        "from_time_zone": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "UTC or a Region/City name such as Europe/Paris."
+        },
+        "to_time_zone": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "UTC or a Region/City name such as Europe/Paris."
+        }
+      },
+      "required": [
+        "datetime",
+        "from_time_zone",
+        "to_time_zone"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "time_in_zones",
+    "description": "Show the time in several cities at once, now or at a given moment (at_datetime with Z or offset, default now)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "time_zones": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "UTC or a Region/City name such as Europe/Paris."
+          }
+        },
+        "at_datetime": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "With Z or an offset, such as 2026-01-15T12:00:00Z. Default: now."
+        }
+      },
+      "required": [
+        "time_zones"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "format_datetime",
+    "description": "Write a date and time in ISO 8601, Unix time, week date and day of the year (time_zone if no offset; also date to Unix time)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "datetime": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO 8601, such as 2026-03-29T14:30:00, with Z or an offset such as +02:00 if it has one."
+        },
+        "time_zone": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "UTC or a Region/City name such as Europe/Paris. Reads a value without offset, and adds the local form."
+        }
+      },
+      "required": [
+        "datetime"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "unix_timestamp_to_date",
+    "description": "Convert a Unix timestamp into a readable date",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "timestamp": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Digits as text, with a leading minus before 1970."
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "seconds",
+            "milliseconds",
+            "microseconds",
+            "nanoseconds"
+          ],
+          "description": "A date of today has 10 digits in seconds and 13 in milliseconds."
+        }
+      },
+      "required": [
+        "timestamp",
+        "unit"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "relative_time",
+    "description": "Describe a time gap in words: \"in 3 days\", \"2 hours ago\" (time_zone if a time has no offset)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "target_datetime": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO 8601, such as 2026-03-29T14:30:00, with Z or an offset such as +02:00 if it has one."
+        },
+        "reference_datetime": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "The moment that counts as now. ISO 8601, like target_datetime."
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 35,
+          "description": "Language tag."
+        },
+        "time_zone": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "UTC or a Region/City name such as Europe/Paris. Needed for a value without offset."
+        }
+      },
+      "required": [
+        "target_datetime",
+        "reference_datetime",
+        "language"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "random_numbers",
+    "description": "Draw random numbers between two limits, as whole numbers or decimals, with or without repeats",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "description": "1 to 500. Default 1."
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Default 0."
+        },
+        "unique": {
+          "type": "boolean",
+          "description": "No number twice. Default false."
+        },
+        "sort": {
+          "type": "string",
+          "enum": [
+            "none",
+            "asc",
+            "desc"
+          ],
+          "description": "Default none."
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "roll_dice",
+    "description": "Roll 1 to 200 dice of 2 to 10,000 sides in role-playing game notation, such as d20 or 3d6+2",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "notation": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Number of dice, \"d\", sides, then an optional + or - number. One group only."
+        }
+      },
+      "required": [
+        "notation"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "pick_items",
+    "description": "Pick one or more items at random from a list you give, or shuffle the whole list to set an order",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "description": "1 to 200. Default 1. The number of items shuffles the list."
+        },
+        "allow_repeats": {
+          "type": "boolean",
+          "description": "An item can be drawn again. Default false."
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "random_colors",
+    "description": "Draw up to 24 random colours, each with its hex, RGB and HSL codes, in pastel, vivid, dark or one hue",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24,
+          "description": "1 to 24. Default 1."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "random",
+            "pastel",
+            "vibrant",
+            "dark",
+            "monochrome"
+          ],
+          "description": "Default random."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "uuid",
+    "description": "Create UUID identifiers, random (v4) or time-ordered (v7), up to 500 at once, in your chosen format",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string",
+          "enum": [
+            "v4",
+            "v7",
+            "nil"
+          ],
+          "description": "v4 random (default), v7 in order of time, nil all zeros."
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "description": "1 to 500. Default 1."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "uppercase",
+            "no_hyphens",
+            "braces",
+            "urn"
+          ],
+          "description": "Default standard."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "nanoid",
+    "description": "Create short random identifiers for links or codes, 1 to 128 characters long, with a chosen alphabet",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "description": "1 to 500. Default 1."
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128,
+          "description": "Number of characters, 1 to 128. Default 21."
+        },
+        "alphabet": {
+          "type": "string",
+          "enum": [
+            "url_safe",
+            "alphanumeric",
+            "no_lookalikes",
+            "hex_lower",
+            "hex_upper",
+            "lowercase",
+            "numbers",
+            "custom"
+          ],
+          "description": "Default url_safe: letters, digits, _ and -."
+        },
+        "custom_alphabet": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Only with alphabet custom: 2 or more different ASCII characters."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "fake_values",
+    "description": "Make up to 1,000 rows of fake test data from columns you describe: names, e-mails, addresses, dates, prices",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "object",
+          "description": "1 to 30 columns, as {\"column name\": how to fill it}. Each column is \"module.method\", or {method, options}, {template}, {pick:[..]} or {weighted:[{value,weight}]}. A template is text with placeholders such as \"{{person.firstName}}.{{person.lastName}}@example.com\".",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "object"
+            ]
+          }
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "1 to 1000. Default 10."
+        },
+        "locale": {
+          "type": "string",
+          "enum": [
+            "en",
+            "fr",
+            "de",
+            "es",
+            "it",
+            "nl",
+            "pt_BR"
+          ],
+          "description": "Language of names, places and phone numbers. Default en."
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "The same seed gives the same rows. Without it the rows are random."
+        },
+        "ref_date": {
+          "type": "string",
+          "description": "The date that \"past\" and \"future\" are counted from, such as 2026-01-31. With a seed and no ref_date it is 2026-01-01."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "json",
+            "csv",
+            "sql"
+          ],
+          "description": "json (default, a list of objects), csv or sql (INSERT statements)."
+        },
+        "table": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Only with format sql: the table, such as public.users. Default fake_data."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the rows, when they do not fit in one answer. Never replaces a file."
+        },
+        "unique": {
+          "type": "array",
+          "maxItems": 30,
+          "description": "Columns whose values must all be different. Fails clearly when a column cannot give that many.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "columns"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "fake_dataset",
+    "description": "Make up to 1,000 rows of a ready-made fake dataset: people, users, companies, orders, transactions, logs",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "preset": {
+          "type": "string",
+          "enum": [
+            "people",
+            "customers",
+            "users",
+            "companies",
+            "addresses",
+            "products",
+            "orders",
+            "transactions",
+            "blog_posts",
+            "log_lines"
+          ],
+          "description": "The dataset. people: id, first_name, last_name, email, gender, birth_date, phone, job_title. customers: id, first_name, last_name, email, phone, street, zip_code, city, country, created_at. users: id, first_name, last_name, username, email, password_hash, role, created_at. companies: id, name, industry, website, email, phone, street, zip_code, city, country, employees, founded_year. addresses: id, street, zip_code, city, state, country, latitude, longitude. products: id, sku, name, category, description, price, stock, created_at. orders: id, customer_name, customer_email, status, ordered_at, product, quantity, unit_price, total. transactions: id, booked_at, account_iban, card_number, type, counterparty, reference, amount, currency. blog_posts: id, title, slug, author, published_at, status, tags, excerpt, body. log_lines: timestamp, level, service, host, ip, method, path, status, duration_ms, message."
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "1 to 1000. Default 10."
+        },
+        "locale": {
+          "type": "string",
+          "enum": [
+            "en",
+            "fr",
+            "de",
+            "es",
+            "it",
+            "nl",
+            "pt_BR"
+          ],
+          "description": "Language of names, places and phone numbers. Default en."
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "The same seed gives the same rows. Without it the rows are random."
+        },
+        "ref_date": {
+          "type": "string",
+          "description": "The date that \"past\" and \"future\" are counted from, such as 2026-01-31. With a seed and no ref_date it is 2026-01-01."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "json",
+            "csv",
+            "sql"
+          ],
+          "description": "json (default, a list of objects), csv or sql (INSERT statements)."
+        },
+        "table": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Only with format sql: the table, such as public.users. Default fake_data."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the rows, when they do not fit in one answer. Never replaces a file."
+        }
+      },
+      "required": [
+        "preset"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "convert_encoding",
+    "description": "Encode or decode text in Base64, URL, HTML, hexadecimal, binary, Morse and more (encoding url needs url_mode, ascii needs number_base)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "base64",
+            "base32",
+            "hex",
+            "binary",
+            "octal",
+            "ascii",
+            "code_points",
+            "unicode_escapes",
+            "html_entities",
+            "url",
+            "morse",
+            "rot13",
+            "rot47"
+          ]
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "encode",
+            "decode"
+          ]
+        },
+        "url_mode": {
+          "type": "string",
+          "enum": [
+            "component",
+            "full"
+          ],
+          "description": "url, needed to encode: component for one value inside a link, full for a whole link. Decoding default component."
+        },
+        "plus_as_space": {
+          "type": "boolean",
+          "description": "url: \"+\" stands for a space. Default false."
+        },
+        "number_base": {
+          "type": "string",
+          "enum": [
+            "decimal",
+            "hex",
+            "octal",
+            "binary"
+          ],
+          "description": "Needed for ascii. For code_points: hex (default, with U+) or decimal."
+        },
+        "separator": {
+          "type": "string",
+          "enum": [
+            "space",
+            "none",
+            "colon",
+            "prefix"
+          ],
+          "description": "Encoding hex (prefix gives 0x43 0x61) or binary (space or none). Default space."
+        },
+        "uppercase": {
+          "type": "boolean",
+          "description": "Encoding hex. Default false."
+        },
+        "lowercase": {
+          "type": "boolean",
+          "description": "Encoding base32. Default false."
+        },
+        "padding": {
+          "type": "boolean",
+          "description": "Encoding base64 or base32: \"=\" at the end. Default true."
+        },
+        "url_safe": {
+          "type": "boolean",
+          "description": "Encoding base64: - and _ instead of + and /. Default false."
+        },
+        "html_mode": {
+          "type": "string",
+          "enum": [
+            "minimal",
+            "named_and_non_ascii",
+            "numeric_dec",
+            "numeric_hex"
+          ],
+          "description": "Encoding html_entities: minimal encodes & < > and quotes only. Default named_and_non_ascii, accented letters too."
+        },
+        "escape_style": {
+          "type": "string",
+          "enum": [
+            "js_es6",
+            "js_utf16",
+            "css"
+          ],
+          "description": "Encoding unicode_escapes. Default js_es6."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "format",
+        "direction"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "hash_text",
+    "description": "Calculate the hash of a text with SHA-256, MD5 and other algorithms (exactly one of algorithm, algorithms)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "Exactly this text, as UTF-8. No line break is added. For a file, use checksum_file."
+        },
+        "algorithm": {
+          "type": "string",
+          "enum": [
+            "md5",
+            "sha1",
+            "sha256",
+            "sha384",
+            "sha512"
+          ]
+        },
+        "algorithms": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "description": "Several hashes of the same text. Instead of algorithm.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "md5",
+              "sha1",
+              "sha256",
+              "sha384",
+              "sha512"
+            ]
+          }
+        },
+        "digest_format": {
+          "type": "string",
+          "enum": [
+            "hex",
+            "base64"
+          ],
+          "description": "Default hex."
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "decode_jwt",
+    "description": "Read a JWT token's contents without verifying its signature (signature not checked)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inspect_unicode",
+    "description": "Break down each character of a short text, even invisible ones (up to 120 characters)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "At most 120 characters."
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "count_text",
+    "description": "Count the words, characters, lines, sentences or paragraphs of a pasted text or a file (exactly one of unit, units)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "characters",
+            "words",
+            "lines",
+            "sentences",
+            "paragraphs"
+          ]
+        },
+        "units": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "description": "Several units from one reading of the text, or [\"all\"] for the five. Instead of unit.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "characters",
+              "words",
+              "lines",
+              "sentences",
+              "paragraphs",
+              "all"
+            ]
+          }
+        },
+        "paragraph_break": {
+          "type": "string",
+          "enum": [
+            "blank_line",
+            "newline"
+          ],
+          "description": "Only for paragraphs: what ends one. Default blank_line."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "estimate_reading_time",
+    "description": "Estimate how long a text takes to read silently or to say aloud",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "reading_wpm": {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 1000,
+          "description": "Words per minute, 40 to 1000. Default 200."
+        },
+        "speaking_wpm": {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 600,
+          "description": "Words per minute, 40 to 600. Default 130."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "analyze_text",
+    "description": "Analyse a text in one go: word, sentence and paragraph counts, vocabulary variety and top words",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 35,
+          "description": "Language tag of the text. Readability scores exist for en only."
+        },
+        "reading_wpm": {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 1000,
+          "description": "Words per minute, 40 to 1000. Default 200."
+        },
+        "speaking_wpm": {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 600,
+          "description": "Words per minute, 40 to 600. Default 130."
+        }
+      },
+      "required": [
+        "language"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "find_duplicate_words",
+    "description": "List the words that appear several times in a text, with their count and share of the total",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "case_sensitive": {
+          "type": "boolean",
+          "description": "Default false: \"The\" and \"the\" are the same."
+        },
+        "min_count": {
+          "type": "integer",
+          "minimum": 2,
+          "description": "Default 2."
+        },
+        "min_length": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Letters in the word. Default 1."
+        },
+        "ignore_english_stop_words": {
+          "type": "boolean",
+          "description": "Leaves out words such as the and of. English only. Default false."
+        },
+        "cursor": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "next_cursor of the previous answer, to read on."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "find_repeated_phrases",
+    "description": "Find word sequences of 2 to 10 words that recur in a text, such as stock phrases or pasted passages",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "min_words": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 8,
+          "description": "2 to 8. Default 2."
+        },
+        "max_words": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 10,
+          "description": "Up to 10, not below min_words. Default 4, or min_words if that is more."
+        },
+        "min_count": {
+          "type": "integer",
+          "minimum": 2,
+          "description": "Default 2."
+        },
+        "case_sensitive": {
+          "type": "boolean",
+          "description": "Default false: \"The\" and \"the\" are the same."
+        },
+        "cross_sentence": {
+          "type": "boolean",
+          "description": "A phrase may go on over the end of a sentence or line. Default false."
+        },
+        "cursor": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "next_cursor of the previous answer, to read on."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "extract_items",
+    "description": "Pull the email addresses, links, hashtags or mentions out of a text or file, and save the list if asked (exactly one of kind, kinds)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "emails",
+            "urls",
+            "hashtags",
+            "mentions"
+          ]
+        },
+        "kinds": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "description": "Several kinds from one reading of the text. Instead of kind. No cursor: use output_path for long lists.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "emails",
+              "urls",
+              "hashtags",
+              "mentions"
+            ]
+          }
+        },
+        "deduplicate": {
+          "type": "boolean",
+          "description": "Each item once, with its count. Default false."
+        },
+        "sort": {
+          "type": "string",
+          "enum": [
+            "appearance",
+            "asc",
+            "desc"
+          ],
+          "description": "Default appearance."
+        },
+        "case_sensitive": {
+          "type": "boolean",
+          "description": "Not for urls, where capitals always matter. Default false."
+        },
+        "include_www": {
+          "type": "boolean",
+          "description": "Only for urls: also links without http. Default true."
+        },
+        "cursor": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "next_cursor of the previous answer, to read on."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new text file for the whole list, one item per line. With kinds, a line [kind] comes before the items of each kind."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "show_whitespace",
+    "description": "Make spaces, tabs, line breaks and hidden characters in a text or file visible, and count each type",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "show_spaces": {
+          "type": "boolean",
+          "description": "Each of the show_ fields is true by default; false leaves the characters unmarked."
+        },
+        "show_tabs": {
+          "type": "boolean"
+        },
+        "show_line_breaks": {
+          "type": "boolean"
+        },
+        "show_nbsp": {
+          "type": "boolean",
+          "description": "No-break spaces."
+        },
+        "show_zero_width": {
+          "type": "boolean",
+          "description": "Invisible characters."
+        },
+        "cursor": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "next_cursor of the previous answer, to read on."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "analyze_columns",
+    "description": "Describe a CSV file: rows, column types, empty cells, minimum, maximum, mean and median",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "delimiter": {
+          "type": "string",
+          "enum": [
+            "comma",
+            "semicolon",
+            "tab",
+            "pipe",
+            "colon",
+            "space",
+            "auto"
+          ],
+          "description": "What separates the cells in the input. auto finds it, and fails when several fit."
+        },
+        "has_header": {
+          "type": "boolean",
+          "description": "Whether the first record holds the column names. Without it the columns are called col_1, col_2..."
+        },
+        "decimal_separator": {
+          "type": "string",
+          "enum": [
+            "point",
+            "comma"
+          ],
+          "description": "How decimal numbers are written in the cells."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "delimiter",
+        "has_header",
+        "decimal_separator"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "validate_csv",
+    "description": "Check a CSV file's structure: field counts, quotes, duplicate headers and empty cells",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "delimiter": {
+          "type": "string",
+          "enum": [
+            "comma",
+            "semicolon",
+            "tab",
+            "pipe",
+            "colon",
+            "space",
+            "auto"
+          ],
+          "description": "What separates the cells in the input. auto finds it, and fails when several fit."
+        },
+        "has_header": {
+          "type": "boolean",
+          "description": "Whether the first record holds the column names. Without it the columns are called col_1, col_2..."
+        },
+        "require_unique_headers": {
+          "type": "boolean",
+          "description": "Default true."
+        },
+        "allow_empty_cells": {
+          "type": "boolean",
+          "description": "Default true."
+        },
+        "min_columns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_columns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "delimiter",
+        "has_header"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "clean_cells",
+    "description": "Clean a CSV: extra spaces, empty rows, null values, and upper or lower case text",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "delimiter": {
+          "type": "string",
+          "enum": [
+            "comma",
+            "semicolon",
+            "tab",
+            "pipe",
+            "colon",
+            "space",
+            "auto"
+          ],
+          "description": "What separates the cells in the input. auto finds it, and fails when several fit."
+        },
+        "has_header": {
+          "type": "boolean",
+          "description": "Whether the first record holds the column names. Without it the columns are called col_1, col_2..."
+        },
+        "trim_cells": {
+          "type": "boolean",
+          "description": "Default true."
+        },
+        "collapse_spaces": {
+          "type": "boolean",
+          "description": "Several spaces become one. Default true."
+        },
+        "remove_empty_rows": {
+          "type": "boolean",
+          "description": "Default true."
+        },
+        "normalize_nulls": {
+          "type": "boolean",
+          "description": "Empties cells that say null, na, n/a, nan, none, nil or -. Default false."
+        },
+        "strip_zero_width": {
+          "type": "boolean",
+          "description": "Removes invisible characters; breaks some emoji and Persian words. Default false."
+        },
+        "text_case": {
+          "type": "string",
+          "enum": [
+            "none",
+            "lower",
+            "upper",
+            "title"
+          ],
+          "description": "Default none. Not applied to column names."
+        },
+        "quote_all": {
+          "type": "boolean",
+          "description": "Default false."
+        },
+        "line_ending": {
+          "type": "string",
+          "enum": [
+            "lf",
+            "crlf"
+          ],
+          "description": "Default lf."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "delimiter",
+        "has_header"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "change_delimiter",
+    "description": "Change a CSV file's separator: comma, semicolon, tab (TSV) and others",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "delimiter": {
+          "type": "string",
+          "enum": [
+            "comma",
+            "semicolon",
+            "tab",
+            "pipe",
+            "colon",
+            "space",
+            "auto"
+          ],
+          "description": "What separates the cells in the input. auto finds it, and fails when several fit."
+        },
+        "to_delimiter": {
+          "type": "string",
+          "enum": [
+            "comma",
+            "semicolon",
+            "tab",
+            "pipe",
+            "colon",
+            "space"
+          ],
+          "description": "French Excel expects semicolon."
+        },
+        "has_header": {
+          "type": "boolean",
+          "description": "Whether the first record holds the column names. Without it the columns are called col_1, col_2..."
+        },
+        "quote_all": {
+          "type": "boolean",
+          "description": "Default false: only the cells that need quotes get them."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "delimiter",
+        "to_delimiter",
+        "has_header"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "format_layout",
+    "description": "Reformat a CSV: quote all cells, quote only where needed, or an aligned table to read",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "delimiter": {
+          "type": "string",
+          "enum": [
+            "comma",
+            "semicolon",
+            "tab",
+            "pipe",
+            "colon",
+            "space",
+            "auto"
+          ],
+          "description": "What separates the cells in the input. auto finds it, and fails when several fit."
+        },
+        "has_header": {
+          "type": "boolean",
+          "description": "Whether the first record holds the column names. Without it the columns are called col_1, col_2..."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "minimal",
+            "quote_all",
+            "aligned_text"
+          ],
+          "description": "aligned_text is for reading; it is no longer a CSV."
+        },
+        "padding": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6,
+          "description": "For aligned_text: spaces after each column. Default 2."
+        },
+        "line_ending": {
+          "type": "string",
+          "enum": [
+            "lf",
+            "crlf"
+          ],
+          "description": "Default lf."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "delimiter",
+        "has_header",
+        "mode"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "handle_duplicates",
+    "description": "Remove, isolate or mark duplicate rows in a CSV file",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "delimiter": {
+          "type": "string",
+          "enum": [
+            "comma",
+            "semicolon",
+            "tab",
+            "pipe",
+            "colon",
+            "space",
+            "auto"
+          ],
+          "description": "What separates the cells in the input. auto finds it, and fails when several fit."
+        },
+        "has_header": {
+          "type": "boolean",
+          "description": "Whether the first record holds the column names. Without it the columns are called col_1, col_2..."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "remove",
+            "only_duplicates",
+            "mark"
+          ],
+          "description": "remove keeps one row of each group; only_duplicates returns every row that has a copy; mark adds two columns."
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Columns to compare. Default: all.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "keep": {
+          "type": "string",
+          "enum": [
+            "first",
+            "last"
+          ],
+          "description": "With mode remove. Default first."
+        },
+        "case_sensitive": {
+          "type": "boolean",
+          "description": "Default true."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "delimiter",
+        "has_header",
+        "mode"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "fill_or_drop_missing",
+    "description": "Fill empty CSV cells with a value, mean, median or neighbouring cell, or drop those rows (mean and median need decimal_separator)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "delimiter": {
+          "type": "string",
+          "enum": [
+            "comma",
+            "semicolon",
+            "tab",
+            "pipe",
+            "colon",
+            "space",
+            "auto"
+          ],
+          "description": "What separates the cells in the input. auto finds it, and fails when several fit."
+        },
+        "strategy": {
+          "type": "string",
+          "enum": [
+            "drop_row",
+            "fill_value",
+            "fill_mean",
+            "fill_median",
+            "fill_mode",
+            "fill_from_previous",
+            "fill_from_next"
+          ],
+          "description": "fill_mode uses the most common value."
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Columns to look at. Default: all.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "fill_value": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Required with the strategy fill_value."
+        },
+        "missing_markers": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Texts that also count as missing, such as NA. Default: only empty cells.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "decimal_separator": {
+          "type": "string",
+          "enum": [
+            "point",
+            "comma"
+          ],
+          "description": "Required with fill_mean and fill_median."
+        },
+        "decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "Rounds the mean or median. Default: full precision."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "delimiter",
+        "strategy"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "sort_filter",
+    "description": "Filter and sort the rows of a CSV file (whole filter and/or whole sort; numbers need decimal_separator)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "delimiter": {
+          "type": "string",
+          "enum": [
+            "comma",
+            "semicolon",
+            "tab",
+            "pipe",
+            "colon",
+            "space",
+            "auto"
+          ],
+          "description": "What separates the cells in the input. auto finds it, and fails when several fit."
+        },
+        "filter_column": {
+          "type": "string",
+          "minLength": 1
+        },
+        "filter_operator": {
+          "type": "string",
+          "enum": [
+            "contains",
+            "not_contains",
+            "equals",
+            "not_equals",
+            "starts_with",
+            "ends_with",
+            "regex",
+            "gt",
+            "gte",
+            "lt",
+            "lte",
+            "is_empty",
+            "not_empty"
+          ],
+          "description": "gt, gte, lt and lte compare numbers."
+        },
+        "filter_value": {
+          "type": "string",
+          "description": "Not for is_empty and not_empty."
+        },
+        "case_sensitive": {
+          "type": "boolean",
+          "description": "For text filters. Default false."
+        },
+        "sort_column": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sort_direction": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        },
+        "sort_type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "number",
+            "date"
+          ],
+          "description": "date reads only dates like 2025-01-31."
+        },
+        "decimal_separator": {
+          "type": "string",
+          "enum": [
+            "point",
+            "comma"
+          ],
+          "description": "Required to compare or sort numbers."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "delimiter"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "merge_columns",
+    "description": "Merge several CSV columns into a new column",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "delimiter": {
+          "type": "string",
+          "enum": [
+            "comma",
+            "semicolon",
+            "tab",
+            "pipe",
+            "colon",
+            "space",
+            "auto"
+          ],
+          "description": "What separates the cells in the input. auto finds it, and fails when several fit."
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 2,
+          "description": "At least 2, joined in this order.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "separator": {
+          "type": "string",
+          "description": "Text between the values; can be empty."
+        },
+        "new_column": {
+          "type": "string",
+          "minLength": 1
+        },
+        "drop_originals": {
+          "type": "boolean",
+          "description": "Default false."
+        },
+        "skip_empty": {
+          "type": "boolean",
+          "description": "Leaves out empty values, so there is no double separator. Default true."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "delimiter",
+        "columns",
+        "separator",
+        "new_column"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "split_column",
+    "description": "Split one CSV column into several new columns: name, date or reference parts",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "delimiter": {
+          "type": "string",
+          "enum": [
+            "comma",
+            "semicolon",
+            "tab",
+            "pipe",
+            "colon",
+            "space",
+            "auto"
+          ],
+          "description": "What separates the cells in the input. auto finds it, and fails when several fit."
+        },
+        "column": {
+          "type": "string",
+          "minLength": 1
+        },
+        "split_by": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Text between the parts, or a pattern with use_regex."
+        },
+        "use_regex": {
+          "type": "boolean",
+          "description": "Default false."
+        },
+        "new_columns": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 12,
+          "description": "Names of the parts, 2 to 12. Default: the old name with _1, _2...",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "max_parts": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 12,
+          "description": "Default: the number of new_columns, or else 2."
+        },
+        "drop_original": {
+          "type": "boolean",
+          "description": "Default false."
+        },
+        "trim_parts": {
+          "type": "boolean",
+          "description": "Default true."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "delimiter",
+        "column",
+        "split_by"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "transform_csv",
+    "description": "Run several steps on one CSV table, which is read once and written once: clean, sort, merge, split, and more (steps: the fields of each operation, except delimiter and has_header)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "delimiter": {
+          "type": "string",
+          "enum": [
+            "comma",
+            "semicolon",
+            "tab",
+            "pipe",
+            "colon",
+            "space",
+            "auto"
+          ],
+          "description": "What separates the cells in the input. auto finds it, and fails when several fit."
+        },
+        "has_header": {
+          "type": "boolean",
+          "description": "Whether the first record holds the column names. Default true. Steps that name columns need it."
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "description": "1 to 20 steps in order, each on the table that the one before gave. operation is one of clean_cells, handle_duplicates, fill_or_drop_missing, sort_filter, merge_columns, split_column, change_delimiter, format_layout; args holds its fields, without delimiter and has_header.",
+          "items": {
+            "type": "object",
+            "required": [
+              "operation"
+            ],
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "clean_cells",
+                  "handle_duplicates",
+                  "fill_or_drop_missing",
+                  "sort_filter",
+                  "merge_columns",
+                  "split_column",
+                  "change_delimiter",
+                  "format_layout"
+                ]
+              },
+              "args": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "delimiter",
+        "steps"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "csv_to_json",
+    "description": "Convert a CSV file to JSON, keeping the leading zeros of codes",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "delimiter": {
+          "type": "string",
+          "enum": [
+            "comma",
+            "semicolon",
+            "tab",
+            "pipe",
+            "colon",
+            "space",
+            "auto"
+          ],
+          "description": "What separates the cells in the input. auto finds it, and fails when several fit."
+        },
+        "has_header": {
+          "type": "boolean",
+          "description": "Whether the first record holds the column names. Without it the columns are called col_1, col_2..."
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "array_of_objects",
+            "rows",
+            "keyed_object",
+            "ndjson"
+          ],
+          "description": "Default array_of_objects. rows gives lists, names first; ndjson gives one object per line."
+        },
+        "key_column": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Required with keyed_object: its values become the keys."
+        },
+        "parse_types": {
+          "type": "boolean",
+          "description": "Numbers, true, false and null become JSON values. Default false: everything stays text."
+        },
+        "indent": {
+          "type": "string",
+          "enum": [
+            "2",
+            "4",
+            "tab",
+            "none"
+          ],
+          "description": "Spaces, a tab, or none for one line. Default 2."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "delimiter",
+        "has_header"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "json_to_csv",
+    "description": "Convert nested JSON to a CSV table, with one row per object and one column per field",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "to_delimiter": {
+          "type": "string",
+          "enum": [
+            "comma",
+            "semicolon",
+            "tab",
+            "pipe",
+            "colon",
+            "space"
+          ],
+          "description": "French Excel expects semicolon."
+        },
+        "flatten_nested": {
+          "type": "boolean",
+          "description": "Gives nested fields their own columns, such as user.name. Default true."
+        },
+        "key_separator": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Between the names of a nested field. Default \".\"."
+        },
+        "array_mode": {
+          "type": "string",
+          "enum": [
+            "join",
+            "json"
+          ],
+          "description": "Lists of simple values: joined with \"; \" (default) or written as JSON."
+        },
+        "include_header": {
+          "type": "boolean",
+          "description": "Default true."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "to_delimiter"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "format_json",
+    "description": "Format or compact JSON and sort its keys, without changing any values",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "indent": {
+          "type": "string",
+          "enum": [
+            "2",
+            "4",
+            "tab",
+            "none"
+          ],
+          "description": "Spaces, a tab, or none for one line without spaces."
+        },
+        "sort_keys": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        },
+        "sort_depth": {
+          "type": "string",
+          "enum": [
+            "all",
+            "top"
+          ],
+          "description": "With sort_keys: every level (default) or the first one only."
+        },
+        "trailing_newline": {
+          "type": "boolean",
+          "description": "Ends with a line break. Default false."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "indent"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "validate_syntax",
+    "description": "Check JSON syntax and locate the first error",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "allow_comments": {
+          "type": "boolean",
+          "description": "Accepts // and /* */. Default false."
+        },
+        "allow_trailing_commas": {
+          "type": "boolean",
+          "description": "Default false."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "query_path",
+    "description": "Extract values from JSON with a JSONPath expression, or with several (exactly one of json_path and json_paths)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "json_path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Such as $.books[?(@.price < 30)].title. Functions such as length() are not supported."
+        },
+        "json_paths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "Several paths for the same document, which is read once. Use it instead of json_path; each path gets its own answer.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "indent": {
+          "type": "string",
+          "enum": [
+            "2",
+            "4",
+            "tab",
+            "none"
+          ],
+          "description": "Spaces, a tab, or none for one line. Default 2. Only with json_path."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "flatten_json",
+    "description": "Flatten nested JSON into single-level keys such as a.b.0",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "key_separator": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Goes between the names of a nested key. Default \".\"."
+        },
+        "indent": {
+          "type": "string",
+          "enum": [
+            "2",
+            "4",
+            "tab",
+            "none"
+          ],
+          "description": "Spaces, a tab, or none for one line. Default 2."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "unflatten_json",
+    "description": "Rebuild nested JSON from flattened keys such as a.b.0",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "key_separator": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Goes between the names of a nested key. Default \".\"."
+        },
+        "indent": {
+          "type": "string",
+          "enum": [
+            "2",
+            "4",
+            "tab",
+            "none"
+          ],
+          "description": "Spaces, a tab, or none for one line. Default 2."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "escape_string",
+    "description": "Escape text so it can sit inside a JSON string",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "wrap_quotes": {
+          "type": "boolean",
+          "description": "Adds the quotes around the text. Default false."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "unescape_string",
+    "description": "Recover readable text from an escaped JSON string",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "infer_typescript",
+    "description": "Create the TypeScript types of a sample JSON document",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "root_name": {
+          "type": "string",
+          "description": "Name of the main type. Default Root."
+        },
+        "declaration_style": {
+          "type": "string",
+          "enum": [
+            "interface",
+            "type"
+          ],
+          "description": "Default interface."
+        },
+        "optional_nullables": {
+          "type": "boolean",
+          "description": "Also marks fields that can be null with \"?\". Default false."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "compare_json",
+    "description": "Compare two JSON documents and list the differences (SRC = old version, SRC_b = new one)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "text_b": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path_b": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding_b": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "ignore_array_order": {
+          "type": "boolean",
+          "description": "Default false: lists are compared position by position."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "validate_schema",
+    "description": "Check JSON data, one document or several, against a JSON Schema, draft-07 or 2020-12 (data: exactly one of text, path, texts, paths; schema: exactly one of text_b, path_b; draft needed if the schema does not name one)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The data itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the data."
+        },
+        "texts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "Several data documents, each checked against the schema, which is compiled once.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "Absolute paths of several data files, each checked against the schema, which is compiled once.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file or files. Default utf-8."
+        },
+        "text_b": {
+          "type": "string",
+          "description": "The schema itself, for a short one."
+        },
+        "path_b": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the schema."
+        },
+        "encoding_b": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the schema file. Default utf-8."
+        },
+        "draft": {
+          "type": "string",
+          "enum": [
+            "draft-07",
+            "2020-12"
+          ],
+          "description": "Required when the schema has no $schema."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "infer_schema",
+    "description": "Create a JSON Schema from a sample JSON document",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the content."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "draft": {
+          "type": "string",
+          "enum": [
+            "draft-07",
+            "2020-12"
+          ],
+          "description": "2020-12 is the recent one."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "draft"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "merge_pdfs",
+    "description": "Merge two or more PDFs into a new file, in the order you give, with a page choice for each (one page_ranges entry per path, or \"all\")",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "minItems": 2,
+          "description": "Absolute paths of the PDF files, in order.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "page_ranges": {
+          "type": "array",
+          "description": "One entry per path, such as \"1-3,5\", \"last-1\", \"all\", \"odd\" or \"even\". Order and repeats are kept.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of the new PDF file."
+        }
+      },
+      "required": [
+        "paths",
+        "output_path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "split_pdf",
+    "description": "Split a PDF into several new files, by page, every N pages or by page range (ranges: page_ranges; every_n: pages_per_file; path or paths)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 50,
+          "description": "Instead of path: 2 to 50 PDF files, each split with the same settings into the same folder. Give exactly one of path and paths.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "split_mode": {
+          "type": "string",
+          "enum": [
+            "ranges",
+            "every_n",
+            "single_pages"
+          ]
+        },
+        "page_ranges": {
+          "type": "array",
+          "minItems": 1,
+          "description": "For ranges: one entry per new file, such as [\"1-2\",\"3,5-last\"]. A comma stays inside the same file.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pages_per_file": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "For every_n."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of an existing folder for the new files."
+        }
+      },
+      "required": [
+        "split_mode",
+        "output_path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "extract_pages",
+    "description": "Copy chosen pages of a PDF into a new file, by number, range, or odd and even pages (path with output_path, or paths with output_folder)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "pages": {
+          "type": "string",
+          "description": "Such as \"1-3,5,8-last\", or all, odd, even. Pages start at 1 and both ends count. Order and repeats are kept, and 5-3 runs backwards."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of the new PDF file."
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 50,
+          "description": "Instead of path and output_path: 2 to 50 PDF files, each made into its own new file with the same settings. Give exactly one of path and paths.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "output_folder": {
+          "type": "string",
+          "description": "With paths: absolute path of an existing folder. Each new file has the name of its input plus suffix, and never replaces a file."
+        },
+        "suffix": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "With paths: added to each name before .pdf. Default \"-out\"."
+        }
+      },
+      "required": [
+        "pages"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "delete_pages",
+    "description": "Remove one or more pages from a PDF and save the rest as a new file, leaving the original unchanged (path with output_path, or paths with output_folder)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "pages": {
+          "type": "string",
+          "description": "Such as \"1-3,5,8-last\", or all, odd, even. Pages start at 1, both ends count, and each page is named once."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of the new PDF file."
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 50,
+          "description": "Instead of path and output_path: 2 to 50 PDF files, each made into its own new file with the same settings. Give exactly one of path and paths.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "output_folder": {
+          "type": "string",
+          "description": "With paths: absolute path of an existing folder. Each new file has the name of its input plus suffix, and never replaces a file."
+        },
+        "suffix": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "With paths: added to each name before .pdf. Default \"-out\"."
+        }
+      },
+      "required": [
+        "pages"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "reorder_pages",
+    "description": "Put a PDF's pages in a new order, or reverse them, and save the result as a new file (order names every page once; path with output_path, or paths with output_folder)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "order": {
+          "type": "string",
+          "description": "Every page exactly once, such as \"5,1-4\", or reverse. 5-3 runs backwards."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of the new PDF file."
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 50,
+          "description": "Instead of path and output_path: 2 to 50 PDF files, each made into its own new file with the same settings. Give exactly one of path and paths.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "output_folder": {
+          "type": "string",
+          "description": "With paths: absolute path of an existing folder. Each new file has the name of its input plus suffix, and never replaces a file."
+        },
+        "suffix": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "With paths: added to each name before .pdf. Default \"-out\"."
+        }
+      },
+      "required": [
+        "order"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "arrange_pages",
+    "description": "Rebuild a PDF from a page plan: reorder, rotate, insert blank pages and drop others (path with output_path, or paths with output_folder)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "page_plan": {
+          "type": "array",
+          "minItems": 1,
+          "description": "The new pages in order. Each is a page of the original, turned clockwise by rotate if given, or a blank page.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "rotate": {
+                "type": "integer",
+                "enum": [
+                  90,
+                  180,
+                  270
+                ]
+              },
+              "blank": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of the new PDF file."
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 50,
+          "description": "Instead of path and output_path: 2 to 50 PDF files, each made into its own new file with the same settings. Give exactly one of path and paths.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "output_folder": {
+          "type": "string",
+          "description": "With paths: absolute path of an existing folder. Each new file has the name of its input plus suffix, and never replaces a file."
+        },
+        "suffix": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "With paths: added to each name before .pdf. Default \"-out\"."
+        }
+      },
+      "required": [
+        "page_plan"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "duplicate_pages",
+    "description": "Repeat a whole PDF, or chosen pages, a set number of times in one new file (exactly one: repeat_count, or page_copies for every page; totals, not additions; path with output_path, or paths with output_folder)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "repeat_count": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 20,
+          "description": "How many times the whole document is in the new file, the first time included."
+        },
+        "page_copies": {
+          "type": "array",
+          "description": "For each page in order, how many times it is in the new file, such as [2,1,1].",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          }
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of the new PDF file."
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 50,
+          "description": "Instead of path and output_path: 2 to 50 PDF files, each made into its own new file with the same settings. Give exactly one of path and paths.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "output_folder": {
+          "type": "string",
+          "description": "With paths: absolute path of an existing folder. Each new file has the name of its input plus suffix, and never replaces a file."
+        },
+        "suffix": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "With paths: added to each name before .pdf. Default \"-out\"."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "rotate_pages",
+    "description": "Turn one or all pages of a PDF by 90, 180 or 270 degrees and save the result as a new file (clockwise; path with output_path, or paths with output_folder)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "degrees": {
+          "type": "integer",
+          "enum": [
+            90,
+            180,
+            270
+          ],
+          "description": "Clockwise, added to the current rotation."
+        },
+        "pages": {
+          "type": "string",
+          "description": "Such as \"1-3,5,8-last\", or all, odd, even. Pages start at 1, both ends count, and each page is named once."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of the new PDF file."
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 50,
+          "description": "Instead of path and output_path: 2 to 50 PDF files, each made into its own new file with the same settings. Give exactly one of path and paths.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "output_folder": {
+          "type": "string",
+          "description": "With paths: absolute path of an existing folder. Each new file has the name of its input plus suffix, and never replaces a file."
+        },
+        "suffix": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "With paths: added to each name before .pdf. Default \"-out\"."
+        }
+      },
+      "required": [
+        "degrees"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "interleave_pdfs",
+    "description": "Alternate pages from two PDFs, one from each in turn, to rebuild a double-sided scan (reverse_b: path_b was scanned last page first)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF whose page comes first, such as the fronts."
+        },
+        "path_b": {
+          "type": "string",
+          "description": "Absolute path of the second PDF, such as the backs."
+        },
+        "reverse_b": {
+          "type": "boolean",
+          "description": "True when the second PDF runs from its last page to the first, as when a stack is turned over to scan the backs."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of the new PDF file."
+        }
+      },
+      "required": [
+        "path",
+        "path_b",
+        "reverse_b",
+        "output_path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "crop_pages",
+    "description": "Trim the edges of PDF pages by a set amount on each side, in mm, inches or points (path with output_path, or paths with output_folder)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "top": {
+          "type": "number",
+          "minimum": 0
+        },
+        "right": {
+          "type": "number",
+          "minimum": 0
+        },
+        "bottom": {
+          "type": "number",
+          "minimum": 0
+        },
+        "left": {
+          "type": "number",
+          "minimum": 0
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "pt",
+            "mm",
+            "in"
+          ]
+        },
+        "pages": {
+          "type": "string",
+          "description": "Such as \"1-3,5,8-last\", or all, odd, even. Pages start at 1, both ends count, and each page is named once."
+        },
+        "keep_page_box": {
+          "type": "boolean",
+          "description": "True changes only the visible part and keeps the full page box. Default false: both shrink."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of the new PDF file."
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 50,
+          "description": "Instead of path and output_path: 2 to 50 PDF files, each made into its own new file with the same settings. Give exactly one of path and paths.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "output_folder": {
+          "type": "string",
+          "description": "With paths: absolute path of an existing folder. Each new file has the name of its input plus suffix, and never replaces a file."
+        },
+        "suffix": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "With paths: added to each name before .pdf. Default \"-out\"."
+        }
+      },
+      "required": [
+        "top",
+        "right",
+        "bottom",
+        "left",
+        "unit"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "add_margins",
+    "description": "Add a separate margin on each side of PDF pages, in white or colour, keeping the content size (path with output_path, or paths with output_folder)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "top": {
+          "type": "number",
+          "minimum": 0
+        },
+        "right": {
+          "type": "number",
+          "minimum": 0
+        },
+        "bottom": {
+          "type": "number",
+          "minimum": 0
+        },
+        "left": {
+          "type": "number",
+          "minimum": 0
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "pt",
+            "mm",
+            "in"
+          ]
+        },
+        "pages": {
+          "type": "string",
+          "description": "Such as \"1-3,5,8-last\", or all, odd, even. Pages start at 1, both ends count, and each page is named once."
+        },
+        "background_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Colour of the margins as #RRGGBB. Default white."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of the new PDF file."
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 50,
+          "description": "Instead of path and output_path: 2 to 50 PDF files, each made into its own new file with the same settings. Give exactly one of path and paths.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "output_folder": {
+          "type": "string",
+          "description": "With paths: absolute path of an existing folder. Each new file has the name of its input plus suffix, and never replaces a file."
+        },
+        "suffix": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "With paths: added to each name before .pdf. Default \"-out\"."
+        }
+      },
+      "required": [
+        "top",
+        "right",
+        "bottom",
+        "left",
+        "unit"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "resize_pages",
+    "description": "Set every page of a PDF to one paper size, scaling the content without distortion (width, height, unit: all for custom only; path with output_path, or paths with output_folder)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "page_size": {
+          "type": "string",
+          "enum": [
+            "A3",
+            "A4",
+            "A5",
+            "Letter",
+            "Legal",
+            "Tabloid",
+            "custom"
+          ]
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Only for custom, as are height and unit."
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "pt",
+            "mm",
+            "in"
+          ]
+        },
+        "orientation": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "portrait",
+            "landscape"
+          ],
+          "description": "Default auto: each page keeps its own; custom keeps width x height."
+        },
+        "fit": {
+          "type": "string",
+          "enum": [
+            "contain",
+            "cover",
+            "stretch"
+          ],
+          "description": "Default contain: the whole page stays visible. cover cuts off what does not fit, stretch changes the proportions."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of the new PDF file."
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 50,
+          "description": "Instead of path and output_path: 2 to 50 PDF files, each made into its own new file with the same settings. Give exactly one of path and paths.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "output_folder": {
+          "type": "string",
+          "description": "With paths: absolute path of an existing folder. Each new file has the name of its input plus suffix, and never replaces a file."
+        },
+        "suffix": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "With paths: added to each name before .pdf. Default \"-out\"."
+        }
+      },
+      "required": [
+        "page_size"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "tile_pages_on_sheets",
+    "description": "Place 2, 4, 6 or 9 pages of a PDF on each A4 or Letter sheet, ready to print (path with output_path, or paths with output_folder)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "pages_per_sheet": {
+          "type": "integer",
+          "enum": [
+            2,
+            4,
+            6,
+            9
+          ]
+        },
+        "sheet_size": {
+          "type": "string",
+          "enum": [
+            "A4",
+            "Letter"
+          ]
+        },
+        "orientation": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "portrait",
+            "landscape"
+          ],
+          "description": "Of the sheet. Default auto: landscape for 2 and 6, portrait for 4 and 9."
+        },
+        "margin_pt": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Default 18."
+        },
+        "gutter_pt": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Space between the pages. Default 10."
+        },
+        "draw_borders": {
+          "type": "boolean",
+          "description": "Default false."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of the new PDF file."
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 50,
+          "description": "Instead of path and output_path: 2 to 50 PDF files, each made into its own new file with the same settings. Give exactly one of path and paths.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "output_folder": {
+          "type": "string",
+          "description": "With paths: absolute path of an existing folder. Each new file has the name of its input plus suffix, and never replaces a file."
+        },
+        "suffix": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "With paths: added to each name before .pdf. Default \"-out\"."
+        }
+      },
+      "required": [
+        "pages_per_sheet",
+        "sheet_size"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "make_booklet",
+    "description": "Arrange a PDF's pages as a booklet, 2 per side of each A4 or Letter sheet, ready to fold (path with output_path, or paths with output_folder)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "sheet_size": {
+          "type": "string",
+          "enum": [
+            "A4",
+            "Letter"
+          ],
+          "description": "Of the sheet before it is folded."
+        },
+        "margin_pt": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Default 12."
+        },
+        "draw_fold_line": {
+          "type": "boolean",
+          "description": "Default false."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of the new PDF file."
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 50,
+          "description": "Instead of path and output_path: 2 to 50 PDF files, each made into its own new file with the same settings. Give exactly one of path and paths.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "output_folder": {
+          "type": "string",
+          "description": "With paths: absolute path of an existing folder. Each new file has the name of its input plus suffix, and never replaces a file."
+        },
+        "suffix": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "With paths: added to each name before .pdf. Default \"-out\"."
+        }
+      },
+      "required": [
+        "sheet_size"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "flatten_form_fields",
+    "description": "Flatten a filled PDF form: answers become fixed page content and the fields are removed (path with output_path, or paths with output_folder)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of the new PDF file."
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 50,
+          "description": "Instead of path and output_path: 2 to 50 PDF files, each made into its own new file with the same settings. Give exactly one of path and paths.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "output_folder": {
+          "type": "string",
+          "description": "With paths: absolute path of an existing folder. Each new file has the name of its input plus suffix, and never replaces a file."
+        },
+        "suffix": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "With paths: added to each name before .pdf. Default \"-out\"."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "extract_text",
+    "description": "Read the text of a PDF, or of some of its pages, with the page number of each page",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "pages": {
+          "type": "string",
+          "description": "Such as \"1-3,5,8-last\", or all, odd, even. Pages start at 1 and both ends count. Default: all pages."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "count_words",
+    "description": "Count the words and characters of a PDF, with a word count for each page",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "compare_text",
+    "description": "Compare the text of two PDFs and list the lines added and removed, with their page numbers",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the first or older PDF."
+        },
+        "path_b": {
+          "type": "string",
+          "description": "Absolute path of the second or newer PDF."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "path",
+        "path_b"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "page_sizes",
+    "description": "Find the number of pages of a PDF, with their paper format, orientation and rotation",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "pages": {
+          "type": "string",
+          "description": "Such as \"1-3,5,8-last\", or all, odd, even. Pages start at 1 and both ends count. Default: all pages."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_fonts",
+    "description": "List the fonts used in a PDF, with their type and pages, and whether each is embedded in the file",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_color_spaces",
+    "description": "Find the colour spaces of a PDF, page by page: RGB, CMYK, greyscale or spot colours",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "analyze_file_size",
+    "description": "Break down the weight of a PDF into images, fonts, attachments and page content, in bytes and percent",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "show_structure",
+    "description": "Show a PDF's bookmark titles, form fields, accessibility tagging and attached files, without changing it",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "show_version",
+    "description": "Read the PDF format version (1.4, 1.7, 2.0) and check whether the file is encrypted or cut short",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inspect_all",
+    "description": "Get a PDF's full details in one call: author, dates, pages, fonts, colours, size and attachments",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the PDF file."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "create_qr",
+    "description": "Create one or more QR codes as PNG or SVG files, with the best settings chosen automatically (settings automatic by default)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "codes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "One entry for each code. text is a web address or any text; for Wi-Fi: WIFI:T:WPA;S:name;P:password;; with \\ before \\ ; , : and \". output_path is the absolute path of a new .png or .svg file.",
+          "items": {
+            "type": "object",
+            "required": [
+              "text",
+              "output_path"
+            ],
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "output_path": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 40,
+          "description": "The size of the code: 21 modules for version 1, 177 for version 40. Default: the smallest that fits."
+        },
+        "error_correction": {
+          "type": "string",
+          "enum": [
+            "L",
+            "M",
+            "Q",
+            "H"
+          ],
+          "description": "How much damage the code survives: about 7, 15, 25 or 30%. Default: at least M when the text fits, and more when it costs no space."
+        },
+        "mask": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7,
+          "description": "The pattern over the modules. Default: the best one by the rules of the standard."
+        },
+        "module_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 40,
+          "description": "Pixels for each small square. Default 10."
+        },
+        "margin": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20,
+          "description": "Empty edge, in modules. Default 4, as the standard asks."
+        }
+      },
+      "required": [
+        "codes"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "read_qr",
+    "description": "Read the content of the QR codes in a PNG or JPEG image, from its pixels, without a browser",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of a PNG or JPEG image: a screenshot, a scan or a photo."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "read_barcode",
+    "description": "Read the barcodes (EAN, UPC, Code 128, Data Matrix, PDF417, Aztec...) in PNG or JPEG images",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "Absolute paths of PNG or JPEG images, 4096 pixels on the longest side at most. One result for each path: an image that cannot be read fails alone.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "formats": {
+          "type": "array",
+          "minItems": 1,
+          "description": "The formats to look for. Default: all 12. A short list is much faster, and a single format about 10 times.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "ean13",
+              "ean8",
+              "upca",
+              "upce",
+              "code128",
+              "code39",
+              "code93",
+              "itf",
+              "codabar",
+              "datamatrix",
+              "pdf417",
+              "aztec"
+            ]
+          }
+        },
+        "effort": {
+          "type": "string",
+          "enum": [
+            "fast",
+            "normal",
+            "thorough"
+          ],
+          "description": "fast: one pass, 1 s for each image. normal: also inverts, stretches, turns by 90 degrees and enlarges, 3 s. thorough: also reduces, enlarges 3 times and turns by 15 degrees, 10 s. Default normal."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Find every code of the image. Default true. With false, it stops at the first code."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "paths"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "create_barcode",
+    "description": "Create barcode images (EAN, UPC, Code 128, Data Matrix, PDF417, Aztec...) as PNG or SVG, one for each text",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "ean13",
+            "ean8",
+            "upca",
+            "upce",
+            "code128",
+            "code39",
+            "code93",
+            "itf",
+            "codabar",
+            "datamatrix",
+            "pdf417",
+            "aztec"
+          ],
+          "description": "The kind of barcode. EAN-13, EAN-8, UPC-A and UPC-E get their check digit added."
+        },
+        "texts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "One file for each text. EAN-13: 12 digits, EAN-8: 7, UPC-A: 11, UPC-E: 7 (0 or 1 and six digits); a check digit that you add must be right. Code 39 and Code 93: capital letters, digits, space and - . $ / + %. Codabar: A, B, C or D, then digits, then A, B, C or D. ITF: digits, a 0 is put in front of an odd count.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "output_dir": {
+          "type": "string",
+          "description": "Absolute path of an existing folder. The files are named after the format, the number and the text, and never replace a file."
+        },
+        "image": {
+          "type": "string",
+          "enum": [
+            "png",
+            "svg"
+          ],
+          "description": "Default png."
+        },
+        "scale": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "Pixels for each module (the thinnest bar or the small square). Default 3."
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "description": "Bar codes only: the height of the bars, in modules. Default 50."
+        },
+        "include_text": {
+          "type": "boolean",
+          "description": "Bar codes only: write the text under the bars. Default false."
+        },
+        "margin": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50,
+          "description": "The empty edge, in modules. Default 10 for bar codes, 4 for the other codes. Readers need it."
+        },
+        "error_correction": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99,
+          "description": "PDF417: the level 0 to 8, default 2. Aztec: the percent of the code that repairs errors, default 23. The other formats have none."
+        },
+        "size": {
+          "type": "string",
+          "pattern": "^\\d+x\\d+$",
+          "description": "Data Matrix only: the number of modules, such as 20x20 or 8x18. Default: the smallest that fits."
+        }
+      },
+      "required": [
+        "format",
+        "texts",
+        "output_dir"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "checksum_file",
+    "description": "Calculate a file's checksum (SHA-256, MD5...) and compare it with the expected value (exactly one of algorithm, algorithms)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file."
+        },
+        "algorithm": {
+          "type": "string",
+          "enum": [
+            "md5",
+            "sha1",
+            "sha256",
+            "sha384",
+            "sha512"
+          ]
+        },
+        "algorithms": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "description": "Several checksums from one read of the file. Instead of algorithm.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "md5",
+              "sha1",
+              "sha256",
+              "sha384",
+              "sha512"
+            ]
+          }
+        },
+        "expected_hash": {
+          "type": "string",
+          "description": "In hexadecimal. The result then says whether it matches. With algorithm only."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "find_duplicate_files",
+    "description": "Find duplicate files in a folder and calculate the space the extra copies use",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Absolute paths of files and folders.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "recursive": {
+          "type": "boolean",
+          "description": "Also searches subfolders. Default false."
+        },
+        "cursor": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "For the next part of a long list: the next_cursor of the last answer."
+        }
+      },
+      "required": [
+        "paths"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "format_sql",
+    "description": "Format SQL text, one text or many, for reading or as one compact line, in 5 dialects, without running it (exactly one of text, path, texts, paths)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The SQL itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the SQL."
+        },
+        "texts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "Instead of text: up to 100 texts, each with its own answer.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "Instead of path: up to 100 files, each with its own answer.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file or files. Default utf-8."
+        },
+        "dialect": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "postgresql",
+            "mysql",
+            "sqlite",
+            "transactsql"
+          ],
+          "description": "The SQL dialect: standard (read like PostgreSQL), postgresql, mysql, sqlite or transactsql (SQL Server). Default standard."
+        },
+        "keyword_case": {
+          "type": "string",
+          "enum": [
+            "upper",
+            "lower",
+            "preserve"
+          ],
+          "description": "The case of keywords such as SELECT. Default upper. Names keep their case."
+        },
+        "indent": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "description": "Spaces for each level. Default 2."
+        },
+        "use_tabs": {
+          "type": "boolean",
+          "description": "Indent with tabs instead of spaces."
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "expanded",
+            "compact"
+          ],
+          "description": "expanded: one clause on each line (default). compact: one line, with the comments removed except hints and MySQL conditional comments."
+        },
+        "max_line": {
+          "type": "integer",
+          "minimum": 20,
+          "maximum": 200,
+          "description": "The width up to which a bracket stays on one line in the expanded layout. Default 50."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "check_sql",
+    "description": "Check SQL text for syntax errors and risky or slow writing, with advice and safe fixes, without running it (exactly one of text, path, texts, paths; the findings carry rule, severity, line, column, message, advice)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The SQL itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the SQL."
+        },
+        "texts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "Instead of text: up to 100 texts, each with its own answer.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "Instead of path: up to 100 files, each with its own answer.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file or files. Default utf-8."
+        },
+        "dialect": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "postgresql",
+            "mysql",
+            "sqlite",
+            "transactsql"
+          ],
+          "description": "The SQL dialect: standard (read like PostgreSQL), postgresql, mysql, sqlite or transactsql (SQL Server). Default standard."
+        },
+        "apply": {
+          "type": "string",
+          "enum": [
+            "none",
+            "safe",
+            "all"
+          ],
+          "description": "none: only report (default). safe: also give the text with the fixes that cannot change what a working query returns. all: also the fixes that can, such as = NULL to IS NULL."
+        },
+        "rules": {
+          "type": "array",
+          "maxItems": 40,
+          "description": "Only these rules, by id, such as write-without-where.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "skip": {
+          "type": "array",
+          "maxItems": 40,
+          "description": "Leave these rules out, by id.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hints": {
+          "type": "boolean",
+          "description": "Also give two rules that are often right but not always: literal-value and union-all-possible. Default false."
+        },
+        "min_severity": {
+          "type": "string",
+          "enum": [
+            "advice",
+            "warning",
+            "error"
+          ],
+          "description": "The least severe finding to give. Default advice, which gives all."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file. With one text and apply safe or all: the corrected SQL. Otherwise: the whole report as JSON, with all the findings."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "parameterize_sql",
+    "description": "Replace the values written in SQL text with placeholders and list the values, in the style of the dialect (exactly one of text, path, texts, paths)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The SQL itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the SQL."
+        },
+        "texts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "Instead of text: up to 100 texts, each with its own answer.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "Instead of path: up to 100 files, each with its own answer.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file or files. Default utf-8."
+        },
+        "dialect": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "postgresql",
+            "mysql",
+            "sqlite",
+            "transactsql"
+          ],
+          "description": "The SQL dialect: standard (read like PostgreSQL), postgresql, mysql, sqlite or transactsql (SQL Server). Default standard."
+        },
+        "style": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "question",
+            "numbered",
+            "named",
+            "at"
+          ],
+          "description": "auto (default): $1 for PostgreSQL, ? for MySQL, SQLite and standard, @p1 for SQL Server. Or ?, $1 (?1 in SQLite), :p1 or @p1."
+        },
+        "keep_numbers_in": {
+          "type": "array",
+          "maxItems": 3,
+          "description": "Numbers that stay in the text because they shape the query. Default all three: after LIMIT, OFFSET, TOP and FETCH; positions in ORDER BY and GROUP BY; sizes of types such as VARCHAR(10). Give [] to move all numbers.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "limit",
+              "order_by",
+              "types"
+            ]
+          }
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "quote_sql",
+    "description": "Quote SQL names and values for a dialect, with the escapes that PostgreSQL, MySQL, SQLite and SQL Server need (identifiers or values, or text or path with lines_as)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "dialect": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "postgresql",
+            "mysql",
+            "sqlite",
+            "transactsql"
+          ],
+          "description": "The SQL dialect: standard (read like PostgreSQL), postgresql, mysql, sqlite or transactsql (SQL Server). Default standard."
+        },
+        "identifiers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "description": "Names of tables and columns, such as \"public.users\".",
+          "items": {
+            "type": "string"
+          }
+        },
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "description": "Values: text, numbers, booleans, null, objects and lists (written as JSON text).",
+          "items": {}
+        },
+        "text": {
+          "type": "string",
+          "description": "Instead of identifiers or values: one name or value for each line. Needs lines_as."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of a file with one name or value for each line. Needs lines_as."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file. Default utf-8."
+        },
+        "lines_as": {
+          "type": "string",
+          "enum": [
+            "identifiers",
+            "values"
+          ],
+          "description": "What the lines of text or path are."
+        },
+        "split_dots": {
+          "type": "boolean",
+          "description": "Quote schema.table as two names. Default true. Give false for a name that holds a dot."
+        },
+        "value_type": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "text",
+            "number",
+            "boolean",
+            "timestamp",
+            "bytes_hex"
+          ],
+          "description": "How to read every value. auto (default): by its type. A number as text stays exact. timestamp is ISO 8601 text. bytes_hex is hexadecimal text."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "data_to_sql",
+    "description": "Turn CSV or JSON rows into INSERT statements, or a list of values into an IN clause, for 5 SQL dialects (exactly one of text, path, texts, paths; texts and paths only for insert, into one table)",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The SQL itself, for short text."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file that holds the SQL."
+        },
+        "texts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "Instead of text: up to 100 texts, each with its own answer.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "Instead of path: up to 100 files, each with its own answer.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf-16le",
+            "utf-16be",
+            "windows-1252"
+          ],
+          "description": "Encoding of the file or files. Default utf-8."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "insert",
+            "in_list"
+          ],
+          "description": "insert: INSERT statements from CSV or JSON rows. in_list: IN (...) from values separated by commas, tabs or lines."
+        },
+        "dialect": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "postgresql",
+            "mysql",
+            "sqlite",
+            "transactsql"
+          ],
+          "description": "The SQL dialect: standard (read like PostgreSQL), postgresql, mysql, sqlite or transactsql (SQL Server). Default standard."
+        },
+        "table": {
+          "type": "string",
+          "minLength": 1,
+          "description": "insert: the table, such as public.users. Default records."
+        },
+        "batch_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "insert: rows in one INSERT. Default 100. SQL Server accepts at most 1,000."
+        },
+        "delimiter": {
+          "type": "string",
+          "enum": [
+            "comma",
+            "semicolon",
+            "tab",
+            "pipe",
+            "colon",
+            "space",
+            "auto"
+          ],
+          "description": "insert, CSV: what separates the cells. Default auto."
+        },
+        "has_header": {
+          "type": "boolean",
+          "description": "insert, CSV: whether the first row holds the column names. Default true. Without it the columns are called col_1, col_2..."
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "description": "insert: only these columns, in this order.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "rename": {
+          "type": "object",
+          "description": "insert: new names for columns, as {\"old\":\"new\"}.",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "types": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "text"
+          ],
+          "description": "insert, CSV: auto (default) reads numbers, true, false and empty cells; text keeps every cell as text."
+        },
+        "include_create_table": {
+          "type": "boolean",
+          "description": "insert: also write a CREATE TABLE with types guessed from the data."
+        },
+        "column": {
+          "type": "string",
+          "minLength": 1,
+          "description": "in_list: the column, to write WHERE column IN (...)."
+        },
+        "not_in": {
+          "type": "boolean",
+          "description": "in_list: write NOT IN."
+        },
+        "value_type": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "text",
+            "number"
+          ],
+          "description": "in_list: auto (default) writes numbers bare when all values are numbers; text quotes all."
+        },
+        "unique": {
+          "type": "boolean",
+          "description": "in_list: drop repeated values."
+        },
+        "multiline": {
+          "type": "boolean",
+          "description": "in_list: one value on each line."
+        },
+        "output_path": {
+          "type": "string",
+          "description": "Absolute path of a new file for the result."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  }
+]

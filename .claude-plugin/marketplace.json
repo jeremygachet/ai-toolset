@@ -1,0 +1,13 @@
+{
+  "name": "jaycreation",
+  "owner": { "name": "jaycreation" },
+  "description": "Plugins for Claude by jaycreation.",
+  "plugins": [
+    {
+      "name": "toolset",
+      "source": "./plugins/toolset",
+      "description": "129 local tools for calculations, money, dates, CSV, JSON, PDF, QR codes, barcodes and SQL. Run only on request.",
+      "category": "productivity"
+    }
+  ]
+}

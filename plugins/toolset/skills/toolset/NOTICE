@@ -1,0 +1,24 @@
+Toolset
+Copyright 2026 Jérémy Gachet (jaycreation)
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The calculation engines in vendor/jellykit come from JellyKit
+(https://github.com/jellykitsite/jellykitsite.github.io),
+Copyright (c) 2026 Vishal Arora, under the MIT license, with corrections made
+in this project. The text of that license is in vendor/jellykit/LICENSE, and in
+LICENSE-jellykit in the built skill.
+
+The QR code reader in vendor/paulmillr-qr is qr 0.7.2
+(https://github.com/paulmillr/qr), Copyright (c) 2023 Paul Miller, under the
+MIT or Apache 2.0 license, unchanged.
+
+The barcode reader in vendor/zxing-js-library is a fork of @zxing/library 0.23.0
+(https://github.com/jeremygachet/zxing-js-library, branch node-lean), under the
+Apache License, Version 2.0, with the changes listed in vendor/zxing-js-library/NOTICE.
+The ZXing authors and the zxing-js contributors hold the copyright of the original.
+
+The barcode writer in vendor/bwip-js is bwip-js 4.11.4 (https://github.com/metafloor/bwip-js),
+Copyright (c) 2011-2026 Mark Warren, under the MIT license (vendor/bwip-js/LICENSE), cut down
+to 12 formats. Its encoders come from Barcode Writer in Pure PostScript,
+Copyright (c) 2004-2024 Terry Burton, MIT.

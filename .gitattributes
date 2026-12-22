@@ -2,3 +2,5 @@
 *.pdf binary
 *.png binary
 *.jpg binary
+# The built plugin is kept byte for byte.
+plugins/** -text

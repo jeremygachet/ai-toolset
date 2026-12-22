@@ -1,0 +1,2 @@
+import { createRequire as createRequireHere } from 'node:module'; const require = createRequireHere(import.meta.url);
+var tidy=value=>Number.isSafeInteger(value)?value:Number(value.toPrecision(15)),positive={type:"number",exclusiveMinimum:0},HASH_ALGORITHMS=["md5","sha1","sha256","sha384","sha512"],DELIMITERS={comma:",",semicolon:";",tab:"	",pipe:"|",colon:":",space:" "};export{tidy,positive,HASH_ALGORITHMS,DELIMITERS};

@@ -1,0 +1,2 @@
+import { createRequire as createRequireHere } from 'node:module'; const require = createRequireHere(import.meta.url);
+import{performLoaded}from"./chunk-PEUDPYLZ.mjs";import"./chunk-KTLC2HZL.mjs";import"./chunk-OJ5LX2WS.mjs";import"./chunk-YFPZBXEU.mjs";import"./chunk-Y76MZHP4.mjs";process.once("disconnect",()=>process.exit());process.on("message",async({family,operation,args,cwd,approved})=>{process.send(await performLoaded(family,operation,args,{cwd,approved}))});

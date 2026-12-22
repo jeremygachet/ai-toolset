@@ -27,6 +27,25 @@ Un modèle de langage peut se tromper en comptant des jours ou en triant un tabl
 
 ## Installer Toolset
 
+### Depuis la marketplace
+
+Il faut [Claude Code](https://code.claude.com/docs) et [Node.js](https://nodejs.org) 24 ou plus récent. Dans Claude Code :
+
+```text
+/plugin install toolset --marketplace jeremygachet/ai-toolset
+```
+
+Avant la version 2.1.275 de Claude Code, il faut deux commandes :
+
+```text
+/plugin marketplace add jeremygachet/ai-toolset
+/plugin install toolset@jaycreation
+```
+
+Pour mettre à jour : `claude plugin update toolset@jaycreation`. Pour désinstaller : `claude plugin uninstall toolset@jaycreation`. Garde une seule des deux installations : le plugin et un skill personnel répondraient tous les deux à `/toolset`.
+
+### Depuis les sources
+
 Il faut [Claude Code](https://code.claude.com/docs) et [Node.js](https://nodejs.org) 24 ou plus récent. `node --version` affiche la version installée.
 
 1. Récupère le projet et ouvre un terminal dans son dossier :

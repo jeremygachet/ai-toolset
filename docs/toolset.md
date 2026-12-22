@@ -27,6 +27,25 @@ A language model can make mistakes when it counts days or sorts a table. Toolset
 
 ## Install Toolset
 
+### From the marketplace
+
+You need [Claude Code](https://code.claude.com/docs) and [Node.js](https://nodejs.org) 24 or later. In Claude Code:
+
+```text
+/plugin install toolset --marketplace jeremygachet/ai-toolset
+```
+
+Before version 2.1.275 of Claude Code, use two commands:
+
+```text
+/plugin marketplace add jeremygachet/ai-toolset
+/plugin install toolset@jaycreation
+```
+
+To update, run `claude plugin update toolset@jaycreation`. To uninstall, run `claude plugin uninstall toolset@jaycreation`. Keep only one of the two installs: a plugin and a personal skill would both answer to `/toolset`.
+
+### From the sources
+
 You need [Claude Code](https://code.claude.com/docs) and [Node.js](https://nodejs.org) 24 or later. `node --version` shows the installed version.
 
 1. Get the project and open a terminal in its folder:

@@ -3,3 +3,5 @@ plugins/*/dist/
 *.log
 .commit.lock/
 dist/
+# The plugin of the marketplace is committed as built, with the part of pdf.js that it needs.
+!plugins/**/node_modules/

@@ -14,9 +14,26 @@ Toolset est un skill pour Claude Code. Il donne à Claude {{COUNT}} outils exact
 
 **[Lire le guide : installation, utilisation et liste complète](docs/fr/toolset.md)**
 
-## Installer Toolset en trois commandes
+## Installer Toolset en une commande
 
-Il faut Claude Code et Node.js 24 ou plus récent. Dans le dossier du projet :
+Ce dépôt est une marketplace de plugins pour Claude Code. Il faut Node.js 24 ou plus récent. Dans Claude Code :
+
+```text
+/plugin install toolset --marketplace jeremygachet/ai-toolset
+```
+
+Avant la version 2.1.275 de Claude Code, il faut deux commandes :
+
+```text
+/plugin marketplace add jeremygachet/ai-toolset
+/plugin install toolset@jaycreation
+```
+
+Puis tape `/toolset list`. Le nom complet de la commande est `/toolset:toolset`. Pour passer à une nouvelle version : `claude plugin update toolset@jaycreation`.
+
+### Ou construis-le toi-même
+
+Dans le dossier du projet :
 
 ```powershell
 npm ci --ignore-scripts
@@ -84,6 +101,7 @@ Les mêmes outils tournent aussi dans une page web, sur ton appareil : aucun tex
 | `npm test` | Lance tous les tests |
 | `npm run typecheck` | Vérifie les types |
 | `npm run build` | Construit le skill dans `dist/toolset` |
+| `npm run build:plugin` | Reconstruit le skill de la marketplace, dans `plugins/toolset`, qui est enregistré dans le dépôt : à faire à chaque nouvelle version |
 | `npm run docs` | Réécrit ce fichier, le guide, les fiches et `llms.txt` |
 
 - `src/tools` contient les définitions des outils, `src/lib` la lecture des demandes et la sécurité des fichiers, `vendor/jellykit` les moteurs.

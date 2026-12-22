@@ -1,0 +1,20 @@
+{
+  "name": "toolset",
+  "version": "2.3.0",
+  "description": "129 local tools for calculations, money, dates, CSV, JSON, PDF, QR codes, barcodes and SQL. Run only on request. Needs Node.js 24 or later.",
+  "author": {
+    "name": "jaycreation"
+  },
+  "homepage": "https://jeremygachet.github.io/toolset/",
+  "repository": "https://github.com/jeremygachet/ai-toolset",
+  "license": "Apache-2.0",
+  "keywords": [
+    "calculator",
+    "csv",
+    "json",
+    "pdf",
+    "qr-code",
+    "barcode",
+    "sql"
+  ]
+}
