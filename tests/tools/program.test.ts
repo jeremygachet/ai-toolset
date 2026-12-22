@@ -58,7 +58,32 @@ beforeAll(async () => {
   expect(code, noise).toBe(0);
 }, 180_000);
 
+/** A Japanese PDF that carries no font: its text is read with two of the character maps of pdf.js, and without them it is empty. */
+function japanesePdf() {
+  const content = 'BT /F1 24 Tf 50 100 Td <65E5672C8A9E306E30C630B930C8> Tj ET';
+  const objects = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Resources<</Font<</F1 4 0 R>>>>/Contents 7 0 R>>',
+    '<</Type/Font/Subtype/Type0/BaseFont/HeiseiMin-W3/Encoding/UniJIS-UCS2-H/DescendantFonts[5 0 R]>>',
+    '<</Type/Font/Subtype/CIDFontType0/BaseFont/HeiseiMin-W3/CIDSystemInfo<</Registry(Adobe)/Ordering(Japan1)/Supplement 2>>/FontDescriptor 6 0 R/DW 1000>>',
+    '<</Type/FontDescriptor/FontName/HeiseiMin-W3/Flags 4/FontBBox[0 -200 1000 900]/ItalicAngle 0/Ascent 880/Descent -120/CapHeight 700/StemV 80>>',
+    `<</Length ${content.length}>>stream\n${content}\nendstream`
+  ];
+  const body = objects.map((object, index) => `${index + 1} 0 obj\n${object}\nendobj\n`).join('');
+  return Buffer.from(`%PDF-1.6\n${body}trailer\n<</Root 1 0 R/Size 8>>\n%%EOF`, 'latin1');
+}
+
 describe('the built program', () => {
+  it('holds no more files than a skill may, which is 200', () => {
+    const files = readdirSync(skill, { recursive: true, withFileTypes: true }).filter((one) => one.isFile());
+    expect(files.length).toBeLessThanOrEqual(200);
+  });
+  it('reads a PDF whose letters need the character maps of pdf.js', async () => {
+    const path = join(base, 'japonais.pdf');
+    writeFileSync(path, japanesePdf());
+    expect((await run('extract_text', { path })).untrusted_content).toBe('日本語のテスト');
+  });
   it('answers with JSON and exit code 0, and with an error and exit code 1', async () => {
     expect(await run('convert_unit', mile)).toEqual({ code: 0, operation: 'convert_unit', result: { value: 1.609344, unit: 'km' } });
     expect(await run('convert_unit', { ...mile, from_unit: 'é€ $HOME `id` \\ "' })).toMatchObject({ code: 1, error: { message: 'There is no unit "é€ $HOME `id` \\ "" for length' } });

@@ -1,7 +1,7 @@
 // Usage: node scripts/build-skill.mjs [new folder]
 // Builds the folder dist/toolset: the skill with its program, ready to copy to a skills folder.
 import { existsSync } from 'node:fs';
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
@@ -17,10 +17,27 @@ await rm(out, { recursive: true, force: true });
 await mkdir(program, { recursive: true });
 
 // pdf.js finds its worker, fonts and character maps through its own package folder. The minified files are for the PDF engine; both forms are copied until its imports move.
-const pdfjs = ['package.json', 'LICENSE', 'cmaps', 'standard_fonts', 'legacy/build/pdf.min.mjs', 'legacy/build/pdf.worker.min.mjs', 'legacy/image_decoders/pdf.image_decoders.min.mjs'];
+const pdfjs = ['package.json', 'LICENSE', 'cmaps/LICENSE', 'standard_fonts', 'legacy/build/pdf.min.mjs', 'legacy/build/pdf.worker.min.mjs', 'legacy/image_decoders/pdf.image_decoders.min.mjs'];
 for (const part of pdfjs) {
   await cp(new URL(`node_modules/pdfjs-dist/${part}`, root), new URL(`node_modules/pdfjs-dist/${part}`, program), { recursive: true });
 }
+
+// A skill may hold 200 files at most, and the character maps of pdf.js are 168: they go in one file, which pdf-assembly.ts reads.
+// It starts with the length of its index, then the index {name: [start, length]}, then the maps one after the other.
+const maps = new URL('node_modules/pdfjs-dist/cmaps/', root);
+const index = {};
+const tables = [];
+let end = 0;
+for (const file of (await readdir(maps)).filter((name) => name.endsWith('.bcmap'))) {
+  const table = await readFile(new URL(file, maps));
+  index[file.slice(0, -'.bcmap'.length)] = [end, table.length];
+  end += table.length;
+  tables.push(table);
+}
+const head = Buffer.from(JSON.stringify(index));
+const length = Buffer.alloc(4);
+length.writeUInt32LE(head.length);
+await writeFile(new URL('node_modules/pdfjs-dist/cmaps.bin', program), Buffer.concat([length, head, ...tables]));
 
 const shared = {
   ...esbuildBase,
@@ -65,4 +82,6 @@ const text = template.replace('{{CARDS}}', () => list);
 await writeFile(new URL('SKILL.md', out), text);
 
 const packages = await writeLicences(out, metafile);
-console.log(`${fileURLToPath(out)} is ready: SKILL.md has ${text.length} characters, ${packages} packages`);
+const files = (await readdir(out, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile()).length;
+if (files > 200) throw new Error(`The skill has ${files} files, and a skill may have 200 at most.`);
+console.log(`${fileURLToPath(out)} is ready: SKILL.md has ${text.length} characters, ${files} files, ${packages} packages`);

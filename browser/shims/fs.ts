@@ -40,6 +40,9 @@ function info(path: string, big = false) {
   };
 }
 
+/** pdf-assembly.ts asks whether the character maps are in one file: in a page they are not. */
+export const existsSync = (path: string) => files.has(resolve(path));
+
 export const stat = async (path: string, options?: { bigint?: boolean }) => info(path, options?.bigint);
 export const lstat = stat;
 

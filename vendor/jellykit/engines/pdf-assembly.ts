@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
@@ -75,14 +77,36 @@ export interface BookletSheetPlan {
   rightPage: number | null;
 }
 
+/**
+ * A reader of the character maps of pdf.js from the one file that build-skill.mjs writes for the skill, since a skill may
+ * hold 200 files at most. The file starts with the length of its index, then the index {name: [start, length]}.
+ */
+function cMapsInOneFile(path: string) {
+  let read: Promise<Buffer> | undefined;
+  return class {
+    async fetch({ name }: { name: string }) {
+      const file = await (read ??= readFile(path));
+      const end = 4 + file.readUInt32LE(0);
+      const index = JSON.parse(file.toString('utf8', 4, end)) as Record<string, [number, number]>;
+      if (!Object.hasOwn(index, name)) throw new Error(`There is no character map ${name}`);
+      const [start, length] = index[name]!;
+      // A copy: pdf.js may take the buffer for itself.
+      return { cMapData: new Uint8Array(file.subarray(end + start, end + start + length)), isCompressed: true };
+    }
+  };
+}
+
 export function getPdfjsAssetConfig() {
   const packageUrl = new URL('.', pathToFileURL(createRequire(import.meta.url).resolve('pdfjs-dist/package.json')));
   // pdf.js imports its worker by URL, but reads the other files by path.
   const folder = (name: string) => fileURLToPath(new URL(`${name}/`, packageUrl)).replaceAll('\\', '/');
+  const oneFile = fileURLToPath(new URL('cmaps.bin', packageUrl));
   return {
     workerSrc: new URL('legacy/build/pdf.worker.min.mjs', packageUrl).href,
     cMapUrl: folder('cmaps'),
     cMapPacked: true as const,
+    // The folder is read when the maps are not in one file: from the sources, and in the browser version.
+    ...(existsSync(oneFile) && { CMapReaderFactory: cMapsInOneFile(oneFile) }),
     standardFontDataUrl: folder('standard_fonts'),
     // pdf.js writes its warnings to standard output. Errors are still thrown.
     useWorkerFetch: false,
