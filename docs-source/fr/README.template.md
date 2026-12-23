@@ -2,6 +2,8 @@
 
 [English](README.md)
 
+✨ Inspiré par [JellyKit](https://jellykit.dev/). Va visiter leur site, ça vaut le détour !
+
 Toolset est un skill pour Claude Code. Il donne à Claude {{COUNT}} outils exacts pour calculer, compter des jours, convertir des unités, nettoyer un CSV, contrôler du JSON, découper un PDF, créer et lire des QR codes et des codes-barres, ou vérifier et mettre en forme du SQL. Les calculs se font sur ton ordinateur, et seulement quand tu tapes `/toolset`.
 
 ```text
