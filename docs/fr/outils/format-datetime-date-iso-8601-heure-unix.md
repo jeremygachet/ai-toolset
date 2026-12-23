@@ -1,6 +1,6 @@
 ---
 title: "Convertir une date en ISO 8601 et en timestamp Unix"
-description: "Écris une date et une heure sous toutes les formes techniques : UTC, heure locale avec décalage, secondes et millisecondes Unix, semaine ISO, RFC 2822."
+description: "Écrivez une date et une heure sous toutes les formes techniques : UTC, heure locale avec décalage, secondes et millisecondes Unix, semaine ISO, RFC 2822."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `format_datetime` écrit une date et une heure dans les formats utilisés par les logiciels : ISO 8601 en UTC et en heure locale, timestamp Unix en secondes et en millisecondes, date de semaine et RFC 2822. Par exemple, le 15 janvier 2027 à 9 h à Paris donne le timestamp 1800000000.
 
-Outil `format_datetime` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `format_datetime` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `format_datetime` ?
 
@@ -20,14 +20,14 @@ Outil `format_datetime` de [Toolset](../toolset.md), famille [Dates, durées et 
 
 ## Comment lancer `format_datetime` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset donne le timestamp Unix du 15/01/2027 à 9h, heure de Paris
 /toolset écris le 20/12/2026 à 18h30, heure de Paris, en ISO 8601 UTC
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset format_datetime 2027-01-15T09:00:00 Europe/Paris
@@ -37,14 +37,14 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `datetime` | texte | Oui | La date et l'heure au format ISO 8601, comme `2027-01-15T09:00:00`, avec `Z` ou un décalage si tu le connais. Une date sans heure est lue à 00:00. |
+| `datetime` | texte | Oui | La date et l'heure au format ISO 8601, comme `2027-01-15T09:00:00`, avec `Z` ou un décalage si vous le connaissez. Une date sans heure est lue à 00:00. |
 | `time_zone` | texte | Non | Le fuseau, comme `Europe/Paris`. Il est nécessaire si la valeur n'a ni `Z` ni décalage. Il ajoute aussi la forme locale à la réponse. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `format_datetime`
 
-Tu demandes : « Donne le timestamp Unix du 15/01/2027 à 9h, heure de Paris »
+Vous demandez : « Donne le timestamp Unix du 15/01/2027 à 9h, heure de Paris »
 
 Paramètres envoyés :
 
@@ -80,7 +80,7 @@ Réponse de l'outil :
 ## À savoir
 
 - La date de semaine et le jour de l'année sont ceux du fuseau donné, ou de l'UTC sans fuseau.
-- La forme RFC 2822 est toujours écrite en GMT, même quand tu donnes un fuseau.
+- La forme RFC 2822 est toujours écrite en GMT, même quand vous donnez un fuseau.
 - Si la valeur porte déjà un décalage, c'est lui qui fixe l'instant, et non `time_zone`.
 
 ## Questions fréquentes

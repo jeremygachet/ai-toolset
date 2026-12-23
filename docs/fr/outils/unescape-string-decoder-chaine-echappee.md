@@ -1,6 +1,6 @@
 ---
 title: "Décoder une chaîne JSON échappée en texte lisible"
-description: "Rends lisible un texte rempli de \\n, de guillemets échappés et de codes comme \\u00e9, copié d'un journal, d'une API ou d'un fichier JSON."
+description: "Rendez lisible un texte rempli de \\n, de guillemets échappés et de codes comme \\u00e9, copié d'un journal, d'une API ou d'un fichier JSON."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `unescape_string` retrouve le texte normal d'une chaîne JSON échappée. Les `\n` redeviennent des retours à la ligne, les `\"` des guillemets et les codes Unicode des lettres : `caf\u00e9` donne « café ». Les guillemets placés autour du texte, s'il y en a, sont retirés.
 
-Outil `unescape_string` de [Toolset](../toolset.md), famille [JSON](../toolset.md#json). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `unescape_string` de [Toolset](../toolset.md), famille [JSON](../toolset.md#json). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `unescape_string` ?
 
@@ -20,14 +20,14 @@ Outil `unescape_string` de [Toolset](../toolset.md), famille [JSON](../toolset.m
 
 ## Comment lancer `unescape_string` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset décode cette chaîne JSON : Bonjour\nvoici le caf\u00e9
 /toolset rends lisible ce message : "Erreur \"disque plein\"\nFichier C:\\Temp\\a.log"
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset unescape_string "caf\u00e9 \u00e0 3 \u20ac"
@@ -37,16 +37,16 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `unescape_string`
 
-Tu demandes : « Décode cette chaîne JSON : » suivi de `Ligne 1\nLigne 2 : \"caf\u00e9\"`
+Vous demandez : « Décode cette chaîne JSON : » suivi de `Ligne 1\nLigne 2 : \"caf\u00e9\"`
 
 Paramètres envoyés :
 
@@ -69,7 +69,7 @@ Le texte a deux lignes, et la seconde contient le mot « café » entre guilleme
 
 ## À savoir
 
-- L'outil décode une chaîne, pas un document JSON entier. Pour extraire un champ d'un document, utilise `query_path`.
+- L'outil décode une chaîne, pas un document JSON entier. Pour extraire un champ d'un document, utilisez `query_path`.
 - Une séquence inconnue de JSON, comme `\q`, ou un guillemet non échappé au milieu du texte provoque une erreur avec sa position.
 - Un seul niveau est décodé à chaque appel. Un texte échappé deux fois demande deux passages.
 
@@ -93,7 +93,7 @@ Parce que la barre oblique inverse annonce un caractère spécial et doit donc �
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

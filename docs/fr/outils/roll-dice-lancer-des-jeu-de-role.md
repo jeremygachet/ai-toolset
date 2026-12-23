@@ -1,6 +1,6 @@
 ---
 title: "Lancer des dés : d20, 2d6, 3d8+4 pour le jeu de rôle"
-description: "Lance de 1 à 200 dés de 2 à 10 000 faces avec la notation du jeu de rôle. Tu vois chaque dé, le bonus, le total et les valeurs extrêmes."
+description: "Lance de 1 à 200 dés de 2 à 10 000 faces avec la notation du jeu de rôle. Vous voyez chaque dé, le bonus, le total et les valeurs extrêmes."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `roll_dice` lance des dés à partir d'une notation de jeu de rôle comme d20, 2d6 ou 3d6+2. Pour 3d6+2, il lance trois dés à six faces, ajoute 2 et donne un total entre 5 et 20. La réponse montre chaque dé, le bonus, le total et les limites possibles.
 
-Outil `roll_dice` de [Toolset](../toolset.md), famille [Tirages et identifiants](../toolset.md#tirages-et-identifiants). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `roll_dice` de [Toolset](../toolset.md), famille [Tirages et identifiants](../toolset.md#tirages-et-identifiants). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `roll_dice` ?
 
@@ -20,7 +20,7 @@ Outil `roll_dice` de [Toolset](../toolset.md), famille [Tirages et identifiants]
 
 ## Comment lancer `roll_dice` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset lance 3d6+2
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset fais un jet de pourcentage, d100
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset roll_dice 3d6+2
@@ -40,11 +40,11 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `notation` | texte | Oui | Le nombre de dés, la lettre d, le nombre de faces, puis un bonus ou un malus facultatif. Exemples : `d20`, `2d6`, `3d8+4`, `1d20-1`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `roll_dice`
 
-Tu demandes : « Lance 3d6+2 »
+Vous demandez : « Lance 3d6+2 »
 
 Paramètres envoyés :
 
@@ -86,11 +86,11 @@ Dans cet essai, les dés donnent 1, 6 et 6, soit 13, puis 15 avec le bonus. Un n
 
 ### Que veut dire 3d6+2 ?
 
-Cela veut dire : lance trois dés à six faces, fais la somme, puis ajoute 2. Le résultat va de 5 (trois 1) à 20 (trois 6). Sans nombre devant le d, comme d20, on lance un seul dé.
+Cela veut dire : lancez trois dés à six faces, faites la somme, puis ajoutez 2. Le résultat va de 5 (trois 1) à 20 (trois 6). Sans nombre devant le d, comme d20, on lance un seul dé.
 
 ### Comment lancer un d20 avec avantage ?
 
-Lance `2d20` et garde le plus grand des deux nombres de `rolls`, sans regarder le total. Avec un désavantage, garde le plus petit. Ajoute ensuite ton bonus à la main ou demande-le à Claude.
+Lancez `2d20` et gardez le plus grand des deux nombres de `rolls`, sans regarder le total. Avec un désavantage, gardez le plus petit. Ajoutez ensuite votre bonus à la main ou demandez-le à Claude.
 
 ### Quelle est la moyenne de 2d6 ?
 

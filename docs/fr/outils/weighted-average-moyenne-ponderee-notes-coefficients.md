@@ -1,6 +1,6 @@
 ---
 title: "Calculer une moyenne pondérée avec des coefficients"
-description: "Calcule ta moyenne avec des notes et des coefficients, ou un prix moyen selon les quantités. Le poids de chaque ligne est détaillé si tu la nommes."
+description: "Calculez votre moyenne avec des notes et des coefficients, ou un prix moyen selon les quantités. Le poids de chaque ligne est détaillé si vous la nommez."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # Calculer une moyenne pondérée avec des coefficients
 
-`weighted_average` calcule une moyenne où chaque valeur compte selon son coefficient. Par exemple, 14 coefficient 4 et 11 coefficient 2 donnent une moyenne de 13, alors que la moyenne simple est 12,5. Si tu nommes les lignes, l'outil montre aussi la part de chacune dans le résultat.
+`weighted_average` calcule une moyenne où chaque valeur compte selon son coefficient. Par exemple, 14 coefficient 4 et 11 coefficient 2 donnent une moyenne de 13, alors que la moyenne simple est 12,5. Si vous nommez les lignes, l'outil montre aussi la part de chacune dans le résultat.
 
-Outil `weighted_average` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `weighted_average` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `weighted_average` ?
 
@@ -20,14 +20,14 @@ Outil `weighted_average` de [Toolset](../toolset.md), famille [Calculs et statis
 
 ## Comment lancer `weighted_average` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset moyenne de 14 coefficient 4 et 11 coefficient 2
 /toolset ma moyenne : maths 14 coef 4, français 11 coef 3, anglais 16 coef 2
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset weighted_average 14 coef 4, 11 coef 2
@@ -39,11 +39,11 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `items` | liste : `value` nombre ; `weight` nombre ; `label` (facultatif) texte | Oui | La liste des lignes. Pour chacune, `value` est la valeur ou la note, `weight` son coefficient (0 ou plus) et `label` un nom facultatif, qui ajoute le détail ligne par ligne. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `weighted_average`
 
-Tu demandes : « Ma moyenne avec maths 14 coefficient 4, français 11 coefficient 3 et anglais 16 coefficient 2 ? »
+Vous demandez : « Ma moyenne avec maths 14 coefficient 4, français 11 coefficient 3 et anglais 16 coefficient 2 ? »
 
 Paramètres envoyés :
 
@@ -110,8 +110,8 @@ La moyenne est d'environ 13,44. Les maths comptent pour 44,4 % du résultat et a
 
 ## À savoir
 
-- La moyenne n'est pas arrondie : ton école ou ton concours peut suivre sa propre règle d'arrondi.
-- Toutes les valeurs doivent être sur la même échelle. Convertis une note sur 10 avant de la mélanger à des notes sur 20.
+- La moyenne n'est pas arrondie : votre école ou votre concours peut suivre sa propre règle d'arrondi.
+- Toutes les valeurs doivent être sur la même échelle. Convertissez une note sur 10 avant de la mélanger à des notes sur 20.
 - Le détail est donné pour 100 lignes au plus.
 
 ## Questions fréquentes
@@ -122,7 +122,7 @@ Non, seules les proportions comptent. Des coefficients 4 et 2 donnent le même r
 
 ### Comment calculer un prix moyen avec des quantités différentes ?
 
-Prends les quantités comme coefficients. Pour 100 pièces à 10 € et 300 pièces à 12 €, le prix moyen est de 11,50 €, et non 11 €.
+Prenez les quantités comme coefficients. Pour 100 pièces à 10 € et 300 pièces à 12 €, le prix moyen est de 11,50 €, et non 11 €.
 
 ## Outils proches
 

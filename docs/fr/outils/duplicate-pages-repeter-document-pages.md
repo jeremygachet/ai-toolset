@@ -1,6 +1,6 @@
 ---
 title: "Dupliquer une page ou tout un PDF dans le même fichier"
-description: "Répète un PDF entier de 2 à 20 fois, ou choisis le nombre d'exemplaires de chaque page. Pratique pour imprimer plusieurs copies en un seul lancement."
+description: "Répétez un PDF entier de 2 à 20 fois, ou choisissez le nombre d'exemplaires de chaque page. Pratique pour imprimer plusieurs copies en un seul lancement."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # Dupliquer une page ou tout un PDF dans le même fichier
 
-`duplicate_pages` répète des pages à l'intérieur d'un nouveau PDF. Tu peux répéter le document entier, de 2 à 20 fois, ou donner un nombre d'exemplaires pour chaque page. Une annexe de 2 pages répétée 3 fois donne un fichier de 6 pages, original compris.
+`duplicate_pages` répète des pages à l'intérieur d'un nouveau PDF. Vous pouvez répéter le document entier, de 2 à 20 fois, ou donner un nombre d'exemplaires pour chaque page. Une annexe de 2 pages répétée 3 fois donne un fichier de 6 pages, original compris.
 
-Outil `duplicate_pages` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `duplicate_pages` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `duplicate_pages` ?
 
@@ -20,14 +20,14 @@ Outil `duplicate_pages` de [Toolset](../toolset.md), famille [Pages de PDF](../t
 
 ## Comment lancer `duplicate_pages` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset répète 3 fois C:/Documents/annexe.pdf dans C:/Documents/annexe-x3.pdf
 /toolset dans C:/Documents/annexe.pdf, mets la page 1 en deux exemplaires et la page 2 en un seul, dans C:/Documents/copies.pdf
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset duplicate_pages C:/Documents/annexe.pdf 3 C:/Documents/annexe-x3.pdf
@@ -38,18 +38,18 @@ Ou appelle cet outil directement par son nom :
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
 | `path` | texte | Non | Le chemin complet du PDF de départ. |
-| `repeat_count` | nombre entier | Non | Le nombre total de fois où le document entier apparaît, de 2 à 20, la première comprise. Donne `repeat_count` ou `page_copies`, pas les deux. |
+| `repeat_count` | nombre entier | Non | Le nombre total de fois où le document entier apparaît, de 2 à 20, la première comprise. Donnez `repeat_count` ou `page_copies`, pas les deux. |
 | `page_copies` | liste : nombre entier | Non | Le nombre d'exemplaires de chaque page, dans l'ordre, de 1 à 20 : `[2,1,1]` double la première page d'un document de 3 pages. Il faut un nombre pour chaque page. |
-| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`. |
-| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
+| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilisez `output_folder`. |
+| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donnez `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
 | `output_folder` | texte | Non | Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier. |
 | `suffix` | texte | Non | Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `duplicate_pages`
 
-Tu demandes : « Je veux l'annexe en 3 exemplaires dans un seul fichier. »
+Vous demandez : « Je veux l'annexe en 3 exemplaires dans un seul fichier. »
 
 Paramètres envoyés :
 
@@ -89,17 +89,17 @@ L'annexe a 2 pages, le nouveau fichier en a donc 6. Les exemplaires se suivent e
 - Les nombres sont des totaux, pas des ajouts : 3 donne trois exemplaires, pas trois de plus.
 - Avec `page_copies`, les copies d'une même page se suivent : page 1, page 1, page 2.
 - Le nouveau fichier perd les signets, les pièces jointes et les propriétés. Les signatures ne sont plus valides.
-- Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
+- Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
 
 ## Questions fréquentes
 
 ### Comment imprimer deux fois la même page sur une feuille ?
 
-Double d'abord la page avec `duplicate_pages`, puis place 2 pages par feuille avec `tile_pages_on_sheets`. Claude peut enchaîner les deux outils si tu lui donnes le résultat voulu.
+Doublez d'abord la page avec `duplicate_pages`, puis placez 2 pages par feuille avec `tile_pages_on_sheets`. Claude peut enchaîner les deux outils si vous lui donnez le résultat voulu.
 
 ### Comment dupliquer une seule page d'un PDF ?
 
-Dis quelle page doubler. Claude remplit un nombre pour chaque page : dans un document de 4 pages, `[1,1,2,1]` double la troisième et garde les autres une fois.
+Indiquez quelle page doubler. Claude remplit un nombre pour chaque page : dans un document de 4 pages, `[1,1,2,1]` double la troisième et garde les autres une fois.
 
 ## Outils proches
 

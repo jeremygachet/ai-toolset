@@ -10,7 +10,7 @@ lang: fr
 
 `date_difference` calcule l'écart entre deux dates : total en jours, semaines complètes, et durée en années, mois et jours. Du 20 décembre 2026 au 14 juillet 2027, il y a 206 jours, soit 6 mois et 24 jours. L'outil donne aussi le total avec les deux dates comprises : ici, 207 jours.
 
-Outil `date_difference` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `date_difference` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `date_difference` ?
 
@@ -20,14 +20,14 @@ Outil `date_difference` de [Toolset](../toolset.md), famille [Dates, durées et 
 
 ## Comment lancer `date_difference` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset combien de jours entre le 20/12/2026 et le 14/07/2027 ?
 /toolset combien de mois et de jours du 15/03/2024 au 20/12/2026 ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset date_difference 2026-12-20 2027-07-14
@@ -40,11 +40,11 @@ Ou appelle cet outil directement par son nom :
 | `start_date` | texte | Oui | La première date, au format AAAA-MM-JJ. |
 | `end_date` | texte | Oui | La seconde date, au format AAAA-MM-JJ. Si elle est avant la première, les nombres restent positifs et `direction` vaut `backward`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `date_difference`
 
-Tu demandes : « Combien de jours entre le 20/12/2026 et le 14/07/2027 ? »
+Vous demandez : « Combien de jours entre le 20/12/2026 et le 14/07/2027 ? »
 
 Paramètres envoyés :
 
@@ -84,17 +84,17 @@ Il y a 206 jours d'écart, ou 207 en comptant les deux dates. Cela fait 6 mois e
 
 - `total_days`, `weekdays` et `weekend_days` comptent la première date et pas la dernière. `total_days_inclusive` compte les deux.
 - Les jours fériés ne sont pas retirés des jours de semaine.
-- Les heures ne sont pas prises en compte : pour un écart en heures et en minutes, utilise `duration_between`.
+- Les heures ne sont pas prises en compte : pour un écart en heures et en minutes, utilisez `duration_between`.
 
 ## Questions fréquentes
 
 ### Faut-il compter le premier et le dernier jour ?
 
-Cela dépend de ce que tu mesures. Du 20 au 25 décembre, il y a 5 nuits (`total_days`), mais 6 jours de présence (`total_days_inclusive`). L'outil donne les deux nombres pour que tu choisisses le bon.
+Cela dépend de ce que vous mesurez. Du 20 au 25 décembre, il y a 5 nuits (`total_days`), mais 6 jours de présence (`total_days_inclusive`). L'outil donne les deux nombres pour que vous choisissiez le bon.
 
 ### Combien de mois y a-t-il entre deux dates ?
 
-Regarde `years`, `months` et `days` dans la réponse. Du 15 mars 2024 au 20 décembre 2026, l'outil trouve 2 ans, 9 mois et 5 jours, soit 33 mois complets et 5 jours.
+Regardez `years`, `months` et `days` dans la réponse. Du 15 mars 2024 au 20 décembre 2026, l'outil trouve 2 ans, 9 mois et 5 jours, soit 33 mois complets et 5 jours.
 
 ## Outils proches
 

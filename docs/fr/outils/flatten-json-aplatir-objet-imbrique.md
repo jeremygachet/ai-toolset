@@ -10,7 +10,7 @@ lang: fr
 
 `flatten_json` ramène un JSON à plusieurs niveaux à un seul objet, dont chaque clé contient le chemin complet de la valeur. Par exemple, `{"client":{"nom":"Durand"}}` devient `{"client.nom":"Durand"}`. Les éléments d'une liste sont numérotés à partir de 0 : `articles.0`, `articles.1`.
 
-Outil `flatten_json` de [Toolset](../toolset.md), famille [JSON](../toolset.md#json). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `flatten_json` de [Toolset](../toolset.md), famille [JSON](../toolset.md#json). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `flatten_json` ?
 
@@ -20,14 +20,14 @@ Outil `flatten_json` de [Toolset](../toolset.md), famille [JSON](../toolset.md#j
 
 ## Comment lancer `flatten_json` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset aplatis C:/Documents/commandes.json
 /toolset aplatis C:/Documents/commandes.json avec / entre les noms de clés
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset flatten_json C:/Documents/commandes.json
@@ -37,18 +37,18 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
-| `key_separator` | texte | Non | Le texte placé entre les noms d'un chemin. Change-le si des clés contiennent déjà un point. Par défaut : `.`. |
+| `key_separator` | texte | Non | Le texte placé entre les noms d'un chemin. Changez-le si des clés contiennent déjà un point. Par défaut : `.`. |
 | `indent` | `2`, `4`, `tab`, `none` | Non | Le décalage des lignes du résultat : `2`, `4`, `tab` ou `none` pour une seule ligne. Par défaut : `2`. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `flatten_json`
 
-Tu demandes : « Aplatis ce JSON : » suivi du texte collé.
+Vous demandez : « Aplatis ce JSON : » suivi du texte collé.
 
 Paramètres envoyés :
 
@@ -71,7 +71,7 @@ Les trois niveaux deviennent quatre clés simples. La ville se trouve sous `clie
 
 ## À savoir
 
-- Si une clé qui contient d'autres champs comporte déjà le séparateur, l'outil s'arrête, car le résultat serait ambigu. Choisis alors un autre séparateur, comme `/`.
+- Si une clé qui contient d'autres champs comporte déjà le séparateur, l'outil s'arrête, car le résultat serait ambigu. Choisissez alors un autre séparateur, comme `/`.
 - Les objets et les listes vides sont conservés tels quels : `{}` et `[]`.
 - Le document doit être un objet ou une liste, pas une valeur seule.
 
@@ -95,7 +95,7 @@ Non. `json_to_csv` aplatit lui-même les objets imbriqués et crée une ligne pa
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

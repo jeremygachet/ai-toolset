@@ -1,6 +1,6 @@
 ---
 title: "Calculer une formule : puissances, racines, sinus, logarithmes"
-description: "Écris une formule avec parenthèses, puissances, racines ou fonctions trigonométriques : un programme local la calcule et précise les conventions appliquées."
+description: "Écrivez une formule avec parenthèses, puissances, racines ou fonctions trigonométriques : un programme local la calcule et précise les conventions appliquées."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `evaluate_expression` calcule une formule écrite sur une ligne : les quatre opérations, les puissances, les parenthèses, les racines, les logarithmes et la trigonométrie. Par exemple, 2 + 3 × 4² donne 50, car la puissance passe avant la multiplication, puis l'addition vient en dernier. L'outil signale les conventions qui changent le résultat, comme l'unité des angles.
 
-Outil `evaluate_expression` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `evaluate_expression` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `evaluate_expression` ?
 
@@ -20,7 +20,7 @@ Outil `evaluate_expression` de [Toolset](../toolset.md), famille [Calculs et sta
 
 ## Comment lancer `evaluate_expression` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset calcule (1250 + 340) * 1,2 / 12
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset calcule sin(30) + log(1000) avec un angle en degrés
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset evaluate_expression 2 + 3 * 4^2
@@ -41,11 +41,11 @@ Ou appelle cet outil directement par son nom :
 | `expression` | texte | Oui | La formule, de 500 caractères au plus. Les décimales s'écrivent avec un point et les milliers sans séparateur. Signes : `+ - * / ^`, `!` pour la factorielle et `%` pour le reste d'une division. Fonctions : `sqrt`, `cbrt`, `root(x, n)`, `ln`, `log`, `log2`, `exp`, `abs`, `round`, `min`, `max`, `ncr`, `npr`, `sin`, `cos`, `tan` et leurs inverses. Constantes : `pi`, `e`, `tau`, `phi`. |
 | `angle_mode` | `degrees`, `radians` | Non | L'unité des angles : `degrees` pour des degrés, `radians` pour des radians. Elle est nécessaire dès que la formule contient `sin`, `cos`, `tan` ou leurs inverses. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `evaluate_expression`
 
-Tu demandes : « Calcule sin(30) + log(1000), avec un angle en degrés. »
+Vous demandez : « Calcule sin(30) + log(1000), avec un angle en degrés. »
 
 Paramètres envoyés :
 
@@ -83,11 +83,11 @@ Le sinus de 30 degrés vaut 0,5 et le logarithme décimal de 1 000 vaut 3 : la s
 
 ### Pourquoi -2^2 donne-t-il -4 et pas 4 ?
 
-Parce que la puissance est calculée avant le signe moins : -2^2 se lit -(2^2), donc -4. Pour élever -2 au carré, écris (-2)^2, qui donne 4. Excel lit -2^2 autrement et donne 4 : l'outil te le signale.
+Parce que la puissance est calculée avant le signe moins : -2^2 se lit -(2^2), donc -4. Pour élever -2 au carré, écrivez (-2)^2, qui donne 4. Excel lit -2^2 autrement et donne 4 : l'outil vous le signale.
 
 ### Comment ajouter 20 % à un prix dans une formule ?
 
-Multiplie le prix par (1 + 20/100). Pour 80 €, `80 * (1 + 20/100)` donne 96. N'écris pas `80 + 20%` : l'outil refuse ce signe comme pourcentage.
+Multipliez le prix par (1 + 20/100). Pour 80 €, `80 * (1 + 20/100)` donne 96. N'écrivez pas `80 + 20%` : l'outil refuse ce signe comme pourcentage.
 
 ### Pourquoi sin(30) donne-t-il parfois un résultat négatif ?
 

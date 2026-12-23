@@ -1,6 +1,6 @@
 ---
 title: "Comparer deux PDF et trouver les lignes modifiées"
-description: "Compare le texte de deux versions d'un PDF et liste les lignes supprimées et ajoutées, avec leur page. Pour relire un contrat ou un devis renvoyé."
+description: "Comparez le texte de deux versions d'un PDF et listez les lignes supprimées et ajoutées, avec leur page. Pour relire un contrat ou un devis renvoyé."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `compare_text` compare le texte de deux PDF ligne par ligne et donne chaque différence avec son numéro de page. Entre deux versions d'un contrat, il montre par exemple que « 1200 euros HT » est devenu « 1350 euros HT » à la page 3. Il ne compare ni les images ni la mise en page.
 
-Outil `compare_text` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `compare_text` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `compare_text` ?
 
@@ -20,14 +20,14 @@ Outil `compare_text` de [Toolset](../toolset.md), famille [Lire un PDF](../tools
 
 ## Comment lancer `compare_text` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset compare C:/Documents/contrat.pdf et C:/Documents/contrat-v2.pdf
 /toolset quelles lignes changent entre C:/Documents/contrat.pdf et C:/Documents/contrat-v2.pdf ? Enregistre la liste dans C:/Documents/ecarts.json
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset compare_text C:/Documents/contrat.pdf C:/Documents/contrat-v2.pdf
@@ -41,11 +41,11 @@ Ou appelle cet outil directement par son nom :
 | `path_b` | texte | Oui | Le chemin complet du second PDF, en général la version la plus récente. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `compare_text`
 
-Tu demandes : « Qu'est-ce qui a changé entre ces deux contrats ? »
+Vous demandez : « Qu'est-ce qui a changé entre ces deux contrats ? »
 
 Paramètres envoyés :
 
@@ -100,7 +100,7 @@ Une seule ligne a changé, à la page 3 : le prix passe de 1200 à 1350 euros HT
 
 ### Comment savoir si deux contrats PDF sont identiques ?
 
-Regarde `same_text` : `true` veut dire que le texte est le même, ligne par ligne. Pour savoir si les deux fichiers sont identiques à l'octet près, compare leurs empreintes avec `checksum_file`.
+Regardez `same_text` : `true` veut dire que le texte est le même, ligne par ligne. Pour savoir si les deux fichiers sont identiques à l'octet près, comparez leurs empreintes avec `checksum_file`.
 
 ### Peut-on comparer un PDF signé et scanné avec l'original ?
 

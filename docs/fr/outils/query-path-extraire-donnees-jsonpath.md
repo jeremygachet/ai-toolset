@@ -10,7 +10,7 @@ lang: fr
 
 `query_path` extrait des valeurs d'un JSON à l'aide d'une expression JSONPath, un langage de chemins normalisé par la RFC 9535. Par exemple, `$[?(@.total > 10)].client.nom` renvoie le nom des clients dont la commande dépasse 10. Le résultat est une liste JSON, avec le nombre de valeurs trouvées.
 
-Outil `query_path` de [Toolset](../toolset.md), famille [JSON](../toolset.md#json). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `query_path` de [Toolset](../toolset.md), famille [JSON](../toolset.md#json). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `query_path` ?
 
@@ -20,7 +20,7 @@ Outil `query_path` de [Toolset](../toolset.md), famille [JSON](../toolset.md#jso
 
 ## Comment lancer `query_path` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset liste les villes présentes dans C:/Documents/commandes.json
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset applique le JSONPath $[0].articles à C:/Documents/commandes.json
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset query_path C:/Documents/commandes.json $..ville
@@ -38,19 +38,19 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
-| `json_path` | texte | Non | L'expression JSONPath. `$` est la racine, `.nom` un champ, `[0]` un élément de liste, `[*]` tous les éléments, `..nom` un champ à tous les niveaux et `[?(@.prix < 30)]` un filtre. Donne `json_path` ou `json_paths`, pas les deux. |
+| `json_path` | texte | Non | L'expression JSONPath. `$` est la racine, `.nom` un champ, `[0]` un élément de liste, `[*]` tous les éléments, `..nom` un champ à tous les niveaux et `[?(@.prix < 30)]` un filtre. Donnez `json_path` ou `json_paths`, pas les deux. |
 | `json_paths` | liste : texte | Non | Plusieurs expressions JSONPath pour le même document, de 1 à 100. Le document est lu une fois et chaque expression a sa propre réponse, avec son `count` et ses `matches`. À utiliser à la place de `json_path`. Exemple : `["$..ville", "$[0].client.nom"]`. |
 | `indent` | `2`, `4`, `tab`, `none` | Non | La présentation du résultat : `2` ou `4` espaces, `tab` ou `none` pour une seule ligne. Par défaut : `2`. Seulement avec `json_path`. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `query_path`
 
-Tu demandes : « Quels clients ont un total supérieur à 10 dans C:/Documents/commandes.json ? »
+Vous demandez : « Quels clients ont un total supérieur à 10 dans C:/Documents/commandes.json ? »
 
 Paramètres envoyés :
 
@@ -94,11 +94,11 @@ Une seule commande dépasse 10 : celle de Durand, à 12,5.
 
 ### Comment écrire un nom de champ avec un espace en JSONPath ?
 
-Mets-le entre crochets et guillemets simples : `$['prix total']`. Cette écriture convient aussi aux noms qui contiennent un point.
+Mettez-le entre crochets et guillemets simples : `$['prix total']`. Cette écriture convient aussi aux noms qui contiennent un point.
 
 ### Comment filtrer sur deux conditions en JSONPath ?
 
-Relie-les par `&&` (et) ou `||` (ou) dans le filtre. Par exemple, `$[?(@.client.nom == 'Durand' && @.total > 10)].id` donne l'identifiant des commandes de Durand de plus de 10.
+Reliez-les par `&&` (et) ou `||` (ou) dans le filtre. Par exemple, `$[?(@.client.nom == 'Durand' && @.total > 10)].id` donne l'identifiant des commandes de Durand de plus de 10.
 
 ## Outils proches
 
@@ -110,7 +110,7 @@ Relie-les par `&&` (et) ou `||` (ou) dans le filtre. Par exemple, `$[?(@.client.
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ### Toolset 2, 21 décembre 2026
 

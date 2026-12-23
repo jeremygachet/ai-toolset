@@ -1,6 +1,6 @@
 ---
 title: "Convertir des chiffres romains en nombre, et l'inverse"
-description: "Lis une date en chiffres romains ou écris un nombre en chiffres romains, de 1 à 3 999 999. Exemple : MCMXCIV = 1994 et 2026 = MMXXVI."
+description: "Lisez une date en chiffres romains ou écrivez un nombre en chiffres romains, de 1 à 3 999 999. Exemple : MCMXCIV = 1994 et 2026 = MMXXVI."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `roman_numeral` convertit des chiffres romains en nombre, ou un nombre en chiffres romains. L'outil reconnaît le sens tout seul : MCMXCIV donne 1994 et 2026 donne MMXXVI. Il accepte les nombres de 1 à 3 999 999 et refuse les écritures incorrectes, comme IC pour 99, en donnant la bonne forme.
 
-Outil `roman_numeral` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `roman_numeral` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `roman_numeral` ?
 
@@ -20,14 +20,14 @@ Outil `roman_numeral` de [Toolset](../toolset.md), famille [Calculs et statistiq
 
 ## Comment lancer `roman_numeral` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset écris 2026 en chiffres romains
 /toolset que veut dire MDCCLXXXIX ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset roman_numeral MCMXCIV
@@ -39,11 +39,11 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `value` | nombre entier ou texte | Oui | Un nombre entier, comme `1994`, ou des chiffres romains, comme `MCMXCIV`. Les minuscules sont acceptées. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `roman_numeral`
 
-Tu demandes : « Comment écrire 2026 en chiffres romains ? »
+Vous demandez : « Comment écrire 2026 en chiffres romains ? »
 
 Paramètres envoyés :
 

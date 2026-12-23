@@ -8,9 +8,9 @@ lang: fr
 
 # Calculer des intérêts composés, avec ou sans versement mensuel
 
-`compound_interest` calcule ce que devient un capital quand les intérêts produisent eux-mêmes des intérêts. Par exemple, 1 000 € à 5 % par an donnent 1 628,89 € après 10 ans, dont 628,89 € d'intérêts. Tu peux ajouter un versement à la fin de chaque mois et choisir à quel rythme les intérêts s'ajoutent.
+`compound_interest` calcule ce que devient un capital quand les intérêts produisent eux-mêmes des intérêts. Par exemple, 1 000 € à 5 % par an donnent 1 628,89 € après 10 ans, dont 628,89 € d'intérêts. Vous pouvez ajouter un versement à la fin de chaque mois et choisir à quel rythme les intérêts s'ajoutent.
 
-Outil `compound_interest` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `compound_interest` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `compound_interest` ?
 
@@ -20,14 +20,14 @@ Outil `compound_interest` de [Toolset](../toolset.md), famille [Argent, prêts e
 
 ## Comment lancer `compound_interest` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset 1 000 € à 5 % par an pendant 10 ans, intérêts ajoutés chaque année
 /toolset 5 000 € à 3 % sur 5 ans, intérêts annuels, avec 100 € versés chaque fin de mois
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset compound_interest 1000 5 10 annually
@@ -37,19 +37,19 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `principal` | nombre | Oui | Le capital de départ. Il peut être 0 si tu donnes `monthly_contribution`. |
+| `principal` | nombre | Oui | Le capital de départ. Il peut être 0 si vous indiquez `monthly_contribution`. |
 | `annual_rate_percent` | nombre | Oui | Le taux nominal par an : 5 veut dire 5 %. L'outil accepte de 0 à 200 %. |
 | `years` | nombre | Oui | La durée en années, 100 au plus. Elle doit tomber sur un nombre entier de mois : 1.5 fait 18 mois. |
 | `compounding` | `annually`, `semi_annually`, `quarterly`, `monthly`, `daily`, `continuous` | Oui | Le rythme d'ajout des intérêts : `annually` chaque année, `semi_annually` chaque semestre, `quarterly` chaque trimestre, `monthly` chaque mois, `daily` chaque jour, `continuous` en continu. |
-| `monthly_contribution` | nombre | Non | Un versement à la fin de chaque mois. Pour un versement au début du mois, utilise `recurring_investment`. |
+| `monthly_contribution` | nombre | Non | Un versement à la fin de chaque mois. Pour un versement au début du mois, utilisez `recurring_investment`. |
 | `schedule` | `none`, `yearly`, `per_period` | Non | Le tableau d'évolution : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par mois. Par défaut : `none`. |
 | `decimals` | nombre entier | Non | Le nombre de décimales des montants, de 0 à 6. Par défaut : 2. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `compound_interest`
 
-Tu demandes : « Que deviennent 5 000 € à 3 % par an pendant 5 ans ? Montre chaque année. »
+Vous demandez : « Que deviennent 5 000 € à 3 % par an pendant 5 ans ? Montre chaque année. »
 
 Paramètres envoyés :
 
@@ -127,7 +127,7 @@ Le capital atteint 5 796,37 €, dont 796,37 € d'intérêts. Les intérêts pa
 - Le taux est nominal : avec une capitalisation mensuelle, il est divisé par 12. La réponse donne aussi le taux effectif sur un an.
 - Entre deux ajouts d'intérêts, par exemple pour un versement fait en cours d'année, l'argent progresse au taux mensuel équivalent.
 - Le taux reste le même pendant toute la durée. Les impôts et les frais ne sont pas comptés.
-- C'est un calcul sur tes hypothèses, pas une prévision ni un conseil de placement.
+- C'est un calcul sur vos hypothèses, pas une prévision ni un conseil de placement.
 
 ## Questions fréquentes
 

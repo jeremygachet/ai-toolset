@@ -3,7 +3,7 @@
     "slug": "formater-minifier-trier-cles",
     "title": "Formater ou minifier un JSON et trier ses clés",
     "summary": "Mettre en forme ou compacter un JSON, et trier ses clés, sans changer les valeurs",
-    "description": "Indente un JSON pour le lire, compacte-le sur une ligne ou trie ses clés. Les valeurs restent écrites à l'identique, même les très grands nombres.",
+    "description": "Indentez un JSON pour le lire, compactez-le sur une ligne ou triez ses clés. Les valeurs restent écrites à l'identique, même les très grands nombres.",
     "answer": "`format_json` réécrit un JSON avec une indentation lisible, ou sur une seule ligne pour le rendre plus court. Il peut aussi trier les clés par ordre croissant ou décroissant. Les valeurs ne changent pas : `2.50` reste `2.50`, et un identifiant de 20 chiffres garde tous ses chiffres.",
     "uses": [
       "Rendre lisible la réponse d'une API reçue sur une seule ligne.",
@@ -22,7 +22,7 @@
       "trailing_newline": "`true` pour finir par un retour à la ligne, comme le demandent certains projets de code. Par défaut : `false`."
     },
     "example": {
-      "request": "Tu demandes : « Formate C:/Documents/produit-ancien.json avec 2 espaces et trie les clés. »",
+      "request": "Vous demandez : « Formate C:/Documents/produit-ancien.json avec 2 espaces et trie les clés. »",
       "explanation": "Le JSON tient maintenant sur plusieurs lignes et ses clés suivent l'ordre alphabétique : actif, nom, prix, stock. Dans la réponse brute, `\\n` marque chaque retour à la ligne."
     },
     "limits": [
@@ -62,13 +62,13 @@
       "allow_trailing_commas": "`true` pour accepter une virgule après le dernier élément d'une liste ou d'un objet. Par défaut : `false`."
     },
     "example": {
-      "request": "Tu demandes : « Où est l'erreur dans ce JSON ? » suivi du texte collé.",
+      "request": "Vous demandez : « Où est l'erreur dans ce JSON ? » suivi du texte collé.",
       "explanation": "L'erreur est à la ligne 3, colonne 14, sur le 5 qui suit la virgule. Le prix doit s'écrire 12.5, avec un point."
     },
     "limits": [
-      "L'outil donne la première erreur seulement. Corrige-la, puis relance le contrôle.",
+      "L'outil donne la première erreur seulement. Corrigez-la, puis relancez le contrôle.",
       "La position est l'endroit où la lecture échoue. La cause peut se trouver juste avant, comme une virgule ou un guillemet oublié.",
-      "Il contrôle l'écriture, pas le sens. Pour vérifier les champs obligatoires et leurs types, utilise `validate_schema`."
+      "Il contrôle l'écriture, pas le sens. Pour vérifier les champs obligatoires et leurs types, utilisez `validate_schema`."
     ],
     "faq": [
       {
@@ -102,12 +102,12 @@
       "applique le JSONPath $[0].articles à C:/Documents/commandes.json"
     ],
     "parameters": {
-      "json_path": "L'expression JSONPath. `$` est la racine, `.nom` un champ, `[0]` un élément de liste, `[*]` tous les éléments, `..nom` un champ à tous les niveaux et `[?(@.prix < 30)]` un filtre. Donne `json_path` ou `json_paths`, pas les deux.",
+      "json_path": "L'expression JSONPath. `$` est la racine, `.nom` un champ, `[0]` un élément de liste, `[*]` tous les éléments, `..nom` un champ à tous les niveaux et `[?(@.prix < 30)]` un filtre. Donnez `json_path` ou `json_paths`, pas les deux.",
       "json_paths": "Plusieurs expressions JSONPath pour le même document, de 1 à 100. Le document est lu une fois et chaque expression a sa propre réponse, avec son `count` et ses `matches`. À utiliser à la place de `json_path`. Exemple : `[\"$..ville\", \"$[0].client.nom\"]`.",
       "indent": "La présentation du résultat : `2` ou `4` espaces, `tab` ou `none` pour une seule ligne. Par défaut : `2`. Seulement avec `json_path`."
     },
     "example": {
-      "request": "Tu demandes : « Quels clients ont un total supérieur à 10 dans C:/Documents/commandes.json ? »",
+      "request": "Vous demandez : « Quels clients ont un total supérieur à 10 dans C:/Documents/commandes.json ? »",
       "explanation": "Une seule commande dépasse 10 : celle de Durand, à 12,5."
     },
     "limits": [
@@ -124,11 +124,11 @@
       },
       {
         "q": "Comment écrire un nom de champ avec un espace en JSONPath ?",
-        "a": "Mets-le entre crochets et guillemets simples : `$['prix total']`. Cette écriture convient aussi aux noms qui contiennent un point."
+        "a": "Mettez-le entre crochets et guillemets simples : `$['prix total']`. Cette écriture convient aussi aux noms qui contiennent un point."
       },
       {
         "q": "Comment filtrer sur deux conditions en JSONPath ?",
-        "a": "Relie-les par `&&` (et) ou `||` (ou) dans le filtre. Par exemple, `$[?(@.client.nom == 'Durand' && @.total > 10)].id` donne l'identifiant des commandes de Durand de plus de 10."
+        "a": "Reliez-les par `&&` (et) ou `||` (ou) dans le filtre. Par exemple, `$[?(@.client.nom == 'Durand' && @.total > 10)].id` donne l'identifiant des commandes de Durand de plus de 10."
       }
     ]
   },
@@ -148,15 +148,15 @@
       "aplatis C:/Documents/commandes.json avec / entre les noms de clés"
     ],
     "parameters": {
-      "key_separator": "Le texte placé entre les noms d'un chemin. Change-le si des clés contiennent déjà un point. Par défaut : `.`.",
+      "key_separator": "Le texte placé entre les noms d'un chemin. Changez-le si des clés contiennent déjà un point. Par défaut : `.`.",
       "indent": "Le décalage des lignes du résultat : `2`, `4`, `tab` ou `none` pour une seule ligne. Par défaut : `2`."
     },
     "example": {
-      "request": "Tu demandes : « Aplatis ce JSON : » suivi du texte collé.",
+      "request": "Vous demandez : « Aplatis ce JSON : » suivi du texte collé.",
       "explanation": "Les trois niveaux deviennent quatre clés simples. La ville se trouve sous `client.adresse.ville`, et les articles portent les numéros 0 et 1."
     },
     "limits": [
-      "Si une clé qui contient d'autres champs comporte déjà le séparateur, l'outil s'arrête, car le résultat serait ambigu. Choisis alors un autre séparateur, comme `/`.",
+      "Si une clé qui contient d'autres champs comporte déjà le séparateur, l'outil s'arrête, car le résultat serait ambigu. Choisissez alors un autre séparateur, comme `/`.",
       "Les objets et les listes vides sont conservés tels quels : `{}` et `[]`.",
       "Le document doit être un objet ou une liste, pas une valeur seule."
     ],
@@ -191,7 +191,7 @@
       "indent": "Le décalage des lignes du résultat : `2`, `4`, `tab` ou `none`. Par défaut : `2`."
     },
     "example": {
-      "request": "Tu demandes : « Rétablis la structure imbriquée de ce JSON : » suivi des clés à points.",
+      "request": "Vous demandez : « Rétablis la structure imbriquée de ce JSON : » suivi des clés à points.",
       "explanation": "Le client retrouve son nom et son adresse dans des objets imbriqués. Les clés `articles.0` et `articles.1` forment de nouveau une liste."
     },
     "limits": [
@@ -202,11 +202,11 @@
     "faq": [
       {
         "q": "Retrouve-t-on toujours le JSON d'origine après l'avoir aplati ?",
-        "a": "Presque toujours, si le séparateur est le même. L'exception est un objet dont les clés étaient 0, 1, 2, etc. : il revient sous forme de liste. L'outil nomme les listes qu'il a créées, pour que tu puisses le vérifier."
+        "a": "Presque toujours, si le séparateur est le même. L'exception est un objet dont les clés étaient 0, 1, 2, etc. : il revient sous forme de liste. L'outil nomme les listes qu'il a créées, pour que vous puissiez le vérifier."
       },
       {
         "q": "Que faire si mes clés contiennent un point qui n'est pas un niveau ?",
-        "a": "Utilise un autre séparateur pour les niveaux, par exemple `/`, et indique-le dans ta demande. Le point reste alors une partie ordinaire du nom."
+        "a": "Utilisez un autre séparateur pour les niveaux, par exemple `/`, et indiquez-le dans votre demande. Le point reste alors une partie ordinaire du nom."
       }
     ]
   },
@@ -229,8 +229,8 @@
       "wrap_quotes": "`true` pour ajouter les guillemets au début et à la fin, et obtenir une valeur JSON complète. Par défaut : `false`."
     },
     "example": {
-      "request": "Tu demandes : « Échappe ce texte pour JSON, avec les guillemets autour : » suivi de deux lignes de texte.",
-      "explanation": "Le résultat est une valeur JSON prête à coller. La réponse brute est elle-même en JSON, donc les signes `\\` y apparaissent deux fois ; Claude te montre le texte simple."
+      "request": "Vous demandez : « Échappe ce texte pour JSON, avec les guillemets autour : » suivi de deux lignes de texte.",
+      "explanation": "Le résultat est une valeur JSON prête à coller. La réponse brute est elle-même en JSON, donc les signes `\\` y apparaissent deux fois ; Claude vous montre le texte simple."
     },
     "limits": [
       "Les accents, le signe € et les émojis ne changent pas : JSON les accepte tels quels en UTF-8.",
@@ -252,7 +252,7 @@
     "slug": "decoder-chaine-echappee",
     "title": "Décoder une chaîne JSON échappée en texte lisible",
     "summary": "Retrouver le texte d'une chaîne JSON échappée",
-    "description": "Rends lisible un texte rempli de \\n, de guillemets échappés et de codes comme \\u00e9, copié d'un journal, d'une API ou d'un fichier JSON.",
+    "description": "Rendez lisible un texte rempli de \\n, de guillemets échappés et de codes comme \\u00e9, copié d'un journal, d'une API ou d'un fichier JSON.",
     "answer": "`unescape_string` retrouve le texte normal d'une chaîne JSON échappée. Les `\\n` redeviennent des retours à la ligne, les `\\\"` des guillemets et les codes Unicode des lettres : `caf\\u00e9` donne « café ». Les guillemets placés autour du texte, s'il y en a, sont retirés.",
     "uses": [
       "Lire un message d'erreur copié d'un journal, écrit sur une seule ligne avec des `\\n`.",
@@ -265,11 +265,11 @@
     ],
     "parameters": {},
     "example": {
-      "request": "Tu demandes : « Décode cette chaîne JSON : » suivi de `Ligne 1\\nLigne 2 : \\\"caf\\u00e9\\\"`",
+      "request": "Vous demandez : « Décode cette chaîne JSON : » suivi de `Ligne 1\\nLigne 2 : \\\"caf\\u00e9\\\"`",
       "explanation": "Le texte a deux lignes, et la seconde contient le mot « café » entre guillemets. Dans les blocs ci-dessus, qui sont en JSON, chaque `\\` du texte d'origine est écrit deux fois."
     },
     "limits": [
-      "L'outil décode une chaîne, pas un document JSON entier. Pour extraire un champ d'un document, utilise `query_path`.",
+      "L'outil décode une chaîne, pas un document JSON entier. Pour extraire un champ d'un document, utilisez `query_path`.",
       "Une séquence inconnue de JSON, comme `\\q`, ou un guillemet non échappé au milieu du texte provoque une erreur avec sa position.",
       "Un seul niveau est décodé à chaque appel. Un texte échappé deux fois demande deux passages."
     ],
@@ -301,26 +301,26 @@
     ],
     "parameters": {
       "root_name": "Le nom du type principal, sans espace ni tiret. Les types imbriqués en dérivent. Par défaut : `Root`.",
-      "declaration_style": "`interface` ou `type`, selon les habitudes de ton projet. Par défaut : `interface`.",
+      "declaration_style": "`interface` ou `type`, selon les habitudes de votre projet. Par défaut : `interface`.",
       "optional_nullables": "`true` pour ajouter aussi un `?` aux champs qui peuvent valoir `null`. Par défaut : `false`."
     },
     "example": {
-      "request": "Tu demandes : « Crée les interfaces TypeScript de C:/Documents/commandes.json, avec Commandes comme nom principal. »",
+      "request": "Vous demandez : « Crée les interfaces TypeScript de C:/Documents/commandes.json, avec Commandes comme nom principal. »",
       "explanation": "L'outil crée une interface pour un élément de la liste, une autre pour son client, et le type `Commandes` pour la liste entière."
     },
     "limits": [
-      "Les types viennent de cet exemple seulement. Un champ facultatif absent de l'exemple n'apparaît pas : donne un échantillon varié.",
+      "Les types viennent de cet exemple seulement. Un champ facultatif absent de l'exemple n'apparaît pas : donnez un échantillon varié.",
       "Une date reste une `string`, car JSON n'a pas de type date. Une liste vide donne `unknown[]`.",
       "Un champ toujours `null` dans l'exemple reçoit le type `null`, à compléter à la main."
     ],
     "faq": [
       {
         "q": "Faut-il choisir interface ou type en TypeScript ?",
-        "a": "Pour décrire un objet simple, les deux conviennent. `interface` peut être étendue par plusieurs déclarations ; `type` permet aussi de nommer des unions. Suis la convention de ton projet."
+        "a": "Pour décrire un objet simple, les deux conviennent. `interface` peut être étendue par plusieurs déclarations ; `type` permet aussi de nommer des unions. Suivez la convention de votre projet."
       },
       {
         "q": "Les types TypeScript vérifient-ils les données reçues d'une API ?",
-        "a": "Non. Ils disparaissent à la compilation et ne contrôlent rien pendant l'exécution. Pour vérifier des données réelles, crée un schéma avec `infer_schema`, puis utilise `validate_schema`."
+        "a": "Non. Ils disparaissent à la compilation et ne contrôlent rien pendant l'exécution. Pour vérifier des données réelles, créez un schéma avec `infer_schema`, puis utilisez `validate_schema`."
       }
     ]
   },
@@ -343,13 +343,13 @@
       "ignore_array_order": "`true` pour que deux listes aux mêmes éléments dans un ordre différent soient égales. Par défaut : `false`, les listes sont comparées position par position."
     },
     "example": {
-      "request": "Tu demandes : « Qu'est-ce qui a changé entre C:/Documents/produit-ancien.json et C:/Documents/produit-nouveau.json ? »",
+      "request": "Vous demandez : « Qu'est-ce qui a changé entre C:/Documents/produit-ancien.json et C:/Documents/produit-nouveau.json ? »",
       "explanation": "Il y a trois différences : le champ `actif` a disparu, le prix passe de 12,5 à 13 et une troisième valeur, 3, s'ajoute à la liste `stock`."
     },
     "limits": [
-      "Le premier document est l'ancien, le second le nouveau. Si tu les inverses, les ajouts deviennent des suppressions.",
+      "Le premier document est l'ancien, le second le nouveau. Si vous les inversez, les ajouts deviennent des suppressions.",
       "Un élément inséré au début d'une liste décale tous les suivants : l'outil peut alors signaler beaucoup de changements pour un seul ajout.",
-      "Avec `ignore_array_order`, les positions affichées sont celles des listes triées, pas celles de tes fichiers."
+      "Avec `ignore_array_order`, les positions affichées sont celles des listes triées, pas celles de vos fichiers."
     ],
     "faq": [
       {
@@ -374,7 +374,7 @@
     "answer": "`validate_schema` vérifie que des données JSON respectent un schéma JSON Schema, dans la version draft-07 ou 2020-12. Il liste chaque erreur avec son chemin et la règle concernée. Par exemple, si le schéma exige le champ `actif` et que le document ne l'a pas, l'outil répond que les données ne sont pas valides et nomme ce champ.",
     "uses": [
       "Contrôler un fichier avant de l'envoyer à une API qui publie son schéma.",
-      "Tester un schéma que tu écris, avec un exemple correct et un exemple faux.",
+      "Tester un schéma que vous écrivez, avec un exemple correct et un exemple faux.",
       "Vérifier des fichiers de configuration produits par plusieurs personnes."
     ],
     "requests": [
@@ -382,18 +382,18 @@
       "vérifie {\"age\":\"x\"} avec le schéma 2020-12 {\"properties\":{\"age\":{\"type\":\"integer\"}}}"
     ],
     "parameters": {
-      "text": "Les données JSON elles-mêmes, si elles sont courtes. Donne exactement un seul de `text`, `path`, `texts` et `paths`.",
+      "text": "Les données JSON elles-mêmes, si elles sont courtes. Donnez exactement un seul de `text`, `path`, `texts` et `paths`.",
       "path": "Le chemin complet du fichier qui contient les données, à la place de `text`.",
       "encoding": "L'encodage du ou des fichiers de données. Par défaut : `utf-8`.",
       "texts": "À la place de `text` : de 1 à 100 documents JSON donnés sous forme de texte, chacun contrôlé avec le même schéma. Le schéma est compilé une seule fois. Chaque document a sa propre réponse, dans le même ordre.",
       "paths": "À la place de `path` : de 1 à 100 chemins complets de fichiers JSON, chacun contrôlé avec le même schéma, compilé une seule fois. Un fichier qui ne peut pas être lu échoue seul et n'arrête pas les autres.",
       "draft": "La version de JSON Schema. Obligatoire si le schéma ne la nomme pas dans `$schema`. Si les deux sont donnés, ils doivent être d'accord.",
-      "text_b": "Le schéma lui-même, s'il est court. Donne `text_b` ou `path_b`, pas les deux.",
+      "text_b": "Le schéma lui-même, s'il est court. Donnez `text_b` ou `path_b`, pas les deux.",
       "path_b": "Le chemin complet du fichier qui contient le schéma, à la place de `text_b`.",
       "encoding_b": "L'encodage du fichier de schéma, seulement avec `path_b`. Par défaut : `utf-8`."
     },
     "example": {
-      "request": "Tu demandes : « Vérifie C:/Documents/produit-nouveau.json avec le schéma C:/Documents/produit-schema.json. »",
+      "request": "Vous demandez : « Vérifie C:/Documents/produit-nouveau.json avec le schéma C:/Documents/produit-schema.json. »",
       "explanation": "Les données ont une erreur : le champ obligatoire `actif` manque à la racine du document. Le nom et le prix respectent le schéma."
     },
     "limits": [
@@ -406,11 +406,11 @@
     "faq": [
       {
         "q": "Quelle est la différence entre draft-07 et 2020-12 ?",
-        "a": "Ce sont deux versions de la norme JSON Schema. Dans 2020-12, les définitions réutilisables se placent dans `$defs` au lieu de `definitions`, et les listes à positions fixes utilisent `prefixItems`. Prends la version que cite le champ `$schema` de ton schéma."
+        "a": "Ce sont deux versions de la norme JSON Schema. Dans 2020-12, les définitions réutilisables se placent dans `$defs` au lieu de `definitions`, et les listes à positions fixes utilisent `prefixItems`. Prenez la version que cite le champ `$schema` de votre schéma."
       },
       {
         "q": "Pourquoi un champ en trop n'est-il pas signalé comme une erreur ?",
-        "a": "Parce qu'un schéma autorise les champs supplémentaires par défaut. Pour les interdire, ajoute `\"additionalProperties\": false` à l'objet concerné."
+        "a": "Parce qu'un schéma autorise les champs supplémentaires par défaut. Pour les interdire, ajoutez `\"additionalProperties\": false` à l'objet concerné."
       }
     ]
   },
@@ -430,15 +430,15 @@
       "génère un schéma draft-07 pour {\"id\":1,\"email\":\"ada@exemple.fr\"}"
     ],
     "parameters": {
-      "draft": "La version de JSON Schema à produire : `2020-12` pour un nouveau projet, `draft-07` si ton logiciel ne lit que cette version plus ancienne."
+      "draft": "La version de JSON Schema à produire : `2020-12` pour un nouveau projet, `draft-07` si votre logiciel ne lit que cette version plus ancienne."
     },
     "example": {
-      "request": "Tu demandes : « Crée un schéma 2020-12 à partir de cet exemple : » suivi d'une fiche client.",
+      "request": "Vous demandez : « Crée un schéma 2020-12 à partir de cet exemple : » suivi d'une fiche client.",
       "explanation": "Le schéma décrit trois champs obligatoires : un entier, un texte au format e-mail et un texte au format date."
     },
     "limits": [
-      "Un seul exemple ne dit pas ce qui est facultatif. Donne une liste de plusieurs éléments : un champ absent d'un élément ne sera pas obligatoire.",
-      "L'outil ne devine ni les valeurs minimales, ni les longueurs, ni les listes de valeurs permises. Ajoute-les toi-même.",
+      "Un seul exemple ne dit pas ce qui est facultatif. Donnez une liste de plusieurs éléments : un champ absent d'un élément ne sera pas obligatoire.",
+      "L'outil ne devine ni les valeurs minimales, ni les longueurs, ni les listes de valeurs permises. Ajoutez-les vous-même.",
       "Une date JJ/MM/AAAA est décrite comme un simple texte. Le format `date` attend AAAA-MM-JJ.",
       "Les champs en plus restent autorisés dans le schéma créé."
     ],
@@ -449,7 +449,7 @@
       },
       {
         "q": "Comment rendre un champ facultatif dans un schéma JSON Schema ?",
-        "a": "Retire son nom de la liste `required` de l'objet. Le champ reste décrit dans `properties` : s'il est présent, son type est contrôlé."
+        "a": "Retirez son nom de la liste `required` de l'objet. Le champ reste décrit dans `properties` : s'il est présent, son type est contrôlé."
       }
     ]
   }

@@ -1,6 +1,6 @@
 ---
 title: "Calculer le temps de lecture d'un texte ou d'un discours"
-description: "Estime la durée d'un texte lu en silence ou prononcé à voix haute, à 200 et 130 mots par minute ou à la vitesse que tu choisis."
+description: "Estime la durée d'un texte lu en silence ou prononcé à voix haute, à 200 et 130 mots par minute ou à la vitesse que vous choisissez."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # Calculer le temps de lecture d'un texte ou d'un discours
 
-`estimate_reading_time` estime le temps nécessaire pour lire un texte en silence ou pour le dire à voix haute. Il compte les mots, puis applique une vitesse : 200 mots par minute en lecture et 130 à l'oral, sauf si tu en donnes une autre. Un discours de 650 mots dure ainsi environ 5 minutes.
+`estimate_reading_time` estime le temps nécessaire pour lire un texte en silence ou pour le dire à voix haute. Il compte les mots, puis applique une vitesse : 200 mots par minute en lecture et 130 à l'oral, sauf si vous en indiquez une autre. Un discours de 650 mots dure ainsi environ 5 minutes.
 
-Outil `estimate_reading_time` de [Toolset](../toolset.md), famille [Compter et analyser un texte](../toolset.md#compter-et-analyser-un-texte). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `estimate_reading_time` de [Toolset](../toolset.md), famille [Compter et analyser un texte](../toolset.md#compter-et-analyser-un-texte). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `estimate_reading_time` ?
 
@@ -20,14 +20,14 @@ Outil `estimate_reading_time` de [Toolset](../toolset.md), famille [Compter et a
 
 ## Comment lancer `estimate_reading_time` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset combien de temps pour lire C:/Documents/compte-rendu.txt ?
 /toolset combien de temps pour dire C:/Documents/compte-rendu.txt à 150 mots par minute ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset estimate_reading_time C:/Documents/compte-rendu.txt
@@ -37,17 +37,17 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `reading_wpm` | nombre entier | Non | La vitesse de lecture en silence, de 40 à 1 000 mots par minute. Par défaut : 200. |
 | `speaking_wpm` | nombre entier | Non | La vitesse à voix haute, de 40 à 600 mots par minute. Par défaut : 130. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `estimate_reading_time`
 
-Tu demandes : « Combien de temps pour dire C:/Documents/compte-rendu.txt à 150 mots par minute ? »
+Vous demandez : « Combien de temps pour dire C:/Documents/compte-rendu.txt à 150 mots par minute ? »
 
 Paramètres envoyés :
 
@@ -85,14 +85,14 @@ Ce court texte de 32 mots se dit en 13 secondes environ. En silence, il se lit e
 ## À savoir
 
 - C'est une estimation : les pauses, les questions du public, les tableaux et les images ne sont pas comptés.
-- La difficulté du texte ne change pas le calcul. Baisse la vitesse pour un contenu technique.
+- La difficulté du texte ne change pas le calcul. Réduisez la vitesse pour un contenu technique.
 - Les durées sont arrondies à la seconde supérieure.
 
 ## Questions fréquentes
 
 ### Combien de mots pour un discours de 5 minutes ?
 
-Environ 650 mots à 130 mots par minute. À 110 mots par minute, un rythme plus posé, prévois plutôt 550 mots. Répète le texte à voix haute pour connaître ta propre vitesse.
+Environ 650 mots à 130 mots par minute. À 110 mots par minute, un rythme plus posé, prévoyez plutôt 550 mots. Répétez le texte à voix haute pour connaître votre propre vitesse.
 
 ### Combien de temps faut-il pour lire 1 000 mots ?
 
@@ -108,7 +108,7 @@ Environ 5 minutes en silence, à 200 mots par minute. À voix haute, à 130 mots
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

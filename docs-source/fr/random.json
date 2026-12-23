@@ -3,8 +3,8 @@
     "slug": "tirer-nombres-hasard",
     "title": "Générateur de nombres aléatoires entre deux bornes",
     "summary": "Tirer des nombres au hasard entre deux bornes",
-    "description": "Tire de 1 à 500 nombres au hasard entre un minimum et un maximum, entiers ou décimaux, avec ou sans doublon, triés si tu le veux.",
-    "answer": "`random_numbers` tire des nombres au hasard entre un minimum et un maximum, les deux compris. Tu choisis la quantité, jusqu'à 500, le nombre de décimales, le tri et l'absence de doublon. Par exemple, il peut désigner 5 dossiers à contrôler parmi 200. Les nombres viennent d'un générateur aléatoire de l'ordinateur, pas du modèle.",
+    "description": "Tire de 1 à 500 nombres au hasard entre un minimum et un maximum, entiers ou décimaux, avec ou sans doublon, triés si vous le voulez.",
+    "answer": "`random_numbers` tire des nombres au hasard entre un minimum et un maximum, les deux compris. Vous choisissez la quantité, jusqu'à 500, le nombre de décimales, le tri et l'absence de doublon. Par exemple, il peut désigner 5 dossiers à contrôler parmi 200. Les nombres viennent d'un générateur aléatoire de l'ordinateur, pas du modèle.",
     "uses": [
       "Choisir un échantillon de dossiers, de factures ou de lignes à vérifier.",
       "Tirer des numéros gagnants sans doublon pour une tombola.",
@@ -24,18 +24,18 @@
       "sort": "L'ordre de la liste : `none` pour l'ordre du tirage, `asc` du plus petit au plus grand, `desc` du plus grand au plus petit. Par défaut : `none`."
     },
     "example": {
-      "request": "Tu demandes : « Tire 5 nombres différents entre 1 et 200, triés »",
+      "request": "Vous demandez : « Tire 5 nombres différents entre 1 et 200, triés »",
       "explanation": "Dans cet essai, les nombres 33, 76, 79, 125 et 194 sortent. Un nouvel appel donne d'autres nombres."
     },
     "limits": [
-      "Un tirage ne peut pas être rejoué : il n'y a pas de graine à donner. Garde la réponse si tu dois la justifier.",
+      "Un tirage ne peut pas être rejoué : il n'y a pas de graine à donner. Gardez la réponse si vous devez la justifier.",
       "Avec `unique`, la quantité demandée ne peut pas dépasser le nombre de valeurs possibles.",
       "Si une borne a des décimales, `decimals` doit en prévoir au moins autant."
     ],
     "faq": [
       {
         "q": "Comment tirer des numéros au hasard sans doublon ?",
-        "a": "Demande des nombres « différents » : Claude met `unique` à `true`. Si la demande est impossible, comme 11 nombres différents entre 1 et 10, l'outil refuse au lieu de répéter une valeur."
+        "a": "Demandez des nombres « différents » : Claude met `unique` à `true`. Si la demande est impossible, comme 11 nombres différents entre 1 et 10, l'outil refuse au lieu de répéter une valeur."
       },
       {
         "q": "Pourquoi ne pas demander directement un nombre au hasard à une IA ?",
@@ -47,7 +47,7 @@
     "slug": "lancer-des-jeu-de-role",
     "title": "Lancer des dés : d20, 2d6, 3d8+4 pour le jeu de rôle",
     "summary": "Lancer des dés : 2d6, d20, 3d8+4",
-    "description": "Lance de 1 à 200 dés de 2 à 10 000 faces avec la notation du jeu de rôle. Tu vois chaque dé, le bonus, le total et les valeurs extrêmes.",
+    "description": "Lance de 1 à 200 dés de 2 à 10 000 faces avec la notation du jeu de rôle. Vous voyez chaque dé, le bonus, le total et les valeurs extrêmes.",
     "answer": "`roll_dice` lance des dés à partir d'une notation de jeu de rôle comme d20, 2d6 ou 3d6+2. Pour 3d6+2, il lance trois dés à six faces, ajoute 2 et donne un total entre 5 et 20. La réponse montre chaque dé, le bonus, le total et les limites possibles.",
     "uses": [
       "Jouer à un jeu de rôle sans avoir de dés sous la main.",
@@ -63,7 +63,7 @@
       "notation": "Le nombre de dés, la lettre d, le nombre de faces, puis un bonus ou un malus facultatif. Exemples : `d20`, `2d6`, `3d8+4`, `1d20-1`."
     },
     "example": {
-      "request": "Tu demandes : « Lance 3d6+2 »",
+      "request": "Vous demandez : « Lance 3d6+2 »",
       "explanation": "Dans cet essai, les dés donnent 1, 6 et 6, soit 13, puis 15 avec le bonus. Un nouvel appel donne un autre lancer."
     },
     "limits": [
@@ -74,11 +74,11 @@
     "faq": [
       {
         "q": "Que veut dire 3d6+2 ?",
-        "a": "Cela veut dire : lance trois dés à six faces, fais la somme, puis ajoute 2. Le résultat va de 5 (trois 1) à 20 (trois 6). Sans nombre devant le d, comme d20, on lance un seul dé."
+        "a": "Cela veut dire : lancez trois dés à six faces, faites la somme, puis ajoutez 2. Le résultat va de 5 (trois 1) à 20 (trois 6). Sans nombre devant le d, comme d20, on lance un seul dé."
       },
       {
         "q": "Comment lancer un d20 avec avantage ?",
-        "a": "Lance `2d20` et garde le plus grand des deux nombres de `rolls`, sans regarder le total. Avec un désavantage, garde le plus petit. Ajoute ensuite ton bonus à la main ou demande-le à Claude."
+        "a": "Lancez `2d20` et gardez le plus grand des deux nombres de `rolls`, sans regarder le total. Avec un désavantage, gardez le plus petit. Ajoutez ensuite votre bonus à la main ou demandez-le à Claude."
       },
       {
         "q": "Quelle est la moyenne de 2d6 ?",
@@ -91,7 +91,7 @@
     "title": "Tirage au sort dans une liste de noms, ou liste mélangée",
     "summary": "Tirer au sort dans une liste, ou mélanger toute la liste",
     "description": "Tire au sort un ou plusieurs éléments d'une liste, ou mélange toute la liste pour fixer un ordre de passage. Chaque ligne a la même chance.",
-    "answer": "`pick_items` tire au sort un ou plusieurs éléments dans une liste que tu donnes : prénoms, équipes, idées ou tâches. Avec Alice, Bruno, Chloé et David, il peut désigner une personne, ou mélanger les quatre noms pour fixer un ordre de passage. Chaque ligne de la liste a la même chance de sortir.",
+    "answer": "`pick_items` tire au sort un ou plusieurs éléments dans une liste que vous donnez : prénoms, équipes, idées ou tâches. Avec Alice, Bruno, Chloé et David, il peut désigner une personne, ou mélanger les quatre noms pour fixer un ordre de passage. Chaque ligne de la liste a la même chance de sortir.",
     "uses": [
       "Désigner qui anime la réunion ou qui commence un jeu.",
       "Fixer un ordre de passage au hasard pour des présentations.",
@@ -104,26 +104,26 @@
     ],
     "parameters": {
       "items": "La liste des éléments. Un élément vide est refusé.",
-      "count": "Le nombre d'éléments à tirer, de 1 à 200. Par défaut : 1. Donne le nombre total d'éléments pour mélanger la liste.",
+      "count": "Le nombre d'éléments à tirer, de 1 à 200. Par défaut : 1. Donnez le nombre total d'éléments pour mélanger la liste.",
       "allow_repeats": "`true` pour qu'un élément puisse sortir plusieurs fois. Par défaut : `false`."
     },
     "example": {
-      "request": "Tu demandes : « Tire au sort une personne parmi Alice, Bruno, Chloé et David »",
+      "request": "Vous demandez : « Tire au sort une personne parmi Alice, Bruno, Chloé et David »",
       "explanation": "David a été tiré parmi les quatre noms. Un nouvel appel peut en donner un autre."
     },
     "limits": [
       "Un nom écrit deux fois dans la liste a deux fois plus de chances. L'outil avertit quand c'est le cas.",
-      "Sans répétition, tu ne peux pas tirer plus d'éléments que la liste n'en contient.",
-      "Le tirage n'est pas enregistré. Pour un concours avec règlement, garde une trace et respecte la procédure prévue."
+      "Sans répétition, vous ne pouvez pas tirer plus d'éléments que la liste n'en contient.",
+      "Le tirage n'est pas enregistré. Pour un concours avec règlement, gardez une trace et respectez la procédure prévue."
     ],
     "faq": [
       {
         "q": "Comment mélanger une liste de noms au hasard ?",
-        "a": "Demande autant de noms que la liste en contient. `pick_items` les rend tous, une seule fois chacun, dans un ordre tiré au hasard."
+        "a": "Demandez autant de noms que la liste en contient. `pick_items` les rend tous, une seule fois chacun, dans un ordre tiré au hasard."
       },
       {
         "q": "Comment former des équipes au hasard ?",
-        "a": "Mélange d'abord toute la liste, puis coupe-la en groupes de la taille voulue. Pour 12 personnes et 3 équipes, les 4 premiers noms forment la première équipe, les 4 suivants la deuxième, et ainsi de suite. Claude peut faire ce découpage."
+        "a": "Mélangez d'abord toute la liste, puis coupez-la en groupes de la taille voulue. Pour 12 personnes et 3 équipes, les 4 premiers noms forment la première équipe, les 4 suivants la deuxième, et ainsi de suite. Claude peut faire ce découpage."
       }
     ]
   },
@@ -131,8 +131,8 @@
     "slug": "couleurs-aleatoires-hex",
     "title": "Générer des couleurs aléatoires : pastel, vives, sombres",
     "summary": "Tirer des couleurs au hasard",
-    "description": "Obtiens jusqu'à 24 couleurs au hasard avec leurs codes hexadécimal, RGB et HSL. Choisis un ton pastel, vif, sombre ou un dégradé d'une seule teinte.",
-    "answer": "`random_colors` tire des couleurs au hasard et donne pour chacune son code hexadécimal, RGB et HSL, comme #ECA7DF, rgb(236, 167, 223) et hsl(311, 65%, 79%). Tu peux demander jusqu'à 24 couleurs et choisir un style : pastel, vif, sombre, ou une seule teinte du plus foncé au plus clair.",
+    "description": "Obtenez jusqu'à 24 couleurs au hasard avec leurs codes hexadécimal, RGB et HSL. Choisissez un style pastel, vif, sombre ou un dégradé d'une seule teinte.",
+    "answer": "`random_colors` tire des couleurs au hasard et donne pour chacune son code hexadécimal, RGB et HSL, comme #ECA7DF, rgb(236, 167, 223) et hsl(311, 65%, 79%). Vous pouvez demander jusqu'à 24 couleurs et choisir un style : pastel, vif, sombre, ou une seule teinte du plus foncé au plus clair.",
     "uses": [
       "Chercher une idée de palette pour une affiche, un site ou une présentation.",
       "Donner une couleur à chaque catégorie d'une maquette.",
@@ -148,12 +148,12 @@
       "mode": "Le style : `random` (toutes), `pastel` (claires), `vibrant` (vives), `dark` (sombres) ou `monochrome` (une seule teinte, du foncé au clair). Par défaut : `random`."
     },
     "example": {
-      "request": "Tu demandes : « Tire 3 couleurs pastel au hasard »",
+      "request": "Vous demandez : « Tire 3 couleurs pastel au hasard »",
       "explanation": "Dans cet essai, les couleurs sont un rose, un jaune pâle et un bleu lavande. Un nouvel appel en tire d'autres."
     },
     "limits": [
       "Les couleurs sont tirées une par une : l'outil ne vérifie pas qu'elles vont bien ensemble ni que le contraste suffit pour lire un texte.",
-      "Tu ne peux pas imposer la teinte de départ du mode `monochrome`."
+      "Vous ne pouvez pas imposer la teinte de départ du mode `monochrome`."
     ],
     "faq": [
       {
@@ -171,7 +171,7 @@
     "title": "Générer des UUID v4 ou v7 dans Claude Code",
     "summary": "Créer des identifiants UUID",
     "description": "Crée jusqu'à 500 identifiants UUID d'un coup, au hasard (v4) ou classés par date de création (v7), avec ou sans tirets, en majuscules ou en URN.",
-    "answer": "`uuid` crée des identifiants uniques au format UUID, comme 8cc7ac65-c632-4d54-a92f-d8b1bc68520b. Il fait des UUID v4, entièrement aléatoires, des UUID v7, qui se classent dans l'ordre de leur création, et l'UUID nul, rempli de zéros. Tu peux en demander jusqu'à 500 et choisir leur présentation.",
+    "answer": "`uuid` crée des identifiants uniques au format UUID, comme 8cc7ac65-c632-4d54-a92f-d8b1bc68520b. Il fait des UUID v4, entièrement aléatoires, des UUID v7, qui se classent dans l'ordre de leur création, et l'UUID nul, rempli de zéros. Vous pouvez en demander jusqu'à 500 et choisir leur présentation.",
     "uses": [
       "Donner une clé à des lignes de base de données ou à des fichiers d'import.",
       "Préparer des identifiants pour des tests ou une documentation d'API.",
@@ -188,11 +188,11 @@
       "format": "La présentation : `standard`, `uppercase` (majuscules), `no_hyphens` (sans tirets), `braces` (entre accolades) ou `urn` (avec `urn:uuid:` devant). Par défaut : `standard`."
     },
     "example": {
-      "request": "Tu demandes : « Crée 2 UUID v4 »",
+      "request": "Vous demandez : « Crée 2 UUID v4 »",
       "explanation": "Deux identifiants différents, obtenus lors d'un essai. Un nouvel appel en crée d'autres : ne recopie pas ceux-ci."
     },
     "limits": [
-      "Un UUID v7 révèle le moment de sa création. Choisis v4 si cette information doit rester cachée.",
+      "Un UUID v7 révèle le moment de sa création. Choisissez v4 si cette information doit rester cachée.",
       "Un UUID sert à identifier, pas à protéger un accès. Ne l'utilise pas comme mot de passe.",
       "Les versions 1, 3, 5 et 6 ne sont pas proposées.",
       "Avec le format `urn`, 500 identifiants dépassent la taille d'une réponse. L'outil indique alors combien en demander."
@@ -200,7 +200,7 @@
     "faq": [
       {
         "q": "Faut-il choisir un UUID v4 ou v7 pour une base de données ?",
-        "a": "Choisis v7 si l'ordre de création t'est utile : ses valeurs augmentent avec le temps, ce qui aide souvent les index. Choisis v4 si l'identifiant ne doit rien dire de sa date."
+        "a": "Choisissez v7 si l'ordre de création vous est utile : ses valeurs augmentent avec le temps, ce qui aide souvent les index. Choisissez v4 si l'identifiant ne doit rien dire de sa date."
       },
       {
         "q": "Deux UUID peuvent-ils être identiques ?",
@@ -213,7 +213,7 @@
     "title": "Créer des identifiants courts et uniques avec NanoID",
     "summary": "Créer des identifiants courts (NanoID)",
     "description": "Crée des identifiants aléatoires compacts pour des liens, codes ou références : longueur de 1 à 128 et alphabet au choix, dont un sans 0/O ni 1/l.",
-    "answer": "`nanoid` crée des identifiants aléatoires courts, utilisables dans une adresse web, comme SxeJZHVMUu2y4tuZOxLzZ. Par défaut, chacun a 21 caractères pris parmi les lettres, les chiffres, le tiret et le trait bas. Tu peux changer la longueur et l'alphabet, par exemple pour éviter les caractères qui se ressemblent.",
+    "answer": "`nanoid` crée des identifiants aléatoires courts, utilisables dans une adresse web, comme SxeJZHVMUu2y4tuZOxLzZ. Par défaut, chacun a 21 caractères pris parmi les lettres, les chiffres, le tiret et le trait bas. Vous pouvez changer la longueur et l'alphabet, par exemple pour éviter les caractères qui se ressemblent.",
     "uses": [
       "Créer des liens de partage ou des noms de fichiers courts.",
       "Donner des références faciles à recopier, sans confusion entre 0 et O.",
@@ -227,16 +227,16 @@
     "parameters": {
       "count": "Le nombre d'identifiants, de 1 à 500. Par défaut : 1.",
       "size": "Le nombre de caractères de chacun, de 1 à 128. Par défaut : 21.",
-      "alphabet": "Les caractères permis : `url_safe` (lettres, chiffres, _ et -), `alphanumeric` (lettres et chiffres), `no_lookalikes` (sans caractères ressemblants), `hex_lower` et `hex_upper` (hexadécimal), `lowercase` (minuscules), `numbers` (chiffres) ou `custom` (ta liste). Par défaut : `url_safe`.",
-      "custom_alphabet": "Ta liste d'au moins 2 caractères ASCII différents. Elle est nécessaire avec `alphabet` à `custom`, et refusée sinon."
+      "alphabet": "Les caractères permis : `url_safe` (lettres, chiffres, _ et -), `alphanumeric` (lettres et chiffres), `no_lookalikes` (sans caractères ressemblants), `hex_lower` et `hex_upper` (hexadécimal), `lowercase` (minuscules), `numbers` (chiffres) ou `custom` (votre liste). Par défaut : `url_safe`.",
+      "custom_alphabet": "Votre liste d'au moins 2 caractères ASCII différents. Elle est nécessaire avec `alphabet` à `custom`, et refusée sinon."
     },
     "example": {
-      "request": "Tu demandes : « Crée 3 codes de 10 caractères sans lettres qui se ressemblent »",
+      "request": "Vous demandez : « Crée 3 codes de 10 caractères sans lettres qui se ressemblent »",
       "explanation": "Trois codes obtenus lors d'un essai, sans 0, O, 1, I ni l. Un nouvel appel en crée d'autres."
     },
     "limits": [
-      "Plus un identifiant est court, plus le risque de doublon augmente. L'outil avertit si la même valeur sort deux fois dans un appel, mais il ne connaît pas tes identifiants existants.",
-      "Les codes s'affichent dans ta conversation. Pour un mot de passe, utilise plutôt un gestionnaire de mots de passe.",
+      "Plus un identifiant est court, plus le risque de doublon augmente. L'outil avertit si la même valeur sort deux fois dans un appel, mais il ne connaît pas vos identifiants existants.",
+      "Les codes s'affichent dans votre conversation. Pour un mot de passe, utilisez plutôt un gestionnaire de mots de passe.",
       "Une longue série d'identifiants longs peut dépasser la taille d'une réponse. L'outil dit alors combien en demander."
     ],
     "faq": [
@@ -246,7 +246,7 @@
       },
       {
         "q": "Quelle longueur choisir pour un NanoID ?",
-        "a": "Garde 21 caractères si rien ne t'oblige à raccourcir. Regarde `entropy_bits` pour comparer : 10 caractères de l'alphabet par défaut donnent 60 bits, contre 126 pour 21 caractères. Pour un code court, vérifie les doublons avant de l'enregistrer."
+        "a": "Gardez 21 caractères si rien ne vous oblige à raccourcir. Regardez `entropy_bits` pour comparer : 10 caractères de l'alphabet par défaut donnent 60 bits, contre 126 pour 21 caractères. Pour un code court, vérifiez les doublons avant de l'enregistrer."
       }
     ]
   }

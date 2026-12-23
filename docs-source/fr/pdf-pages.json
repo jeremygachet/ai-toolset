@@ -1,10 +1,10 @@
 {
   "_shared": {
     "parameters": {
-      "paths": "À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres.",
+      "paths": "À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donnez `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres.",
       "output_folder": "Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier.",
       "suffix": "Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`.",
-      "output_path": "Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`.",
+      "output_path": "Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilisez `output_folder`.",
       "path": "Le chemin complet du PDF de départ."
     }
   },
@@ -12,8 +12,8 @@
     "slug": "fusionner-plusieurs-fichiers",
     "title": "Fusionner des PDF en un seul fichier dans Claude Code",
     "summary": "Réunir plusieurs PDF en un seul, avec un choix de pages pour chacun",
-    "description": "Réunis plusieurs PDF dans un nouveau fichier, dans l'ordre de ton choix et avec une sélection de pages pour chacun. Les fichiers restent sur ton ordinateur.",
-    "answer": "`merge_pdfs` réunit au moins deux PDF dans un nouveau fichier, dans l'ordre où tu les donnes. Tu peux garder toutes les pages ou en choisir pour chaque fichier. Par exemple, un contrat de 6 pages et une annexe de 2 pages donnent un PDF de 8 pages. Les fichiers de départ ne changent pas.",
+    "description": "Réunissez plusieurs PDF dans un nouveau fichier, dans l'ordre voulu et avec une sélection de pages pour chacun. Les fichiers restent sur votre ordinateur.",
+    "answer": "`merge_pdfs` réunit au moins deux PDF dans un nouveau fichier, dans l'ordre où vous les donnez. Vous pouvez garder toutes les pages ou en choisir pour chaque fichier. Par exemple, un contrat de 6 pages et une annexe de 2 pages donnent un PDF de 8 pages. Les fichiers de départ ne changent pas.",
     "uses": [
       "Envoyer un contrat et ses annexes dans un seul fichier.",
       "Rassembler les factures du mois pour la comptabilité.",
@@ -29,7 +29,7 @@
       "output_path": "Le chemin complet du nouveau PDF. Le nom finit par `.pdf`, et un fichier existant n'est jamais remplacé."
     },
     "example": {
-      "request": "Tu demandes : « Réunis le contrat et son annexe dans un seul PDF. »",
+      "request": "Vous demandez : « Réunis le contrat et son annexe dans un seul PDF. »",
       "explanation": "Le nouveau fichier a 8 pages : les 6 pages du contrat, puis les 2 pages de l'annexe. L'avertissement rappelle que le titre et l'auteur des fichiers de départ ne sont pas repris."
     },
     "limits": [
@@ -40,7 +40,7 @@
     "faq": [
       {
         "q": "Comment fusionner seulement certaines pages de plusieurs PDF ?",
-        "a": "Donne les pages voulues pour chaque fichier, par exemple « pages 1 à 3 du premier et tout le second ». L'outil attend alors une sélection par fichier, avec `all` pour un fichier entier."
+        "a": "Donnez les pages voulues pour chaque fichier, par exemple « pages 1 à 3 du premier et tout le second ». L'outil attend alors une sélection par fichier, avec `all` pour un fichier entier."
       },
       {
         "q": "Quelle taille de PDF peut-on fusionner ?",
@@ -48,7 +48,7 @@
       },
       {
         "q": "Les formats de page différents posent-ils problème ?",
-        "a": "Non, chaque page garde son propre format : une page A4 et une page Letter peuvent se suivre. Pour les mettre au même format, lance ensuite `resize_pages` sur le résultat."
+        "a": "Non, chaque page garde son propre format : une page A4 et une page Letter peuvent se suivre. Pour les mettre au même format, lancez ensuite `resize_pages` sur le résultat."
       }
     ]
   },
@@ -56,8 +56,8 @@
     "slug": "couper-fichier-plusieurs",
     "title": "Diviser un PDF en plusieurs fichiers, par page ou par plage",
     "summary": "Couper un PDF en plusieurs fichiers",
-    "description": "Coupe un PDF en plusieurs fichiers : un par page, un toutes les 2 ou 10 pages, ou selon tes plages comme 1-3 et 4-6. Le fichier d'origine reste intact.",
-    "answer": "`split_pdf` coupe un PDF en plusieurs nouveaux fichiers : un par page, un toutes les N pages, ou un pour chaque plage que tu donnes. Un contrat de 6 pages coupé toutes les 2 pages donne 3 fichiers, nommés d'après l'original avec un numéro et les pages contenues.",
+    "description": "Coupez un PDF en plusieurs fichiers : un par page, un toutes les 2 ou 10 pages, ou selon vos plages comme 1-3 et 4-6. Le fichier d'origine reste intact.",
+    "answer": "`split_pdf` coupe un PDF en plusieurs nouveaux fichiers : un par page, un toutes les N pages, ou un pour chaque plage que vous donnez. Un contrat de 6 pages coupé toutes les 2 pages donne 3 fichiers, nommés d'après l'original avec un numéro et les pages contenues.",
     "uses": [
       "Séparer un lot de documents numérisés à la suite, quand chacun a le même nombre de pages.",
       "Isoler chaque chapitre ou chaque article d'un long document.",
@@ -70,14 +70,14 @@
     ],
     "parameters": {
       "path": "Le chemin complet du PDF à couper.",
-      "split_mode": "La façon de couper : `ranges` suit tes plages de pages, `every_n` coupe à intervalle régulier, `single_pages` fait un fichier par page.",
+      "split_mode": "La façon de couper : `ranges` suit vos plages de pages, `every_n` coupe à intervalle régulier, `single_pages` fait un fichier par page.",
       "page_ranges": "Seulement avec `ranges`, et obligatoire dans ce cas : une plage par nouveau fichier, comme `[\"1-2\",\"3,5-last\"]`. Une virgule reste à l'intérieur du même fichier.",
       "pages_per_file": "Seulement avec `every_n`, et obligatoire dans ce cas : le nombre de pages de chaque fichier. Le dernier peut en avoir moins.",
       "output_path": "Le chemin complet d'un dossier qui existe déjà. Les nouveaux fichiers y sont créés.",
-      "paths": "À la place de `path` : de 2 à 50 chemins complets de fichiers PDF, chacun découpé avec les mêmes réglages dans le même dossier (`output_path`). Donne `path` ou `paths`, pas les deux."
+      "paths": "À la place de `path` : de 2 à 50 chemins complets de fichiers PDF, chacun découpé avec les mêmes réglages dans le même dossier (`output_path`). Donnez `path` ou `paths`, pas les deux."
     },
     "example": {
-      "request": "Tu demandes : « Coupe le contrat toutes les 2 pages. »",
+      "request": "Vous demandez : « Coupe le contrat toutes les 2 pages. »",
       "explanation": "Le contrat de 6 pages donne 3 fichiers de 2 pages. Leur nom indique les pages qu'ils contiennent."
     },
     "limits": [
@@ -89,11 +89,11 @@
     "faq": [
       {
         "q": "Comment séparer un PDF en deux ?",
-        "a": "Donne deux plages, par exemple « pages 1 à 3 et 4 à 6 ». Tu obtiens un fichier pour chaque plage, et l'outil t'avertit si une page n'est dans aucun des deux."
+        "a": "Donnez deux plages, par exemple « pages 1 à 3 et 4 à 6 ». Vous obtenez un fichier pour chaque plage, et l'outil vous avertit si une page n'est dans aucun des deux."
       },
       {
         "q": "Peut-on découper un PDF selon sa taille en Mo ?",
-        "a": "Non, `split_pdf` compte seulement les pages. Pour savoir ce qui rend un fichier lourd, utilise `analyze_file_size`, puis choisis les pages à séparer."
+        "a": "Non, `split_pdf` compte seulement les pages. Pour savoir ce qui rend un fichier lourd, utilisez `analyze_file_size`, puis choisissez les pages à séparer."
       }
     ]
   },
@@ -101,8 +101,8 @@
     "slug": "extraire-pages-choisies",
     "title": "Extraire des pages d'un PDF dans un nouveau fichier",
     "summary": "Extraire des pages d'un PDF, aussi les paires ou les impaires",
-    "description": "Garde seulement les pages utiles d'un PDF, comme 3-4, les paires ou les impaires, dans l'ordre que tu donnes. Le document d'origine ne change pas.",
-    "answer": "`extract_pages` copie les pages choisies d'un PDF dans un nouveau fichier. Tu donnes des numéros, des plages, ou les pages paires ou impaires, et l'outil suit ton ordre. Par exemple, « 3-4 » dans un contrat de 6 pages donne un PDF de 2 pages, et le contrat reste intact.",
+    "description": "Gardez seulement les pages utiles d'un PDF, comme 3-4, les paires ou les impaires, dans l'ordre que vous donnez. Le document d'origine ne change pas.",
+    "answer": "`extract_pages` copie les pages choisies d'un PDF dans un nouveau fichier. Vous donnez des numéros, des plages, ou les pages paires ou impaires, et l'outil suit votre ordre. Par exemple, « 3-4 » dans un contrat de 6 pages donne un PDF de 2 pages, et le contrat reste intact.",
     "uses": [
       "Envoyer à un client les deux pages qui le concernent, pas le document entier.",
       "Récupérer les pages impaires d'un document numérisé en recto verso.",
@@ -116,19 +116,19 @@
       "pages": "Les pages à garder : `\"1-3,5,8-last\"`, `all`, `odd` (impaires) ou `even` (paires). La première page porte le numéro 1. L'ordre et les répétitions sont gardés, et `5-3` va à l'envers."
     },
     "example": {
-      "request": "Tu demandes : « Extrais les pages 3 et 4 du contrat. »",
+      "request": "Vous demandez : « Extrais les pages 3 et 4 du contrat. »",
       "explanation": "Le nouveau PDF a 2 pages : les pages 3 et 4 du contrat, qui parlent du prix et du préavis."
     },
     "limits": [
       "Les numéros sont ceux de la position dans le fichier, pas ceux imprimés en bas des pages.",
       "Le nouveau fichier perd les signets, les pièces jointes, les liens entre pages et les propriétés comme l'auteur.",
       "Un champ de formulaire garde son aspect, mais n'est plus modifiable. Une signature électronique n'est plus valide.",
-      "Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
+      "Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
     ],
     "faq": [
       {
         "q": "Comment extraire une seule page d'un PDF ?",
-        "a": "Donne son numéro, par exemple « extrais la page 5 ». Le mot `last` désigne la dernière page, ce qui évite de compter les pages."
+        "a": "Donnez son numéro, par exemple « extrais la page 5 ». Le mot `last` désigne la dernière page, ce qui évite de compter les pages."
       },
       {
         "q": "Que se passe-t-il si je demande une page qui n'existe pas ?",
@@ -140,10 +140,10 @@
     "slug": "supprimer-pages-inutiles",
     "title": "Supprimer des pages d'un PDF sans toucher à l'original",
     "summary": "Supprimer des pages d'un PDF",
-    "description": "Retire une ou plusieurs pages d'un PDF et enregistre le reste dans un nouveau fichier. L'original est conservé, et tu vois la liste des pages supprimées.",
-    "answer": "`delete_pages` crée une copie d'un PDF sans les pages que tu désignes. Par exemple, retirer les pages 5 et 6 d'un contrat de 6 pages donne un nouveau fichier de 4 pages. Le document d'origine n'est pas modifié : tu peux toujours y revenir.",
+    "description": "Retirez une ou plusieurs pages d'un PDF et enregistrez le reste dans un nouveau fichier. L'original est conservé, et vous voyez la liste des pages supprimées.",
+    "answer": "`delete_pages` crée une copie d'un PDF sans les pages que vous désignez. Par exemple, retirer les pages 5 et 6 d'un contrat de 6 pages donne un nouveau fichier de 4 pages. Le document d'origine n'est pas modifié : vous pouvez toujours y revenir.",
     "uses": [
-      "Retirer les pages blanches d'un document numérisé, quand tu connais leurs numéros.",
+      "Retirer les pages blanches d'un document numérisé, quand vous connaissez leurs numéros.",
       "Enlever une page de garde ou des conditions générales avant un envoi.",
       "Alléger un support de réunion en gardant l'essentiel."
     ],
@@ -155,24 +155,24 @@
       "pages": "Les pages à retirer : `\"1-3,5,8-last\"`, `odd` (impaires) ou `even` (paires). Chaque page est nommée une seule fois."
     },
     "example": {
-      "request": "Tu demandes : « Enlève les pages 5 et 6 du contrat. »",
+      "request": "Vous demandez : « Enlève les pages 5 et 6 du contrat. »",
       "explanation": "Il reste 4 pages dans le nouveau fichier. Le contrat d'origine garde ses 6 pages."
     },
     "limits": [
-      "Les numéros sont toujours ceux du document de départ, même si tu retires plusieurs pages d'un coup.",
+      "Les numéros sont toujours ceux du document de départ, même si vous retirez plusieurs pages d'un coup.",
       "L'outil refuse de supprimer toutes les pages, ou une page nommée deux fois, comme dans `1-3,2`.",
-      "Il ne repère pas les pages blanches : c'est toi qui donnes leurs numéros.",
+      "Il ne repère pas les pages blanches : c'est vous qui donnez leurs numéros.",
       "La copie perd les signets, les pièces jointes et les propriétés. Les signatures ne sont plus valides.",
-      "Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
+      "Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
     ],
     "faq": [
       {
         "q": "Comment supprimer une page d'un PDF sans logiciel d'édition ?",
-        "a": "Donne à Claude le chemin du fichier et le numéro de la page après `/toolset`. Un nouveau PDF est créé sans cette page, à l'endroit que tu indiques."
+        "a": "Donnez à Claude le chemin du fichier et le numéro de la page après `/toolset`. Un nouveau PDF est créé sans cette page, à l'endroit que vous indiquez."
       },
       {
         "q": "Vaut-il mieux supprimer ou extraire des pages ?",
-        "a": "Choisis la liste la plus courte. Pour enlever 2 pages sur 50, utilise `delete_pages`. Pour garder 2 pages sur 50, utilise `extract_pages`."
+        "a": "Choisissez la liste la plus courte. Pour enlever 2 pages sur 50, utilisez `delete_pages`. Pour garder 2 pages sur 50, utilisez `extract_pages`."
       }
     ]
   },
@@ -180,8 +180,8 @@
     "slug": "changer-ordre-inverser",
     "title": "Changer l'ordre des pages d'un PDF ou l'inverser",
     "summary": "Changer l'ordre des pages d'un PDF, ou l'inverser",
-    "description": "Déplace des pages dans un PDF avec un ordre comme 6,1-5, ou inverse tout le document. Aucune page ne peut être oubliée ou doublée par erreur.",
-    "answer": "`reorder_pages` enregistre un PDF avec ses pages dans un autre ordre. Tu écris l'ordre voulu, comme « 6,1-5 » pour placer la sixième page en tête, ou `reverse` pour tout inverser. Chaque page doit être nommée une fois : l'outil refuse un ordre qui en oublie une.",
+    "description": "Déplacez des pages dans un PDF avec un ordre comme 6,1-5, ou inversez tout le document. Aucune page ne peut être oubliée ou doublée par erreur.",
+    "answer": "`reorder_pages` enregistre un PDF avec ses pages dans un autre ordre. Vous écrivez l'ordre voulu, comme « 6,1-5 » pour placer la sixième page en tête, ou `reverse` pour tout inverser. Chaque page doit être nommée une fois : l'outil refuse un ordre qui en oublie une.",
     "uses": [
       "Remettre à l'endroit un document numérisé de la dernière page à la première.",
       "Passer un résumé ou une page de signatures au début d'un dossier.",
@@ -195,23 +195,23 @@
       "order": "Le nouvel ordre, où chaque page du document apparaît une seule fois : `\"5,1-4\"`, ou `reverse` pour inverser. Une plage comme `5-3` va à l'envers."
     },
     "example": {
-      "request": "Tu demandes : « Mets la page 6 du contrat en premier. »",
+      "request": "Vous demandez : « Mets la page 6 du contrat en premier. »",
       "explanation": "La page des signatures ouvre le nouveau fichier, suivie des pages 1 à 5. `original_pages` donne l'ancien numéro de chaque page, dans le nouvel ordre."
     },
     "limits": [
-      "L'ordre doit couvrir tout le document. Pour n'en garder qu'une partie, utilise `extract_pages`, qui accepte aussi un ordre libre.",
+      "L'ordre doit couvrir tout le document. Pour n'en garder qu'une partie, utilisez `extract_pages`, qui accepte aussi un ordre libre.",
       "Les numéros imprimés sur les pages ne changent pas.",
       "Le nouveau fichier perd les signets, les pièces jointes, les liens entre pages et les propriétés. Les signatures ne sont plus valides.",
-      "Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
+      "Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
     ],
     "faq": [
       {
         "q": "Comment déplacer une page dans un PDF ?",
-        "a": "Écris le nouvel ordre complet. Pour placer la page 5 après la page 1 dans un document de 6 pages, l'ordre est `1,5,2-4,6`. Claude peut l'écrire à partir de ta phrase."
+        "a": "Écrivez le nouvel ordre complet. Pour placer la page 5 après la page 1 dans un document de 6 pages, l'ordre est `1,5,2-4,6`. Claude peut l'écrire à partir de votre phrase."
       },
       {
         "q": "Comment inverser un PDF scanné à l'envers ?",
-        "a": "Demande à Claude d'inverser l'ordre des pages : il utilise la valeur `reverse`. Si chaque page a aussi la tête en bas, tourne-les ensuite de 180 degrés avec `rotate_pages`."
+        "a": "Demandez à Claude d'inverser l'ordre des pages : il utilise la valeur `reverse`. Si chaque page a aussi la tête en bas, tournez-les ensuite de 180 degrés avec `rotate_pages`."
       }
     ]
   },
@@ -219,8 +219,8 @@
     "slug": "composer-inserer-page-blanche",
     "title": "Insérer une page blanche et recomposer un PDF page par page",
     "summary": "Recomposer un PDF page par page : ordre, rotation, pages blanches",
-    "description": "Recompose un PDF selon un plan : ordre des pages, rotation de certaines, pages blanches ajoutées, pages répétées ou laissées de côté, en une seule fois.",
-    "answer": "`arrange_pages` construit un nouveau PDF en suivant une liste, page après page. Chaque élément est une page de l'original, tournée si tu le demandes, ou une page blanche. Par exemple, « page 1, page blanche, page 2 tournée » transforme une annexe de 2 pages en un document de 3 pages.",
+    "description": "Recomposez un PDF selon un plan : ordre des pages, rotation de certaines, pages blanches ajoutées, pages répétées ou laissées de côté, en une seule fois.",
+    "answer": "`arrange_pages` construit un nouveau PDF en suivant une liste, page après page. Chaque élément est une page de l'original, tournée si vous le demandez, ou une page blanche. Par exemple, « page 1, page blanche, page 2 tournée » transforme une annexe de 2 pages en un document de 3 pages.",
     "uses": [
       "Ajouter une page blanche après la couverture, pour que le texte commence sur un recto.",
       "Changer l'ordre, tourner une page et en retirer une autre en un seul passage.",
@@ -235,23 +235,23 @@
       "page_plan": "Les pages du nouveau fichier, dans l'ordre. Un élément est soit `page`, le numéro dans l'original, avec `rotate` si besoin, soit `blank` à `true`, seul, pour une page blanche. `rotate` tourne dans le sens des aiguilles d'une montre."
     },
     "example": {
-      "request": "Tu demandes : « Dans l'annexe, ajoute une page blanche après la page 1 et tourne la page 2 vers la droite. »",
+      "request": "Vous demandez : « Dans l'annexe, ajoute une page blanche après la page 1 et tourne la page 2 vers la droite. »",
       "explanation": "Le nouveau fichier a 3 pages : la page 1, une page blanche et la page 2 tournée d'un quart de tour. Aucune page de l'annexe n'a été oubliée ni répétée."
     },
     "limits": [
       "Une page blanche prend le format de la page 1 de l'original.",
-      "Les pages absentes du plan ne sont pas reprises. La réponse en donne la liste dans `pages_left_out` : regarde-la avant d'envoyer le fichier.",
+      "Les pages absentes du plan ne sont pas reprises. La réponse en donne la liste dans `pages_left_out` : regardez-la avant d'envoyer le fichier.",
       "Le nouveau fichier perd les signets, les pièces jointes, les liens entre pages et les propriétés. Les formulaires ne peuvent plus être remplis et les signatures ne sont plus valides.",
-      "Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
+      "Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
     ],
     "faq": [
       {
         "q": "Comment ajouter une page blanche dans un PDF ?",
-        "a": "Dis à Claude après quelle page la placer, et quelles pages garder. `arrange_pages` crée un nouveau fichier avec la page blanche au bon endroit."
+        "a": "Indiquez à Claude après quelle page la placer, et quelles pages garder. `arrange_pages` crée un nouveau fichier avec la page blanche au bon endroit."
       },
       {
         "q": "Peut-on mélanger les pages de deux PDF différents ?",
-        "a": "Pas directement : `arrange_pages` lit un seul fichier. Réunis d'abord les deux documents avec `merge_pdfs`, puis recompose le résultat."
+        "a": "Pas directement : `arrange_pages` lit un seul fichier. Réunissez d'abord les deux documents avec `merge_pdfs`, puis recomposez le résultat."
       }
     ]
   },
@@ -259,8 +259,8 @@
     "slug": "repeter-document-pages",
     "title": "Dupliquer une page ou tout un PDF dans le même fichier",
     "summary": "Répéter un PDF entier, ou certaines de ses pages",
-    "description": "Répète un PDF entier de 2 à 20 fois, ou choisis le nombre d'exemplaires de chaque page. Pratique pour imprimer plusieurs copies en un seul lancement.",
-    "answer": "`duplicate_pages` répète des pages à l'intérieur d'un nouveau PDF. Tu peux répéter le document entier, de 2 à 20 fois, ou donner un nombre d'exemplaires pour chaque page. Une annexe de 2 pages répétée 3 fois donne un fichier de 6 pages, original compris.",
+    "description": "Répétez un PDF entier de 2 à 20 fois, ou choisissez le nombre d'exemplaires de chaque page. Pratique pour imprimer plusieurs copies en un seul lancement.",
+    "answer": "`duplicate_pages` répète des pages à l'intérieur d'un nouveau PDF. Vous pouvez répéter le document entier, de 2 à 20 fois, ou donner un nombre d'exemplaires pour chaque page. Une annexe de 2 pages répétée 3 fois donne un fichier de 6 pages, original compris.",
     "uses": [
       "Préparer un fichier d'impression avec plusieurs exemplaires d'un bon ou d'un formulaire.",
       "Doubler seulement la page à signer d'un contrat.",
@@ -271,27 +271,27 @@
       "dans C:/Documents/annexe.pdf, mets la page 1 en deux exemplaires et la page 2 en un seul, dans C:/Documents/copies.pdf"
     ],
     "parameters": {
-      "repeat_count": "Le nombre total de fois où le document entier apparaît, de 2 à 20, la première comprise. Donne `repeat_count` ou `page_copies`, pas les deux.",
+      "repeat_count": "Le nombre total de fois où le document entier apparaît, de 2 à 20, la première comprise. Donnez `repeat_count` ou `page_copies`, pas les deux.",
       "page_copies": "Le nombre d'exemplaires de chaque page, dans l'ordre, de 1 à 20 : `[2,1,1]` double la première page d'un document de 3 pages. Il faut un nombre pour chaque page."
     },
     "example": {
-      "request": "Tu demandes : « Je veux l'annexe en 3 exemplaires dans un seul fichier. »",
+      "request": "Vous demandez : « Je veux l'annexe en 3 exemplaires dans un seul fichier. »",
       "explanation": "L'annexe a 2 pages, le nouveau fichier en a donc 6. Les exemplaires se suivent en entier : pages 1 et 2, puis 1 et 2, puis 1 et 2."
     },
     "limits": [
       "Les nombres sont des totaux, pas des ajouts : 3 donne trois exemplaires, pas trois de plus.",
       "Avec `page_copies`, les copies d'une même page se suivent : page 1, page 1, page 2.",
       "Le nouveau fichier perd les signets, les pièces jointes et les propriétés. Les signatures ne sont plus valides.",
-      "Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
+      "Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
     ],
     "faq": [
       {
         "q": "Comment imprimer deux fois la même page sur une feuille ?",
-        "a": "Double d'abord la page avec `duplicate_pages`, puis place 2 pages par feuille avec `tile_pages_on_sheets`. Claude peut enchaîner les deux outils si tu lui donnes le résultat voulu."
+        "a": "Doublez d'abord la page avec `duplicate_pages`, puis placez 2 pages par feuille avec `tile_pages_on_sheets`. Claude peut enchaîner les deux outils si vous lui donnez le résultat voulu."
       },
       {
         "q": "Comment dupliquer une seule page d'un PDF ?",
-        "a": "Dis quelle page doubler. Claude remplit un nombre pour chaque page : dans un document de 4 pages, `[1,1,2,1]` double la troisième et garde les autres une fois."
+        "a": "Indiquez quelle page doubler. Claude remplit un nombre pour chaque page : dans un document de 4 pages, `[1,1,2,1]` double la troisième et garde les autres une fois."
       }
     ]
   },
@@ -299,12 +299,12 @@
     "slug": "tourner-page-droite-gauche",
     "title": "Faire pivoter un PDF et enregistrer la rotation",
     "summary": "Tourner des pages d'un PDF",
-    "description": "Tourne une page ou tout un PDF de 90, 180 ou 270 degrés et garde la rotation dans un nouveau fichier. Les signets et les liens du document sont conservés.",
+    "description": "Tournez une page ou tout un PDF de 90, 180 ou 270 degrés et gardez la rotation dans un nouveau fichier. Les signets et les liens du document sont conservés.",
     "answer": "`rotate_pages` tourne des pages d'un PDF de 90, 180 ou 270 degrés et enregistre le résultat dans un nouveau fichier. La rotation va dans le sens des aiguilles d'une montre et s'ajoute à celle de la page. Par exemple, 180 degrés remet droite une page numérisée la tête en bas.",
     "uses": [
       "Redresser des pages numérisées couchées ou la tête en bas.",
       "Afficher un tableau en paysage sans pencher la tête.",
-      "Garder une rotation pour de bon, alors qu'une visionneuse l'oublie souvent à la fermeture."
+      "Garder une rotation durablement, alors qu'une visionneuse l'oublie souvent à la fermeture."
     ],
     "requests": [
       "tourne à droite la page 2 de C:/Documents/contrat.pdf, dans C:/Documents/p2.pdf",
@@ -315,19 +315,19 @@
       "pages": "Les pages à tourner, comme `\"1-3,5\"`, `odd` (impaires) ou `even` (paires), chacune nommée une fois. Par défaut : toutes les pages."
     },
     "example": {
-      "request": "Tu demandes : « Tourne la page 2 du contrat d'un quart de tour à droite. »",
+      "request": "Vous demandez : « Tourne la page 2 du contrat d'un quart de tour à droite. »",
       "explanation": "Seule la page 2 a tourné. Les 5 autres pages gardent leur sens."
     },
     "limits": [
       "Seuls les quarts de tour sont possibles : l'outil ne redresse pas une page penchée de quelques degrés.",
       "Sans numéro de page, tout le document tourne, et la réponse le rappelle.",
       "La signature électronique d'un fichier signé n'est plus valide dans la copie.",
-      "Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
+      "Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
     ],
     "faq": [
       {
         "q": "Comment tourner un PDF vers la gauche ?",
-        "a": "Demande un quart de tour à gauche : l'outil utilise 270 degrés, car il compte toujours dans le sens des aiguilles d'une montre."
+        "a": "Demandez un quart de tour à gauche : l'outil utilise 270 degrés, car il compte toujours dans le sens des aiguilles d'une montre."
       },
       {
         "q": "La rotation baisse-t-elle la qualité des pages ?",
@@ -339,7 +339,7 @@
     "slug": "alterner-recto-verso-scanne",
     "title": "Scan recto verso : alterner les pages de deux PDF",
     "summary": "Alterner les pages de deux PDF, par exemple les rectos et les versos scannés",
-    "description": "Réunis les rectos et les versos numérisés dans deux PDF séparés, une page de chaque à tour de rôle, même si les versos sont dans l'ordre inverse.",
+    "description": "Réunissez les rectos et les versos numérisés dans deux PDF séparés, une page de chaque à tour de rôle, même si les versos sont dans l'ordre inverse.",
     "answer": "`interleave_pdfs` prend une page de chaque PDF à tour de rôle et les réunit dans un nouveau fichier. Il sert surtout après une numérisation en deux passages, avec un scanner qui ne lit qu'un côté. Trois rectos et trois versos donnent un document de 6 pages dans le bon ordre.",
     "uses": [
       "Reconstituer un document recto verso numérisé côté par côté.",
@@ -357,7 +357,7 @@
       "output_path": "Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé."
     },
     "example": {
-      "request": "Tu demandes : « J'ai scanné les rectos, puis retourné la pile pour les versos. Réunis-les dans le bon ordre. »",
+      "request": "Vous demandez : « J'ai scanné les rectos, puis retourné la pile pour les versos. Réunis-les dans le bon ordre. »",
       "explanation": "Le premier fichier contient les pages 1, 3 et 5, le second les pages 6, 4 et 2. Le nouveau PDF a 6 pages, de 1 à 6 dans l'ordre."
     },
     "limits": [
@@ -368,11 +368,11 @@
     "faq": [
       {
         "q": "Comment scanner en recto verso avec un scanner recto simple ?",
-        "a": "Numérise d'abord tous les rectos, retourne la pile, puis numérise tous les versos dans un second PDF. `interleave_pdfs` remet ensuite les pages dans l'ordre."
+        "a": "Numérisez d'abord tous les rectos, retournez la pile, puis numérisez tous les versos dans un second PDF. `interleave_pdfs` remet ensuite les pages dans l'ordre."
       },
       {
         "q": "Comment savoir si les versos sont dans l'ordre inverse ?",
-        "a": "Ouvre le second PDF : si sa première page est le verso de la dernière feuille, il est inversé et `reverse_b` vaut `true`. C'est le cas quand la pile a été retournée d'un bloc."
+        "a": "Ouvrez le second PDF : si sa première page est le verso de la dernière feuille, il est inversé et `reverse_b` vaut `true`. C'est le cas quand la pile a été retournée d'un bloc."
       }
     ]
   },
@@ -380,7 +380,7 @@
     "slug": "rogner-marges-bords",
     "title": "Rogner un PDF : couper les bords des pages en mm",
     "summary": "Rogner les bords des pages d'un PDF",
-    "description": "Coupe les bords d'un PDF en millimètres, en pouces ou en points, sur toutes les pages ou quelques-unes, et lis la nouvelle taille des pages dans la réponse.",
+    "description": "Coupez les bords d'un PDF en millimètres, en pouces ou en points, sur toutes les pages ou quelques-unes, et lisez la nouvelle taille des pages dans la réponse.",
     "answer": "`crop_pages` rogne les bords des pages d'un PDF, avec une mesure pour chaque côté : haut, droite, bas et gauche. Retirer 10 mm de chaque côté d'une page A4 donne une page de 190 × 277 mm. La partie coupée est masquée, mais elle reste dans le fichier.",
     "uses": [
       "Réduire de grandes marges blanches pour lire plus confortablement sur une tablette.",
@@ -401,19 +401,19 @@
       "keep_page_box": "`true` réduit seulement la zone visible et garde la taille d'origine enregistrée dans la page. Par défaut : `false`, les deux rétrécissent."
     },
     "example": {
-      "request": "Tu demandes : « Rogne 10 mm de chaque côté du contrat. »",
+      "request": "Vous demandez : « Rogne 10 mm de chaque côté du contrat. »",
       "explanation": "Les 6 pages passent de 210 × 297 mm à 190 × 277 mm. Le texte garde sa taille."
     },
     "limits": [
-      "Ce qui est coupé est seulement masqué. Ne rogne jamais une page pour cacher une information confidentielle : elle peut être retrouvée.",
-      "L'outil ne cherche pas les marges tout seul : tu donnes la mesure de chaque côté.",
+      "Ce qui est coupé est seulement masqué. Ne rognez jamais une page pour cacher une information confidentielle : elle peut être retrouvée.",
+      "L'outil ne cherche pas les marges tout seul : vous donnez la mesure de chaque côté.",
       "La signature électronique d'un fichier signé n'est plus valide dans la copie.",
-      "Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
+      "Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
     ],
     "faq": [
       {
         "q": "Rogner un PDF réduit-il son poids ?",
-        "a": "Non, car le contenu masqué reste dans le fichier. Pour savoir ce qui pèse dans un document, utilise `analyze_file_size`."
+        "a": "Non, car le contenu masqué reste dans le fichier. Pour savoir ce qui pèse dans un document, utilisez `analyze_file_size`."
       },
       {
         "q": "Quelle est la différence entre rogner et redimensionner un PDF ?",
@@ -425,7 +425,7 @@
     "slug": "ajouter-marge-reliure",
     "title": "Ajouter des marges à un PDF, par exemple pour la reliure",
     "summary": "Ajouter des marges autour des pages d'un PDF",
-    "description": "Agrandis les pages d'un PDF avec une marge différente de chaque côté, en mm ou en pouces, blanche ou en couleur. Le contenu garde sa taille d'origine.",
+    "description": "Agrandissez les pages d'un PDF avec une marge différente de chaque côté, en mm ou en pouces, blanche ou en couleur. Le contenu garde sa taille d'origine.",
     "answer": "`add_margins` ajoute de l'espace autour des pages d'un PDF, avec une mesure pour chaque côté. Les pages grandissent et leur contenu garde sa taille. Par exemple, 15 mm ajoutés à gauche d'une page A4 donnent une page de 225 × 297 mm, avec de la place pour une reliure.",
     "uses": [
       "Laisser de la place à gauche pour des perforations ou une reliure.",
@@ -446,23 +446,23 @@
       "background_color": "La couleur des marges, au format `#RRGGBB`, comme `#F2F2F2` pour un gris clair. Par défaut : blanc."
     },
     "example": {
-      "request": "Tu demandes : « Ajoute 15 mm à gauche du contrat pour la reliure. »",
+      "request": "Vous demandez : « Ajoute 15 mm à gauche du contrat pour la reliure. »",
       "explanation": "Les 6 pages passent de 210 à 225 mm de large. La nouvelle bande de 15 mm est blanche, et le texte n'a pas rétréci."
     },
     "limits": [
-      "La page finale est plus grande que le papier de départ. Pour imprimer sur de l'A4, enchaîne avec `resize_pages`.",
+      "La page finale est plus grande que le papier de départ. Pour imprimer sur de l'A4, enchaînez avec `resize_pages`.",
       "Les pages changées perdent leurs liens et leurs commentaires. Le fichier perd ses signets, ses pièces jointes et ses propriétés, et les signatures ne sont plus valides.",
-      "Une page avec des champs de formulaire est refusée. Fige d'abord le formulaire avec `flatten_form_fields`.",
-      "Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
+      "Une page avec des champs de formulaire est refusée. Figez d'abord le formulaire avec `flatten_form_fields`.",
+      "Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
     ],
     "faq": [
       {
         "q": "Comment ajouter une marge de reliure et rester en A4 ?",
-        "a": "Ajoute d'abord la marge, puis ramène le résultat en A4 avec `resize_pages`. Avec 15 mm de plus à gauche, le contenu est réduit à environ 93 % de sa taille."
+        "a": "Ajoutez d'abord la marge, puis ramenez le résultat en A4 avec `resize_pages`. Avec 15 mm de plus à gauche, le contenu est réduit à environ 93 % de sa taille."
       },
       {
         "q": "Comment mettre la marge de reliure du bon côté en recto verso ?",
-        "a": "Fais deux passages : la marge à gauche sur les pages impaires (`odd`), puis la marge à droite sur les pages paires (`even`) du premier résultat."
+        "a": "Faites deux passages : la marge à gauche sur les pages impaires (`odd`), puis la marge à droite sur les pages paires (`even`) du premier résultat."
       }
     ]
   },
@@ -470,7 +470,7 @@
     "slug": "convertir-format-a4-letter",
     "title": "Convertir un PDF en A4, A5, A3 ou Letter",
     "summary": "Changer le format des pages d'un PDF, par exemple de Letter à A4",
-    "description": "Change le format des pages d'un PDF : de Letter à A4, d'A4 à A5 ou vers une taille sur mesure. Le contenu est mis à l'échelle sans être déformé.",
+    "description": "Changez le format des pages d'un PDF : de Letter à A4, d'A4 à A5 ou vers une taille sur mesure. Le contenu est mis à l'échelle sans être déformé.",
     "answer": "`resize_pages` met toutes les pages d'un PDF au même format : A3, A4, A5, Letter, Legal, Tabloid ou une taille en mm, en pouces ou en points. Par défaut, le contenu est agrandi ou réduit sans déformation et centré. Une lettre américaine de 215,9 × 279,4 mm devient ainsi une page A4 de 210 × 297 mm.",
     "uses": [
       "Imprimer sur du papier A4 un document américain au format Letter.",
@@ -491,14 +491,14 @@
       "fit": "La façon de placer le contenu. `contain` garde toute la page visible, avec des bords blancs si besoin. `cover` remplit la page et coupe ce qui dépasse. `stretch` remplit la page en déformant. Par défaut : `contain`."
     },
     "example": {
-      "request": "Tu demandes : « Passe cette lettre américaine au format A4. »",
+      "request": "Vous demandez : « Passe cette lettre américaine au format A4. »",
       "explanation": "La page mesure maintenant 210 × 297 mm. Son contenu est réduit à environ 97 % et centré, avec une bande blanche d'environ 1,3 cm en haut et en bas."
     },
     "limits": [
       "Toutes les pages changent : l'outil ne permet pas d'en choisir quelques-unes.",
       "Le nouveau fichier perd les liens, les commentaires, les signets, les pièces jointes et les propriétés. Les signatures ne sont plus valides.",
-      "Un document avec des champs de formulaire est refusé. Fige-le d'abord avec `flatten_form_fields`.",
-      "Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
+      "Un document avec des champs de formulaire est refusé. Figez-le d'abord avec `flatten_form_fields`.",
+      "Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
     ],
     "faq": [
       {
@@ -507,7 +507,7 @@
       },
       {
         "q": "Peut-on convertir un PDF portrait en paysage ?",
-        "a": "Oui, avec `orientation` sur `landscape`, mais le contenu est alors réduit et entouré de blanc, sans être tourné. Pour tourner la page avec son contenu, utilise `rotate_pages`."
+        "a": "Oui, avec `orientation` sur `landscape`, mais le contenu est alors réduit et entouré de blanc, sans être tourné. Pour tourner la page avec son contenu, utilisez `rotate_pages`."
       }
     ]
   },
@@ -515,7 +515,7 @@
     "slug": "plusieurs-pages-par-feuille",
     "title": "Mettre 2, 4, 6 ou 9 pages par feuille dans un PDF",
     "summary": "Mettre 2, 4, 6 ou 9 pages par feuille",
-    "description": "Place plusieurs pages d'un PDF sur une même feuille A4 ou Letter pour économiser du papier, avec marges, espace entre les pages et cadres au choix.",
+    "description": "Placez plusieurs pages d'un PDF sur une même feuille A4 ou Letter pour économiser du papier, avec marges, espace entre les pages et cadres au choix.",
     "answer": "`tile_pages_on_sheets` réduit les pages d'un PDF et en place 2, 4, 6 ou 9 sur chaque feuille A4 ou Letter. Le résultat est un nouveau PDF, prêt à imprimer. Un contrat de 6 pages à raison de 2 pages par feuille donne 3 pages A4 en paysage.",
     "uses": [
       "Imprimer un long document en utilisant moins de papier.",
@@ -535,19 +535,19 @@
       "draw_borders": "`true` trace un cadre gris à l'emplacement de chaque page. Par défaut : `false`."
     },
     "example": {
-      "request": "Tu demandes : « Mets le contrat sur des feuilles A4, 2 pages par feuille. »",
-      "explanation": "Les 6 pages tiennent sur 3 feuilles A4 en paysage, sans emplacement vide. Si tu imprimes en recto verso, il faut 2 feuilles de papier."
+      "request": "Vous demandez : « Mets le contrat sur des feuilles A4, 2 pages par feuille. »",
+      "explanation": "Les 6 pages tiennent sur 3 feuilles A4 en paysage, sans emplacement vide. Si vous imprimez en recto verso, il faut 2 feuilles de papier."
     },
     "limits": [
-      "Les pages vont de gauche à droite, puis de haut en bas. Ce n'est pas un livret à plier : pour cela, utilise `make_booklet`.",
+      "Les pages vont de gauche à droite, puis de haut en bas. Ce n'est pas un livret à plier : pour cela, utilisez `make_booklet`.",
       "Avec les marges par défaut, une page A4 est réduite à environ 66 % de sa taille à 2 par feuille, et à 46 % à 4 par feuille.",
       "Le nouveau fichier perd les liens, les commentaires, les signets et les propriétés. Un document avec des champs de formulaire est refusé tant qu'il n'est pas figé.",
-      "Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
+      "Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
     ],
     "faq": [
       {
         "q": "Comment imprimer 2 pages A4 sur une feuille A4 ?",
-        "a": "Demande 2 pages par feuille A4 et imprime le fichier obtenu à sa taille réelle. Chaque page est réduite aux deux tiers environ, et la feuille est en paysage."
+        "a": "Demandez 2 pages par feuille A4 et imprimez le fichier obtenu à sa taille réelle. Chaque page est réduite aux deux tiers environ, et la feuille est en paysage."
       },
       {
         "q": "Peut-on mettre 3 ou 8 pages par feuille ?",
@@ -559,7 +559,7 @@
     "slug": "creer-livret-imprimer",
     "title": "Créer un livret à partir d'un PDF, à imprimer et à plier",
     "summary": "Préparer un livret à imprimer en recto verso et à plier",
-    "description": "Place les pages d'un PDF dans l'ordre d'un livret : 2 pages par côté de feuille A4 ou Letter, pages blanches ajoutées si besoin, impression recto verso.",
+    "description": "Placez les pages d'un PDF dans l'ordre d'un livret : 2 pages par côté de feuille A4 ou Letter, pages blanches ajoutées si besoin, impression recto verso.",
     "answer": "`make_booklet` prépare un PDF à imprimer en recto verso puis à plier en deux pour former un livret. Il place deux pages par côté et ajoute des pages blanches pour arriver à un multiple de 4. Un document de 6 pages donne un livret de 8 pages, sur 2 feuilles de papier.",
     "uses": [
       "Imprimer un programme, un guide ou un petit catalogue au format A5 sur du papier A4.",
@@ -577,15 +577,15 @@
       "draw_fold_line": "`true` trace une ligne grise à l'endroit du pli. Par défaut : `false`."
     },
     "example": {
-      "request": "Tu demandes : « Fais un livret A4 avec le contrat. »",
+      "request": "Vous demandez : « Fais un livret A4 avec le contrat. »",
       "explanation": "Il faut 2 feuilles de papier et 2 pages blanches. `sides_left_right` montre ce qui est imprimé sur chaque côté : la première face porte la page 1 à droite, qui sert de couverture une fois la feuille pliée."
     },
     "limits": [
-      "Imprime en recto verso avec retournement sur le bord court. Avec le bord long, une face sur deux est à l'envers.",
+      "Imprimez en recto verso avec retournement sur le bord court. Avec le bord long, une face sur deux est à l'envers.",
       "Toutes les feuilles sont prévues pour être empilées, puis pliées ensemble au milieu.",
       "L'ordre convient à une lecture de gauche à droite.",
       "Le nouveau fichier perd les liens, les commentaires, les signets et les propriétés. Un document avec des champs de formulaire est refusé tant qu'il n'est pas figé.",
-      "Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
+      "Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
     ],
     "faq": [
       {
@@ -594,7 +594,7 @@
       },
       {
         "q": "Faut-il imprimer un livret sur le bord long ou le bord court ?",
-        "a": "Choisis le bord court dans les réglages de l'imprimante. Les feuilles sont en paysage, et ce choix garde le verso dans le même sens que le recto."
+        "a": "Choisissez le bord court dans les réglages de l'imprimante. Les feuilles sont en paysage, et ce choix garde le verso dans le même sens que le recto."
       }
     ]
   },
@@ -602,7 +602,7 @@
     "slug": "aplatir-formulaire-rempli",
     "title": "Aplatir un formulaire PDF pour le rendre non modifiable",
     "summary": "Figer un formulaire PDF : les valeurs restent visibles, plus rien n'est modifiable",
-    "description": "Transforme les champs remplis d'un formulaire PDF en contenu fixe de la page : les réponses restent visibles et les champs ne peuvent plus être changés.",
+    "description": "Transformez les champs remplis d'un formulaire PDF en contenu fixe de la page : les réponses restent visibles et les champs ne peuvent plus être changés.",
     "answer": "`flatten_form_fields` aplatit un formulaire PDF : la valeur de chaque champ est dessinée sur la page, puis le champ est supprimé. Le résultat se lit comme avant, mais on ne peut plus cliquer dans une case pour changer la réponse. La copie est un nouveau fichier, et le formulaire d'origine reste modifiable.",
     "uses": [
       "Envoyer un formulaire rempli sans que les réponses soient changées par mégarde.",
@@ -617,23 +617,23 @@
       "path": "Le chemin complet du formulaire PDF, déjà rempli."
     },
     "example": {
-      "request": "Tu demandes : « Fige ce formulaire pour que personne ne change les réponses. »",
+      "request": "Vous demandez : « Fige ce formulaire pour que personne ne change les réponses. »",
       "explanation": "Le formulaire avait un seul champ, rempli avec « Marie Leroy ». Ce nom fait maintenant partie de la page, et aucun champ n'a été laissé de côté."
     },
     "limits": [
       "Figer n'est pas protéger : un logiciel d'édition peut encore modifier la page elle-même.",
       "Les champs cachés, les mots de passe et les signatures vides ne sont pas dessinés. L'outil donne leur nom et la raison.",
       "Les commentaires restent des commentaires. Une signature électronique n'est plus valide dans la copie.",
-      "Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
+      "Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse."
     ],
     "faq": [
       {
         "q": "Comment rendre un formulaire PDF non modifiable ?",
-        "a": "Aplatis-le : les réponses deviennent du contenu fixe et les champs disparaissent. Garde l'original si tu dois le corriger plus tard, car l'opération ne s'annule pas dans la copie."
+        "a": "Aplatissez-le : les réponses deviennent du contenu fixe et les champs disparaissent. Gardez l'original si vous devez le corriger plus tard, car l'opération ne s'annule pas dans la copie."
       },
       {
         "q": "Cet outil peut-il remplir un formulaire PDF ?",
-        "a": "Non, il fige seulement les valeurs déjà saisies. Remplis le formulaire dans ton lecteur PDF, enregistre-le, puis lance `flatten_form_fields`."
+        "a": "Non, il fige seulement les valeurs déjà saisies. Remplissez le formulaire dans votre lecteur PDF, enregistrez-le, puis lancez `flatten_form_fields`."
       }
     ]
   }

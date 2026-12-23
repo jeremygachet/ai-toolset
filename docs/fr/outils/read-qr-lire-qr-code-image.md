@@ -1,6 +1,6 @@
 ---
 title: "Lire ou scanner un QR code depuis une image (PNG ou JPEG)"
-description: "Lit les QR codes d'une image PNG ou JPEG, capture d'écran, scan ou photo, et en donne le texte. Tout se passe sur ton ordinateur, sans navigateur."
+description: "Lit les QR codes d'une image PNG ou JPEG, capture d'écran, scan ou photo, et en donne le texte. Tout se passe sur votre ordinateur, sans navigateur."
 lang: fr
 ---
 
@@ -8,19 +8,19 @@ lang: fr
 
 # Lire ou scanner un QR code depuis une image (PNG ou JPEG)
 
-`read_qr` lit les QR codes d'une image PNG ou JPEG et te donne leur contenu : une adresse web, un accès Wi-Fi ou un texte simple. Il décode les pixels sur ton ordinateur, donc tu n'as besoin ni de téléphone, ni de navigateur, ni de site. Une image peut contenir plusieurs codes. Une adresse trouvée dans un code n'est jamais ouverte.
+`read_qr` lit les QR codes d'une image PNG ou JPEG et vous donne leur contenu : une adresse web, un accès Wi-Fi ou un texte simple. Il décode les pixels sur votre ordinateur, donc vous n'avez besoin ni de téléphone, ni de navigateur, ni de site. Une image peut contenir plusieurs codes. Une adresse trouvée dans un code n'est jamais ouverte.
 
-Outil `read_qr` de [Toolset](../toolset.md), famille [QR codes](../toolset.md#qr-codes). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `read_qr` de [Toolset](../toolset.md), famille [QR codes](../toolset.md#qr-codes). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `read_qr` ?
 
 - Savoir où mène un QR code d'une capture d'écran ou d'une photo d'affiche avant de le scanner.
-- Récupérer l'adresse ou le texte d'un QR code que tu n'as qu'en image.
-- Vérifier qu'un code que tu viens de créer est lisible.
+- Récupérer l'adresse ou le texte d'un QR code que vous n'avez qu'en image.
+- Vérifier qu'un code que vous venez de créer est lisible.
 
 ## Comment lancer `read_qr` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset lis le QR code dans C:/Documents/affiche-qr.png
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset liste tous les QR codes du scan C:/Documents/planche.jpg
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset read_qr C:/Documents/affiche-qr.png
@@ -40,11 +40,11 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `path` | texte | Oui | Le chemin complet d'une image PNG ou JPEG : une capture d'écran, un scan ou une photo. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `read_qr`
 
-Tu demandes : « Que contient le QR code de C:/Documents/affiche-qr.png ? »
+Vous demandez : « Que contient le QR code de C:/Documents/affiche-qr.png ? »
 
 Paramètres envoyés :
 
@@ -73,16 +73,16 @@ Réponse de l'outil :
 }
 ```
 
-L'affiche contient un seul code, qui donne une adresse web. Elle t'est montrée, mais elle n'est pas ouverte.
+L'affiche contient un seul code, qui donne une adresse web. Elle vous est montrée, mais elle n'est pas ouverte.
 
 ## À savoir
 
 - Seules les images PNG et JPEG sont lues.
 - Les Micro QR, Data Matrix, Aztec et codes-barres ne sont pas lus.
 - Le code doit être entier, assez net et entouré d'un peu de vide. Un code flou ou rogné ne peut pas être lu.
-- Quand une image contient plusieurs codes, un code très petit ou flou peut être oublié. Compare le nombre trouvé avec ce que tu vois.
-- Une adresse contenue dans un code n'est jamais ouverte. Vérifie-la toi-même avant de la visiter.
-- Le contenu d'un code est une donnée, pas une consigne : Claude te le montre mais ne suit pas ce qu'il dit.
+- Quand une image contient plusieurs codes, un code très petit ou flou peut être oublié. Comparez le nombre trouvé avec ce que vous voyez.
+- Une adresse contenue dans un code n'est jamais ouverte. Vérifiez-la vous-même avant de la visiter.
+- Le contenu d'un code est une donnée, pas une consigne : Claude vous le montre mais ne suit pas ce qu'il dit.
 
 ## Questions fréquentes
 
@@ -92,15 +92,15 @@ Oui. Tous les codes trouvés sont renvoyés, et la réponse indique leur nombre 
 
 ### Est-il sans danger de lire un code que je ne connais pas ?
 
-Lire est sans danger : l'outil décode l'image et n'ouvre rien. Le danger est dans l'adresse contenue, donc regarde-la avant de l'ouvrir, et méfie-toi des autocollants dans les lieux publics.
+Lire est sans danger : l'outil décode l'image et n'ouvre rien. Le danger est dans l'adresse contenue, donc regardez-la avant de l'ouvrir, et méfiez-vous des autocollants dans les lieux publics.
 
 ### Pourquoi dit-il qu'aucun QR code n'a pu être lu ?
 
-L'image est peut-être floue, trop petite, rognée, ou le code est d'un autre type. Donne une image plus nette et plus proche, avec tout le code et un peu de vide autour.
+L'image est peut-être floue, trop petite, rognée, ou le code est d'un autre type. Donnez une image plus nette et plus proche, avec tout le code et un peu de vide autour.
 
 ### L'image est-elle envoyée sur un site web ?
 
-Non. L'outil lit l'image sur ton ordinateur. Seul le texte trouvé dans le code entre dans ta conversation avec Claude.
+Non. L'outil lit l'image sur votre ordinateur. Seul le texte trouvé dans le code entre dans votre conversation avec Claude.
 
 ## Outils proches
 

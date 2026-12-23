@@ -10,7 +10,7 @@ lang: fr
 
 `relative_time` exprime en mots l'écart entre deux moments, comme « dans 15 jours » ou « il y a 3 heures ». Entre le 20 décembre 2026 et le 4 janvier 2027, il répond « dans 15 jours ». Le texte peut être écrit dans plusieurs langues, et la réponse contient aussi l'écart exact en secondes.
 
-Outil `relative_time` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `relative_time` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `relative_time` ?
 
@@ -20,14 +20,14 @@ Outil `relative_time` de [Toolset](../toolset.md), famille [Dates, durées et fu
 
 ## Comment lancer `relative_time` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset nous sommes le 20/12/2026 : dis en mots quand tombe le 04/01/2027
 /toolset il est 16h30 le 18/12/2026 à Paris, exprime en français l'écart avec 14h le même jour
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset relative_time 2027-01-04 2026-12-20 fr
@@ -42,11 +42,11 @@ Ou appelle cet outil directement par son nom :
 | `language` | texte | Oui | Le code de la langue du texte, comme `fr`, `en` ou `es`. |
 | `time_zone` | texte | Non | Le fuseau, comme `Europe/Paris`. Il est nécessaire si une heure n'a ni `Z` ni décalage, et refusé si les deux en ont un. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `relative_time`
 
-Tu demandes : « Nous sommes le 20/12/2026 : dis en mots quand tombe le 04/01/2027 »
+Vous demandez : « Nous sommes le 20/12/2026 : dis en mots quand tombe le 04/01/2027 »
 
 Paramètres envoyés :
 
@@ -87,11 +87,11 @@ L'expression est « dans 15 jours ». L'écart exact est de 1 296 000 secondes.
 
 ### Pourquoi 18 mois deviennent-ils « dans 2 ans » ?
 
-Parce que l'expression ne garde qu'une unité et l'arrondit. Du 20 décembre 2026 au 20 juin 2028, il y a 548 jours, soit environ 1,5 an, arrondi à 2. Pour une durée précise, utilise `date_difference`.
+Parce que l'expression ne garde qu'une unité et l'arrondit. Du 20 décembre 2026 au 20 juin 2028, il y a 548 jours, soit environ 1,5 an, arrondi à 2. Pour une durée précise, utilisez `date_difference`.
 
 ### Comment écrire « il y a 3 jours » dans une autre langue ?
 
-Change le code de langue. Pour le même écart de 3 jours, `fr` donne « il y a 3 jours » et `es` donne « hace 3 días ».
+Changez le code de langue. Pour le même écart de 3 jours, `fr` donne « il y a 3 jours » et `es` donne « hace 3 días ».
 
 ## Outils proches
 

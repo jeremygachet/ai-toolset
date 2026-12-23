@@ -103,10 +103,10 @@ Toolset ${version}, updated on ${updated}. [Install Toolset](../toolset.md#insta
     anyType: 'texte, nombre ou autre valeur',
     needs: { yes: 'Oui', no: 'Non', oneOfTwo: 'L\'un des deux' },
     common: {
-      text: 'Le contenu lui-même, s\'il est court. Donne `text` ou `path`, pas les deux.',
+      text: 'Le contenu lui-même, s\'il est court. Donnez `text` ou `path`, pas les deux.',
       path: 'Le chemin complet du fichier à lire, à la place de `text`.',
       encoding: 'L\'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`.',
-      text_b: 'Le second contenu, s\'il est court. Donne `text_b` ou `path_b`, pas les deux.',
+      text_b: 'Le second contenu, s\'il est court. Donnez `text_b` ou `path_b`, pas les deux.',
       path_b: 'Le chemin complet du second fichier, à la place de `text_b`.',
       encoding_b: 'L\'encodage du second fichier, seulement avec `path_b`. Par défaut : `utf-8`.',
       output_path: 'Le chemin complet d\'un nouveau fichier pour le résultat. Un fichier existant n\'est jamais remplacé.'
@@ -121,7 +121,7 @@ Toolset ${version}, updated on ${updated}. [Install Toolset](../toolset.md#insta
 
 ${content.answer}
 
-Outil \`${name}\` de [Toolset](../toolset.md), famille [${family}](../toolset.md#${familyAnchor}). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil \`${name}\` de [Toolset](../toolset.md), famille [${family}](../toolset.md#${familyAnchor}). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser \`${name}\` ?
 
@@ -129,13 +129,13 @@ ${bullets(content.uses)}
 
 ## Comment lancer \`${name}\` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 \`\`\`text
 ${content.requests.map((demand) => `/toolset ${demand}`).join('\n')}
 \`\`\`
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 \`\`\`text
 /toolset ${content.direct}
@@ -147,7 +147,7 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 ${rows}
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec \`${name}\`
 

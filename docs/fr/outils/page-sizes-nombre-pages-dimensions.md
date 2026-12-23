@@ -1,6 +1,6 @@
 ---
 title: "Connaître le nombre de pages et le format d'un PDF"
-description: "Trouve le nombre de pages d'un PDF, leur format (A4, Letter…), leur orientation et leurs dimensions en mm, même quand le document mélange plusieurs formats."
+description: "Trouvez le nombre de pages d'un PDF, leur format (A4, Letter…), leur orientation et leurs dimensions en mm, même quand le document mélange plusieurs formats."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `page_sizes` donne le nombre de pages d'un PDF et leurs dimensions en millimètres et en points, avec le nom du format quand il est courant. Les pages de même taille sont regroupées. Dans un rapport de 4 pages, il montre par exemple que la page 3 est en A4 paysage et les autres en portrait.
 
-Outil `page_sizes` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `page_sizes` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `page_sizes` ?
 
@@ -20,14 +20,14 @@ Outil `page_sizes` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset
 
 ## Comment lancer `page_sizes` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset combien de pages et quel format pour C:/Documents/rapport.pdf ?
 /toolset quelle est la taille de la page 1 de C:/Documents/lettre-us.pdf ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset page_sizes C:/Documents/rapport.pdf
@@ -40,11 +40,11 @@ Ou appelle cet outil directement par son nom :
 | `path` | texte | Oui | Le chemin complet du PDF. |
 | `pages` | texte | Non | Les pages à mesurer : `"1-3,5,8-last"`, `odd` (impaires) ou `even` (paires). Par défaut : toutes les pages. Le nombre total de pages est toujours donné. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `page_sizes`
 
-Tu demandes : « Toutes les pages de ce rapport ont-elles le même format ? »
+Vous demandez : « Toutes les pages de ce rapport ont-elles le même format ? »
 
 Paramètres envoyés :
 
@@ -102,7 +102,7 @@ Les 4 pages sont au format A4, mais la page 3 est en paysage (`landscape`) et le
 
 ### Comment savoir si un PDF est au format A4 ?
 
-Regarde `format` : il vaut `A4` pour une page de 210 × 297 mm. Si ce n'est pas le cas, `resize_pages` peut mettre le document en A4.
+Regardez `format` : il vaut `A4` pour une page de 210 × 297 mm. Si ce n'est pas le cas, `resize_pages` peut mettre le document en A4.
 
 ### Pourquoi les tailles de page d'un PDF sont-elles en points ?
 

@@ -10,7 +10,7 @@ lang: fr
 
 `convert_encoding` encode ou décode un texte en Base64, Base32, URL, entités HTML, hexadécimal, binaire, octal, ASCII, Unicode, Morse, ROT13 ou ROT47. Par exemple, « café & thé » devient caf%C3%A9%20%26%20th%C3%A9 dans une adresse web. L'outil travaille en UTF-8 et refuse une entrée abîmée au lieu de deviner.
 
-Outil `convert_encoding` de [Toolset](../toolset.md), famille [Empreintes et encodages de texte](../toolset.md#empreintes-et-encodages-de-texte). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `convert_encoding` de [Toolset](../toolset.md), famille [Empreintes et encodages de texte](../toolset.md#empreintes-et-encodages-de-texte). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `convert_encoding` ?
 
@@ -21,7 +21,7 @@ Outil `convert_encoding` de [Toolset](../toolset.md), famille [Empreintes et enc
 
 ## Comment lancer `convert_encoding` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset encode « café & thé » pour un paramètre d'URL
@@ -29,7 +29,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset écris SOS en Morse
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset convert_encoding "café & thé" url encode component
@@ -39,7 +39,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `format` | `base64`, `base32`, `hex`, `binary`, `octal`, `ascii`, `code_points`, `unicode_escapes`, `html_entities`, `url`, `morse`, `rot13`, `rot47` | Oui | Le format : `base64`, `base32`, `hex` (hexadécimal), `binary` (binaire), `octal`, `ascii`, `code_points` (numéros Unicode comme U+00E9), `unicode_escapes` (séquences comme `\u00E9`), `html_entities`, `url`, `morse`, `rot13` ou `rot47`. |
@@ -56,11 +56,11 @@ Ou appelle cet outil directement par son nom :
 | `escape_style` | `js_es6`, `js_utf16`, `css` | Non | Pour encoder en `unicode_escapes` : `js_es6` ou `js_utf16` pour JavaScript, `css` pour une feuille de style. Par défaut : `js_es6`. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `convert_encoding`
 
-Tu demandes : « Encode “café & thé” pour un paramètre d'URL »
+Vous demandez : « Encode “café & thé” pour un paramètre d'URL »
 
 Paramètres envoyés :
 
@@ -88,7 +88,7 @@ Les espaces, le signe & et les lettres accentuées deviennent des codes. Le text
 
 - Encoder n'est pas chiffrer : toute personne qui a le texte encodé peut le relire.
 - Le décodage attend du texte UTF-8. Un fichier PDF ou une image en Base64 est refusé.
-- Le Morse n'accepte pas les lettres accentuées : écris ETE au lieu de ÉTÉ.
+- Le Morse n'accepte pas les lettres accentuées : écrivez ETE au lieu de ÉTÉ.
 - Une option sans effet pour le format choisi est refusée, pour éviter une fausse impression de réglage.
 
 ## Questions fréquentes
@@ -99,7 +99,7 @@ Non. Le Base64 est une écriture, pas un chiffrement : n'importe qui peut la dé
 
 ### Faut-il encoder toute l'URL ou seulement le paramètre ?
 
-Encode seulement la valeur du paramètre avec `component` : les signes ?, & et = y deviennent des codes. Utilise `full` pour un lien complet déjà bien construit, car ces signes y gardent leur rôle.
+Encodez seulement la valeur du paramètre avec `component` : les signes ?, & et = y deviennent des codes. Utilisez `full` pour un lien complet déjà bien construit, car ces signes y gardent leur rôle.
 
 ### Pourquoi é devient-il %C3%A9 dans une adresse ?
 
@@ -115,7 +115,7 @@ Parce que la lettre é occupe deux octets en UTF-8, C3 et A9. Dans une URL, chaq
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

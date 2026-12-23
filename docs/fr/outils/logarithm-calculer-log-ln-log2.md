@@ -1,6 +1,6 @@
 ---
 title: "Calculer un logarithme : log, ln ou base 2"
-description: "Calcule le logarithme d'un nombre positif en base 10, en base 2, en base e ou dans une autre base. Exemple : log de 1000 en base 10 = 3."
+description: "Calculez le logarithme d'un nombre positif en base 10, en base 2, en base e ou dans une autre base. Exemple : log de 1000 en base 10 = 3."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # Calculer un logarithme : log, ln ou base 2
 
-`logarithm` calcule le logarithme d'un nombre dans la base de ton choix : 10, 2, e ou une autre. Le logarithme est l'exposant à donner à la base pour obtenir le nombre. Par exemple, le logarithme de 1 000 en base 10 est 3, car 10³ = 1 000. La base « e » donne le logarithme népérien, noté ln.
+`logarithm` calcule le logarithme d'un nombre dans la base de votre choix : 10, 2, e ou une autre. Le logarithme est l'exposant à donner à la base pour obtenir le nombre. Par exemple, le logarithme de 1 000 en base 10 est 3, car 10³ = 1 000. La base « e » donne le logarithme népérien, noté ln.
 
-Outil `logarithm` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `logarithm` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `logarithm` ?
 
@@ -20,7 +20,7 @@ Outil `logarithm` de [Toolset](../toolset.md), famille [Calculs et statistiques]
 
 ## Comment lancer `logarithm` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset log de 1000 en base 10
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset calcule ln(10)
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset logarithm 1000 10
@@ -41,11 +41,11 @@ Ou appelle cet outil directement par son nom :
 | `value` | nombre | Oui | Le nombre dont on cherche le logarithme, plus grand que 0. |
 | `base` | nombre ou texte | Oui | La base : un nombre plus grand que 0 et différent de 1, ou `"e"` pour le logarithme népérien. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `logarithm`
 
-Tu demandes : « Combien de fois faut-il doubler 1 pour arriver à 1024 ? »
+Vous demandez : « Combien de fois faut-il doubler 1 pour arriver à 1024 ? »
 
 Paramètres envoyés :
 

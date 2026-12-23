@@ -1,6 +1,6 @@
 ---
 title: "Trouver les mots répétés dans un texte"
-description: "Liste les mots qui reviennent dans un texte, avec leur nombre et leur part du total. Écarte les mots courts pour voir les vraies répétitions."
+description: "Liste les mots qui reviennent dans un texte, avec leur nombre et leur part du total. Écartez les mots courts pour voir les vraies répétitions."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # Trouver les mots répétés dans un texte
 
-`find_duplicate_words` liste les mots employés plusieurs fois dans un texte, du plus fréquent au moins fréquent, avec leur nombre et leur pourcentage. Dans « Le projet avance bien. Le projet est bien suivi. », il relève « projet » et « bien », deux fois chacun, si tu écartes les mots de moins de 4 lettres.
+`find_duplicate_words` liste les mots employés plusieurs fois dans un texte, du plus fréquent au moins fréquent, avec leur nombre et leur pourcentage. Dans « Le projet avance bien. Le projet est bien suivi. », il relève « projet » et « bien », deux fois chacun, si vous écartez les mots de moins de 4 lettres.
 
-Outil `find_duplicate_words` de [Toolset](../toolset.md), famille [Compter et analyser un texte](../toolset.md#compter-et-analyser-un-texte). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `find_duplicate_words` de [Toolset](../toolset.md), famille [Compter et analyser un texte](../toolset.md#compter-et-analyser-un-texte). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `find_duplicate_words` ?
 
@@ -20,14 +20,14 @@ Outil `find_duplicate_words` de [Toolset](../toolset.md), famille [Compter et an
 
 ## Comment lancer `find_duplicate_words` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset quels mots de 4 lettres ou plus se répètent dans C:/Documents/compte-rendu.txt ?
 /toolset quels mots reviennent au moins 3 fois dans C:/Documents/compte-rendu.txt ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset find_duplicate_words C:/Documents/compte-rendu.txt min_length=4
@@ -37,7 +37,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `case_sensitive` | `true` ou `false` | Non | `true` pour distinguer « Projet » et « projet ». Par défaut : `false`. |
@@ -46,11 +46,11 @@ Ou appelle cet outil directement par son nom :
 | `ignore_english_stop_words` | `true` ou `false` | Non | `true` pour écarter les petits mots anglais comme `the` ou `of`. Sans effet utile sur un texte français. Par défaut : `false`. |
 | `cursor` | nombre entier | Non | La position où reprendre une longue liste : la valeur `next_cursor` de la réponse précédente. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `find_duplicate_words`
 
-Tu demandes : « Quels mots de 4 lettres ou plus se répètent dans : Le projet avance bien. Le projet est bien suivi. »
+Vous demandez : « Quels mots de 4 lettres ou plus se répètent dans : Le projet avance bien. Le projet est bien suivi. »
 
 Paramètres envoyés :
 
@@ -98,17 +98,17 @@ Réponse de l'outil :
 
 - L'outil compte les mots répétés n'importe où dans le texte, pas seulement ceux qui se suivent.
 - Il compare les formes écrites : « projet » et « projets » sont deux mots, tout comme « été » et « l'été ».
-- Il ne juge pas si une répétition est une faute. C'est à toi de choisir ce qu'il faut remplacer.
+- Il ne juge pas si une répétition est une faute. C'est à vous de choisir ce qu'il faut remplacer.
 
 ## Questions fréquentes
 
 ### Comment ignorer les petits mots comme le, de ou et ?
 
-Demande seulement les mots d'au moins 4 lettres : Claude met `min_length` à 4. L'option `ignore_english_stop_words` ne connaît que des mots anglais.
+Demandez seulement les mots d'au moins 4 lettres : Claude met `min_length` à 4. L'option `ignore_english_stop_words` ne connaît que des mots anglais.
 
 ### Comment calculer la densité d'un mot-clé ?
 
-Divise le nombre d'apparitions du mot par le nombre total de mots. C'est la valeur `percent` de chaque ligne : un mot présent 2 fois dans un texte de 9 mots a une densité de 22,2 %.
+Divisez le nombre d'apparitions du mot par le nombre total de mots. C'est la valeur `percent` de chaque ligne : un mot présent 2 fois dans un texte de 9 mots a une densité de 22,2 %.
 
 ## Outils proches
 
@@ -120,7 +120,7 @@ Divise le nombre d'apparitions du mot par le nombre total de mots. C'est la vale
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

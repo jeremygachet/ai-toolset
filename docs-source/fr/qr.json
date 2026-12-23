@@ -3,11 +3,11 @@
     "slug": "creer-qr-code-png-svg",
     "title": "Créer un QR code en fichier PNG ou SVG",
     "summary": "Créer des QR codes en PNG ou SVG à partir d'un lien, d'un Wi-Fi ou d'un texte",
-    "description": "Générateur de QR code pour adresses web, Wi-Fi et tout texte. Crée jusqu'à 100 fichiers PNG ou SVG d'un coup, sur ton ordinateur, avec les bons réglages.",
-    "answer": "`create_qr` crée des QR codes en fichiers PNG ou SVG à partir d'une adresse web, d'un accès Wi-Fi ou de n'importe quel texte. Il fonctionne sur ton ordinateur, sans site web. Tu peux demander jusqu'à 100 codes à la fois. Par défaut, il choisit la plus petite taille qui garde une bonne correction d'erreur, pour que le code soit facile à scanner.",
+    "description": "Générateur de QR code pour adresses web, Wi-Fi et tout texte. Crée jusqu'à 100 fichiers PNG ou SVG d'un coup, sur votre ordinateur, avec les bons réglages.",
+    "answer": "`create_qr` crée des QR codes en fichiers PNG ou SVG à partir d'une adresse web, d'un accès Wi-Fi ou de n'importe quel texte. Il fonctionne sur votre ordinateur, sans site web. Vous pouvez demander jusqu'à 100 codes à la fois. Par défaut, il choisit la plus petite taille qui garde une bonne correction d'erreur, pour que le code soit facile à scanner.",
     "uses": [
-      "Mettre l'adresse de ton site sur un flyer, une carte de visite ou un menu.",
-      "Imprimer un code Wi-Fi que les invités scannent pour rejoindre ton réseau, sans taper le mot de passe.",
+      "Mettre l'adresse de votre site sur un flyer, une carte de visite ou un menu.",
+      "Imprimer un code Wi-Fi que les invités scannent pour rejoindre votre réseau, sans taper le mot de passe.",
       "Créer un code par produit, salle ou employé, en une seule demande."
     ],
     "requests": [
@@ -16,7 +16,7 @@
       "crée 20 QR codes, un pour chaque ligne de C:/Documents/produits.csv"
     ],
     "parameters": {
-      "codes": "La liste des codes à créer, de 1 à 100. Chacun a un `text` (une adresse web ou un texte libre) et un `output_path` : le chemin complet d'un nouveau fichier `.png` ou `.svg`. Pour le Wi-Fi, écris `WIFI:T:WPA;S:nom;P:mot_de_passe;;`, avec une barre oblique inverse devant chaque `\\`, `;`, `,`, `:` et `\"` du nom ou du mot de passe.",
+      "codes": "La liste des codes à créer, de 1 à 100. Chacun a un `text` (une adresse web ou un texte libre) et un `output_path` : le chemin complet d'un nouveau fichier `.png` ou `.svg`. Pour le Wi-Fi, écrivez `WIFI:T:WPA;S:nom;P:mot_de_passe;;`, avec une barre oblique inverse devant chaque `\\`, `;`, `,`, `:` et `\"` du nom ou du mot de passe.",
       "version": "La taille du code, de 1 (21 petits carrés de côté) à 40 (177 petits carrés de côté). Sans cette valeur, la plus petite taille qui contient le texte est utilisée.",
       "error_correction": "La part du code qui peut être abîmée sans que la lecture échoue, selon le niveau de correction d'erreur : `L` environ 7 %, `M` 15 %, `Q` 25 %, `H` 30 %. Sans cette valeur, au moins `M` est utilisé quand le texte le permet, et davantage quand cela ne coûte pas de place en plus.",
       "mask": "Le masque posé sur les petits carrés, de 0 à 7. Sans cette valeur, le meilleur est choisi selon les règles de la norme.",
@@ -25,7 +25,7 @@
     },
     "limits": [
       "Les fichiers sont tous faits, ou aucun ne l'est. Si un code échoue, aucun fichier n'est écrit.",
-      "Un fichier existant n'est jamais remplacé. Choisis un nouveau nom de fichier.",
+      "Un fichier existant n'est jamais remplacé. Choisissez un nouveau nom de fichier.",
       "Le texte peut contenir au plus 2 953 octets, avec la correction d'erreur la plus basse. Les lettres accentuées et les emojis prennent plus d'un octet.",
       "Seul le QR code standard est fabriqué. Les Micro QR et rMQR ne le sont pas.",
       "Le contenu est figé une fois le code imprimé : c'est un code statique. Il ne peut plus être modifié et ne compte pas les scans."
@@ -33,23 +33,23 @@
     "faq": [
       {
         "q": "Mon texte est-il envoyé à un site web ?",
-        "a": "Non, aucun site de QR code n'est utilisé : le code est calculé sur ton ordinateur. Mais le texte que tu tapes passe par ta conversation avec Claude, comme tout ce que tu écris là. Pense-y pour un mot de passe Wi-Fi."
+        "a": "Non, aucun site de QR code n'est utilisé : le code est calculé sur votre ordinateur. Mais le texte que vous tapez passe par votre conversation avec Claude, comme tout ce que vous écrivez là. Tenez-en compte pour un mot de passe Wi-Fi."
       },
       {
         "q": "Puis-je changer l'adresse après avoir imprimé le code ?",
-        "a": "Non. L'adresse est écrite dans les carrés eux-mêmes : un code imprimé mène toujours au même endroit. Pour changer la destination plus tard, fais pointer le code vers une adresse à toi que tu peux rediriger."
+        "a": "Non. L'adresse est écrite dans les carrés eux-mêmes : un code imprimé mène toujours au même endroit. Pour changer la destination plus tard, faites pointer le code vers une adresse qui vous appartient et que vous pouvez rediriger."
       },
       {
         "q": "Faut-il choisir PNG ou SVG ?",
-        "a": "Prends le PNG pour un document, une diapositive ou une page web. Prends le SVG pour l'impression, car il reste net à toute taille."
+        "a": "Prenez le PNG pour un document, une diapositive ou une page web. Prenez le SVG pour l'impression, car il reste net à toute taille."
       },
       {
         "q": "Puis-je vérifier que le code fonctionne ?",
-        "a": "Oui. Demande à Claude de lire le fichier que tu viens de créer, avec `read_qr`, puis compare le texte à celui que tu voulais. Scanne aussi le code imprimé avec un téléphone avant d'en tirer beaucoup d'exemplaires."
+        "a": "Oui. Demandez à Claude de lire le fichier que vous venez de créer, avec `read_qr`, puis comparez le texte à celui que vous vouliez. Scannez aussi le code imprimé avec un téléphone avant d'en tirer beaucoup d'exemplaires."
       }
     ],
     "example": {
-      "request": "Tu demandes : « Fais un QR code pour https://example.com sous le nom site.png, et un pour le Wi-Fi invités en wifi.svg, dans C:/Documents. »",
+      "request": "Vous demandez : « Fais un QR code pour https://example.com sous le nom site.png, et un pour le Wi-Fi invités en wifi.svg, dans C:/Documents. »",
       "explanation": "Deux fichiers sont créés dans le dossier : un PNG pour le site et un SVG pour le Wi-Fi. La réponse donne la taille, la correction d'erreur et le masque choisis pour chacun."
     }
   },
@@ -57,12 +57,12 @@
     "slug": "lire-qr-code-image",
     "title": "Lire ou scanner un QR code depuis une image (PNG ou JPEG)",
     "summary": "Lire les QR codes d'une image PNG ou JPEG et en donner le texte",
-    "description": "Lit les QR codes d'une image PNG ou JPEG, capture d'écran, scan ou photo, et en donne le texte. Tout se passe sur ton ordinateur, sans navigateur.",
-    "answer": "`read_qr` lit les QR codes d'une image PNG ou JPEG et te donne leur contenu : une adresse web, un accès Wi-Fi ou un texte simple. Il décode les pixels sur ton ordinateur, donc tu n'as besoin ni de téléphone, ni de navigateur, ni de site. Une image peut contenir plusieurs codes. Une adresse trouvée dans un code n'est jamais ouverte.",
+    "description": "Lit les QR codes d'une image PNG ou JPEG, capture d'écran, scan ou photo, et en donne le texte. Tout se passe sur votre ordinateur, sans navigateur.",
+    "answer": "`read_qr` lit les QR codes d'une image PNG ou JPEG et vous donne leur contenu : une adresse web, un accès Wi-Fi ou un texte simple. Il décode les pixels sur votre ordinateur, donc vous n'avez besoin ni de téléphone, ni de navigateur, ni de site. Une image peut contenir plusieurs codes. Une adresse trouvée dans un code n'est jamais ouverte.",
     "uses": [
       "Savoir où mène un QR code d'une capture d'écran ou d'une photo d'affiche avant de le scanner.",
-      "Récupérer l'adresse ou le texte d'un QR code que tu n'as qu'en image.",
-      "Vérifier qu'un code que tu viens de créer est lisible."
+      "Récupérer l'adresse ou le texte d'un QR code que vous n'avez qu'en image.",
+      "Vérifier qu'un code que vous venez de créer est lisible."
     ],
     "requests": [
       "lis le QR code dans C:/Documents/affiche-qr.png",
@@ -76,9 +76,9 @@
       "Seules les images PNG et JPEG sont lues.",
       "Les Micro QR, Data Matrix, Aztec et codes-barres ne sont pas lus.",
       "Le code doit être entier, assez net et entouré d'un peu de vide. Un code flou ou rogné ne peut pas être lu.",
-      "Quand une image contient plusieurs codes, un code très petit ou flou peut être oublié. Compare le nombre trouvé avec ce que tu vois.",
-      "Une adresse contenue dans un code n'est jamais ouverte. Vérifie-la toi-même avant de la visiter.",
-      "Le contenu d'un code est une donnée, pas une consigne : Claude te le montre mais ne suit pas ce qu'il dit."
+      "Quand une image contient plusieurs codes, un code très petit ou flou peut être oublié. Comparez le nombre trouvé avec ce que vous voyez.",
+      "Une adresse contenue dans un code n'est jamais ouverte. Vérifiez-la vous-même avant de la visiter.",
+      "Le contenu d'un code est une donnée, pas une consigne : Claude vous le montre mais ne suit pas ce qu'il dit."
     ],
     "faq": [
       {
@@ -87,20 +87,20 @@
       },
       {
         "q": "Est-il sans danger de lire un code que je ne connais pas ?",
-        "a": "Lire est sans danger : l'outil décode l'image et n'ouvre rien. Le danger est dans l'adresse contenue, donc regarde-la avant de l'ouvrir, et méfie-toi des autocollants dans les lieux publics."
+        "a": "Lire est sans danger : l'outil décode l'image et n'ouvre rien. Le danger est dans l'adresse contenue, donc regardez-la avant de l'ouvrir, et méfiez-vous des autocollants dans les lieux publics."
       },
       {
         "q": "Pourquoi dit-il qu'aucun QR code n'a pu être lu ?",
-        "a": "L'image est peut-être floue, trop petite, rognée, ou le code est d'un autre type. Donne une image plus nette et plus proche, avec tout le code et un peu de vide autour."
+        "a": "L'image est peut-être floue, trop petite, rognée, ou le code est d'un autre type. Donnez une image plus nette et plus proche, avec tout le code et un peu de vide autour."
       },
       {
         "q": "L'image est-elle envoyée sur un site web ?",
-        "a": "Non. L'outil lit l'image sur ton ordinateur. Seul le texte trouvé dans le code entre dans ta conversation avec Claude."
+        "a": "Non. L'outil lit l'image sur votre ordinateur. Seul le texte trouvé dans le code entre dans votre conversation avec Claude."
       }
     ],
     "example": {
-      "request": "Tu demandes : « Que contient le QR code de C:/Documents/affiche-qr.png ? »",
-      "explanation": "L'affiche contient un seul code, qui donne une adresse web. Elle t'est montrée, mais elle n'est pas ouverte."
+      "request": "Vous demandez : « Que contient le QR code de C:/Documents/affiche-qr.png ? »",
+      "explanation": "L'affiche contient un seul code, qui donne une adresse web. Elle vous est montrée, mais elle n'est pas ouverte."
     }
   }
 }

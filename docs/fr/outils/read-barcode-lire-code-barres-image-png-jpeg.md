@@ -1,6 +1,6 @@
 ---
 title: "Lire un code-barres dans une image PNG ou JPEG"
-description: "Lit les codes EAN, UPC, Code 128, Data Matrix, PDF417, Aztec et autres dans des images PNG ou JPEG, sur ton ordinateur. Jusqu'à 100 images."
+description: "Lit les codes EAN, UPC, Code 128, Data Matrix, PDF417, Aztec et autres dans des images PNG ou JPEG, sur votre ordinateur. Jusqu'à 100 images."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # Lire un code-barres dans une image PNG ou JPEG
 
-`read_barcode` lit les codes-barres des images PNG ou JPEG : EAN-13, EAN-8, UPC, Code 128, Code 39, Code 93, ITF, Codabar, Data Matrix, PDF417 et Aztec. Il fonctionne sur ton ordinateur. Pour chaque image, il donne le format et le texte de chaque code trouvé, et indique si la clé de contrôle est juste.
+`read_barcode` lit les codes-barres des images PNG ou JPEG : EAN-13, EAN-8, UPC, Code 128, Code 39, Code 93, ITF, Codabar, Data Matrix, PDF417 et Aztec. Il fonctionne sur votre ordinateur. Pour chaque image, il donne le format et le texte de chaque code trouvé, et indique si la clé de contrôle est juste.
 
-Outil `read_barcode` de [Toolset](../toolset.md), famille [Codes-barres](../toolset.md#codes-barres). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `read_barcode` de [Toolset](../toolset.md), famille [Codes-barres](../toolset.md#codes-barres). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `read_barcode` ?
 
@@ -20,7 +20,7 @@ Outil `read_barcode` de [Toolset](../toolset.md), famille [Codes-barres](../tool
 
 ## Comment lancer `read_barcode` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset lis le code-barres de C:/Documents/etiquette-ean13.png
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset lis le Code 128 de C:/Documents/bordereau.png, prends ton temps
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset read_barcode C:/Documents/etiquette-ean13.png ean13
@@ -39,16 +39,16 @@ Ou appelle cet outil directement par son nom :
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
 | `paths` | liste : texte | Oui | Les images à lire, de 1 à 100 chemins complets de fichiers PNG ou JPEG, de 4096 pixels au plus sur le plus grand côté. Chaque image a sa propre réponse : une image qu'on ne peut pas lire échoue seule. |
-| `formats` | liste : `ean13`, `ean8`, `upca`, `upce`, `code128`, `code39`, `code93`, `itf`, `codabar`, `datamatrix`, `pdf417`, `aztec` | Non | Les formats à chercher, parmi `ean13`, `ean8`, `upca`, `upce`, `code128`, `code39`, `code93`, `itf`, `codabar`, `datamatrix`, `pdf417` et `aztec`. Par défaut : les 12. Une liste courte est beaucoup plus rapide, et un seul format environ 10 fois plus vite. Si tu connais le type de code, indique-le. |
+| `formats` | liste : `ean13`, `ean8`, `upca`, `upce`, `code128`, `code39`, `code93`, `itf`, `codabar`, `datamatrix`, `pdf417`, `aztec` | Non | Les formats à chercher, parmi `ean13`, `ean8`, `upca`, `upce`, `code128`, `code39`, `code93`, `itf`, `codabar`, `datamatrix`, `pdf417` et `aztec`. Par défaut : les 12. Une liste courte est beaucoup plus rapide, et un seul format environ 10 fois plus vite. Si vous connaissez le type de code, indiquez-le. |
 | `effort` | `fast`, `normal`, `thorough` | Non | Le temps que l'outil consacre à chaque image. `fast` : une passe, environ 1 seconde. `normal` : inverse aussi les couleurs, étire, tourne de 90 degrés et agrandit, environ 3 secondes. `thorough` : réduit aussi, agrandit 3 fois et tourne de 15 degrés, environ 10 secondes. Par défaut : `normal`. |
 | `all` | `true` ou `false` | Non | `true` pour trouver chaque code de l'image, `false` pour s'arrêter au premier. Par défaut : `true`. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `read_barcode`
 
-Tu demandes : « Lis le code-barres de C:/Documents/etiquette-ean13.png. »
+Vous demandez : « Lis le code-barres de C:/Documents/etiquette-ean13.png. »
 
 Paramètres envoyés :
 
@@ -105,26 +105,26 @@ L'image contient un seul code EAN-13, 5901234123457, et sa clé de contrôle est
 
 ## À savoir
 
-- Un code-barres peut être mal lu, surtout sur une image abîmée, floue ou petite. Vérifie le texte avant de l'utiliser pour un stock, un paiement ou des données de santé. La réponse rappelle cet avertissement.
-- Code 39, ITF et Codabar n'ont pas de clé de contrôle : une mauvaise lecture passe donc inaperçue. Compare leur texte avec l'étiquette.
+- Un code-barres peut être mal lu, surtout sur une image abîmée, floue ou petite. Vérifiez le texte avant de l'utiliser pour un stock, un paiement ou des données de santé. La réponse rappelle cet avertissement.
+- Code 39, ITF et Codabar n'ont pas de clé de contrôle : une mauvaise lecture passe donc inaperçue. Comparez leur texte avec l'étiquette.
 - `check` vaut `ok` quand la clé de contrôle du code est juste. Il ne peut pas savoir qu'un code a été lu à un mauvais endroit de l'image.
 - Seules les images PNG et JPEG sont lues. Un PDF, un GIF ou un WebP doit d'abord être enregistré en PNG ou en JPEG.
-- Un QR code n'est pas lu ici : utilise `read_qr`.
-- Les durées valent pour chaque image. Si l'appel manque de temps, la réponse le dit et liste les images non lues : envoie-les à nouveau, avec `fast` ou une liste de `formats` plus courte.
+- Un QR code n'est pas lu ici : utilisez `read_qr`.
+- Les durées valent pour chaque image. Si l'appel manque de temps, la réponse le dit et liste les images non lues : envoyez-les à nouveau, avec `fast` ou une liste de `formats` plus courte.
 
 ## Questions fréquentes
 
 ### Pourquoi l'outil ne trouve-t-il aucun code-barres dans mon image ?
 
-Le code est peut-être trop petit, flou ou coupé sur les bords. Laisse de la place vide autour, utilise une photo plus nette, indique le format dans `formats` ou essaie `thorough`. La réponse indique quoi essayer.
+Le code est peut-être trop petit, flou ou coupé sur les bords. Laissez de la place vide autour, utilisez une photo plus nette, indiquez le format dans `formats` ou essayez `thorough`. La réponse indique quoi essayer.
 
 ### Puis-je faire confiance au numéro lu ?
 
-Pour EAN, UPC et Code 128, la clé de contrôle montre que la lecture est très probablement juste. Pour Code 39, ITF et Codabar, il n'y a pas de contrôle de ce genre : vérifie le numéro toi-même avant de t'y fier.
+Pour EAN, UPC et Code 128, la clé de contrôle montre que la lecture est très probablement juste. Pour Code 39, ITF et Codabar, il n'y a pas de contrôle de ce genre : vérifiez le numéro vous-même avant de vous y fier.
 
 ### L'image est-elle envoyée à un site web ?
 
-Non. L'image est lue par un programme sur ton ordinateur. Seul le texte renvoyé par l'outil entre dans ta conversation avec Claude.
+Non. L'image est lue par un programme sur votre ordinateur. Seul le texte renvoyé par l'outil entre dans votre conversation avec Claude.
 
 ## Outils proches
 

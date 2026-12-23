@@ -8,26 +8,26 @@ lang: fr
 
 # Combien épargner par mois pour atteindre une somme ?
 
-`savings_goal` calcule combien mettre de côté chaque mois pour atteindre une somme dans un délai donné. Par exemple, pour réunir 12 000 € en 12 mois sans intérêts, il faut 1 000 € par mois. L'outil tient compte de l'épargne que tu as déjà et d'un taux annuel. Il arrondit le versement au centime supérieur.
+`savings_goal` calcule combien mettre de côté chaque mois pour atteindre une somme dans un délai donné. Par exemple, pour réunir 12 000 € en 12 mois sans intérêts, il faut 1 000 € par mois. L'outil tient compte de l'épargne que vous avez déjà et d'un taux annuel. Il arrondit le versement au centime supérieur.
 
-Outil `savings_goal` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `savings_goal` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `savings_goal` ?
 
 - Préparer un apport, un voyage ou l'achat d'un équipement.
-- Vérifier si un objectif est réaliste avec ton budget mensuel.
+- Vérifier si un objectif est réaliste avec votre budget mensuel.
 - Constituer une réserve dans une association ou une petite entreprise.
 
 ## Comment lancer `savings_goal` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset combien épargner par mois pour avoir 5 000 € dans 24 mois à 0 % ?
 /toolset objectif 10 000 € en 36 mois à 2 %, avec 1 500 € déjà épargnés
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset savings_goal 12000 0 12
@@ -38,17 +38,17 @@ Ou appelle cet outil directement par son nom :
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
 | `target_amount` | nombre | Oui | La somme à atteindre. |
-| `annual_return_percent` | nombre | Oui | Le taux d'intérêt par an : 2 veut dire 2 %. Mets 0 pour une épargne sans intérêts. Maximum : 100 %. |
+| `annual_return_percent` | nombre | Oui | Le taux d'intérêt par an : 2 veut dire 2 %. Indiquez 0 pour une épargne sans intérêts. Maximum : 100 %. |
 | `months` | nombre entier | Oui | Le délai en mois, de 1 à 1200. |
 | `current_savings` | nombre | Non | L'épargne déjà disponible. Par défaut : 0. |
 | `schedule` | `none`, `yearly`, `per_period` | Non | Le tableau d'évolution : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par mois. Par défaut : `none`. |
 | `decimals` | nombre entier | Non | Le nombre de décimales des montants, de 0 à 6. Par défaut : 2. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `savings_goal`
 
-Tu demandes : « J'ai 1 500 € et je veux 10 000 € dans 3 ans, avec un livret à 2 %. Combien par mois ? »
+Vous demandez : « J'ai 1 500 € et je veux 10 000 € dans 3 ans, avec un livret à 2 %. Combien par mois ? »
 
 Paramètres envoyés :
 
@@ -79,7 +79,7 @@ Réponse de l'outil :
 }
 ```
 
-Il faut verser 226,80 € à la fin de chaque mois. Sur les 10 000,18 € obtenus, 9 664,80 € viennent de toi, épargne de départ comprise, et 335,38 € viennent des intérêts.
+Il faut verser 226,80 € à la fin de chaque mois. Sur les 10 000,18 € obtenus, 9 664,80 € viennent de vous, épargne de départ comprise, et 335,38 € viennent des intérêts.
 
 ## À savoir
 
@@ -94,7 +94,7 @@ Parce que le versement est arrondi au centime supérieur, pour que la somme soit
 
 ### Que répond l'outil si j'ai déjà assez d'épargne ?
 
-Il donne un versement de 0 et ajoute `reached_without_deposits`. C'est aussi le cas quand les seuls intérêts de ton épargne suffisent pour atteindre la somme à temps.
+Il donne un versement de 0 et ajoute `reached_without_deposits`. C'est aussi le cas quand les seuls intérêts de votre épargne suffisent pour atteindre la somme à temps.
 
 ## Outils proches
 

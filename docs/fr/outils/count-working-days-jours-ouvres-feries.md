@@ -1,6 +1,6 @@
 ---
 title: "Calculer les jours ouvrés entre deux dates, fériés déduits"
-description: "Compte les jours travaillés d'une période en retirant tes jours de repos et les jours fériés que tu indiques. Convient aux jours ouvrés et aux jours ouvrables."
+description: "Compte les jours travaillés d'une période en retirant vos jours de repos et les jours fériés indiqués. Convient aux jours ouvrés et aux jours ouvrables."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # Calculer les jours ouvrés entre deux dates, fériés déduits
 
-`count_working_days` compte les jours travaillés entre deux dates. Tu choisis les jours de repos de la semaine et les jours fériés à retirer. En décembre 2026, avec samedi et dimanche non travaillés et le 25 décembre férié, il trouve 22 jours ouvrés. Si seul le dimanche est un jour de repos, il en trouve 26.
+`count_working_days` compte les jours travaillés entre deux dates. Vous choisissez les jours de repos de la semaine et les jours fériés à retirer. En décembre 2026, avec samedi et dimanche non travaillés et le 25 décembre férié, il trouve 22 jours ouvrés. Si seul le dimanche est un jour de repos, il en trouve 26.
 
-Outil `count_working_days` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `count_working_days` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `count_working_days` ?
 
@@ -20,7 +20,7 @@ Outil `count_working_days` de [Toolset](../toolset.md), famille [Dates, durées 
 
 ## Comment lancer `count_working_days` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset combien de jours ouvrés en décembre 2026, avec le 25/12/2026 férié ?
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset jours ouvrables du 01/12/2026 au 31/12/2026 inclus, repos le dimanche, 25/12/2026 férié
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset count_working_days 2026-12-01 2026-12-31 true saturday,sunday 2026-12-25
@@ -42,13 +42,13 @@ Ou appelle cet outil directement par son nom :
 | `end_date` | texte | Oui | Le dernier jour de la période, au format AAAA-MM-JJ. Il ne peut pas précéder le premier. |
 | `include_end_date` | `true` ou `false` | Oui | `true` pour compter aussi le dernier jour, `false` pour l'exclure. |
 | `weekend_days` | liste : `sunday`, `monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday` | Oui | Les jours de repos de la semaine, en anglais : `saturday` et `sunday` pour des jours ouvrés, `sunday` seul pour des jours ouvrables. |
-| `holidays` | liste : texte | Oui | Les jours fériés à retirer, au format AAAA-MM-JJ. Donne `[]` s'il n'y en a pas. |
+| `holidays` | liste : texte | Oui | Les jours fériés à retirer, au format AAAA-MM-JJ. Donnez `[]` s'il n'y en a pas. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `count_working_days`
 
-Tu demandes : « Combien de jours ouvrés en décembre 2026, avec le 25/12/2026 férié ? »
+Vous demandez : « Combien de jours ouvrés en décembre 2026, avec le 25/12/2026 férié ? »
 
 Paramètres envoyés :
 
@@ -91,9 +91,9 @@ Décembre 2026 a 31 jours. Sans les 8 jours de week-end et le vendredi 25 décem
 
 ## À savoir
 
-- L'outil ne contient aucune liste de jours fériés. Vérifie les dates que tu donnes ou que Claude propose, surtout pour l'Alsace-Moselle, l'outre-mer ou un autre pays.
+- L'outil ne contient aucune liste de jours fériés. Vérifiez les dates que vous donnez ou que Claude propose, surtout pour l'Alsace-Moselle, l'outre-mer ou un autre pays.
 - Un jour férié qui tombe un jour de repos ou en dehors de la période ne change rien ; l'outil le signale.
-- Les demi-journées et les ponts ne sont pas prévus. Pour un pont, ajoute sa date à `holidays`.
+- Les demi-journées et les ponts ne sont pas prévus. Pour un pont, ajoutez sa date à `holidays`.
 
 ## Questions fréquentes
 
@@ -103,11 +103,11 @@ Les jours ouvrés sont les jours réellement travaillés, le plus souvent du lun
 
 ### Combien y a-t-il de jours ouvrés en mai 2026 en France ?
 
-Il y en a 17, du lundi au vendredi, si l'on retire les 1er, 8, 14 et 25 mai. Il y en a 18 si le lundi de Pentecôte, le 25 mai, est travaillé dans ton entreprise.
+Il y en a 17, du lundi au vendredi, si l'on retire les 1er, 8, 14 et 25 mai. Il y en a 18 si le lundi de Pentecôte, le 25 mai, est travaillé dans votre entreprise.
 
 ### Comment compter les jours travaillés si je ne travaille pas le mercredi ?
 
-Indique le mercredi comme jour de repos, avec le samedi et le dimanche. Dans `weekend_days`, cela donne `wednesday`, `saturday` et `sunday`.
+Indiquez le mercredi comme jour de repos, avec le samedi et le dimanche. Dans `weekend_days`, cela donne `wednesday`, `saturday` et `sunday`.
 
 ## Outils proches
 

@@ -10,7 +10,7 @@ lang: fr
 
 `escape_string` transforme un texte ordinaire pour qu'il puisse être placé dans une chaîne JSON sans la casser. Un guillemet devient `\"`, une barre oblique inverse devient `\\` et un retour à la ligne devient `\n`. Par exemple, le chemin `C:\Temp` s'écrit `C:\\Temp` dans un JSON.
 
-Outil `escape_string` de [Toolset](../toolset.md), famille [JSON](../toolset.md#json). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `escape_string` de [Toolset](../toolset.md), famille [JSON](../toolset.md#json). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `escape_string` ?
 
@@ -20,14 +20,14 @@ Outil `escape_string` de [Toolset](../toolset.md), famille [JSON](../toolset.md#
 
 ## Comment lancer `escape_string` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset échappe ce texte pour JSON : Il a dit "oui"
 /toolset échappe C:/Documents/compte-rendu.txt pour JSON, avec les guillemets autour
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset escape_string C:/Documents/compte-rendu.txt
@@ -37,17 +37,17 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `wrap_quotes` | `true` ou `false` | Non | `true` pour ajouter les guillemets au début et à la fin, et obtenir une valeur JSON complète. Par défaut : `false`. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `escape_string`
 
-Tu demandes : « Échappe ce texte pour JSON, avec les guillemets autour : » suivi de deux lignes de texte.
+Vous demandez : « Échappe ce texte pour JSON, avec les guillemets autour : » suivi de deux lignes de texte.
 
 Paramètres envoyés :
 
@@ -67,7 +67,7 @@ Réponse de l'outil :
 }
 ```
 
-Le résultat est une valeur JSON prête à coller. La réponse brute est elle-même en JSON, donc les signes `\` y apparaissent deux fois ; Claude te montre le texte simple.
+Le résultat est une valeur JSON prête à coller. La réponse brute est elle-même en JSON, donc les signes `\` y apparaissent deux fois ; Claude vous montre le texte simple.
 
 ## À savoir
 
@@ -95,7 +95,7 @@ Avec les deux caractères `\n` à l'intérieur de la chaîne. Un vrai retour à 
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

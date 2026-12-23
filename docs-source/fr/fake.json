@@ -12,12 +12,12 @@
   },
   "fake_values": {
     "slug": "generateur-fausses-donnees-colonnes",
-    "title": "Générateur de fausses données : tes colonnes, 1 000 lignes",
-    "summary": "Fausses données de test avec les colonnes de ton choix",
-    "description": "Crée jusqu'à 1 000 lignes de fausses données de test avec tes colonnes : noms, e-mails, adresses, dates, prix. Même graine, mêmes lignes. JSON, CSV ou SQL.",
-    "answer": "`fake_values` crée jusqu'à 1 000 lignes de fausses données, avec les colonnes que tu décris. Chaque colonne utilise un générateur de Faker comme `person.fullName`, un gabarit comme `{{person.firstName}}.{{person.lastName}}@example.com`, une liste où piocher ou des choix pondérés. Avec une `seed`, les lignes sont les mêmes à chaque fois. Le résultat est en JSON, CSV ou SQL.",
+    "title": "Générateur de fausses données : vos colonnes, 1 000 lignes",
+    "summary": "Fausses données de test avec les colonnes de votre choix",
+    "description": "Crée jusqu'à 1 000 lignes de fausses données de test avec vos colonnes : noms, e-mails, adresses, dates, prix. Même graine, mêmes lignes. JSON, CSV ou SQL.",
+    "answer": "`fake_values` crée jusqu'à 1 000 lignes de fausses données, avec les colonnes que vous décrivez. Chaque colonne utilise un générateur de Faker comme `person.fullName`, un gabarit comme `{{person.firstName}}.{{person.lastName}}@example.com`, une liste où piocher ou des choix pondérés. Avec une `seed`, les lignes sont les mêmes à chaque fois. Le résultat est en JSON, CSV ou SQL.",
     "uses": [
-      "Remplir une base de test avec des lignes réalistes, dans la langue de tes utilisateurs.",
+      "Remplir une base de test avec des lignes réalistes, dans la langue de vos utilisateurs.",
       "Préparer un tableau de démonstration ou une réponse d'API factice sans utiliser de vrais clients.",
       "Refaire les mêmes lignes pour un rapport de bogue ou un test, grâce à la graine."
     ],
@@ -31,23 +31,23 @@
       "unique": "Les noms des colonnes dont les valeurs doivent toutes différer. Si une colonne ne peut pas donner autant de valeurs, l'outil le dit au lieu d'en répéter une."
     },
     "example": {
-      "request": "Tu demandes : « Crée 3 lignes avec un id, un nom complet et un e-mail, avec la graine 1 »",
+      "request": "Vous demandez : « Crée 3 lignes avec un id, un nom complet et un e-mail, avec la graine 1 »",
       "explanation": "Avec la graine 1, un nouvel appel donne les trois mêmes lignes."
     },
     "limits": [
       "Seuls les générateurs de données de Faker sont permis, comme person, internet, location, company, finance, commerce, date, lorem, phone et number. Tout autre nom est refusé, et la réponse dit comment voir ceux qui sont permis.",
-      "Une réponse tient dans environ 19 700 caractères. Si les lignes sont trop nombreuses, l'outil dit combien tiennent, ou tu donnes `output_path` pour les écrire dans un nouveau fichier.",
-      "Les valeurs sont inventées. Un nom, un e-mail ou un numéro de téléphone peut ressembler à un vrai : ne les utilise pas comme de vraies données.",
+      "Une réponse tient dans environ 19 700 caractères. Si les lignes sont trop nombreuses, l'outil dit combien tiennent, ou vous donnez `output_path` pour les écrire dans un nouveau fichier.",
+      "Les valeurs sont inventées. Un nom, un e-mail ou un numéro de téléphone peut ressembler à un vrai : ne les utilisez pas comme de vraies données.",
       "Les IBAN et les numéros de carte ont des clés de contrôle correctes, mais ce ne sont pas de vrais comptes."
     ],
     "faq": [
       {
         "q": "Comment obtenir toujours les mêmes fausses données ?",
-        "a": "Donne une `seed`, un nombre entier. Avec la même graine, les mêmes colonnes et la même `ref_date`, les lignes sont identiques. Sans `ref_date`, les dates sont comptées à partir du 1er janvier 2026."
+        "a": "Donnez une `seed`, un nombre entier. Avec la même graine, les mêmes colonnes et la même `ref_date`, les lignes sont identiques. Sans `ref_date`, les dates sont comptées à partir du 1er janvier 2026."
       },
       {
         "q": "En quoi est-ce différent de fake_dataset ?",
-        "a": "`fake_dataset` donne un tableau tout fait, comme des utilisateurs ou des commandes, avec des colonnes cohérentes entre elles. `fake_values` sert pour ton propre tableau : tu choisis chaque colonne."
+        "a": "`fake_dataset` donne un tableau tout fait, comme des utilisateurs ou des commandes, avec des colonnes cohérentes entre elles. `fake_values` sert pour votre propre tableau : vous choisissez chaque colonne."
       },
       {
         "q": "Puis-je choisir la langue des noms ?",
@@ -60,7 +60,7 @@
     "title": "Faux jeux de données : personnes, utilisateurs, commandes, logs",
     "summary": "Jeux de fausses données tout faits : clients, commandes, logs",
     "description": "Crée jusqu'à 1 000 lignes d'un faux jeu de données tout fait : personnes, clients, utilisateurs, entreprises, commandes, transactions ou logs. JSON, CSV ou SQL.",
-    "answer": "`fake_dataset` crée jusqu'à 1 000 lignes d'un tableau tout fait : personnes, clients, utilisateurs, entreprises, adresses, produits, commandes, transactions, articles de blog ou lignes de journal. Les colonnes sont cohérentes entre elles : un e-mail reprend les noms de la personne et le total d'une commande tombe juste. Tu choisis la langue, et une `seed` redonne les mêmes lignes.",
+    "answer": "`fake_dataset` crée jusqu'à 1 000 lignes d'un tableau tout fait : personnes, clients, utilisateurs, entreprises, adresses, produits, commandes, transactions, articles de blog ou lignes de journal. Les colonnes sont cohérentes entre elles : un e-mail reprend les noms de la personne et le total d'une commande tombe juste. Vous choisissez la langue, et une `seed` redonne les mêmes lignes.",
     "uses": [
       "Remplir une base de développement ou de démonstration en une seule demande.",
       "Obtenir une liste de clients en français, en allemand ou en espagnol pour tester un écran ou un import.",
@@ -75,19 +75,19 @@
       "preset": "Le jeu de données. `people` : id, first_name, last_name, email, gender, birth_date, phone, job_title. `customers` : des personnes avec une adresse postale et une date de création. `users` : nom d'utilisateur, e-mail, empreinte de mot de passe, rôle et date de création. `companies` : nom, secteur, site web, e-mail, téléphone, adresse, effectif, année de création. `addresses` : rue, code postal, ville, région, pays, latitude, longitude. `products` : sku, nom, catégorie, description, prix, stock. `orders` : client, statut, date, produit, quantité, prix unitaire, total. `transactions` : date, IBAN, numéro de carte, type, contrepartie, montant, devise. `blog_posts` : titre, slug, auteur, date, statut, étiquettes, extrait, texte. `log_lines` : horodatage, niveau, service, hôte, ip, méthode, chemin, statut, durée en ms, message."
     },
     "example": {
-      "request": "Tu demandes : « Crée 5 fausses personnes françaises, avec la graine 1 »",
+      "request": "Vous demandez : « Crée 5 fausses personnes françaises, avec la graine 1 »",
       "explanation": "Avec la graine 1, un nouvel appel donne les cinq mêmes personnes."
     },
     "limits": [
-      "Les 10 jeux de données et leurs colonnes sont fixes. Pour d'autres colonnes, utilise `fake_values`.",
-      "Une réponse tient dans environ 19 700 caractères. Certains jeux sont longs, comme `blog_posts` et `log_lines` : l'outil dit combien de lignes tiennent, ou tu donnes `output_path`.",
+      "Les 10 jeux de données et leurs colonnes sont fixes. Pour d'autres colonnes, utilisez `fake_values`.",
+      "Une réponse tient dans environ 19 700 caractères. Certains jeux sont longs, comme `blog_posts` et `log_lines` : l'outil dit combien de lignes tiennent, ou vous donnez `output_path`.",
       "Les valeurs sont inventées et ne désignent pas de vraies personnes. Les e-mails finissent par `example.com`, `example.org` ou `example.net`.",
       "Les IBAN et les numéros de carte ont des clés de contrôle correctes, mais ce ne sont pas de vrais comptes."
     ],
     "faq": [
       {
         "q": "fake_dataset remplace-t-il random_names ?",
-        "a": "Oui. `random_names` n'existe plus. Demande le jeu `people` pour obtenir prénoms, noms, e-mails et plus, dans la langue de ton choix."
+        "a": "Oui. `random_names` n'existe plus. Demandez le jeu `people` pour obtenir prénoms, noms, e-mails et plus, dans la langue de votre choix."
       },
       {
         "q": "Les colonnes d'une ligne sont-elles cohérentes ?",
@@ -95,7 +95,7 @@
       },
       {
         "q": "Puis-je obtenir les lignes en SQL ?",
-        "a": "Oui. Mets `format` à `sql`, et donne un nom de `table` si tu veux. Sans nom, la table s'appelle `fake_data`."
+        "a": "Oui. Mettez `format` à `sql`, et donnez un nom de `table` si vous voulez. Sans nom, la table s'appelle `fake_data`."
       }
     ]
   }

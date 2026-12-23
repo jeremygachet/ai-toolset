@@ -1,6 +1,6 @@
 ---
 title: "Vérifier un fichier CSV et trouver les lignes mal formées"
-description: "Contrôle la structure d'un CSV avant un import : nombre de champs par ligne, guillemets mal fermés, en-têtes en double et cellules vides."
+description: "Contrôlez la structure d'un CSV avant un import : nombre de champs par ligne, guillemets mal fermés, en-têtes en double et cellules vides."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # Vérifier un fichier CSV et trouver les lignes mal formées
 
-`validate_csv` contrôle la structure d'un fichier CSV et donne le numéro de chaque enregistrement fautif. Il repère les lignes qui ont trop ou trop peu de champs, les guillemets mal fermés, les titres de colonnes vides ou répétés et, si tu le demandes, les cellules vides. Par exemple : « Record 3 has 2 field(s) where 3 are expected ».
+`validate_csv` contrôle la structure d'un fichier CSV et donne le numéro de chaque enregistrement fautif. Il repère les lignes qui ont trop ou trop peu de champs, les guillemets mal fermés, les titres de colonnes vides ou répétés et, si vous le demandez, les cellules vides. Par exemple : « Record 3 has 2 field(s) where 3 are expected ».
 
-Outil `validate_csv` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `validate_csv` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `validate_csv` ?
 
@@ -20,14 +20,14 @@ Outil `validate_csv` de [Toolset](../toolset.md), famille [Tableaux CSV](../tool
 
 ## Comment lancer `validate_csv` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset vérifie que C:/Documents/contacts-a-verifier.csv est bien formé
 /toolset vérifie que C:/Documents/ventes.csv a exactement 4 colonnes et aucune cellule vide
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset validate_csv C:/Documents/contacts-a-verifier.csv semicolon true
@@ -37,7 +37,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `delimiter` | `comma`, `semicolon`, `tab`, `pipe`, `colon`, `space`, `auto` | Oui | Le séparateur attendu dans le fichier. `auto` le cherche, mais il vaut mieux le donner : un fichier très abîmé ne permet pas toujours de le trouver. |
@@ -45,14 +45,14 @@ Ou appelle cet outil directement par son nom :
 | `require_unique_headers` | `true` ou `false` | Non | `true` pour signaler deux colonnes du même nom comme une erreur. Par défaut : `true`. À utiliser seulement avec `has_header` à `true`. |
 | `allow_empty_cells` | `true` ou `false` | Non | `false` pour compter chaque cellule vide comme une erreur. Par défaut : `true`, elles sont seulement comptées. |
 | `min_columns` | nombre entier | Non | Le nombre minimal de colonnes attendu. Sans valeur, il n'y a pas de minimum. |
-| `max_columns` | nombre entier | Non | Le nombre maximal de colonnes attendu. Donne la même valeur que `min_columns` pour exiger un nombre exact. |
+| `max_columns` | nombre entier | Non | Le nombre maximal de colonnes attendu. Donnez la même valeur que `min_columns` pour exiger un nombre exact. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `validate_csv`
 
-Tu demandes : « Vérifie le fichier C:/Documents/contacts-a-verifier.csv. »
+Vous demandez : « Vérifie le fichier C:/Documents/contacts-a-verifier.csv. »
 
 Paramètres envoyés :
 
@@ -112,7 +112,7 @@ Le plus souvent, une cellule contient le séparateur sans être entourée de gui
 
 ### Est-ce que validate_csv corrige le fichier ?
 
-Non, il signale seulement les erreurs. Pour retirer les espaces en trop et les lignes vides, utilise `clean_cells`. Pour un guillemet ou un champ manquant, corrige la ligne indiquée.
+Non, il signale seulement les erreurs. Pour retirer les espaces en trop et les lignes vides, utilisez `clean_cells`. Pour un guillemet ou un champ manquant, corrigez la ligne indiquée.
 
 ## Outils proches
 
@@ -124,7 +124,7 @@ Non, il signale seulement les erreurs. Pour retirer les espaces en trop et les l
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: "Fusionner des colonnes CSV : nom et prénom, adresse, date"
-description: "Réunis deux colonnes ou plus d'un CSV dans une nouvelle, avec le séparateur de ton choix : nom complet, adresse sur une ligne, date AAAA-MM-JJ."
+description: "Réunissez deux colonnes ou plus d'un CSV dans une nouvelle, avec le séparateur de votre choix : nom complet, adresse sur une ligne, date AAAA-MM-JJ."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # Fusionner des colonnes CSV : nom et prénom, adresse, date
 
-`merge_columns` réunit plusieurs colonnes d'un fichier CSV dans une nouvelle colonne, dans l'ordre choisi et avec le texte de liaison voulu. Par exemple, Prénom « Élodie » et Nom « Martin » donnent « Élodie Martin ». Si une des cellules est vide, l'outil ne laisse pas de séparateur en trop, sauf si tu le demandes.
+`merge_columns` réunit plusieurs colonnes d'un fichier CSV dans une nouvelle colonne, dans l'ordre choisi et avec le texte de liaison voulu. Par exemple, Prénom « Élodie » et Nom « Martin » donnent « Élodie Martin ». Si une des cellules est vide, l'outil ne laisse pas de séparateur en trop, sauf si vous le demandez.
 
-Outil `merge_columns` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `merge_columns` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `merge_columns` ?
 
@@ -21,14 +21,14 @@ Outil `merge_columns` de [Toolset](../toolset.md), famille [Tableaux CSV](../too
 
 ## Comment lancer `merge_columns` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset réunis Client et Ville en Libellé, avec un tiret, dans C:/Documents/ventes.csv
 /toolset fusionne Facture et Date avec un tiret dans la colonne Clé de C:/Documents/factures-dates-francaises.csv
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset merge_columns C:/Documents/ventes.csv semicolon Client,Ville " - " Libellé
@@ -38,7 +38,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `delimiter` | `comma`, `semicolon`, `tab`, `pipe`, `colon`, `space`, `auto` | Oui | Le séparateur des cellules du fichier. La première ligne est toujours lue comme celle des titres. |
@@ -49,11 +49,11 @@ Ou appelle cet outil directement par son nom :
 | `skip_empty` | `true` ou `false` | Non | `true` pour ignorer les cellules vides et leur séparateur. Avec `false`, « Ada » et une cellule vide donnent « Ada- » si le séparateur est un tiret. Par défaut : `true`. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `merge_columns`
 
-Tu demandes : « Crée une colonne Nom complet à partir de Prénom et Nom, et retire les deux colonnes : » suivi d'un petit tableau collé.
+Vous demandez : « Crée une colonne Nom complet à partir de Prénom et Nom, et retire les deux colonnes : » suivi d'un petit tableau collé.
 
 Paramètres envoyés :
 
@@ -101,11 +101,11 @@ La colonne « Nom complet » remplace Prénom et Nom. Karim n'a pas de nom de fa
 
 ### Comment réunir le prénom et le nom dans un fichier CSV ?
 
-Donne les deux colonnes dans l'ordre voulu, un espace comme séparateur et le nom de la nouvelle colonne. Pour obtenir « Martin, Élodie », inverse l'ordre et utilise une virgule suivie d'un espace.
+Donnez les deux colonnes dans l'ordre voulu, un espace comme séparateur et le nom de la nouvelle colonne. Pour obtenir « Martin, Élodie », inversez l'ordre et utilisez une virgule suivie d'un espace.
 
 ### Comment transformer des colonnes jour, mois et année en date triable ?
 
-Réunis-les dans l'ordre année, mois, jour avec un tiret. 2026, 02 et 03 donnent 2026-02-03, un format que `sort_filter` trie comme une date.
+Réunissez-les dans l'ordre année, mois, jour avec un tiret. 2026, 02 et 03 donnent 2026-02-03, un format que `sort_filter` trie comme une date.
 
 ## Outils proches
 
@@ -117,7 +117,7 @@ Réunis-les dans l'ordre année, mois, jour avec un tiret. 2026, 02 et 03 donnen
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

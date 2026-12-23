@@ -1,6 +1,6 @@
 ---
 title: "Trier et filtrer un fichier CSV par colonne"
-description: "Garde les lignes d'un CSV qui répondent à une condition (contient, égal, supérieur à) et trie-les par texte, nombre ou date, avec les décimales à virgule."
+description: "Gardez les lignes d'un CSV qui répondent à une condition (contient, égal, supérieur à) et triez-les par texte, nombre ou date, avec les décimales à virgule."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `sort_filter` garde les lignes d'un fichier CSV qui remplissent une condition, les trie selon une colonne, ou fait les deux à la fois. Les conditions portent sur du texte, des nombres ou des cellules vides. Par exemple, il extrait les ventes d'au moins 450 € et les classe du plus grand montant au plus petit.
 
-Outil `sort_filter` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `sort_filter` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `sort_filter` ?
 
@@ -20,7 +20,7 @@ Outil `sort_filter` de [Toolset](../toolset.md), famille [Tableaux CSV](../tools
 
 ## Comment lancer `sort_filter` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset garde les ventes de plus de 450 € dans C:/Documents/ventes.csv
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset montre les lignes de C:/Documents/ventes.csv où Ville contient Lyon
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset sort_filter C:/Documents/ventes.csv semicolon Ville equals Lyon
@@ -38,7 +38,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `delimiter` | `comma`, `semicolon`, `tab`, `pipe`, `colon`, `space`, `auto` | Oui | Le séparateur des cellules. La première ligne du fichier est toujours lue comme celle des titres. |
@@ -52,11 +52,11 @@ Ou appelle cet outil directement par son nom :
 | `decimal_separator` | `point`, `comma` | Non | L'écriture des décimales : `comma` ou `point`. Obligatoire pour comparer ou trier des nombres. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `sort_filter`
 
-Tu demandes : « Garde les ventes d'au moins 450 € de C:/Documents/ventes.csv, de la plus élevée à la plus basse. »
+Vous demandez : « Garde les ventes d'au moins 450 € de C:/Documents/ventes.csv, de la plus élevée à la plus basse. »
 
 Paramètres envoyés :
 
@@ -97,7 +97,7 @@ Réponse de l'outil :
 
 ## À savoir
 
-- Les dates JJ/MM/AAAA ne se trient pas directement. Sépare-les avec `split_column`, réunis année, mois et jour avec `merge_columns`, puis trie la nouvelle colonne.
+- Les dates JJ/MM/AAAA ne se trient pas directement. Séparez-les avec `split_column`, réunissez année, mois et jour avec `merge_columns`, puis triez la nouvelle colonne.
 - `1 200,50` avec un espace et `1200 €` ne sont pas lus comme des nombres. Un tri s'arrête sur la cellule ; un filtre l'écarte et donne le nombre de cellules concernées.
 - Un seul filtre et un seul tri par appel. Pour deux conditions, Claude relance l'outil sur le premier résultat.
 - Dans un filtre de texte, les accents comptent : « Nimes » ne trouve pas « Nîmes ».
@@ -110,11 +110,11 @@ Parce qu'un tri de texte compare d'abord le jour : 03/02/2026 passe avant 15/01/
 
 ### Comment trier des nombres à virgule correctement ?
 
-Demande un tri numérique en précisant que les décimales s'écrivent avec une virgule. Un tri de texte ne respecte pas l'ordre des nombres décimaux ni des nombres négatifs.
+Demandez un tri numérique en précisant que les décimales s'écrivent avec une virgule. Un tri de texte ne respecte pas l'ordre des nombres décimaux ni des nombres négatifs.
 
 ### Peut-on filtrer un CSV sans tenir compte des majuscules ?
 
-Oui, c'est le réglage par défaut : « lyon » trouve « Lyon ». Pour une recherche stricte, demande de respecter la casse.
+Oui, c'est le réglage par défaut : « lyon » trouve « Lyon ». Pour une recherche stricte, demandez de respecter la casse.
 
 ## Outils proches
 
@@ -126,7 +126,7 @@ Oui, c'est le réglage par défaut : « lyon » trouve « Lyon ». Pour une rech
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: "Lister les signets d'un PDF, ses champs et pièces jointes"
-description: "Affiche les titres des signets d'un PDF, compte ses champs de formulaire et indique s'il est balisé pour l'accessibilité ou s'il contient des pièces jointes."
+description: "Affichez les titres des signets d'un PDF, comptez ses champs de formulaire et vérifiez s'il est balisé pour l'accessibilité ou s'il contient des pièces jointes."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `show_structure` décrit ce qu'un PDF contient en plus de ses pages : signets, champs de formulaire, balisage et pièces jointes. Pour un rapport de 4 pages, il donne par exemple trois signets principaux, « Résumé », « Ventes » et « Conclusion », et signale un fichier joint. Il ne modifie rien.
 
-Outil `show_structure` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `show_structure` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `show_structure` ?
 
@@ -20,14 +20,14 @@ Outil `show_structure` de [Toolset](../toolset.md), famille [Lire un PDF](../too
 
 ## Comment lancer `show_structure` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset quels sont les signets de C:/Documents/rapport.pdf ?
 /toolset combien de champs à remplir dans C:/Documents/formulaire.pdf ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset show_structure C:/Documents/rapport.pdf
@@ -40,11 +40,11 @@ Ou appelle cet outil directement par son nom :
 | `path` | texte | Oui | Le chemin complet du PDF. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `show_structure`
 
-Tu demandes : « Ce rapport a-t-il un sommaire et des fichiers joints ? »
+Vous demandez : « Ce rapport a-t-il un sommaire et des fichiers joints ? »
 
 Paramètres envoyés :
 
@@ -96,7 +96,7 @@ C'est un PDF qui décrit le rôle de ses contenus : titres, paragraphes, listes,
 
 ### Comment savoir si un PDF contient une pièce jointe ?
 
-Regarde `has_attached_files` : `true` veut dire qu'au moins un fichier est joint au document. C'est par exemple le cas d'une facture Factur-X, qui contient un fichier XML.
+Regardez `has_attached_files` : `true` veut dire qu'au moins un fichier est joint au document. C'est par exemple le cas d'une facture Factur-X, qui contient un fichier XML.
 
 ## Outils proches
 

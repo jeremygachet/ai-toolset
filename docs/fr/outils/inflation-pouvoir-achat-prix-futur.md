@@ -1,6 +1,6 @@
 ---
 title: "Calculer l'effet de l'inflation sur un prix et une somme"
-description: "Estime un prix futur et la perte de pouvoir d'achat d'une somme avec un taux d'inflation annuel que tu choisis. Exemple : 1 000 €, 3 %, 10 ans."
+description: "Estime un prix futur et la perte de pouvoir d'achat d'une somme avec un taux d'inflation annuel que vous choisissez. Exemple : 1 000 €, 3 %, 10 ans."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `inflation` calcule deux choses à partir d'un taux annuel supposé : ce que coûteront plus tard les mêmes achats, et ce que vaudra une somme gardée sans intérêts. Par exemple, avec 3 % d'inflation pendant 10 ans, ce qui coûte 1 000 € coûtera 1 343,92 €, et 1 000 € gardés achèteront l'équivalent de 744,09 € d'aujourd'hui.
 
-Outil `inflation` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `inflation` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `inflation` ?
 
@@ -20,14 +20,14 @@ Outil `inflation` de [Toolset](../toolset.md), famille [Argent, prêts et éparg
 
 ## Comment lancer `inflation` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset que coûtera dans 10 ans un achat de 1 000 € avec 3 % d'inflation ?
 /toolset que vaudront 1 000 € dans 20 ans avec 2 % d'inflation par an ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset inflation 1000 3 10
@@ -42,11 +42,11 @@ Ou appelle cet outil directement par son nom :
 | `years` | nombre | Oui | Le nombre d'années, 150 au plus. |
 | `decimals` | nombre entier | Non | Le nombre de décimales des montants, de 0 à 6. Par défaut : 2. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `inflation`
 
-Tu demandes : « Avec 2 % d'inflation par an, que deviennent 1 000 € en 20 ans ? »
+Vous demandez : « Avec 2 % d'inflation par an, que deviennent 1 000 € en 20 ans ? »
 
 Paramètres envoyés :
 
@@ -78,8 +78,8 @@ Un panier à 1 000 € coûtera 1 485,95 €. Une somme de 1 000 € gardée tel
 
 ## À savoir
 
-- Le taux est une hypothèse que tu donnes : l'outil ne contient aucune statistique officielle et ne prévoit pas l'inflation.
-- Le taux est le même chaque année. Pour comparer deux années passées, utilise les indices de l'Insee.
+- Le taux est une hypothèse que vous indiquez : l'outil ne contient aucune statistique officielle et ne prévoit pas l'inflation.
+- Le taux est le même chaque année. Pour comparer deux années passées, utilisez les indices de l'Insee.
 
 ## Questions fréquentes
 

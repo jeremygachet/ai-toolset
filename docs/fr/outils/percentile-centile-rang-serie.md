@@ -1,6 +1,6 @@
 ---
 title: "Calculer un percentile (P90, P95) ou le rang d'une valeur"
-description: "Trouve la valeur du 90e ou du 95e centile d'une série, ou la place d'un résultat parmi les autres. Méthode d'Excel CENTILE.INCLURE par défaut."
+description: "Trouvez la valeur du 90e ou du 95e centile d'une série, ou la place d'un résultat parmi les autres. Méthode d'Excel CENTILE.INCLURE par défaut."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `percentile` travaille dans deux sens. Il trouve la valeur sous laquelle se situe un pourcentage donné d'une série, ou le rang d'une valeur dans cette série. Par exemple, le 40e percentile de 15, 20, 35, 40 et 50 est 29 avec l'interpolation linéaire, la méthode d'Excel CENTILE.INCLURE.
 
-Outil `percentile` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `percentile` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `percentile` ?
 
@@ -20,14 +20,14 @@ Outil `percentile` de [Toolset](../toolset.md), famille [Calculs et statistiques
 
 ## Comment lancer `percentile` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset 40e percentile de 15, 20, 35, 40, 50
 /toolset quel est le rang de 14 parmi 8, 10, 11, 12, 12, 14, 15, 17 ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset percentile 15 20 35 40 50 percentile 40
@@ -38,15 +38,15 @@ Ou appelle cet outil directement par son nom :
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
 | `values` | liste : nombre | Oui | La liste des nombres de la série. L'ordre n'a pas d'importance. |
-| `percentile` | nombre | Non | Le percentile cherché, de 0 à 100 : 95 pour le P95. Ne le donne pas avec `score`. |
-| `score` | nombre | Non | Une valeur dont tu veux le rang dans la série. Ne la donne pas avec `percentile`. |
+| `percentile` | nombre | Non | Le percentile cherché, de 0 à 100 : 95 pour le P95. Ne le donnez pas avec `score`. |
+| `score` | nombre | Non | Une valeur dont vous voulez le rang dans la série. Ne la donnez pas avec `percentile`. |
 | `method` | `linear`, `nearest_position`, `lower`, `higher`, `midpoint` | Non | Que faire si le percentile tombe entre deux valeurs, seulement avec `percentile`. `linear` calcule une valeur intermédiaire, `nearest_position` prend la plus proche, `lower` celle du dessous, `higher` celle du dessus et `midpoint` leur milieu. Par défaut : `linear`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `percentile`
 
-Tu demandes : « Voici dix temps de réponse en millisecondes, quel est le P90 ? »
+Vous demandez : « Voici dix temps de réponse en millisecondes, quel est le P90 ? »
 
 Paramètres envoyés :
 
@@ -89,7 +89,7 @@ Le P90 est de 870 ms : neuf réponses sur dix sont plus rapides. La valeur n'est
 ## À savoir
 
 - Avec peu de valeurs, un percentile élevé dépend beaucoup de la méthode et de la plus grande valeur.
-- Le rang compte pour moitié les valeurs égales à la tienne. La fonction RANG.POURCENTAGE d'Excel compte autrement.
+- Le rang compte pour moitié les valeurs égales à la vôtre. La fonction RANG.POURCENTAGE d'Excel compte autrement.
 
 ## Questions fréquentes
 

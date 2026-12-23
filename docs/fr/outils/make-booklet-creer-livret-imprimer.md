@@ -1,6 +1,6 @@
 ---
 title: "Créer un livret à partir d'un PDF, à imprimer et à plier"
-description: "Place les pages d'un PDF dans l'ordre d'un livret : 2 pages par côté de feuille A4 ou Letter, pages blanches ajoutées si besoin, impression recto verso."
+description: "Placez les pages d'un PDF dans l'ordre d'un livret : 2 pages par côté de feuille A4 ou Letter, pages blanches ajoutées si besoin, impression recto verso."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `make_booklet` prépare un PDF à imprimer en recto verso puis à plier en deux pour former un livret. Il place deux pages par côté et ajoute des pages blanches pour arriver à un multiple de 4. Un document de 6 pages donne un livret de 8 pages, sur 2 feuilles de papier.
 
-Outil `make_booklet` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `make_booklet` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `make_booklet` ?
 
@@ -20,14 +20,14 @@ Outil `make_booklet` de [Toolset](../toolset.md), famille [Pages de PDF](../tool
 
 ## Comment lancer `make_booklet` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset fais un livret A4 avec C:/Documents/contrat.pdf, dans C:/Documents/livret.pdf
 /toolset prépare C:/Documents/rapport.pdf en livret sur des feuilles A4, avec un trait de pliage, dans C:/Documents/brochure.pdf
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset make_booklet C:/Documents/contrat.pdf A4 C:/Documents/livret.pdf
@@ -41,16 +41,16 @@ Ou appelle cet outil directement par son nom :
 | `sheet_size` | `A4`, `Letter` | Oui | Le format de la feuille avant le pliage. Une feuille A4 pliée donne un livret A5. |
 | `margin_pt` | nombre | Non | La marge autour de la feuille, en points. Par défaut : 12 points, soit environ 4,2 mm. |
 | `draw_fold_line` | `true` ou `false` | Non | `true` trace une ligne grise à l'endroit du pli. Par défaut : `false`. |
-| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`. |
-| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
+| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilisez `output_folder`. |
+| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donnez `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
 | `output_folder` | texte | Non | Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier. |
 | `suffix` | texte | Non | Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `make_booklet`
 
-Tu demandes : « Fais un livret A4 avec le contrat. »
+Vous demandez : « Fais un livret A4 avec le contrat. »
 
 Paramètres envoyés :
 
@@ -96,11 +96,11 @@ Il faut 2 feuilles de papier et 2 pages blanches. `sides_left_right` montre ce q
 
 ## À savoir
 
-- Imprime en recto verso avec retournement sur le bord court. Avec le bord long, une face sur deux est à l'envers.
+- Imprimez en recto verso avec retournement sur le bord court. Avec le bord long, une face sur deux est à l'envers.
 - Toutes les feuilles sont prévues pour être empilées, puis pliées ensemble au milieu.
 - L'ordre convient à une lecture de gauche à droite.
 - Le nouveau fichier perd les liens, les commentaires, les signets et les propriétés. Un document avec des champs de formulaire est refusé tant qu'il n'est pas figé.
-- Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
+- Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
 
 ## Questions fréquentes
 
@@ -110,7 +110,7 @@ Parce qu'une feuille pliée en deux forme 4 pages : deux devant et deux derrièr
 
 ### Faut-il imprimer un livret sur le bord long ou le bord court ?
 
-Choisis le bord court dans les réglages de l'imprimante. Les feuilles sont en paysage, et ce choix garde le verso dans le même sens que le recto.
+Choisissez le bord court dans les réglages de l'imprimante. Les feuilles sont en paysage, et ce choix garde le verso dans le même sens que le recto.
 
 ## Outils proches
 

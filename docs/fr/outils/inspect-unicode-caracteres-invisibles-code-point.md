@@ -10,7 +10,7 @@ lang: fr
 
 `inspect_unicode` détaille un par un les caractères d'un texte de 120 caractères au plus : numéro Unicode, octets UTF-8, entité HTML et bloc. Il montre par exemple que l'espace entre 5 et € est un espace insécable, U+00A0, et non un espace ordinaire, U+0020. Les caractères invisibles apparaissent aussi.
 
-Outil `inspect_unicode` de [Toolset](../toolset.md), famille [Empreintes et encodages de texte](../toolset.md#empreintes-et-encodages-de-texte). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `inspect_unicode` de [Toolset](../toolset.md), famille [Empreintes et encodages de texte](../toolset.md#empreintes-et-encodages-de-texte). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `inspect_unicode` ?
 
@@ -20,14 +20,14 @@ Outil `inspect_unicode` de [Toolset](../toolset.md), famille [Empreintes et enco
 
 ## Comment lancer `inspect_unicode` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset quel est le code Unicode du signe € ?
 /toolset détaille les caractères de « l’été », je soupçonne une apostrophe différente
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset inspect_unicode €
@@ -39,11 +39,11 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `text` | texte | Oui | Le texte à examiner, de 1 à 120 caractères. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `inspect_unicode`
 
-Tu demandes : « Y a-t-il un espace insécable dans “5 €” ? »
+Vous demandez : « Y a-t-il un espace insécable dans “5 €” ? »
 
 Paramètres envoyés :
 
@@ -106,7 +106,7 @@ Oui. Le deuxième caractère porte le code U+00A0 : c'est un espace insécable, 
 
 ### Comment savoir si un espace est insécable ?
 
-Regarde son code : U+00A0 est un espace insécable, U+202F un espace fin insécable et U+0020 un espace ordinaire. `inspect_unicode` affiche ce code pour chaque caractère.
+Regardez son code : U+00A0 est un espace insécable, U+202F un espace fin insécable et U+0020 un espace ordinaire. `inspect_unicode` affiche ce code pour chaque caractère.
 
 ### Pourquoi un émoji compte-t-il pour plusieurs caractères ?
 

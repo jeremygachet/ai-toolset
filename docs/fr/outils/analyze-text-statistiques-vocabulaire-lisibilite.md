@@ -10,7 +10,7 @@ lang: fr
 
 `analyze_text` dresse en une fois le bilan d'un texte : nombre de mots, de phrases et de paragraphes, longueur moyenne des phrases, variété du vocabulaire, temps de lecture et mots les plus fréquents. Pour « Le chat dort. Le chien dort. », il trouve 6 mots dont 4 différents, soit 66,7 % de mots distincts.
 
-Outil `analyze_text` de [Toolset](../toolset.md), famille [Compter et analyser un texte](../toolset.md#compter-et-analyser-un-texte). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `analyze_text` de [Toolset](../toolset.md), famille [Compter et analyser un texte](../toolset.md#compter-et-analyser-un-texte). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `analyze_text` ?
 
@@ -20,7 +20,7 @@ Outil `analyze_text` de [Toolset](../toolset.md), famille [Compter et analyser u
 
 ## Comment lancer `analyze_text` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset analyse le texte français C:/Documents/compte-rendu.txt
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset donne le score de lisibilité de ce texte anglais : The cat sat. The dog ran.
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset analyze_text C:/Documents/compte-rendu.txt fr
@@ -38,18 +38,18 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `language` | texte | Oui | Le code de la langue du texte, comme `fr` ou `en`. Les scores de lisibilité n'existent que pour l'anglais. |
 | `reading_wpm` | nombre entier | Non | La vitesse de lecture en silence, de 40 à 1 000 mots par minute. Par défaut : 200. |
 | `speaking_wpm` | nombre entier | Non | La vitesse à voix haute, de 40 à 600 mots par minute. Par défaut : 130. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `analyze_text`
 
-Tu demandes : « Analyse ce texte français : Le chat dort. Le chien dort. »
+Vous demandez : « Analyse ce texte français : Le chat dort. Le chien dort. »
 
 Paramètres envoyés :
 
@@ -191,11 +191,11 @@ Le texte a 2 phrases de 3 mots. « Le » et « dort » reviennent chacun deux fo
 
 ### Comment mesurer la lisibilité d'un texte en français ?
 
-Pas avec un score de cet outil : les formules de Flesch qu'il utilise sont faites pour l'anglais. Pour un texte français, regarde `average_words_per_sentence` : des phrases plus courtes sont en général plus faciles à lire.
+Pas avec un score de cet outil : les formules de Flesch qu'il utilise sont faites pour l'anglais. Pour un texte français, consultez `average_words_per_sentence` : des phrases plus courtes sont en général plus faciles à lire.
 
 ### Qu'est-ce que la diversité lexicale ?
 
-C'est la part de mots différents dans un texte. Avec 4 mots distincts sur 6, elle vaut 66,7 %. Elle baisse naturellement quand un texte s'allonge, donc compare seulement des textes de longueur proche.
+C'est la part de mots différents dans un texte. Avec 4 mots distincts sur 6, elle vaut 66,7 %. Elle baisse naturellement quand un texte s'allonge, comparez donc seulement des textes de longueur proche.
 
 ## Outils proches
 
@@ -207,7 +207,7 @@ C'est la part de mots différents dans un texte. Avec 4 mots distincts sur 6, el
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ### Toolset 2, 21 décembre 2026
 

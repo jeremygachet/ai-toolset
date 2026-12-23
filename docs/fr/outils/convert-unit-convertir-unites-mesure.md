@@ -1,6 +1,6 @@
 ---
 title: "Convertir des unités : km, kg, litres, °C, Go dans Claude Code"
-description: "Convertis longueurs, poids, volumes, surfaces, vitesses, températures et octets avec un calcul exact, en local, directement dans Claude Code."
+description: "Convertissez longueurs, poids, volumes, surfaces, vitesses, températures et octets avec un calcul exact, en local, directement dans Claude Code."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # Convertir des unités : km, kg, litres, °C, Go dans Claude Code
 
-`convert_unit` convertit une valeur d'une unité à une autre : longueur, poids, volume, surface, vitesse, température ou taille de fichier. Le calcul est fait par un programme sur ton ordinateur, pas estimé par le modèle. Par exemple, 1 mile donne 1,609344 km.
+`convert_unit` convertit une valeur d'une unité à une autre : longueur, poids, volume, surface, vitesse, température ou taille de fichier. Le calcul est fait par un programme sur votre ordinateur, pas estimé par le modèle. Par exemple, 1 mile donne 1,609344 km.
 
-Outil `convert_unit` de [Toolset](../toolset.md), famille [Unités et écrans](../toolset.md#unités-et-écrans). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `convert_unit` de [Toolset](../toolset.md), famille [Unités et écrans](../toolset.md#unités-et-écrans). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `convert_unit` ?
 
@@ -20,7 +20,7 @@ Outil `convert_unit` de [Toolset](../toolset.md), famille [Unités et écrans](.
 
 ## Comment lancer `convert_unit` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset convertis 26,2 miles en kilomètres
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset combien de Mo dans 1 GiB ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset convert_unit length 1 mi km
@@ -43,11 +43,11 @@ Ou appelle cet outil directement par son nom :
 | `from_unit` | texte | Oui | L'unité de départ, par exemple `km`, `mi`, `kg`, `lb`, `l`, `gal_us`, `C`, `F`, `MB` ou `MiB`. |
 | `to_unit` | texte | Oui | L'unité d'arrivée, dans la même catégorie. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `convert_unit`
 
-Tu demandes : « 1 mile, ça fait combien de kilomètres ? »
+Vous demandez : « 1 mile, ça fait combien de kilomètres ? »
 
 Paramètres envoyés :
 

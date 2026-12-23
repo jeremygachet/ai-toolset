@@ -3,8 +3,8 @@
     "slug": "verifier-empreinte-sha256-md5",
     "title": "Vérifier l'empreinte SHA-256 ou MD5 d'un fichier",
     "summary": "Calculer l'empreinte d'un fichier (SHA-256, MD5...) et la comparer à celle attendue",
-    "description": "Calcule l'empreinte SHA-256, SHA-512, SHA-1 ou MD5 d'un fichier et compare-la à celle publiée par l'éditeur pour contrôler un téléchargement.",
-    "answer": "`checksum_file` calcule l'empreinte d'un fichier (checksum) en SHA-256, SHA-384, SHA-512, SHA-1 ou MD5, et dit si elle correspond à celle que tu attends. Deux fichiers identiques ont la même empreinte ; un seul octet différent la change. En SHA-256, elle s'écrit avec 64 caractères hexadécimaux, quelle que soit la taille du fichier.",
+    "description": "Calculez l'empreinte SHA-256, SHA-512, SHA-1 ou MD5 d'un fichier et comparez-la à celle publiée par l'éditeur pour contrôler un téléchargement.",
+    "answer": "`checksum_file` calcule l'empreinte d'un fichier (checksum) en SHA-256, SHA-384, SHA-512, SHA-1 ou MD5, et dit si elle correspond à celle que vous attendez. Deux fichiers identiques ont la même empreinte ; un seul octet différent la change. En SHA-256, elle s'écrit avec 64 caractères hexadécimaux, quelle que soit la taille du fichier.",
     "uses": [
       "Contrôler qu'un logiciel téléchargé est complet et conforme à l'empreinte publiée par son éditeur.",
       "Vérifier qu'une copie ou une sauvegarde est identique à l'original.",
@@ -16,23 +16,23 @@
     ],
     "parameters": {
       "path": "Le chemin complet du fichier à contrôler. Tous les types de fichiers conviennent.",
-      "algorithm": "La méthode de calcul, la même que celle de l'empreinte attendue. Sans consigne particulière, prends `sha256`.",
-      "algorithms": "Plusieurs méthodes à partir d'une seule lecture du fichier, sous forme de liste : `[\"sha256\", \"sha1\"]` donne les deux sommes. Les méthodes sont `sha256`, `sha384`, `sha512`, `sha1` et `md5`. Donne `algorithms` ou `algorithm`, pas les deux, et pas avec `expected_hash`. Le résultat donne une somme pour chaque méthode.",
+      "algorithm": "La méthode de calcul, la même que celle de l'empreinte attendue. Sans consigne particulière, prenez `sha256`.",
+      "algorithms": "Plusieurs méthodes à partir d'une seule lecture du fichier, sous forme de liste : `[\"sha256\", \"sha1\"]` donne les deux sommes. Les méthodes sont `sha256`, `sha384`, `sha512`, `sha1` et `md5`. Donnez `algorithms` ou `algorithm`, pas les deux, et pas avec `expected_hash`. Le résultat donne une somme pour chaque méthode.",
       "expected_hash": "L'empreinte attendue, en hexadécimal, en majuscules ou en minuscules. La réponse contient alors `match` : `true` si elle correspond, `false` sinon."
     },
     "example": {
-      "request": "Tu demandes : « Le SHA-256 de C:/Documents/contrat.pdf est-il 9ef2cca5b62c38fd1adfaf226acf595531fd27be49d82baa0099e562be234189 ? »",
+      "request": "Vous demandez : « Le SHA-256 de C:/Documents/contrat.pdf est-il 9ef2cca5b62c38fd1adfaf226acf595531fd27be49d82baa0099e562be234189 ? »",
       "explanation": "`match` vaut `true` : le fichier de 4 037 octets a exactement l'empreinte attendue."
     },
     "limits": [
-      "MD5 et SHA-1 ne sont plus sûrs contre une falsification volontaire. Utilise-les seulement pour détecter une erreur de copie, ou si c'est la seule empreinte publiée.",
-      "Une empreinte correcte prouve que le fichier est celui décrit, pas qu'il est sans danger. Prends l'empreinte attendue sur le site officiel.",
+      "MD5 et SHA-1 ne sont plus sûrs contre une falsification volontaire. Utilisez-les seulement pour détecter une erreur de copie, ou si c'est la seule empreinte publiée.",
+      "Une empreinte correcte prouve que le fichier est celui décrit, pas qu'il est sans danger. Prenez l'empreinte attendue sur le site officiel.",
       "L'empreinte attendue doit avoir la longueur de la méthode choisie : 32 caractères en MD5, 40 en SHA-1, 64 en SHA-256, 96 en SHA-384, 128 en SHA-512."
     ],
     "faq": [
       {
         "q": "Comment savoir quel algorithme a servi pour une empreinte ?",
-        "a": "Compte ses caractères hexadécimaux : 32 correspondent à MD5, 40 à SHA-1, 64 à SHA-256 et 128 à SHA-512 dans la plupart des cas. La page de téléchargement l'indique en général."
+        "a": "Comptez ses caractères hexadécimaux : 32 correspondent à MD5, 40 à SHA-1, 64 à SHA-256 et 128 à SHA-512 dans la plupart des cas. La page de téléchargement l'indique en général."
       },
       {
         "q": "Renommer un fichier change-t-il son empreinte ?",
@@ -40,7 +40,7 @@
       },
       {
         "q": "Que faire si l'empreinte ne correspond pas ?",
-        "a": "N'ouvre pas le fichier. Vérifie que tu compares la bonne version et la bonne méthode, puis télécharge-le de nouveau depuis le site officiel. Si l'écart persiste, contacte l'éditeur."
+        "a": "N'ouvrez pas le fichier. Vérifiez que vous comparez la bonne version et la bonne méthode, puis téléchargez-le de nouveau depuis le site officiel. Si l'écart persiste, contactez l'éditeur."
       }
     ]
   },
@@ -53,7 +53,7 @@
     "uses": [
       "Faire le tri dans un dossier Téléchargements ou un partage d'équipe rempli de copies.",
       "Vérifier si des photos ou des documents existent déjà dans une sauvegarde.",
-      "Estimer la place à gagner avant un grand ménage."
+      "Estimer la place à gagner avant un grand nettoyage."
     ],
     "requests": [
       "trouve les fichiers en double dans C:/Documents/dossier",
@@ -61,19 +61,19 @@
       "contrat.pdf et contrat-v2.pdf de C:/Documents ont-ils le même contenu ?"
     ],
     "parameters": {
-      "paths": "Les chemins complets des dossiers et des fichiers à comparer. Tu peux en donner plusieurs : ils sont comparés tous ensemble.",
+      "paths": "Les chemins complets des dossiers et des fichiers à comparer. Vous pouvez en donner plusieurs : ils sont comparés tous ensemble.",
       "recursive": "`true` pour chercher aussi dans les sous-dossiers. Par défaut : `false`.",
-      "cursor": "La suite d'une longue liste : reprends la valeur `next_cursor` de la réponse précédente. Claude s'en occupe."
+      "cursor": "La suite d'une longue liste : reprenez la valeur `next_cursor` de la réponse précédente. Claude s'en occupe."
     },
     "example": {
-      "request": "Tu demandes : « Trouve les fichiers en double dans C:/Documents/dossier. »",
+      "request": "Vous demandez : « Trouve les fichiers en double dans C:/Documents/dossier. »",
       "explanation": "Sur 3 fichiers, deux ont le même contenu : `compte-rendu.txt` et `copie.txt`. En garder un seul libère 238 octets."
     },
     "limits": [
       "Seul un contenu identique à l'octet près compte. Une photo redimensionnée, ou un document réenregistré dans un autre format, n'est pas un doublon.",
       "Les fichiers et dossiers dont le nom commence par un point, ainsi que ceux qui peuvent contenir des mots de passe ou des clés, ne sont pas lus. Les liens symboliques ne sont pas suivis.",
       "Les fichiers vides sont listés à part et ne comptent pas comme des doublons.",
-      "Le calcul s'arrête après 60 secondes. Pour un très gros dossier, procède par sous-dossier."
+      "Le calcul s'arrête après 60 secondes. Pour un très gros dossier, procédez par sous-dossier."
     ],
     "faq": [
       {
@@ -82,11 +82,11 @@
       },
       {
         "q": "Quel fichier garder parmi les doublons ?",
-        "a": "Leur contenu est le même, donc choisis selon l'emplacement et le nom. Avant de supprimer une copie, vérifie qu'aucun logiciel ou raccourci ne l'utilise à cet endroit."
+        "a": "Leur contenu est le même, donc choisissez selon l'emplacement et le nom. Avant de supprimer une copie, vérifiez qu'aucun logiciel ou raccourci ne l'utilise à cet endroit."
       },
       {
         "q": "Comment comparer deux dossiers pour trouver les fichiers communs ?",
-        "a": "Donne les deux dossiers dans la même demande. Les groupes obtenus montrent les fichiers présents des deux côtés, avec leur chemin complet, mais aussi les copies situées dans un même dossier."
+        "a": "Donnez les deux dossiers dans la même demande. Les groupes obtenus montrent les fichiers présents des deux côtés, avec leur chemin complet, mais aussi les copies situées dans un même dossier."
       }
     ]
   }

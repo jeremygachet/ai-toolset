@@ -1,6 +1,6 @@
 ---
 title: "Nettoyer un fichier CSV : espaces en trop, lignes vides, N/A"
-description: "Retire les espaces en trop et les lignes vides d'un CSV, vide les cellules N/A ou null, et met le texte en majuscules ou en minuscules si tu le veux."
+description: "Retirez les espaces en trop et les lignes vides d'un CSV, videz les cellules N/A ou null, et mettez le texte en majuscules ou minuscules au besoin."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `clean_cells` nettoie toutes les cellules d'un fichier CSV en une fois : espaces au début et à la fin, espaces répétés, lignes vides. Sur demande, il vide aussi les cellules « N/A » ou « null » et change la casse. Par exemple, une cellule qui contient « Élodie   Martin » avec des espaces autour devient « Élodie Martin ».
 
-Outil `clean_cells` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `clean_cells` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `clean_cells` ?
 
@@ -20,7 +20,7 @@ Outil `clean_cells` de [Toolset](../toolset.md), famille [Tableaux CSV](../tools
 
 ## Comment lancer `clean_cells` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset nettoie les espaces et les lignes vides de C:/Documents/contacts-a-nettoyer.csv
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset mets le texte de C:/Documents/ventes.csv en majuscules dans C:/Documents/ventes-majuscules.csv
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset clean_cells C:/Documents/contacts-a-nettoyer.csv semicolon true
@@ -38,7 +38,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `delimiter` | `comma`, `semicolon`, `tab`, `pipe`, `colon`, `space`, `auto` | Oui | Le séparateur des cellules, qui reste le même dans le résultat. `auto` le cherche dans le fichier. |
@@ -53,11 +53,11 @@ Ou appelle cet outil directement par son nom :
 | `line_ending` | `lf`, `crlf` | Non | La fin de ligne du résultat : `lf` (Linux, macOS) ou `crlf` (Windows). Par défaut : `lf`. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `clean_cells`
 
-Tu demandes : « Nettoie C:/Documents/contacts-a-nettoyer.csv et vide les cellules n/a. »
+Vous demandez : « Nettoie C:/Documents/contacts-a-nettoyer.csv et vide les cellules n/a. »
 
 Paramètres envoyés :
 
@@ -98,17 +98,17 @@ Deux cellules ont perdu les espaces qui les entouraient, une avait des espaces r
 - Les espaces insécables placés à l'intérieur d'une cellule restent, par exemple entre les milliers d'un montant.
 - Avec `title`, les autres lettres passent en minuscules : SNCF devient Sncf.
 - Le nettoyage porte sur toutes les colonnes : on ne peut pas en choisir une seule.
-- Un résultat enregistré est en UTF-8 sans marque de début. Dans Excel, importe-le en choisissant UTF-8, sinon les accents seront faux.
+- Un résultat enregistré est en UTF-8 sans marque de début. Dans Excel, importez-le en choisissant UTF-8, sinon les accents seront faux.
 
 ## Questions fréquentes
 
 ### Comment supprimer les lignes vides d'un fichier CSV ?
 
-Lance `clean_cells` sur le fichier : il les supprime par défaut. Une ligne qui ne contient que des séparateurs, comme `;;`, compte aussi comme vide.
+Lancez `clean_cells` sur le fichier : il les supprime par défaut. Une ligne qui ne contient que des séparateurs, comme `;;`, compte aussi comme vide.
 
 ### Pourquoi deux noms identiques ne sont-ils pas reconnus comme égaux ?
 
-Souvent à cause d'un espace en trop à la fin ou au milieu d'une des deux cellules. Nettoie d'abord le fichier, puis compare ou cherche les doublons.
+Souvent à cause d'un espace en trop à la fin ou au milieu d'une des deux cellules. Nettoyez d'abord le fichier, puis comparez ou cherchez les doublons.
 
 ## Outils proches
 
@@ -120,7 +120,7 @@ Souvent à cause d'un espace en trop à la fin ou au milieu d'une des deux cellu
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

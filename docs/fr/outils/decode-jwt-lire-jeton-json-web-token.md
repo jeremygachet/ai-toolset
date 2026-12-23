@@ -10,24 +10,24 @@ lang: fr
 
 `decode_jwt` lit un jeton JWT et affiche son en-tête, son contenu et ses dates sous une forme lisible. Par exemple, la valeur `iat` 1764576000 devient le 1er décembre 2025 à 8 h UTC. L'outil ne vérifie pas la signature : il montre ce que le jeton déclare, sans prouver que c'est vrai.
 
-Outil `decode_jwt` de [Toolset](../toolset.md), famille [Empreintes et encodages de texte](../toolset.md#empreintes-et-encodages-de-texte). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `decode_jwt` de [Toolset](../toolset.md), famille [Empreintes et encodages de texte](../toolset.md#empreintes-et-encodages-de-texte). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `decode_jwt` ?
 
 - Comprendre pourquoi une API refuse un jeton : date dépassée, mauvais destinataire ou droit absent.
-- Contrôler les informations que ton application place dans ses jetons de test.
+- Contrôler les informations que votre application place dans ses jetons de test.
 - Lire l'algorithme de signature annoncé dans l'en-tête.
 
 ## Comment lancer `decode_jwt` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset décode ce JWT de test : eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI0MiJ9.c2ln
 /toolset quel algorithme de signature annonce ce JWT de test ? eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI0MiJ9.c2ln
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset decode_jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI0MiJ9.c2ln
@@ -39,11 +39,11 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `token` | texte | Oui | Le jeton entier, avec ses trois parties séparées par des points. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `decode_jwt`
 
-Tu demandes : « Que contient ce jeton JWT de test ? »
+Vous demandez : « Que contient ce jeton JWT de test ? »
 
 Paramètres envoyés :
 
@@ -83,15 +83,15 @@ Ce jeton fictif concerne l'utilisateur 42, Marie Leroy. Il déclare avoir été 
 
 ## À savoir
 
-- Ne te fie pas au contenu pour accorder un accès : sans contrôle de la signature, n'importe qui peut écrire un jeton semblable.
-- Un jeton valide ouvre un accès. Évite de coller un jeton de production encore actif dans une conversation.
+- Ne vous fiez pas au contenu pour accorder un accès : sans contrôle de la signature, n'importe qui peut écrire un jeton semblable.
+- Un jeton valide ouvre un accès. Évitez de coller un jeton de production encore actif dans une conversation.
 - Les dates sont données en UTC.
 
 ## Questions fréquentes
 
 ### Le contenu d'un JWT est-il chiffré ?
 
-Non, pas dans un JWT signé ordinaire. Son contenu est seulement encodé en Base64 et se lit sans clé. N'y place donc ni mot de passe ni donnée confidentielle.
+Non, pas dans un JWT signé ordinaire. Son contenu est seulement encodé en Base64 et se lit sans clé. N'y placez donc ni mot de passe ni donnée confidentielle.
 
 ### Que veulent dire iat, nbf et exp dans un JWT ?
 
@@ -99,7 +99,7 @@ Non, pas dans un JWT signé ordinaire. Son contenu est seulement encodé en Base
 
 ### Comment vérifier la signature d'un JWT ?
 
-Utilise la bibliothèque JWT de ton serveur, avec la clé attendue et l'algorithme que tu as choisi. `decode_jwt` ne demande aucune clé et renvoie toujours `signature_verified` à `false`.
+Utilisez la bibliothèque JWT de votre serveur, avec la clé attendue et l'algorithme que vous avez choisi. `decode_jwt` ne demande aucune clé et renvoie toujours `signature_verified` à `false`.
 
 ## Outils proches
 

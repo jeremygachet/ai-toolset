@@ -10,7 +10,7 @@ lang: fr
 
 `extract_items` relève dans un texte toutes les adresses e-mail, tous les liens, tous les hashtags ou toutes les mentions. Dans un compte rendu où marie.leroy@exemple.fr apparaît deux fois et support@exemple.fr une fois, il trouve 3 adresses, dont 2 différentes. La liste peut être triée et enregistrée dans un nouveau fichier.
 
-Outil `extract_items` de [Toolset](../toolset.md), famille [Compter et analyser un texte](../toolset.md#compter-et-analyser-un-texte). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `extract_items` de [Toolset](../toolset.md), famille [Compter et analyser un texte](../toolset.md#compter-et-analyser-un-texte). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `extract_items` ?
 
@@ -20,7 +20,7 @@ Outil `extract_items` de [Toolset](../toolset.md), famille [Compter et analyser 
 
 ## Comment lancer `extract_items` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset relève les e-mails de C:/Documents/compte-rendu.txt, sans doublon
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset trouve les mentions dans : Merci @anna_b et @paul.r !
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset extract_items C:/Documents/compte-rendu.txt emails
@@ -38,11 +38,11 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `kind` | `emails`, `urls`, `hashtags`, `mentions` | Non | Ce qu'il faut relever : `emails` (adresses e-mail), `urls` (liens), `hashtags` ou `mentions` (comptes précédés de @). |
-| `kinds` | liste : `emails`, `urls`, `hashtags`, `mentions` | Non | Plusieurs types d'une seule lecture du texte, sous forme de liste : `["emails", "urls"]` donne les adresses et les liens, et le résultat est donné pour chaque type. Les types sont `emails`, `urls`, `hashtags` et `mentions`. Donne `kinds` ou `kind`, pas les deux. Pas de `cursor` ici : pour les longues listes, utilise `output_path`, où une ligne `[kind]` précède les éléments de chaque type. |
+| `kinds` | liste : `emails`, `urls`, `hashtags`, `mentions` | Non | Plusieurs types d'une seule lecture du texte, sous forme de liste : `["emails", "urls"]` donne les adresses et les liens, et le résultat est donné pour chaque type. Les types sont `emails`, `urls`, `hashtags` et `mentions`. Indiquez `kinds` ou `kind`, pas les deux. Pas de `cursor` ici : pour les longues listes, utilisez `output_path`, où une ligne `[kind]` précède les éléments de chaque type. |
 | `deduplicate` | `true` ou `false` | Non | `true` pour lister chaque élément une seule fois, avec son nombre d'apparitions. Par défaut : `false`. |
 | `sort` | `appearance`, `asc`, `desc` | Non | L'ordre : `appearance` (celui du texte), `asc` (de A à Z) ou `desc` (de Z à A). Par défaut : `appearance`. |
 | `case_sensitive` | `true` ou `false` | Non | `true` pour distinguer majuscules et minuscules. Par défaut : `false`. Refusé pour les liens, où les majuscules comptent toujours. |
@@ -50,11 +50,11 @@ Ou appelle cet outil directement par son nom :
 | `cursor` | nombre entier | Non | La position où reprendre une longue liste : la valeur `next_cursor` de la réponse précédente. À ne pas donner avec `output_path`. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier texte pour la liste entière, un élément par ligne. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `extract_items`
 
-Tu demandes : « Relève les e-mails de C:/Documents/compte-rendu.txt, sans doublon »
+Vous demandez : « Relève les e-mails de C:/Documents/compte-rendu.txt, sans doublon »
 
 Paramètres envoyés :
 
@@ -107,11 +107,11 @@ Le fichier contient 3 adresses, dont 2 différentes : celle de Marie Leroy, cit�
 
 ### Comment extraire les adresses e-mail d'un PDF ?
 
-En deux étapes : `extract_text` enregistre le texte du PDF dans un fichier, puis `extract_items` y relève les adresses. Demande les deux dans la même phrase, et Claude les enchaîne. Un PDF scanné sans texte ne donnera rien.
+En deux étapes : `extract_text` enregistre le texte du PDF dans un fichier, puis `extract_items` y relève les adresses. Demandez les deux dans la même phrase, et Claude les enchaîne. Un PDF scanné sans texte ne donnera rien.
 
 ### Comment supprimer les doublons d'une liste d'e-mails ?
 
-Mets ta liste dans un fichier texte et demande les e-mails « sans doublon ». Les adresses qui ne diffèrent que par les majuscules sont réunies, et l'outil indique combien de fois chacune apparaît.
+Mettez votre liste dans un fichier texte et demandez les e-mails « sans doublon ». Les adresses qui ne diffèrent que par les majuscules sont réunies, et l'outil indique combien de fois chacune apparaît.
 
 ## Outils proches
 
@@ -123,7 +123,7 @@ Mets ta liste dans un fichier texte et demande les e-mails « sans doublon ». L
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ### Toolset 2, 21 décembre 2026
 

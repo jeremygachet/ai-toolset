@@ -10,7 +10,7 @@ lang: fr
 
 `duration_between` calcule le temps écoulé entre deux moments précis, avec date et heure. De 22 h 15 le 18 décembre 2026 à 6 h 45 le lendemain, il trouve 8 h 30, soit 8,5 heures. Il tient compte des changements d'heure : à Paris, la nuit du 28 au 29 mars 2026 dure une heure de moins.
 
-Outil `duration_between` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `duration_between` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `duration_between` ?
 
@@ -20,7 +20,7 @@ Outil `duration_between` de [Toolset](../toolset.md), famille [Dates, durées et
 
 ## Comment lancer `duration_between` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset combien de temps entre 22h15 le 18/12/2026 et 6h45 le 19/12/2026 à Paris ?
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset durée d'un incident du 18/12/2026 à 8h45 au 18/12/2026 à 17h20, heure de Paris
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset duration_between 2026-12-18T22:15:00 2026-12-19T06:45:00 Europe/Paris
@@ -38,15 +38,15 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `start_datetime` | texte | Oui | Le début, au format ISO 8601 : `2026-12-18T22:15:00`, avec un décalage comme `+01:00` ou un `Z` si tu le connais. |
+| `start_datetime` | texte | Oui | Le début, au format ISO 8601 : `2026-12-18T22:15:00`, avec un décalage comme `+01:00` ou un `Z` si vous le connaissez. |
 | `end_datetime` | texte | Oui | La fin, dans le même format. L'heure est obligatoire pour les deux valeurs. |
 | `time_zone` | texte | Non | Le fuseau, comme `Europe/Paris`. Il est nécessaire si une des valeurs n'a ni décalage ni `Z`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `duration_between`
 
-Tu demandes : « J'ai travaillé de 22 h le 28/03/2026 à 6 h le 29/03/2026 à Paris. Combien d'heures ? »
+Vous demandez : « J'ai travaillé de 22 h le 28/03/2026 à 6 h le 29/03/2026 à Paris. Combien d'heures ? »
 
 Paramètres envoyés :
 
@@ -81,7 +81,7 @@ La durée réelle est de 7 heures, et non 8 : cette nuit-là, l'horloge passe di
 
 ## À savoir
 
-- Le résultat est le temps réel écoulé. Les pauses ne sont pas déduites ; retire-les avec `add_subtract_durations`.
+- Le résultat est le temps réel écoulé. Les pauses ne sont pas déduites ; retirez-les avec `add_subtract_durations`.
 - Une heure qui n'existe pas, ou qui existe deux fois le jour d'un changement d'heure, est refusée avec une explication.
 - Dans `total_days`, un jour vaut toujours 24 heures.
 
@@ -93,11 +93,11 @@ Elle dure une heure de plus. À Paris, de 22 h le 24 octobre 2026 à 6 h le 25 o
 
 ### Comment calculer une durée qui passe minuit ?
 
-Donne la date de chaque heure : le programme n'a alors aucun doute sur le jour. De 22 h 15 le 18 décembre à 6 h 45 le 19 décembre, il compte 8 h 30.
+Donnez la date de chaque heure : le programme n'a alors aucun doute sur le jour. De 22 h 15 le 18 décembre à 6 h 45 le 19 décembre, il compte 8 h 30.
 
 ### Comment calculer la durée d'un vol entre deux fuseaux ?
 
-Donne chaque heure locale avec son décalage, par exemple `+01:00` pour Paris en hiver et `-05:00` pour New York. L'outil compare alors les deux instants réels, sans utiliser `time_zone`.
+Donnez chaque heure locale avec son décalage, par exemple `+01:00` pour Paris en hiver et `-05:00` pour New York. L'outil compare alors les deux instants réels, sans utiliser `time_zone`.
 
 ## Outils proches
 

@@ -10,7 +10,7 @@ lang: fr
 
 `fuel_cost` calcule le carburant nécessaire pour un trajet et son coût. Par exemple, 100 km avec une voiture qui consomme 6 litres aux 100 km et un carburant à 1,80 € le litre coûtent 10,80 €. L'outil donne aussi le coût par kilomètre, gère l'aller-retour et accepte les miles et les gallons.
 
-Outil `fuel_cost` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `fuel_cost` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `fuel_cost` ?
 
@@ -20,14 +20,14 @@ Outil `fuel_cost` de [Toolset](../toolset.md), famille [Argent, prêts et éparg
 
 ## Comment lancer `fuel_cost` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset carburant pour 465 km, 6,5 l aux 100 km, 1,75 € le litre, aller simple
 /toolset coût aller-retour de 465 km à 6,5 l/100 km et 1,75 € le litre
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset fuel_cost 100 km 6 l_per_100km 1.8 per_liter
@@ -41,16 +41,16 @@ Ou appelle cet outil directement par son nom :
 | `distance_unit` | `km`, `mi` | Oui | L'unité de la distance : `km` pour des kilomètres, `mi` pour des miles. |
 | `efficiency` | nombre | Oui | La consommation du véhicule, dans l'unité de `efficiency_unit`. |
 | `efficiency_unit` | `l_per_100km`, `km_per_l`, `mpg_us`, `mpg_uk` | Oui | L'unité de la consommation : `l_per_100km` litres aux 100 km, `km_per_l` kilomètres par litre, `mpg_us` miles par gallon américain, `mpg_uk` miles par gallon britannique. |
-| `fuel_price` | nombre | Oui | Le prix du carburant, dans ta monnaie. |
+| `fuel_price` | nombre | Oui | Le prix du carburant, dans votre monnaie. |
 | `fuel_price_unit` | `per_liter`, `per_gallon_us` | Oui | Ce que couvre ce prix : `per_liter` pour un litre, `per_gallon_us` pour un gallon américain. |
 | `round_trip` | `true` ou `false` | Non | `true` pour compter la distance deux fois, aller et retour. Par défaut : `false`. |
 | `decimals` | nombre entier | Non | Le nombre de décimales des montants, de 0 à 6. Par défaut : 2. Le coût par kilomètre en a toujours au moins 4. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `fuel_cost`
 
-Tu demandes : « Combien coûte l'aller-retour pour une ville à 465 km, avec 6,5 litres aux 100 et 1,75 € le litre ? »
+Vous demandez : « Combien coûte l'aller-retour pour une ville à 465 km, avec 6,5 litres aux 100 et 1,75 € le litre ? »
 
 Paramètres envoyés :
 
@@ -89,17 +89,17 @@ L'aller-retour fait 930 km. Il faut 60,45 litres, soit 105,79 € de carburant.
 
 - Seul le carburant est compté : ni les péages, ni l'usure, ni l'assurance.
 - La consommation est supposée constante. Elle change avec la vitesse, la charge et la circulation.
-- L'outil ne calcule pas la distance entre deux villes : donne-la.
+- L'outil ne calcule pas la distance entre deux villes : indiquez-la.
 
 ## Questions fréquentes
 
 ### Comment calculer la consommation d'un trajet en litres ?
 
-Multiplie la distance par la consommation aux 100 km, puis divise par 100. Pour 465 km à 6,5 litres aux 100, cela fait environ 30,2 litres.
+Multipliez la distance par la consommation aux 100 km, puis divisez par 100. Pour 465 km à 6,5 litres aux 100, cela fait environ 30,2 litres.
 
 ### Combien de litres aux 100 km font 30 miles par gallon ?
 
-Environ 7,84 litres aux 100 km avec le gallon américain, et 9,42 avec le gallon britannique. Vérifie lequel est utilisé, car le gallon britannique est plus grand.
+Environ 7,84 litres aux 100 km avec le gallon américain, et 9,42 avec le gallon britannique. Vérifiez lequel est utilisé, car le gallon britannique est plus grand.
 
 ## Outils proches
 

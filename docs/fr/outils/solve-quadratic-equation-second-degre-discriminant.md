@@ -1,6 +1,6 @@
 ---
 title: "Résoudre une équation du second degré avec le discriminant"
-description: "Résous ax² + bx + c = 0 : discriminant, racines réelles ou complexes et sommet de la parabole. Exemple : x² - 3x + 2 = 0 a pour solutions 1 et 2."
+description: "Résolvez ax² + bx + c = 0 : discriminant, racines réelles ou complexes et sommet de la parabole. Exemple : x² - 3x + 2 = 0 a pour solutions 1 et 2."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `solve_quadratic` résout une équation du second degré de la forme ax² + bx + c = 0. Il donne le discriminant, les solutions et le sommet de la parabole. Par exemple, x² - 3x + 2 = 0 a deux solutions, 2 et 1, et son discriminant vaut 1. S'il n'y a pas de solution réelle, l'outil donne les solutions complexes.
 
-Outil `solve_quadratic` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `solve_quadratic` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `solve_quadratic` ?
 
@@ -20,14 +20,14 @@ Outil `solve_quadratic` de [Toolset](../toolset.md), famille [Calculs et statist
 
 ## Comment lancer `solve_quadratic` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset résous 2x² - 4x - 6 = 0
 /toolset quelles sont les solutions de x² + 2x + 5 = 0 ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset solve_quadratic 1 -3 2
@@ -41,11 +41,11 @@ Ou appelle cet outil directement par son nom :
 | `b` | nombre | Oui | Le nombre devant x, avec son signe. |
 | `c` | nombre | Oui | Le nombre seul, avec son signe. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `solve_quadratic`
 
-Tu demandes : « Résous 2x² - 4x - 6 = 0. »
+Vous demandez : « Résous 2x² - 4x - 6 = 0. »
 
 Paramètres envoyés :
 
@@ -84,7 +84,7 @@ L'équation a deux solutions : 3 et -1. La parabole est au plus bas en x = 1, o�
 
 ## À savoir
 
-- Mets d'abord tout du même côté : 2x² = 4x + 6 devient 2x² - 4x - 6 = 0.
+- Mettez d'abord tout du même côté : 2x² = 4x + 6 devient 2x² - 4x - 6 = 0.
 - Les solutions sont des nombres décimaux : la racine de 2 s'affiche 1,4142135623731, pas √2.
 
 ## Questions fréquentes

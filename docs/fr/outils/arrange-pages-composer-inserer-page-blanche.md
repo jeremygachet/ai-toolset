@@ -1,6 +1,6 @@
 ---
 title: "Insérer une page blanche et recomposer un PDF page par page"
-description: "Recompose un PDF selon un plan : ordre des pages, rotation de certaines, pages blanches ajoutées, pages répétées ou laissées de côté, en une seule fois."
+description: "Recomposez un PDF selon un plan : ordre des pages, rotation de certaines, pages blanches ajoutées, pages répétées ou laissées de côté, en une seule fois."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # Insérer une page blanche et recomposer un PDF page par page
 
-`arrange_pages` construit un nouveau PDF en suivant une liste, page après page. Chaque élément est une page de l'original, tournée si tu le demandes, ou une page blanche. Par exemple, « page 1, page blanche, page 2 tournée » transforme une annexe de 2 pages en un document de 3 pages.
+`arrange_pages` construit un nouveau PDF en suivant une liste, page après page. Chaque élément est une page de l'original, tournée si vous le demandez, ou une page blanche. Par exemple, « page 1, page blanche, page 2 tournée » transforme une annexe de 2 pages en un document de 3 pages.
 
-Outil `arrange_pages` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `arrange_pages` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `arrange_pages` ?
 
@@ -20,14 +20,14 @@ Outil `arrange_pages` de [Toolset](../toolset.md), famille [Pages de PDF](../too
 
 ## Comment lancer `arrange_pages` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset page blanche après la page 1 de C:/Documents/annexe.pdf, dans C:/Documents/a.pdf
 /toolset avec C:/Documents/contrat.pdf, fais C:/Documents/essai.pdf : page 3, page blanche, puis page 1 tournée à droite
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset arrange_pages C:/Documents/annexe.pdf [1, blanche, 2] C:/Documents/annexe-recto.pdf
@@ -39,16 +39,16 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `path` | texte | Non | Le chemin complet du PDF de départ. |
 | `page_plan` | liste : `page` (facultatif) nombre entier ; `rotate` (facultatif) `90`, `180`, `270` ; `blank` (facultatif) `true` ou `false` | Oui | Les pages du nouveau fichier, dans l'ordre. Un élément est soit `page`, le numéro dans l'original, avec `rotate` si besoin, soit `blank` à `true`, seul, pour une page blanche. `rotate` tourne dans le sens des aiguilles d'une montre. |
-| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`. |
-| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
+| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilisez `output_folder`. |
+| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donnez `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
 | `output_folder` | texte | Non | Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier. |
 | `suffix` | texte | Non | Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `arrange_pages`
 
-Tu demandes : « Dans l'annexe, ajoute une page blanche après la page 1 et tourne la page 2 vers la droite. »
+Vous demandez : « Dans l'annexe, ajoute une page blanche après la page 1 et tourne la page 2 vers la droite. »
 
 Paramètres envoyés :
 
@@ -98,19 +98,19 @@ Le nouveau fichier a 3 pages : la page 1, une page blanche et la page 2 tournée
 ## À savoir
 
 - Une page blanche prend le format de la page 1 de l'original.
-- Les pages absentes du plan ne sont pas reprises. La réponse en donne la liste dans `pages_left_out` : regarde-la avant d'envoyer le fichier.
+- Les pages absentes du plan ne sont pas reprises. La réponse en donne la liste dans `pages_left_out` : regardez-la avant d'envoyer le fichier.
 - Le nouveau fichier perd les signets, les pièces jointes, les liens entre pages et les propriétés. Les formulaires ne peuvent plus être remplis et les signatures ne sont plus valides.
-- Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
+- Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
 
 ## Questions fréquentes
 
 ### Comment ajouter une page blanche dans un PDF ?
 
-Dis à Claude après quelle page la placer, et quelles pages garder. `arrange_pages` crée un nouveau fichier avec la page blanche au bon endroit.
+Indiquez à Claude après quelle page la placer, et quelles pages garder. `arrange_pages` crée un nouveau fichier avec la page blanche au bon endroit.
 
 ### Peut-on mélanger les pages de deux PDF différents ?
 
-Pas directement : `arrange_pages` lit un seul fichier. Réunis d'abord les deux documents avec `merge_pdfs`, puis recompose le résultat.
+Pas directement : `arrange_pages` lit un seul fichier. Réunissez d'abord les deux documents avec `merge_pdfs`, puis recomposez le résultat.
 
 ## Outils proches
 

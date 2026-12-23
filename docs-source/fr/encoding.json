@@ -31,13 +31,13 @@
       "escape_style": "Pour encoder en `unicode_escapes` : `js_es6` ou `js_utf16` pour JavaScript, `css` pour une feuille de style. Par défaut : `js_es6`."
     },
     "example": {
-      "request": "Tu demandes : « Encode “café & thé” pour un paramètre d'URL »",
+      "request": "Vous demandez : « Encode “café & thé” pour un paramètre d'URL »",
       "explanation": "Les espaces, le signe & et les lettres accentuées deviennent des codes. Le texte peut alors être placé dans un lien sans le casser."
     },
     "limits": [
       "Encoder n'est pas chiffrer : toute personne qui a le texte encodé peut le relire.",
       "Le décodage attend du texte UTF-8. Un fichier PDF ou une image en Base64 est refusé.",
-      "Le Morse n'accepte pas les lettres accentuées : écris ETE au lieu de ÉTÉ.",
+      "Le Morse n'accepte pas les lettres accentuées : écrivez ETE au lieu de ÉTÉ.",
       "Une option sans effet pour le format choisi est refusée, pour éviter une fausse impression de réglage."
     ],
     "faq": [
@@ -47,7 +47,7 @@
       },
       {
         "q": "Faut-il encoder toute l'URL ou seulement le paramètre ?",
-        "a": "Encode seulement la valeur du paramètre avec `component` : les signes ?, & et = y deviennent des codes. Utilise `full` pour un lien complet déjà bien construit, car ces signes y gardent leur rôle."
+        "a": "Encodez seulement la valeur du paramètre avec `component` : les signes ?, & et = y deviennent des codes. Utilisez `full` pour un lien complet déjà bien construit, car ces signes y gardent leur rôle."
       },
       {
         "q": "Pourquoi é devient-il %C3%A9 dans une adresse ?",
@@ -60,7 +60,7 @@
     "title": "Calculer l'empreinte SHA-256 ou MD5 d'un texte",
     "summary": "Calculer l'empreinte d'un texte : SHA-256, MD5...",
     "description": "Calcule l'empreinte exacte d'un texte en SHA-256, SHA-384, SHA-512, SHA-1 ou MD5, en hexadécimal ou en Base64, et signale un espace oublié.",
-    "answer": "`hash_text` calcule l'empreinte d'un texte, aussi appelée hash ou condensat, avec SHA-256, SHA-384, SHA-512, SHA-1 ou MD5. Le même texte donne toujours la même empreinte, et une seule lettre changée la transforme. MD5 et SHA-1 ne conviennent pas à la sécurité : garde-les pour repérer une modification accidentelle.",
+    "answer": "`hash_text` calcule l'empreinte d'un texte, aussi appelée hash ou condensat, avec SHA-256, SHA-384, SHA-512, SHA-1 ou MD5. Le même texte donne toujours la même empreinte, et une seule lettre changée la transforme. MD5 et SHA-1 ne conviennent pas à la sécurité : gardez-les pour repérer une modification accidentelle.",
     "uses": [
       "Comparer deux textes sans les relire : des empreintes SHA-256 différentes prouvent qu'ils diffèrent.",
       "Vérifier la valeur attendue par une API, un cache ou un test.",
@@ -73,23 +73,23 @@
     "parameters": {
       "text": "Le texte exact, lu en UTF-8. Chaque espace et chaque majuscule comptent.",
       "algorithm": "La méthode : `sha256`, `sha384` ou `sha512`. `sha1` et `md5` existent pour d'anciens systèmes et ne sont pas sûrs.",
-      "algorithms": "Plusieurs méthodes pour le même texte, sous forme de liste : `[\"sha256\", \"md5\"]` donne les deux empreintes. Les méthodes sont `sha256`, `sha384`, `sha512`, `sha1` et `md5`. Donne `algorithms` ou `algorithm`, pas les deux. Le résultat donne une empreinte pour chaque méthode.",
+      "algorithms": "Plusieurs méthodes pour le même texte, sous forme de liste : `[\"sha256\", \"md5\"]` donne les deux empreintes. Les méthodes sont `sha256`, `sha384`, `sha512`, `sha1` et `md5`. Donnez `algorithms` ou `algorithm`, pas les deux. Le résultat donne une empreinte pour chaque méthode.",
       "digest_format": "L'écriture du résultat : `hex` (hexadécimal) ou `base64`. Par défaut : `hex`."
     },
     "example": {
-      "request": "Tu demandes : « Calcule le SHA-256 du texte “Bonjour” »",
+      "request": "Vous demandez : « Calcule le SHA-256 du texte “Bonjour” »",
       "explanation": "L'empreinte de « Bonjour » a 64 caractères hexadécimaux. Avec « bonjour » en minuscules, elle serait entièrement différente."
     },
     "limits": [
-      "MD5 et SHA-1 sont cassés pour la sécurité : on sait fabriquer deux contenus différents avec la même empreinte. N'en fais ni une signature ni une protection.",
-      "Pour enregistrer des mots de passe, même SHA-256 seul ne suffit pas. Utilise une méthode prévue pour cela, comme Argon2 ou bcrypt.",
-      "Le texte que tu écris reste visible dans ta conversation. N'y mets pas de vrai mot de passe.",
-      "Pour un fichier, utilise `checksum_file`, qui lit ses octets exacts."
+      "MD5 et SHA-1 sont cassés pour la sécurité : on sait fabriquer deux contenus différents avec la même empreinte. N'en faites ni une signature ni une protection.",
+      "Pour enregistrer des mots de passe, même SHA-256 seul ne suffit pas. Utilisez une méthode prévue pour cela, comme Argon2 ou bcrypt.",
+      "Le texte que vous écrivez reste visible dans votre conversation. N'y mettez pas de vrai mot de passe.",
+      "Pour un fichier, utilisez `checksum_file`, qui lit ses octets exacts."
     ],
     "faq": [
       {
         "q": "MD5 est-il encore sûr ?",
-        "a": "Non, MD5 n'est plus sûr, et SHA-1 non plus. On peut créer volontairement deux contenus qui ont la même empreinte. Ils restent utilisables pour détecter une erreur de copie, mais choisis SHA-256 dès qu'une personne malveillante pourrait intervenir."
+        "a": "Non, MD5 n'est plus sûr, et SHA-1 non plus. On peut créer volontairement deux contenus qui ont la même empreinte. Ils restent utilisables pour détecter une erreur de copie, mais choisissez SHA-256 dès qu'une personne malveillante pourrait intervenir."
       },
       {
         "q": "Peut-on retrouver un texte à partir de son empreinte SHA-256 ?",
@@ -109,7 +109,7 @@
     "answer": "`decode_jwt` lit un jeton JWT et affiche son en-tête, son contenu et ses dates sous une forme lisible. Par exemple, la valeur `iat` 1764576000 devient le 1er décembre 2025 à 8 h UTC. L'outil ne vérifie pas la signature : il montre ce que le jeton déclare, sans prouver que c'est vrai.",
     "uses": [
       "Comprendre pourquoi une API refuse un jeton : date dépassée, mauvais destinataire ou droit absent.",
-      "Contrôler les informations que ton application place dans ses jetons de test.",
+      "Contrôler les informations que votre application place dans ses jetons de test.",
       "Lire l'algorithme de signature annoncé dans l'en-tête."
     ],
     "requests": [
@@ -120,18 +120,18 @@
       "token": "Le jeton entier, avec ses trois parties séparées par des points."
     },
     "example": {
-      "request": "Tu demandes : « Que contient ce jeton JWT de test ? »",
+      "request": "Vous demandez : « Que contient ce jeton JWT de test ? »",
       "explanation": "Ce jeton fictif concerne l'utilisateur 42, Marie Leroy. Il déclare avoir été créé le 1er décembre 2025 à 8 h UTC. Sa signature n'a pas été contrôlée."
     },
     "limits": [
-      "Ne te fie pas au contenu pour accorder un accès : sans contrôle de la signature, n'importe qui peut écrire un jeton semblable.",
-      "Un jeton valide ouvre un accès. Évite de coller un jeton de production encore actif dans une conversation.",
+      "Ne vous fiez pas au contenu pour accorder un accès : sans contrôle de la signature, n'importe qui peut écrire un jeton semblable.",
+      "Un jeton valide ouvre un accès. Évitez de coller un jeton de production encore actif dans une conversation.",
       "Les dates sont données en UTC."
     ],
     "faq": [
       {
         "q": "Le contenu d'un JWT est-il chiffré ?",
-        "a": "Non, pas dans un JWT signé ordinaire. Son contenu est seulement encodé en Base64 et se lit sans clé. N'y place donc ni mot de passe ni donnée confidentielle."
+        "a": "Non, pas dans un JWT signé ordinaire. Son contenu est seulement encodé en Base64 et se lit sans clé. N'y placez donc ni mot de passe ni donnée confidentielle."
       },
       {
         "q": "Que veulent dire iat, nbf et exp dans un JWT ?",
@@ -139,7 +139,7 @@
       },
       {
         "q": "Comment vérifier la signature d'un JWT ?",
-        "a": "Utilise la bibliothèque JWT de ton serveur, avec la clé attendue et l'algorithme que tu as choisi. `decode_jwt` ne demande aucune clé et renvoie toujours `signature_verified` à `false`."
+        "a": "Utilisez la bibliothèque JWT de votre serveur, avec la clé attendue et l'algorithme que vous avez choisi. `decode_jwt` ne demande aucune clé et renvoie toujours `signature_verified` à `false`."
       }
     ]
   },
@@ -162,7 +162,7 @@
       "text": "Le texte à examiner, de 1 à 120 caractères."
     },
     "example": {
-      "request": "Tu demandes : « Y a-t-il un espace insécable dans “5 €” ? »",
+      "request": "Vous demandez : « Y a-t-il un espace insécable dans “5 €” ? »",
       "explanation": "Oui. Le deuxième caractère porte le code U+00A0 : c'est un espace insécable, qui garde le nombre et le symbole sur la même ligne."
     },
     "limits": [
@@ -174,7 +174,7 @@
     "faq": [
       {
         "q": "Comment savoir si un espace est insécable ?",
-        "a": "Regarde son code : U+00A0 est un espace insécable, U+202F un espace fin insécable et U+0020 un espace ordinaire. `inspect_unicode` affiche ce code pour chaque caractère."
+        "a": "Regardez son code : U+00A0 est un espace insécable, U+202F un espace fin insécable et U+0020 un espace ordinaire. `inspect_unicode` affiche ce code pour chaque caractère."
       },
       {
         "q": "Pourquoi un émoji compte-t-il pour plusieurs caractères ?",

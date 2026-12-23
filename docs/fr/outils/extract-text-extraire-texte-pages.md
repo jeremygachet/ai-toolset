@@ -1,6 +1,6 @@
 ---
 title: "Extraire le texte d'un PDF, en entier ou page par page"
-description: "Récupère le texte d'un PDF ou de quelques pages, avec le numéro de chaque page, et enregistre-le au besoin dans un fichier. Les pages scannées sont signalées."
+description: "Récupérez le texte d'un PDF ou de quelques pages, avec le numéro de chaque page, et enregistrez-le au besoin dans un fichier. Les pages scannées sont signalées."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `extract_text` lit le texte enregistré dans un PDF, pour tout le document ou pour les pages choisies. Il le donne tel quel, sans le résumer ni le corriger. Par exemple, la page 4 d'un contrat peut donner « Le préavis est de 45 jours. » Une page scannée n'a pas de texte à lire, et l'outil le dit.
 
-Outil `extract_text` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `extract_text` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `extract_text` ?
 
@@ -20,14 +20,14 @@ Outil `extract_text` de [Toolset](../toolset.md), famille [Lire un PDF](../tools
 
 ## Comment lancer `extract_text` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset extrais le texte de la page 4 de C:/Documents/contrat.pdf
 /toolset enregistre tout le texte de C:/Documents/contrat.pdf dans C:/Documents/contrat.txt
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset extract_text C:/Documents/contrat.pdf 4
@@ -41,11 +41,11 @@ Ou appelle cet outil directement par son nom :
 | `pages` | texte | Non | Les pages à lire : `"1-3,5,8-last"`, `odd` (impaires) ou `even` (paires). Par défaut : toutes les pages. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `extract_text`
 
-Tu demandes : « Que dit la page 4 du contrat ? »
+Vous demandez : « Que dit la page 4 du contrat ? »
 
 Paramètres envoyés :
 
@@ -75,8 +75,8 @@ L'outil rend le texte de la page 4, avec ses retours à la ligne. Le préavis du
 
 - Il n'y a pas de reconnaissance de caractères (OCR) : une page scannée est une image, et l'outil n'y trouve aucun mot.
 - Les images et la mise en page ne sont pas rendues. Avec plusieurs pages, une ligne comme `--- Page 1 ---` précède chacune.
-- Au-delà de 20 000 caractères, la réponse est trop longue et l'outil la refuse. Demande moins de pages, ou un enregistrement dans un fichier.
-- Le PDF est lu sur ton ordinateur, mais le texte demandé arrive dans la conversation avec Claude. Il n'y est pas affiché si tu l'enregistres dans un fichier.
+- Au-delà de 20 000 caractères, la réponse est trop longue et l'outil la refuse. Demandez moins de pages, ou un enregistrement dans un fichier.
+- Le PDF est lu sur votre ordinateur, mais le texte demandé arrive dans la conversation avec Claude. Il n'y est pas affiché si vous l'enregistrez dans un fichier.
 
 ## Questions fréquentes
 
@@ -86,7 +86,7 @@ Le plus souvent, le PDF vient d'un scanner : ses pages sont des images, sans tex
 
 ### Comment convertir un PDF en fichier texte ?
 
-Demande à Claude d'enregistrer le texte dans un nouveau fichier `.txt` et donne son chemin. L'outil écrit tout le texte, même s'il est trop long pour s'afficher dans la conversation.
+Demandez à Claude d'enregistrer le texte dans un nouveau fichier `.txt` et donnez son chemin. L'outil écrit tout le texte, même s'il est trop long pour s'afficher dans la conversation.
 
 ## Outils proches
 

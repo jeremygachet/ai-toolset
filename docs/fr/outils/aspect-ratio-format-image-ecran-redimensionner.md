@@ -1,6 +1,6 @@
 ---
 title: "Trouver le format d'une image (16:9, 4:3) et la redimensionner"
-description: "Calcule le rapport largeur sur hauteur d'une image, d'une vidéo ou d'un écran, puis la dimension qui manque pour changer de taille sans déformer."
+description: "Calculez le rapport largeur sur hauteur d'une image, d'une vidéo ou d'un écran, puis la dimension qui manque pour changer de taille sans déformer."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # Trouver le format d'une image (16:9, 4:3) et la redimensionner
 
-`aspect_ratio` trouve le format d'une image, d'une vidéo ou d'un écran à partir de sa largeur et de sa hauteur. Par exemple, 1920 × 1080 est au format 16:9. Si tu donnes une nouvelle largeur, l'outil calcule la hauteur qui garde les proportions : pour 1280 pixels de large, c'est 720 pixels.
+`aspect_ratio` trouve le format d'une image, d'une vidéo ou d'un écran à partir de sa largeur et de sa hauteur. Par exemple, 1920 × 1080 est au format 16:9. Si vous donnez une nouvelle largeur, l'outil calcule la hauteur qui garde les proportions : pour 1280 pixels de large, c'est 720 pixels.
 
-Outil `aspect_ratio` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `aspect_ratio` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `aspect_ratio` ?
 
@@ -20,14 +20,14 @@ Outil `aspect_ratio` de [Toolset](../toolset.md), famille [Calculs et statistiqu
 
 ## Comment lancer `aspect_ratio` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset quel est le format d'une image de 4000 x 3000 ?
 /toolset redimensionne 1920 x 1080 pour une largeur de 1280, quelle hauteur ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset aspect_ratio 1920 1080 1280
@@ -39,14 +39,14 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `width` | nombre | Oui | La largeur de départ, en pixels ou dans une autre unité. |
 | `height` | nombre | Oui | La hauteur de départ, dans la même unité que la largeur. |
-| `target_width` | nombre | Non | La nouvelle largeur voulue. L'outil calcule la hauteur. Ne la donne pas en même temps que `target_height`. |
-| `target_height` | nombre | Non | La nouvelle hauteur voulue. L'outil calcule la largeur. Ne la donne pas en même temps que `target_width`. |
+| `target_width` | nombre | Non | La nouvelle largeur voulue. L'outil calcule la hauteur. Ne la donnez pas en même temps que `target_height`. |
+| `target_height` | nombre | Non | La nouvelle hauteur voulue. L'outil calcule la largeur. Ne la donnez pas en même temps que `target_width`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `aspect_ratio`
 
-Tu demandes : « Ma photo fait 4000 × 3000 pixels, quelle hauteur pour une largeur de 1200 ? »
+Vous demandez : « Ma photo fait 4000 × 3000 pixels, quelle hauteur pour une largeur de 1200 ? »
 
 Paramètres envoyés :
 
