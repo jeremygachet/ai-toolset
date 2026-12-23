@@ -10,7 +10,7 @@ lang: fr
 
 `format_sql` met du texte SQL en forme pour qu'il soit facile à lire : une clause par ligne, mots-clés en capitales, un retrait fixe. Il sait aussi mettre une requête sur une seule ligne compacte. Il connaît PostgreSQL, MySQL, SQLite et SQL Server. Il ne fait que réécrire le texte : le SQL n'est jamais exécuté.
 
-Outil `format_sql` de [Toolset](../toolset.md), famille [SQL](../toolset.md#sql). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `format_sql` de [Toolset](../toolset.md), famille [SQL](../toolset.md#sql). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `format_sql` ?
 
@@ -20,7 +20,7 @@ Outil `format_sql` de [Toolset](../toolset.md), famille [SQL](../toolset.md#sql)
 
 ## Comment lancer `format_sql` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset mets en forme ce SQL pour PostgreSQL : select id,name from users where age>30
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset mets la requête de C:/Documents/requete.sql sur une seule ligne
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset format_sql "select id,name from users u join orders o on o.user_id=u.id where o.total>100 order by name" postgresql
@@ -38,7 +38,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | Non | Le SQL lui-même, s'il est court. Donne exactement un seul de `text`, `path`, `texts` et `paths`. |
+| `text` | texte | Non | Le SQL lui-même, s'il est court. Indiquez exactement un seul de `text`, `path`, `texts` et `paths`. |
 | `path` | texte | Non | Le chemin complet du fichier qui contient le SQL, à la place de `text`. |
 | `texts` | liste : texte | Non | À la place de `text` : de 1 à 100 textes SQL. Chacun a sa propre réponse, dans le même ordre. |
 | `paths` | liste : texte | Non | À la place de `path` : de 1 à 100 chemins complets de fichiers qui contiennent du SQL. Chaque fichier a sa propre réponse. |
@@ -51,11 +51,11 @@ Ou appelle cet outil directement par son nom :
 | `max_line` | nombre entier | Non | En mise en forme `expanded`, la largeur jusqu'à laquelle une parenthèse reste sur une ligne, de 20 à 200. Par défaut : 50. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `format_sql`
 
-Tu demandes : « Mets en forme ce SQL pour PostgreSQL : select id,name from users u join orders o on o.user_id=u.id where o.total>100 order by name »
+Vous demandez : « Mets en forme ce SQL pour PostgreSQL : select id,name from users u join orders o on o.user_id=u.id where o.total>100 order by name »
 
 Paramètres envoyés :
 
@@ -88,10 +88,10 @@ Le résultat est dans `untrusted_content` : chaque clause commence une ligne, le
 
 ## À savoir
 
-- L'outil ne fait que lire et réécrire le texte SQL. Il ne l'exécute jamais, ne voit pas ta base de données et ne peut pas prouver qu'une requête est juste ou sûre.
+- L'outil ne fait que lire et réécrire le texte SQL. Il ne l'exécute jamais, ne voit pas votre base de données et ne peut pas prouver qu'une requête est juste ou sûre.
 - Un texte qui n'est pas du SQL valide pour le dialecte choisi est refusé, avec l'endroit du problème : il n'est pas mis en forme au hasard.
-- Donne le bon `dialect` pour les noms entre guillemets, `LIMIT` et `TOP`, et les autres écritures qui diffèrent d'une base à l'autre.
-- La mise en forme compacte supprime les commentaires, qui peuvent contenir des notes utiles. Garde le texte en mise en forme `expanded` si tu en as besoin.
+- Indiquez le bon `dialect` pour les noms entre guillemets, `LIMIT` et `TOP`, et les autres écritures qui diffèrent d'une base à l'autre.
+- La mise en forme compacte supprime les commentaires, qui peuvent contenir des notes utiles. Conservez le texte en mise en forme `expanded` si vous en avez besoin.
 
 ## Questions fréquentes
 
@@ -101,23 +101,23 @@ Non. Seuls les espaces, les retours à la ligne et la casse des mots-clés chang
 
 ### Mon SQL est-il envoyé à un site web ?
 
-Non. Le texte est mis en forme par un programme sur ton ordinateur. Il entre dans ta conversation avec Claude comme tout ce que tu y écris : ne colle donc pas un vrai mot de passe.
+Non. Le texte est mis en forme par un programme sur votre ordinateur. Il entre dans votre conversation avec Claude comme tout ce que vous y écrivez : ne collez donc pas un vrai mot de passe.
 
 ### Peut-il mettre en forme un fichier entier de nombreuses instructions ?
 
-Oui. Donne le fichier dans `path` : chaque instruction est mise en forme, et la réponse donne leur nombre. Pour plusieurs fichiers, utilise `paths`.
+Oui. Indiquez le fichier dans `path` : chaque instruction est mise en forme, et la réponse donne leur nombre. Pour plusieurs fichiers, utilisez `paths`.
 
 ## Outils proches
 
 - [Vérifier du SQL : erreurs, écritures risquées et lentes](check-sql-verificateur-sql-erreurs-risques.md) : `check_sql`
 - [Remplacer les valeurs d'une requête SQL par des paramètres](parameterize-sql-sql-remplacer-valeurs-parametres.md) : `parameterize_sql`
-- [Mettre entre guillemets les noms et valeurs SQL pour ta base](quote-sql-sql-entre-guillemets-noms-valeurs.md) : `quote_sql`
+- [Mettre entre guillemets les noms et valeurs SQL pour votre base](quote-sql-sql-entre-guillemets-noms-valeurs.md) : `quote_sql`
 
 ## Notes de version
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ### Toolset 2, 21 décembre 2026
 

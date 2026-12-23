@@ -1,6 +1,6 @@
 ---
 title: "Aplatir un formulaire PDF pour le rendre non modifiable"
-description: "Transforme les champs remplis d'un formulaire PDF en contenu fixe de la page : les réponses restent visibles et les champs ne peuvent plus être changés."
+description: "Transformez les champs remplis d'un formulaire PDF en contenu fixe de la page : les réponses restent visibles et les champs ne peuvent plus être changés."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `flatten_form_fields` aplatit un formulaire PDF : la valeur de chaque champ est dessinée sur la page, puis le champ est supprimé. Le résultat se lit comme avant, mais on ne peut plus cliquer dans une case pour changer la réponse. La copie est un nouveau fichier, et le formulaire d'origine reste modifiable.
 
-Outil `flatten_form_fields` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `flatten_form_fields` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `flatten_form_fields` ?
 
@@ -20,14 +20,14 @@ Outil `flatten_form_fields` de [Toolset](../toolset.md), famille [Pages de PDF](
 
 ## Comment lancer `flatten_form_fields` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset fige le formulaire C:/Documents/formulaire.pdf dans C:/Documents/inscription.pdf
 /toolset aplatis C:/Documents/formulaire.pdf pour que les réponses ne soient plus modifiables, dans C:/Documents/formulaire-final.pdf
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset flatten_form_fields C:/Documents/formulaire.pdf C:/Documents/inscription.pdf
@@ -38,16 +38,16 @@ Ou appelle cet outil directement par son nom :
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
 | `path` | texte | Non | Le chemin complet du formulaire PDF, déjà rempli. |
-| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`. |
-| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
+| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilisez `output_folder`. |
+| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donnez `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
 | `output_folder` | texte | Non | Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier. |
 | `suffix` | texte | Non | Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `flatten_form_fields`
 
-Tu demandes : « Fige ce formulaire pour que personne ne change les réponses. »
+Vous demandez : « Fige ce formulaire pour que personne ne change les réponses. »
 
 Paramètres envoyés :
 
@@ -87,17 +87,17 @@ Le formulaire avait un seul champ, rempli avec « Marie Leroy ». Ce nom fait ma
 - Figer n'est pas protéger : un logiciel d'édition peut encore modifier la page elle-même.
 - Les champs cachés, les mots de passe et les signatures vides ne sont pas dessinés. L'outil donne leur nom et la raison.
 - Les commentaires restent des commentaires. Une signature électronique n'est plus valide dans la copie.
-- Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
+- Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
 
 ## Questions fréquentes
 
 ### Comment rendre un formulaire PDF non modifiable ?
 
-Aplatis-le : les réponses deviennent du contenu fixe et les champs disparaissent. Garde l'original si tu dois le corriger plus tard, car l'opération ne s'annule pas dans la copie.
+Aplatissez-le : les réponses deviennent du contenu fixe et les champs disparaissent. Gardez l'original si vous devez le corriger plus tard, car l'opération ne s'annule pas dans la copie.
 
 ### Cet outil peut-il remplir un formulaire PDF ?
 
-Non, il fige seulement les valeurs déjà saisies. Remplis le formulaire dans ton lecteur PDF, enregistre-le, puis lance `flatten_form_fields`.
+Non, il fige seulement les valeurs déjà saisies. Remplissez le formulaire dans votre lecteur PDF, enregistrez-le, puis lancez `flatten_form_fields`.
 
 ## Outils proches
 

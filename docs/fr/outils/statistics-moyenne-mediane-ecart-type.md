@@ -1,6 +1,6 @@
 ---
 title: "Calculer moyenne, médiane, écart-type et quartiles d'une série"
-description: "Décris une série de nombres en un appel : moyenne, médiane, mode, écart-type, variance, quartiles et valeurs atypiques, avec les conventions d'Excel précisées."
+description: "Décrivez une série de nombres en un appel : moyenne, médiane, mode, écart-type, variance, quartiles et valeurs atypiques, conventions d'Excel précisées."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `statistics` résume une série de nombres : somme, moyenne, médiane, modes, minimum, maximum, écart-type, variance, quartiles et valeurs atypiques. Par exemple, pour 2, 4, 4, 4, 5, 5, 7 et 9, la moyenne est 5, la médiane 4,5 et l'écart-type de population 2. L'outil précise la méthode de calcul utilisée.
 
-Outil `statistics` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `statistics` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `statistics` ?
 
@@ -20,14 +20,14 @@ Outil `statistics` de [Toolset](../toolset.md), famille [Calculs et statistiques
 
 ## Comment lancer `statistics` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset moyenne, médiane et écart-type de 12, 15, 11, 14, 13 et 42
 /toolset y a-t-il une valeur atypique dans 1800, 1950, 2100, 2200, 9500 ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset statistics 2 4 4 4 5 5 7 9
@@ -39,11 +39,11 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `values` | liste : nombre | Oui | La liste des nombres à décrire, avec au moins une valeur. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `statistics`
 
-Tu demandes : « Décris cette série de délais en jours : 12, 15, 11, 14, 13, 42. »
+Vous demandez : « Décris cette série de délais en jours : 12, 15, 11, 14, 13, 42. »
 
 Paramètres envoyés :
 
@@ -103,7 +103,7 @@ Le délai moyen est d'environ 17,8 jours, mais la médiane est de 13,5 jours. La
 - L'outil donne deux écarts-types : `sample_std_dev` pour un échantillon (ECARTYPE.STANDARD dans Excel) et `population_std_dev` pour une population entière (ECARTYPE.PEARSON).
 - La liste `modes` est vide si aucune valeur ne se répète.
 - Les moyennes géométrique et harmonique manquent si une valeur est nulle ou négative.
-- Pour une colonne d'un fichier CSV, utilise `analyze_columns`.
+- Pour une colonne d'un fichier CSV, utilisez `analyze_columns`.
 
 ## Questions fréquentes
 
@@ -113,7 +113,7 @@ La médiane, si quelques valeurs sont très éloignées des autres. Pour les sal
 
 ### Quel écart-type choisir, échantillon ou population ?
 
-Échantillon, si tes valeurs sont une partie d'un ensemble plus grand, comme un sondage. Population, si tu as toutes les valeurs, comme les notes de toute une classe.
+Échantillon, si vos valeurs sont une partie d'un ensemble plus grand, comme un sondage. Population, si vous avez toutes les valeurs, comme les notes de toute une classe.
 
 ### Comment sait-on qu'une valeur est atypique ?
 

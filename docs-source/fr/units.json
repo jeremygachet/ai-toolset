@@ -3,8 +3,8 @@
     "slug": "convertir-unites-mesure",
     "title": "Convertir des unités : km, kg, litres, °C, Go dans Claude Code",
     "summary": "Convertir une longueur, un poids, un volume, une surface, une vitesse, une température ou des octets",
-    "description": "Convertis longueurs, poids, volumes, surfaces, vitesses, températures et octets avec un calcul exact, en local, directement dans Claude Code.",
-    "answer": "`convert_unit` convertit une valeur d'une unité à une autre : longueur, poids, volume, surface, vitesse, température ou taille de fichier. Le calcul est fait par un programme sur ton ordinateur, pas estimé par le modèle. Par exemple, 1 mile donne 1,609344 km.",
+    "description": "Convertissez longueurs, poids, volumes, surfaces, vitesses, températures et octets avec un calcul exact, en local, directement dans Claude Code.",
+    "answer": "`convert_unit` convertit une valeur d'une unité à une autre : longueur, poids, volume, surface, vitesse, température ou taille de fichier. Le calcul est fait par un programme sur votre ordinateur, pas estimé par le modèle. Par exemple, 1 mile donne 1,609344 km.",
     "uses": [
       "Passer des mesures américaines ou britanniques au système métrique : miles, livres, gallons, pouces.",
       "Convertir une température entre Celsius, Fahrenheit et kelvin.",
@@ -22,7 +22,7 @@
       "to_unit": "L'unité d'arrivée, dans la même catégorie."
     },
     "example": {
-      "request": "Tu demandes : « 1 mile, ça fait combien de kilomètres ? »",
+      "request": "Vous demandez : « 1 mile, ça fait combien de kilomètres ? »",
       "explanation": "Un mile vaut exactement 1,609344 kilomètre."
     },
     "limits": [
@@ -45,7 +45,7 @@
     "slug": "convertir-binaire-decimal-hexadecimal",
     "title": "Convertir un nombre en binaire, décimal ou hexadécimal",
     "summary": "Changer un nombre de base : binaire, décimal, hexadécimal, 2 à 36",
-    "description": "Change un nombre de base, de 2 à 36 : binaire, octal, décimal, hexadécimal. Conversion exacte en local dans Claude Code, même pour de très grands nombres.",
+    "description": "Changez un nombre de base, de 2 à 36 : binaire, octal, décimal, hexadécimal. Conversion exacte en local dans Claude Code, même pour de très grands nombres.",
     "answer": "`convert_number_base` écrit un nombre dans une autre base, de 2 à 36 : binaire, octal, décimal, hexadécimal ou toute autre base. Par exemple, 255 en décimal donne FF en hexadécimal. Le calcul est exact pour les grands nombres entiers, car le nombre est traité comme un texte.",
     "uses": [
       "Lire une valeur hexadécimale : couleur, adresse mémoire ou code d'erreur.",
@@ -64,7 +64,7 @@
       "uppercase": "`true` pour écrire les lettres en majuscules, `false` en minuscules. Par défaut : `true`."
     },
     "example": {
-      "request": "Tu demandes : « 255 en hexadécimal ? »",
+      "request": "Vous demandez : « 255 en hexadécimal ? »",
       "explanation": "255 en base 10 s'écrit FF en base 16."
     },
     "limits": [
@@ -86,7 +86,7 @@
     "slug": "calculer-densite-pixels-ecran",
     "title": "Calculer la densité de pixels (PPI) d'un écran",
     "summary": "Densité de pixels d'un écran (PPI)",
-    "description": "Calcule le PPI d'un écran à partir de sa définition et de sa diagonale : densité, taille d'un pixel, format et dimensions en centimètres.",
+    "description": "Calculez le PPI d'un écran à partir de sa définition et de sa diagonale : densité, taille d'un pixel, format et dimensions en centimètres.",
     "answer": "`screen_ppi` calcule la densité de pixels d'un écran, en pixels par pouce (PPI), à partir de sa largeur et de sa hauteur en pixels et de sa diagonale en pouces. Un écran de 24 pouces en 1920 × 1080 a environ 91,8 PPI. L'outil donne aussi ses dimensions en centimètres.",
     "uses": [
       "Comparer la finesse de deux écrans avant un achat.",
@@ -103,7 +103,7 @@
       "diagonal_inches": "La diagonale de l'écran en pouces."
     },
     "example": {
-      "request": "Tu demandes : « Quel est le PPI d'un écran 24 pouces en 1920 × 1080 ? »",
+      "request": "Vous demandez : « Quel est le PPI d'un écran 24 pouces en 1920 × 1080 ? »",
       "explanation": "L'écran a environ 91,8 pixels par pouce. Il mesure environ 53,1 cm sur 29,9 cm, au format 16:9."
     },
     "limits": [
@@ -113,11 +113,11 @@
     "faq": [
       {
         "q": "Quelle est la différence entre PPI et DPI ?",
-        "a": "Le PPI compte les pixels par pouce d'un écran ou d'une image. Le DPI compte les points par pouce d'une imprimante. Pour préparer une impression, utilise plutôt `image_print_size`."
+        "a": "Le PPI compte les pixels par pouce d'un écran ou d'une image. Le DPI compte les points par pouce d'une imprimante. Pour préparer une impression, utilisez plutôt `image_print_size`."
       },
       {
         "q": "Ma diagonale est en centimètres, que faire ?",
-        "a": "Divise-la par 2,54 pour obtenir des pouces, ou demande à Claude de le faire avec `convert_unit` avant d'appeler `screen_ppi`."
+        "a": "Divisez-la par 2,54 pour obtenir des pouces, ou demandez à Claude de le faire avec `convert_unit` avant d'appeler `screen_ppi`."
       }
     ]
   },
@@ -125,7 +125,7 @@
     "slug": "taille-impression-image",
     "title": "Calculer la taille d'impression d'une image en pixels",
     "summary": "Taille d'impression d'une image",
-    "description": "Trouve la taille maximale d'impression d'une image selon sa définition en pixels et la résolution voulue (300 DPI, 150 DPI) en pouces et en centimètres.",
+    "description": "Trouvez la taille maximale d'impression d'une image selon sa définition en pixels et la résolution voulue (300 DPI, 150 DPI) en pouces et en centimètres.",
     "answer": "`image_print_size` calcule la taille d'impression d'une image à partir de ses dimensions en pixels et de la résolution voulue en points par pouce. Une image de 3000 × 2400 pixels imprimée à 300 DPI mesure 10 × 8 pouces, soit 25,4 × 20,32 cm.",
     "uses": [
       "Savoir si une photo est assez grande pour une affiche ou une brochure.",
@@ -142,7 +142,7 @@
       "target_dpi": "La résolution d'impression voulue, en points par pouce."
     },
     "example": {
-      "request": "Tu demandes : « Quelle taille pour imprimer une image de 3000 × 2400 à 300 DPI ? »",
+      "request": "Vous demandez : « Quelle taille pour imprimer une image de 3000 × 2400 à 300 DPI ? »",
       "explanation": "L'image peut être imprimée en 25,4 × 20,32 cm à 300 DPI."
     },
     "limits": [
@@ -151,7 +151,7 @@
     "faq": [
       {
         "q": "Quelle résolution choisir pour imprimer ?",
-        "a": "300 DPI est une valeur courante pour un document lu de près. Une affiche vue de loin supporte une valeur plus basse. Demande à ton imprimeur la valeur qu'il attend."
+        "a": "300 DPI est une valeur courante pour un document lu de près. Une affiche vue de loin supporte une valeur plus basse. Demandez à votre imprimeur la valeur qu'il attend."
       },
       {
         "q": "Une image de 3000 × 2000 pixels suffit-elle pour un A4 ?",

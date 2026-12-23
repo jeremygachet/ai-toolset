@@ -2,8 +2,8 @@
   "read_barcode": {
     "slug": "lire-code-barres-image-png-jpeg",
     "title": "Lire un code-barres dans une image PNG ou JPEG",
-    "description": "Lit les codes EAN, UPC, Code 128, Data Matrix, PDF417, Aztec et autres dans des images PNG ou JPEG, sur ton ordinateur. Jusqu'à 100 images.",
-    "answer": "`read_barcode` lit les codes-barres des images PNG ou JPEG : EAN-13, EAN-8, UPC, Code 128, Code 39, Code 93, ITF, Codabar, Data Matrix, PDF417 et Aztec. Il fonctionne sur ton ordinateur. Pour chaque image, il donne le format et le texte de chaque code trouvé, et indique si la clé de contrôle est juste.",
+    "description": "Lit les codes EAN, UPC, Code 128, Data Matrix, PDF417, Aztec et autres dans des images PNG ou JPEG, sur votre ordinateur. Jusqu'à 100 images.",
+    "answer": "`read_barcode` lit les codes-barres des images PNG ou JPEG : EAN-13, EAN-8, UPC, Code 128, Code 39, Code 93, ITF, Codabar, Data Matrix, PDF417 et Aztec. Il fonctionne sur votre ordinateur. Pour chaque image, il donne le format et le texte de chaque code trouvé, et indique si la clé de contrôle est juste.",
     "uses": [
       "Retrouver le numéro sous le code-barres d'un produit à partir d'une photo ou d'un scan.",
       "Lire le code Data Matrix ou PDF417 d'une étiquette, d'un billet ou d'un bordereau de livraison.",
@@ -16,35 +16,35 @@
     ],
     "parameters": {
       "paths": "Les images à lire, de 1 à 100 chemins complets de fichiers PNG ou JPEG, de 4096 pixels au plus sur le plus grand côté. Chaque image a sa propre réponse : une image qu'on ne peut pas lire échoue seule.",
-      "formats": "Les formats à chercher, parmi `ean13`, `ean8`, `upca`, `upce`, `code128`, `code39`, `code93`, `itf`, `codabar`, `datamatrix`, `pdf417` et `aztec`. Par défaut : les 12. Une liste courte est beaucoup plus rapide, et un seul format environ 10 fois plus vite. Si tu connais le type de code, indique-le.",
+      "formats": "Les formats à chercher, parmi `ean13`, `ean8`, `upca`, `upce`, `code128`, `code39`, `code93`, `itf`, `codabar`, `datamatrix`, `pdf417` et `aztec`. Par défaut : les 12. Une liste courte est beaucoup plus rapide, et un seul format environ 10 fois plus vite. Si vous connaissez le type de code, indiquez-le.",
       "effort": "Le temps que l'outil consacre à chaque image. `fast` : une passe, environ 1 seconde. `normal` : inverse aussi les couleurs, étire, tourne de 90 degrés et agrandit, environ 3 secondes. `thorough` : réduit aussi, agrandit 3 fois et tourne de 15 degrés, environ 10 secondes. Par défaut : `normal`.",
       "all": "`true` pour trouver chaque code de l'image, `false` pour s'arrêter au premier. Par défaut : `true`."
     },
     "limits": [
-      "Un code-barres peut être mal lu, surtout sur une image abîmée, floue ou petite. Vérifie le texte avant de l'utiliser pour un stock, un paiement ou des données de santé. La réponse rappelle cet avertissement.",
-      "Code 39, ITF et Codabar n'ont pas de clé de contrôle : une mauvaise lecture passe donc inaperçue. Compare leur texte avec l'étiquette.",
+      "Un code-barres peut être mal lu, surtout sur une image abîmée, floue ou petite. Vérifiez le texte avant de l'utiliser pour un stock, un paiement ou des données de santé. La réponse rappelle cet avertissement.",
+      "Code 39, ITF et Codabar n'ont pas de clé de contrôle : une mauvaise lecture passe donc inaperçue. Comparez leur texte avec l'étiquette.",
       "`check` vaut `ok` quand la clé de contrôle du code est juste. Il ne peut pas savoir qu'un code a été lu à un mauvais endroit de l'image.",
       "Seules les images PNG et JPEG sont lues. Un PDF, un GIF ou un WebP doit d'abord être enregistré en PNG ou en JPEG.",
-      "Un QR code n'est pas lu ici : utilise `read_qr`.",
-      "Les durées valent pour chaque image. Si l'appel manque de temps, la réponse le dit et liste les images non lues : envoie-les à nouveau, avec `fast` ou une liste de `formats` plus courte."
+      "Un QR code n'est pas lu ici : utilisez `read_qr`.",
+      "Les durées valent pour chaque image. Si l'appel manque de temps, la réponse le dit et liste les images non lues : envoyez-les à nouveau, avec `fast` ou une liste de `formats` plus courte."
     ],
     "faq": [
       {
         "q": "Pourquoi l'outil ne trouve-t-il aucun code-barres dans mon image ?",
-        "a": "Le code est peut-être trop petit, flou ou coupé sur les bords. Laisse de la place vide autour, utilise une photo plus nette, indique le format dans `formats` ou essaie `thorough`. La réponse indique quoi essayer."
+        "a": "Le code est peut-être trop petit, flou ou coupé sur les bords. Laissez de la place vide autour, utilisez une photo plus nette, indiquez le format dans `formats` ou essayez `thorough`. La réponse indique quoi essayer."
       },
       {
         "q": "Puis-je faire confiance au numéro lu ?",
-        "a": "Pour EAN, UPC et Code 128, la clé de contrôle montre que la lecture est très probablement juste. Pour Code 39, ITF et Codabar, il n'y a pas de contrôle de ce genre : vérifie le numéro toi-même avant de t'y fier."
+        "a": "Pour EAN, UPC et Code 128, la clé de contrôle montre que la lecture est très probablement juste. Pour Code 39, ITF et Codabar, il n'y a pas de contrôle de ce genre : vérifiez le numéro vous-même avant de vous y fier."
       },
       {
         "q": "L'image est-elle envoyée à un site web ?",
-        "a": "Non. L'image est lue par un programme sur ton ordinateur. Seul le texte renvoyé par l'outil entre dans ta conversation avec Claude."
+        "a": "Non. L'image est lue par un programme sur votre ordinateur. Seul le texte renvoyé par l'outil entre dans votre conversation avec Claude."
       }
     ],
     "direct": "read_barcode C:/Documents/etiquette-ean13.png ean13",
     "example": {
-      "request": "Tu demandes : « Lis le code-barres de C:/Documents/etiquette-ean13.png. »",
+      "request": "Vous demandez : « Lis le code-barres de C:/Documents/etiquette-ean13.png. »",
       "explanation": "L'image contient un seul code EAN-13, 5901234123457, et sa clé de contrôle est juste (`check` vaut `ok`). Les `corners` donnent la place du code dans l'image, en pixels. Les deux avertissements sont toujours donnés : une lecture peut être fausse, et certains formats n'ont pas de clé de contrôle."
     },
     "related": [
@@ -70,28 +70,28 @@
     ],
     "parameters": {
       "format": "Le type de code-barres : `ean13`, `ean8`, `upca`, `upce`, `code128`, `code39`, `code93`, `itf`, `codabar`, `datamatrix`, `pdf417` ou `aztec`. L'EAN-13, l'EAN-8, l'UPC-A et l'UPC-E reçoivent leur clé de contrôle.",
-      "texts": "Les textes à encoder, de 1 à 100 : un fichier par texte. L'EAN-13 prend 12 chiffres, l'EAN-8 7, l'UPC-A 11 et l'UPC-E 7 (un 0 ou un 1, puis six chiffres). Si tu ajoutes toi-même la clé de contrôle, elle doit être juste. Code 39 et Code 93 : majuscules, chiffres, espace et `- . $ / + %`. Codabar : `A`, `B`, `C` ou `D`, puis des chiffres, puis `A`, `B`, `C` ou `D`. ITF : chiffres seulement, et un 0 est ajouté devant si le nombre de chiffres est impair.",
+      "texts": "Les textes à encoder, de 1 à 100 : un fichier par texte. L'EAN-13 prend 12 chiffres, l'EAN-8 7, l'UPC-A 11 et l'UPC-E 7 (un 0 ou un 1, puis six chiffres). Si vous ajoutez vous-même la clé de contrôle, elle doit être juste. Code 39 et Code 93 : majuscules, chiffres, espace et `- . $ / + %`. Codabar : `A`, `B`, `C` ou `D`, puis des chiffres, puis `A`, `B`, `C` ou `D`. ITF : chiffres seulement, et un 0 est ajouté devant si le nombre de chiffres est impair.",
       "output_dir": "Le chemin complet d'un dossier qui existe déjà. Les fichiers sont nommés d'après le format, le numéro et le texte, et ne remplacent jamais un fichier.",
-      "image": "`png` ou `svg`. Utilise `svg` pour l'impression, car il reste net à toute taille. Par défaut : `png`.",
+      "image": "`png` ou `svg`. Utilisez `svg` pour l'impression, car il reste net à toute taille. Par défaut : `png`.",
       "scale": "Le nombre de pixels de chaque module, c'est-à-dire de la barre la plus fine ou du petit carré, de 1 à 20. Par défaut : 3.",
       "height": "Codes-barres seulement : la hauteur des barres, en modules, de 1 à 500. Par défaut : 50.",
       "include_text": "Codes-barres seulement : `true` pour écrire le texte sous les barres. Par défaut : `false`.",
-      "margin": "La marge vide autour du code, en modules, de 0 à 50. Par défaut : 10 pour les codes-barres et 4 pour les autres. Les lecteurs en ont besoin : ne la supprime pas.",
+      "margin": "La marge vide autour du code, en modules, de 0 à 50. Par défaut : 10 pour les codes-barres et 4 pour les autres. Les lecteurs en ont besoin : ne la supprimez pas.",
       "error_correction": "PDF417 : le niveau de 0 à 8, par défaut 2. Aztec : le pourcentage du code qui sert à réparer les erreurs, par défaut 23. Les autres formats n'en ont pas.",
       "size": "Data Matrix seulement : le nombre de modules, par exemple `20x20` ou `8x18`. Par défaut : la plus petite taille qui contient le texte."
     },
     "limits": [
       "Les fichiers sont tous créés, ou aucun ne l'est. Si un texte est refusé, aucun fichier n'est écrit.",
       "Un fichier existant n'est jamais remplacé. Le nom de chaque fichier commence par le format et le numéro du texte.",
-      "Le `text` de la réponse est ce que le code contient réellement : une clé de contrôle ou un 0 en tête peut avoir été ajouté à ce que tu as donné. La réponse le signale.",
-      "Un code-barres peut être mal lu par un scanner. Scanne un exemplaire imprimé avant d'en imprimer un grand nombre, surtout pour un stock, un paiement ou des données de santé.",
-      "Code 39, ITF et Codabar n'ont pas de clé de contrôle : une mauvaise lecture passe donc inaperçue. Compare ce que le scanner donne avec ton texte.",
-      "Les caractères hors ASCII sont écrits en UTF-8. Un autre lecteur peut les afficher autrement : scanne le code une fois pour vérifier."
+      "Le `text` de la réponse est ce que le code contient réellement : une clé de contrôle ou un 0 en tête peut avoir été ajouté à ce que vous avez indiqué. La réponse le signale.",
+      "Un code-barres peut être mal lu par un scanner. Scannez un exemplaire imprimé avant d'en imprimer un grand nombre, surtout pour un stock, un paiement ou des données de santé.",
+      "Code 39, ITF et Codabar n'ont pas de clé de contrôle : une mauvaise lecture passe donc inaperçue. Comparez ce que le scanner donne avec votre texte.",
+      "Les caractères hors ASCII sont écrits en UTF-8. Un autre lecteur peut les afficher autrement : scannez le code une fois pour vérifier."
     ],
     "faq": [
       {
         "q": "Dois-je donner la clé de contrôle d'un code EAN-13 ?",
-        "a": "Non : donne les 12 premiers chiffres, et le 13e est ajouté. Si tu les donnes tous les 13, le dernier doit être juste, sinon l'outil refuse le texte et donne le bon chiffre."
+        "a": "Non : indiquez les 12 premiers chiffres, et le 13e est ajouté. Si vous les indiquez tous les 13, le dernier doit être juste, sinon l'outil refuse le texte et donne le bon chiffre."
       },
       {
         "q": "Quel format choisir ?",
@@ -104,8 +104,8 @@
     ],
     "direct": "create_barcode ean13 590123412345 C:/Documents",
     "example": {
-      "request": "Tu demandes : « Fais un code-barres EAN-13 pour 590123412345 dans C:/Documents. »",
-      "explanation": "L'outil a ajouté le 13e chiffre, 7, si bien que le fichier contient 5901234123457. Le fichier est un PNG de 346 sur 211 pixels, dans le dossier que tu as indiqué. Les avertissements te demandent de vérifier le texte avant de l'utiliser pour un stock ou un paiement."
+      "request": "Vous demandez : « Fais un code-barres EAN-13 pour 590123412345 dans C:/Documents. »",
+      "explanation": "L'outil a ajouté le 13e chiffre, 7, si bien que le fichier contient 5901234123457. Le fichier est un PNG de 346 sur 211 pixels, dans le dossier que vous avez indiqué. Les avertissements vous demandent de vérifier le texte avant de l'utiliser pour un stock ou un paiement."
     },
     "related": [
       "read_barcode",

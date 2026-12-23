@@ -1,6 +1,6 @@
 ---
 title: "Calculer un modulo : quotient et reste d'une division"
-description: "Donne le quotient et le reste d'une division, même avec des décimales ou des nombres négatifs, selon les conventions d'Excel, Python, JavaScript et C."
+description: "Obtenez le quotient et le reste d'une division, même avec des décimales ou des nombres négatifs, selon les conventions d'Excel, Python, JavaScript et C."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `modulo` fait une division et donne son quotient entier et son reste. Par exemple, 17 divisé par 5 donne 3, reste 2. L'outil dit aussi si la division tombe juste. Avec un nombre négatif, le reste dépend de la convention : pour -7 et 3, Python et Excel donnent 2, JavaScript et C donnent -1.
 
-Outil `modulo` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `modulo` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `modulo` ?
 
@@ -20,7 +20,7 @@ Outil `modulo` de [Toolset](../toolset.md), famille [Calculs et statistiques](..
 
 ## Comment lancer `modulo` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset 250 bouteilles par cartons de 12, combien en reste-t-il ?
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset calcule -7 modulo 3
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset modulo 17 5
@@ -41,11 +41,11 @@ Ou appelle cet outil directement par son nom :
 | `dividend` | nombre ou texte | Oui | Le nombre à diviser. Au-delà de 2^53 (environ 9 millions de milliards), il s'écrit entre guillemets. |
 | `divisor` | nombre ou texte | Oui | Le nombre par lequel on divise. Il ne peut pas être 0. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `modulo`
 
-Tu demandes : « J'ai 250 bouteilles à mettre dans des cartons de 12, combien en reste-t-il ? »
+Vous demandez : « J'ai 250 bouteilles à mettre dans des cartons de 12, combien en reste-t-il ? »
 
 Paramètres envoyés :
 
@@ -69,7 +69,7 @@ Réponse de l'outil :
 }
 ```
 
-Tu remplis 20 cartons et il reste 10 bouteilles. La division ne tombe pas juste.
+Vous remplissez 20 cartons et il reste 10 bouteilles. La division ne tombe pas juste.
 
 ## À savoir
 
@@ -84,7 +84,7 @@ Tu remplis 20 cartons et il reste 10 bouteilles. La division ne tombe pas juste.
 
 ### Comment convertir 130 minutes en heures et minutes ?
 
-Divise par 60 : le quotient donne les heures et le reste donne les minutes. 130 minutes font 2 heures et 10 minutes.
+Divisez par 60 : le quotient donne les heures et le reste donne les minutes. 130 minutes font 2 heures et 10 minutes.
 
 ### Comment savoir si un nombre est divisible par un autre ?
 

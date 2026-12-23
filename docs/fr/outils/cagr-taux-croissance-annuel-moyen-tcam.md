@@ -10,7 +10,7 @@ lang: fr
 
 `cagr` calcule le taux de croissance annuel moyen, ou TCAM, entre deux valeurs. C'est le taux constant qui mène de la première à la seconde en un nombre d'années donné. Par exemple, passer de 1 000 à 2 000 en 10 ans correspond à 7,177 % par an, pas à 10 %.
 
-Outil `cagr` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `cagr` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `cagr` ?
 
@@ -20,14 +20,14 @@ Outil `cagr` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](.
 
 ## Comment lancer `cagr` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset de 50 000 à 80 000 € en 4 ans, quel taux de croissance annuel moyen ?
 /toolset TCAM entre 120 000 et 180 000 clients sur 5 ans
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset cagr 1000 2000 10
@@ -42,11 +42,11 @@ Ou appelle cet outil directement par son nom :
 | `years` | nombre | Oui | Le nombre d'années entre les deux valeurs, 200 au plus. De fin 2022 à fin 2026, il y a 4 ans, même si cela fait cinq bilans. |
 | `decimals` | nombre entier | Non | Le nombre de décimales du gain, de 0 à 6. Par défaut : 2. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `cagr`
 
-Tu demandes : « Mon chiffre d'affaires est passé de 50 000 à 80 000 € en 4 ans, quel est le taux annuel moyen ? »
+Vous demandez : « Mon chiffre d'affaires est passé de 50 000 à 80 000 € en 4 ans, quel est le taux annuel moyen ? »
 
 Paramètres envoyés :
 

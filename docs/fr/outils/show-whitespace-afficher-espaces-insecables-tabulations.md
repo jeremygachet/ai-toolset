@@ -10,7 +10,7 @@ lang: fr
 
 `show_whitespace` remplace les caractères invisibles d'un texte par des signes visibles : · pour un espace, → pour une tabulation, ↵ pour un retour à la ligne, ⍽ pour un espace insécable. Deux références « Réf. A12 » qui semblent identiques deviennent Réf.·A12 et Réf.⍽A12 : la différence apparaît. Il compte aussi chaque type.
 
-Outil `show_whitespace` de [Toolset](../toolset.md), famille [Compter et analyser un texte](../toolset.md#compter-et-analyser-un-texte). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `show_whitespace` de [Toolset](../toolset.md), famille [Compter et analyser un texte](../toolset.md#compter-et-analyser-un-texte). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `show_whitespace` ?
 
@@ -20,14 +20,14 @@ Outil `show_whitespace` de [Toolset](../toolset.md), famille [Compter et analyse
 
 ## Comment lancer `show_whitespace` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset montre les caractères invisibles de C:/Documents/compte-rendu.txt
 /toolset y a-t-il des espaces insécables dans C:/Documents/ventes.csv ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset show_whitespace C:/Documents/compte-rendu.txt
@@ -37,7 +37,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `show_spaces` | `true` ou `false` | Non | `false` pour ne pas marquer les espaces ordinaires. Par défaut : `true`. |
@@ -47,11 +47,11 @@ Ou appelle cet outil directement par son nom :
 | `show_zero_width` | `true` ou `false` | Non | `false` pour ne pas marquer les caractères de largeur nulle. Par défaut : `true`. |
 | `cursor` | nombre entier | Non | La position où reprendre un long texte : la valeur `next_cursor` de la réponse précédente. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `show_whitespace`
 
-Tu demandes : « Pourquoi ces deux lignes sont-elles différentes ? » avec deux références « Réf. A12 » copiées d'un tableur.
+Vous demandez : « Pourquoi ces deux lignes sont-elles différentes ? » avec deux références « Réf. A12 » copiées d'un tableur.
 
 Paramètres envoyés :
 
@@ -101,11 +101,11 @@ La première ligne a un espace ordinaire et un espace de trop à la fin. La seco
 
 ### Pourquoi deux cellules identiques ne correspondent-elles pas dans Excel ?
 
-Souvent à cause d'un espace en trop ou d'un espace insécable copié depuis une page web. Colle les deux valeurs dans une demande à `show_whitespace` pour voir la différence, puis remplace le caractère en cause.
+Souvent à cause d'un espace en trop ou d'un espace insécable copié depuis une page web. Collez les deux valeurs dans une demande à `show_whitespace` pour voir la différence, puis remplacez le caractère en cause.
 
 ### Comment savoir si un fichier utilise les fins de ligne Windows ou Linux ?
 
-Regarde les compteurs : `line_breaks_crlf` compte les fins de ligne de Windows et `line_breaks_lf` celles de Linux et de macOS. Si les deux sont supérieurs à zéro, le fichier mélange les deux types.
+Consultez les compteurs : `line_breaks_crlf` compte les fins de ligne de Windows et `line_breaks_lf` celles de Linux et de macOS. Si les deux sont supérieurs à zéro, le fichier mélange les deux types.
 
 ### Qu'est-ce qu'un caractère de largeur nulle ?
 
@@ -121,7 +121,7 @@ C'est un caractère qui n'occupe aucune place à l'écran, comme U+200B. Il arri
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

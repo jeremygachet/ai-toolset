@@ -8,19 +8,19 @@ lang: fr
 
 # Transformer du CSV ou du JSON en INSERT ou en listes IN
 
-`data_to_sql` écrit du SQL à partir de données. Avec `insert`, il transforme les lignes d'un fichier CSV ou JSON en instructions INSERT, par lots de lignes et, si tu le demandes, avec un CREATE TABLE. Avec `in_list`, il transforme des valeurs séparées par des virgules, des tabulations ou des retours à la ligne en une clause `WHERE colonne IN (...)`. Il n'exécute jamais le SQL.
+`data_to_sql` écrit du SQL à partir de données. Avec `insert`, il transforme les lignes d'un fichier CSV ou JSON en instructions INSERT, par lots de lignes et, si vous le demandez, avec un CREATE TABLE. Avec `in_list`, il transforme des valeurs séparées par des virgules, des tabulations ou des retours à la ligne en une clause `WHERE colonne IN (...)`. Il n'exécute jamais le SQL.
 
-Outil `data_to_sql` de [Toolset](../toolset.md), famille [SQL](../toolset.md#sql). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `data_to_sql` de [Toolset](../toolset.md), famille [SQL](../toolset.md#sql). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `data_to_sql` ?
 
-- Charger un export CSV dans une table, avec les instructions INSERT écrites pour toi.
+- Charger un export CSV dans une table, avec les instructions INSERT écrites pour vous.
 - Transformer une colonne d'identifiants copiée depuis un tableur en liste IN.
 - Préparer les mêmes données pour une autre base en changeant seulement le dialecte.
 
 ## Comment lancer `data_to_sql` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset transforme C:/Documents/ventes.csv en INSERT pour la table sales
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset fais un CREATE TABLE et les INSERT pour C:/Documents/commandes.json dans SQLite
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset data_to_sql insert C:/Documents/ventes.csv postgresql sales
@@ -38,7 +38,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | Non | Les lignes CSV ou JSON pour `insert`, ou les valeurs pour `in_list`, si elles sont courtes. Donne exactement un seul de `text`, `path`, `texts` et `paths`. |
+| `text` | texte | Non | Les lignes CSV ou JSON pour `insert`, ou les valeurs pour `in_list`, si elles sont courtes. Indiquez exactement un seul de `text`, `path`, `texts` et `paths`. |
 | `path` | texte | Non | Le chemin complet du fichier qui contient les données, à la place de `text`. |
 | `texts` | liste : texte | Non | Seulement avec `insert` : de 1 à 100 contenus, écrits dans une même table. À la place de `text`. |
 | `paths` | liste : texte | Non | Seulement avec `insert` : de 1 à 100 chemins complets de fichiers, écrits dans une même table. À la place de `path`. |
@@ -60,11 +60,11 @@ Ou appelle cet outil directement par son nom :
 | `multiline` | `true` ou `false` | Non | `in_list` : `true` pour écrire une valeur par ligne. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `data_to_sql`
 
-Tu demandes : « Transforme C:/Documents/ventes.csv en instructions INSERT pour la table sales dans PostgreSQL, et ne garde que le client et la ville. »
+Vous demandez : « Transforme C:/Documents/ventes.csv en instructions INSERT pour la table sales dans PostgreSQL, et ne garde que le client et la ville. »
 
 Paramètres envoyés :
 
@@ -102,33 +102,33 @@ Réponse de l'outil :
 }
 ```
 
-Les 5 lignes sont dans une seule instruction INSERT, avec les deux colonnes que tu as choisies. Les noms sont mis entre guillemets à la manière de PostgreSQL et les accents sont conservés.
+Les 5 lignes sont dans une seule instruction INSERT, avec les deux colonnes que vous avez choisies. Les noms sont mis entre guillemets à la manière de PostgreSQL et les accents sont conservés.
 
 ## À savoir
 
 - L'outil ne fait qu'écrire du texte. Il n'exécute jamais le SQL, et les types devinés d'un CREATE TABLE sont un point de départ, pas une conception.
-- Dans un CSV, les cellules vides et le mot `null` deviennent NULL, `true` et `false` deviennent des booléens, et les nombres entiers ou décimaux d'au plus 15 chiffres deviennent des nombres. Utilise `types` `text` pour garder chaque cellule en texte. Un nombre comme `1200,50` avec une virgule décimale reste du texte.
-- Un numéro de téléphone ou un code qui commence par un zéro doit rester du texte : utilise `types` `text`, sinon il peut perdre son zéro.
+- Dans un CSV, les cellules vides et le mot `null` deviennent NULL, `true` et `false` deviennent des booléens, et les nombres entiers ou décimaux d'au plus 15 chiffres deviennent des nombres. Utilisez `types` `text` pour garder chaque cellule en texte. Un nombre comme `1200,50` avec une virgule décimale reste du texte.
+- Un numéro de téléphone ou un code qui commence par un zéro doit rester du texte : utilisez `types` `text`, sinon il peut perdre son zéro.
 - SQL Server accepte au plus 1 000 lignes dans un INSERT. Une liste de valeurs trop longue dans une clause IN peut aussi être refusée par certaines bases.
-- Vérifie les instructions INSERT sur une copie de la table avant de les exécuter sur de vraies données.
+- Vérifiez les instructions INSERT sur une copie de la table avant de les exécuter sur de vraies données.
 
 ## Questions fréquentes
 
 ### L'outil charge-t-il les données dans ma base ?
 
-Non. Il ne fait qu'écrire le texte SQL. Tu l'exécutes toi-même, après l'avoir relu, sur la base de ton choix.
+Non. Il ne fait qu'écrire le texte SQL. Vous l'exécutez vous-même, après l'avoir relu, sur la base de votre choix.
 
 ### Peut-il écrire les instructions pour une autre base ?
 
-Oui. Change `dialect` : les noms sont mis entre guillemets et les valeurs écrites comme la base choisie l'exige.
+Oui. Modifiez `dialect` : les noms sont mis entre guillemets et les valeurs écrites comme la base choisie l'exige.
 
 ### Comment écrire une liste IN à partir d'une colonne de tableur ?
 
-Copie la colonne, donne-la comme `text` avec `kind` `in_list` et le nom de la colonne. Les valeurs sont lues à partir des lignes, des tabulations ou des virgules.
+Copiez la colonne, indiquez-la comme `text` avec `kind` `in_list` et le nom de la colonne. Les valeurs sont lues à partir des lignes, des tabulations ou des virgules.
 
 ## Outils proches
 
-- [Mettre entre guillemets les noms et valeurs SQL pour ta base](quote-sql-sql-entre-guillemets-noms-valeurs.md) : `quote_sql`
+- [Mettre entre guillemets les noms et valeurs SQL pour votre base](quote-sql-sql-entre-guillemets-noms-valeurs.md) : `quote_sql`
 - [Remplacer les valeurs d'une requête SQL par des paramètres](parameterize-sql-sql-remplacer-valeurs-parametres.md) : `parameterize_sql`
 - [Convertir un CSV en JSON sans perdre les zéros des codes](csv-to-json-convertir-tableau-objets.md) : `csv_to_json`
 
@@ -136,7 +136,7 @@ Copie la colonne, donne-la comme `text` avec `kind` `in_list` et le nom de la co
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ### Toolset 2, 21 décembre 2026
 

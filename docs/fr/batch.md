@@ -1,6 +1,6 @@
 ---
 title: "Lancer plusieurs appels Toolset d'un coup : lot et liste des outils"
-description: "Envoie de 1 à 100 appels Toolset dans une seule demande, reçois une réponse pour chacun, et lis la liste complète des outils en JSON avec list --json ou tools.json."
+description: "Envoyez de 1 à 100 appels Toolset dans une seule demande, recevez une réponse pour chacun et lisez la liste complète des outils en JSON avec list --json ou tools.json."
 lang: fr
 ---
 
@@ -12,11 +12,11 @@ lang: fr
 
 ## Quand utiliser un lot ?
 
-- Tu as beaucoup de petits appels : une TVA pour 40 montants, les mots de 30 textes, la somme de contrôle de 20 fichiers.
-- Tu veux une seule réponse et un seul démarrage du programme, et non 40.
-- Tu veux que les échecs soient signalés un par un, sans s'arrêter au premier.
+- Vous avez beaucoup de petits appels : une TVA pour 40 montants, les mots de 30 textes, la somme de contrôle de 20 fichiers.
+- Vous voulez une seule réponse et un seul démarrage du programme, et non 40.
+- Vous voulez que les échecs soient signalés un par un, sans s'arrêter au premier.
 
-Pour un tableau, un document ou un texte, un outil reçoit souvent plusieurs valeurs à lui seul : `transform_csv` (étapes sur un même tableau), `query_path` (`json_paths`), `count_text` (`units`), `hash_text` (`algorithms`), les outils de pages de PDF (`paths`) et d'autres. Ils lisent le contenu une seule fois. Utilise un lot pour enchaîner des outils différents.
+Pour un tableau, un document ou un texte, un outil reçoit souvent plusieurs valeurs à lui seul : `transform_csv` (étapes sur un même tableau), `query_path` (`json_paths`), `count_text` (`units`), `hash_text` (`algorithms`), les outils de pages de PDF (`paths`) et d'autres. Ils lisent le contenu une seule fois. Utilisez un lot pour enchaîner des outils différents.
 
 ## Le formulaire du lot
 
@@ -38,14 +38,14 @@ La demande est un objet JSON avec une liste `batch`. Il remplace le `{"operation
 | `batch` | Oui | La liste des appels, de 1 à 100. |
 | `batch[].operation` | Oui | Le nom de l'outil. |
 | `batch[].args` | Oui | Les champs de cet outil, exactement comme dans un appel unique. |
-| `batch[].id` | Non | Un texte de ton choix, renvoyé avec la réponse, pour retrouver un appel. |
+| `batch[].id` | Non | Un texte de votre choix, renvoyé avec la réponse, pour retrouver un appel. |
 | `output_path` | Non | Le chemin complet d'un nouveau fichier pour la réponse entière. Voir [réponses longues](#réponses-longues-et-output_path). |
 
-Rien d'autre n'est permis dans la demande. Dans Claude Code, tu ne l'écris pas toi-même : tu demandes le travail, et Claude envoie un seul lot quand c'est utile. Un lot passe par les mêmes commandes qu'un appel unique. Il lit les fichiers du dossier courant, et un fichier ailleurs ou un nouveau fichier demande ton accord, comme d'habitude.
+Rien d'autre n'est permis dans la demande. Dans Claude Code, vous ne l'écrivez pas vous-même : vous demandez le travail, et Claude envoie un seul lot quand c'est utile. Un lot passe par les mêmes commandes qu'un appel unique. Il lit les fichiers du dossier courant, et un fichier ailleurs ou un nouveau fichier demande votre accord, comme d'habitude.
 
 ## La réponse
 
-La réponse compte les appels et donne un résultat pour chacun, dans l'ordre de la demande, avec son `index` (à partir de 0) et son `id` si tu l'as donné. Un résultat est la réponse d'un appel seul, ou son erreur. Voici la vraie réponse à la demande ci-dessus, sans `output_path` :
+La réponse compte les appels et donne un résultat pour chacun, dans l'ordre de la demande, avec son `index` (à partir de 0) et son `id` si vous l'avez donné. Un résultat est la réponse d'un appel seul, ou son erreur. Voici la vraie réponse à la demande ci-dessus, sans `output_path` :
 
 ```json
 {
@@ -75,13 +75,13 @@ La réponse compte les appels et donne un résultat pour chacun, dans l'ordre de
 
 - `batch` est le nombre d'appels, `ok` le nombre de ceux qui ont réussi et `failed` le nombre de ceux qui ont donné une erreur.
 - Un appel mal formé, par exemple sans `operation`, échoue seul avec sa propre erreur.
-- `assumptions` et `warnings` restent avec l'appel qui les a donnés. Lis-les : ils peuvent changer le sens d'un résultat.
+- `assumptions` et `warnings` restent avec l'appel qui les a donnés. Lisez-les : ils peuvent changer le sens d'un résultat.
 - Si la demande elle-même est fausse (plus de 100 appels, un `batch` vide, un autre champ que `batch` et `output_path`), il y a une seule erreur et rien ne s'exécute.
 - Les messages d'erreur et les avertissements sont ceux du programme, en anglais.
 
 ## Délais
 
-Chaque appel a son propre délai : 10 secondes, et 60 secondes pour les outils qui peuvent être longs, comme ceux qui travaillent sur des fichiers, des images, des PDF ou de grands tableaux. Un appel qui dure trop est arrêté seul, et son résultat est une erreur de code `TIMEOUT`. Les autres appels continuent, et l'appel suivant démarre un programme neuf. Envoie à nouveau l'appel avec une entrée plus petite.
+Chaque appel a son propre délai : 10 secondes, et 60 secondes pour les outils qui peuvent être longs, comme ceux qui travaillent sur des fichiers, des images, des PDF ou de grands tableaux. Un appel qui dure trop est arrêté seul, et son résultat est une erreur de code `TIMEOUT`. Les autres appels continuent, et l'appel suivant démarre un programme neuf. Envoyez à nouveau l'appel avec une entrée plus petite.
 
 ## Réponses longues et output_path
 
@@ -97,7 +97,7 @@ Avec `output_path`, la réponse entière est écrite dans ce nouveau fichier, qu
 { "batch": 100, "ok": 100, "failed": 0, "results": [], "outputs": ["C:\\Documents\\answers.json"] }
 ```
 
-Lis le fichier pour les résultats. Un fichier existant n'est jamais remplacé : choisis un nouveau nom pour chaque lot.
+Lisez le fichier pour les résultats. Un fichier existant n'est jamais remplacé : choisissez un nouveau nom pour chaque lot.
 
 ## La liste des outils en JSON
 

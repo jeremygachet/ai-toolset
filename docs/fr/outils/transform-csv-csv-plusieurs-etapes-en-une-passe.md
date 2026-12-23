@@ -1,6 +1,6 @@
 ---
 title: "Nettoyer, trier et fusionner un CSV en une seule passe"
-description: "Enchaîne jusqu'à 20 étapes CSV : nettoyer, dédoublonner, combler, trier, fusionner ou découper. Le tableau est lu une fois et écrit une fois."
+description: "Enchaînez jusqu'à 20 étapes CSV : nettoyer, dédoublonner, combler, trier, fusionner ou découper. Le tableau est lu une fois et écrit une fois."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `transform_csv` enchaîne plusieurs étapes CSV sur un même tableau, l'une après l'autre : nettoyer les cellules, supprimer les doublons, combler ou retirer les valeurs manquantes, trier et filtrer, fusionner ou découper des colonnes, changer le séparateur ou la mise en page. Le fichier est lu une fois et écrit une fois, et chaque étape travaille sur le tableau que la précédente a donné.
 
-Outil `transform_csv` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `transform_csv` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `transform_csv` ?
 
@@ -20,7 +20,7 @@ Outil `transform_csv` de [Toolset](../toolset.md), famille [Tableaux CSV](../too
 
 ## Comment lancer `transform_csv` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset supprime les doublons de C:/Documents/ventes.csv puis trie par montant
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset en une passe : supprime les doublons, trie par date et découpe la colonne du nom
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset transform_csv C:/Documents/ventes.csv semicolon true
@@ -38,7 +38,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `delimiter` | `comma`, `semicolon`, `tab`, `pipe`, `colon`, `space`, `auto` | Oui | Ce qui sépare les cellules de l'entrée : `comma`, `semicolon`, `tab`, `pipe`, `colon`, `space` ou `auto`. `auto` le trouve, et échoue quand plusieurs conviennent. C'est le séparateur de toute la chaîne. |
@@ -46,11 +46,11 @@ Ou appelle cet outil directement par son nom :
 | `steps` | liste : `operation` `clean_cells`, `handle_duplicates`, `fill_or_drop_missing`, `sort_filter`, `merge_columns`, `split_column`, `change_delimiter`, `format_layout` ; `args` (facultatif) objet | Oui | Les étapes, de 1 à 20, dans l'ordre. Chaque étape est `{"operation": ..., "args": {...}}`. `operation` est l'une de `clean_cells`, `handle_duplicates`, `fill_or_drop_missing`, `sort_filter`, `merge_columns`, `split_column`, `change_delimiter` ou `format_layout`. `args` contient les champs de cet outil, sans `delimiter` ni `has_header`, qui sont donnés une seule fois plus haut. Pour les champs d'une étape, voir la page de l'outil correspondant. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `transform_csv`
 
-Tu demandes : « Supprime les doublons de C:/Documents/ventes.csv, puis trie-le par montant, du plus élevé au plus bas. »
+Vous demandez : « Supprime les doublons de C:/Documents/ventes.csv, puis trie-le par montant, du plus élevé au plus bas. »
 
 Paramètres envoyés :
 
@@ -112,14 +112,14 @@ Réponse de l'outil :
 }
 ```
 
-Deux étapes ont tourné sur une seule lecture du fichier. La première a supprimé la ligne en double, donc 5 lignes sont devenues 4. La seconde a trié les montants comme des nombres avec une virgule décimale : 2300,10 vient en premier. Le tableau est dans `untrusted_content`. Ajoute `output_path` pour l'enregistrer dans un nouveau fichier.
+Deux étapes ont tourné sur une seule lecture du fichier. La première a supprimé la ligne en double, donc 5 lignes sont devenues 4. La seconde a trié les montants comme des nombres avec une virgule décimale : 2300,10 vient en premier. Le tableau est dans `untrusted_content`. Ajoutez `output_path` pour l'enregistrer dans un nouveau fichier.
 
 ## À savoir
 
-- Les étapes s'exécutent dans l'ordre, et chacune lit le tableau que la précédente a donné. Mets un tri après le nettoyage, et non avant.
+- Les étapes s'exécutent dans l'ordre, et chacune lit le tableau que la précédente a donné. Mettez un tri après le nettoyage, et non avant.
 - Si une étape échoue, rien n'est écrit. L'erreur nomme l'étape, comme `Step 2 (sort_filter)`, et indique le champ à corriger.
 - Les étapes `analyze_columns`, `validate_csv`, `csv_to_json` et `json_to_csv` ne font pas partie d'une chaîne : elles ne donnent pas de tableau.
-- Un fichier existant n'est jamais remplacé. Le fichier enregistré est en UTF-8 sans marque d'ordre des octets : importe-le en UTF-8 dans Excel.
+- Un fichier existant n'est jamais remplacé. Le fichier enregistré est en UTF-8 sans marque d'ordre des octets : importez-le en UTF-8 dans Excel.
 - `rows` ne compte pas la ligne d'en-tête.
 
 ## Questions fréquentes
@@ -130,7 +130,7 @@ Le tableau est lu une fois et écrit une fois : une chaîne d'étapes est donc p
 
 ### Combien d'étapes puis-je enchaîner ?
 
-De 1 à 20. Si tu en as davantage, lance une seconde demande sur le fichier que la première a enregistré.
+De 1 à 20. Si vous en avez davantage, lancez une seconde demande sur le fichier que la première a enregistré.
 
 ### Quels champs prend une étape ?
 
@@ -146,7 +146,7 @@ Ceux de son outil, sauf `delimiter` et `has_header`. Par exemple, `sort_filter` 
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ### Toolset 2, 21 décembre 2026
 

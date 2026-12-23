@@ -10,7 +10,7 @@ lang: fr
 
 `recurring_investment` calcule ce que devient un versement fixe fait au début de chaque mois, avec un rendement supposé constant. Par exemple, 100 € par mois pendant 10 ans à 5 % par an donnent 15 592,93 €, pour 12 000 € versés. L'outil peut aussi augmenter le versement chaque année d'un pourcentage donné.
 
-Outil `recurring_investment` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `recurring_investment` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `recurring_investment` ?
 
@@ -20,14 +20,14 @@ Outil `recurring_investment` de [Toolset](../toolset.md), famille [Argent, prêt
 
 ## Comment lancer `recurring_investment` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset 100 € versés chaque début de mois pendant 10 ans à 5 % par an
 /toolset 100 € par mois à 5 % sur 10 ans, en augmentant le versement de 2 % par an
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset recurring_investment 100 5 10
@@ -44,11 +44,11 @@ Ou appelle cet outil directement par son nom :
 | `schedule` | `none`, `yearly`, `per_period` | Non | Le tableau d'évolution : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par mois. Par défaut : `none`. |
 | `decimals` | nombre entier | Non | Le nombre de décimales des montants, de 0 à 6. Par défaut : 2. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `recurring_investment`
 
-Tu demandes : « Combien donnent 200 € versés chaque début de mois pendant 15 ans, à 4 % par an ? »
+Vous demandez : « Combien donnent 200 € versés chaque début de mois pendant 15 ans, à 4 % par an ? »
 
 Paramètres envoyés :
 
@@ -77,13 +77,13 @@ Réponse de l'outil :
 }
 ```
 
-Tu verses 36 000 € en tout et la valeur finale est de 49 382,16 €. Le gain de 13 382,16 € suppose 4 % chaque année, sans baisse.
+Vous versez 36 000 € en tout et la valeur finale est de 49 382,16 €. Le gain de 13 382,16 € suppose 4 % chaque année, sans baisse.
 
 ## À savoir
 
-- Le rendement est une hypothèse que tu choisis. Un placement réel varie et peut perdre de la valeur.
+- Le rendement est une hypothèse que vous choisissez. Un placement réel varie et peut perdre de la valeur.
 - Le taux annuel est divisé par 12. Les frais, les impôts et l'inflation ne sont pas comptés.
-- L'outil ne prend pas de capital de départ : dans ce cas, utilise `compound_interest`.
+- L'outil ne prend pas de capital de départ : dans ce cas, utilisez `compound_interest`.
 - Le résultat n'est ni une promesse ni un conseil d'investissement.
 
 ## Questions fréquentes
@@ -94,7 +94,7 @@ Non, l'écart est faible. Pour 100 € par mois à 5 % pendant 10 ans, un versem
 
 ### Que donne un versement qui augmente chaque année ?
 
-Il augmente le total versé et la valeur finale. Avec 100 € par mois au départ et 2 % de plus chaque année, à 5 % pendant 10 ans, tu verses 13 139,67 € et tu obtiens 16 935,53 €. Le dernier versement est de 119,51 €.
+Il augmente le total versé et la valeur finale. Avec 100 € par mois au départ et 2 % de plus chaque année, à 5 % pendant 10 ans, vous versez 13 139,67 € et vous obtenez 16 935,53 €. Le dernier versement est de 119,51 €.
 
 ## Outils proches
 

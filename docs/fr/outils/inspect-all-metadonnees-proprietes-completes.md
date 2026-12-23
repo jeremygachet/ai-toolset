@@ -1,6 +1,6 @@
 ---
 title: "Lire les métadonnées d'un PDF : auteur, dates, polices, poids"
-description: "Obtiens la fiche complète d'un PDF en un appel : auteur, titre, dates, pages, version, polices, couleurs, poids et liste des pièces jointes."
+description: "Obtenez la fiche complète d'un PDF en un appel : auteur, titre, dates, pages, version, polices, couleurs, poids et liste des pièces jointes."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `inspect_all` réunit en une seule réponse les informations d'un PDF, sans donner son texte : titre, auteur, dates, pages, version, polices, couleurs, poids, signets et pièces jointes. Pour une annexe de 2 pages, il montre par exemple que l'auteur est « Exemple SARL » et le format A4.
 
-Outil `inspect_all` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `inspect_all` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `inspect_all` ?
 
@@ -20,14 +20,14 @@ Outil `inspect_all` de [Toolset](../toolset.md), famille [Lire un PDF](../toolse
 
 ## Comment lancer `inspect_all` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset qui est l'auteur de C:/Documents/annexe.pdf, et quand a-t-il été créé ?
 /toolset donne-moi la fiche complète de C:/Documents/rapport.pdf avec ses pièces jointes
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset inspect_all C:/Documents/annexe.pdf
@@ -40,11 +40,11 @@ Ou appelle cet outil directement par son nom :
 | `path` | texte | Oui | Le chemin complet du PDF. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `inspect_all`
 
-Tu demandes : « Que sait-on de ce fichier annexe.pdf ? »
+Vous demandez : « Que sait-on de ce fichier annexe.pdf ? »
 
 Paramètres envoyés :
 
@@ -175,18 +175,18 @@ L'annexe a 2 pages A4. Son auteur est Exemple SARL, et elle date du 1er décembr
 
 - Le titre, l'auteur et les dates sont ceux que le fichier déclare. Chacun peut les modifier : ce ne sont pas des preuves.
 - Les dates sont en heure universelle (UTC). Il faut ajouter une ou deux heures pour l'heure de Paris.
-- Un PDF chiffré est refusé, même s'il s'ouvre sans mot de passe. Pour le savoir, utilise `show_version`.
-- Le contenu des pièces jointes n'est jamais affiché. Au-delà de 20 formats de page différents, la liste est coupée : utilise alors `page_sizes`.
+- Un PDF chiffré est refusé, même s'il s'ouvre sans mot de passe. Pour le savoir, utilisez `show_version`.
+- Le contenu des pièces jointes n'est jamais affiché. Au-delà de 20 formats de page différents, la liste est coupée : utilisez alors `page_sizes`.
 
 ## Questions fréquentes
 
 ### Comment trouver l'auteur d'un PDF ?
 
-Regarde `properties` dans la réponse : le champ `author` y figure si le fichier le contient. Il reprend souvent le nom réglé dans le logiciel de création, qui n'est pas toujours celui de la personne qui a écrit le texte.
+Regardez `properties` dans la réponse : le champ `author` y figure si le fichier le contient. Il reprend souvent le nom réglé dans le logiciel de création, qui n'est pas toujours celui de la personne qui a écrit le texte.
 
 ### Comment supprimer les métadonnées d'un PDF ?
 
-`inspect_all` les montre, mais ne les efface pas. Une copie faite avec `extract_pages` sur toutes les pages ne reprend ni le titre ni l'auteur, mais elle perd aussi les signets et les pièces jointes. Vérifie ensuite le résultat avec `inspect_all`.
+`inspect_all` les montre, mais ne les efface pas. Une copie faite avec `extract_pages` sur toutes les pages ne reprend ni le titre ni l'auteur, mais elle perd aussi les signets et les pièces jointes. Vérifiez ensuite le résultat avec `inspect_all`.
 
 ## Outils proches
 

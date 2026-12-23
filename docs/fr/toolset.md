@@ -1,6 +1,6 @@
 ---
 title: "Toolset : 129 outils locaux pour Claude Code"
-description: "Installe et utilise Toolset dans Claude Code : 129 outils locaux pour les calculs, la finance, les dates, les CSV, le JSON, les PDF, les QR codes, les codes-barres et le SQL, avec exemples."
+description: "Installez et utilisez Toolset dans Claude Code : 129 outils locaux pour les calculs, la finance, les dates, les CSV, le JSON, les PDF, les QR codes, les codes-barres et le SQL, avec exemples."
 lang: fr
 ---
 
@@ -8,7 +8,7 @@ lang: fr
 
 [English](../toolset.md)
 
-Toolset ajoute à Claude Code 129 outils qui tournent sur ton ordinateur : calculs, finance, dates, unités, textes, CSV, JSON, PDF, QR codes, codes-barres et SQL. Tu tapes `/toolset` suivi de ta demande. Claude choisit le bon outil, un programme fait le calcul, puis Claude répond à partir du résultat exact.
+Toolset ajoute à Claude Code 129 outils qui tournent sur votre ordinateur : calculs, finance, dates, unités, textes, CSV, JSON, PDF, QR codes, codes-barres et SQL. Vous tapez `/toolset` suivi de votre demande. Claude choisit le bon outil, un programme fait le calcul, puis Claude répond à partir du résultat exact.
 
 Un modèle de langage peut se tromper en comptant des jours ou en triant un tableau. Toolset confie ces opérations à un programme, qui donne le même résultat à chaque fois pour les mêmes valeurs, sauf pour les tirages au hasard.
 
@@ -22,8 +22,8 @@ Un modèle de langage peut se tromper en comptant des jours ou en triant un tabl
 | Comment le lancer ? | `/toolset` suivi d'une demande, ou du nom d'un outil |
 | Combien d'outils ? | 129, en 16 familles |
 | Que faut-il ? | Claude Code et Node.js 24 ou plus récent |
-| Se lance-t-il tout seul ? | Non, seulement quand tu tapes `/toolset` |
-| Où se font les calculs ? | Sur ton ordinateur |
+| Se lance-t-il tout seul ? | Non, seulement quand vous tapez `/toolset` |
+| Où se font les calculs ? | Sur votre ordinateur |
 
 ## Installer Toolset
 
@@ -42,38 +42,38 @@ Avant la version 2.1.275 de Claude Code, il faut deux commandes :
 /plugin install toolset@jaycreation
 ```
 
-Pour mettre à jour : `claude plugin update toolset@jaycreation`. Pour désinstaller : `claude plugin uninstall toolset@jaycreation`. Garde une seule des deux installations : le plugin et un skill personnel répondraient tous les deux à `/toolset`.
+Pour mettre à jour : `claude plugin update toolset@jaycreation`. Pour désinstaller : `claude plugin uninstall toolset@jaycreation`. Gardez une seule des deux installations : le plugin et un skill personnel répondraient tous les deux à `/toolset`.
 
 ### Depuis les sources
 
 Il faut [Claude Code](https://code.claude.com/docs) et [Node.js](https://nodejs.org) 24 ou plus récent. `node --version` affiche la version installée.
 
-1. Récupère le projet et ouvre un terminal dans son dossier :
+1. Récupérez le projet et ouvrez un terminal dans son dossier :
 
    ```powershell
    git clone https://github.com/jeremygachet/ai-toolset.git
    cd ai-toolset
    ```
 
-2. Installe ce dont la construction a besoin :
+2. Installez ce dont la construction a besoin :
 
    ```powershell
    npm ci --ignore-scripts
    ```
 
-3. Construis Toolset dans ton dossier de skills personnels :
+3. Construisez Toolset dans votre dossier de skills personnels :
 
    ```powershell
    node scripts/build-skill.mjs "$HOME/.claude/skills/toolset"
    ```
 
-4. Dans Claude Code, tape `/toolset list`. Si la commande n'apparaît pas, redémarre Claude Code.
+4. Dans Claude Code, tapez `/toolset list`. Si la commande n'apparaît pas, redémarrez Claude Code.
 
 Ces commandes fonctionnent dans PowerShell, sous macOS et sous Linux. Le dossier installé pèse environ 8 Mo et n'a plus besoin du projet.
 
 ### Installer Toolset pour un seul projet
 
-Construis-le dans le dossier `.claude/skills` de ce projet, à la place de l'étape 3 :
+Construisez-le dans le dossier `.claude/skills` de ce projet, à la place de l'étape 3 :
 
 ```powershell
 node scripts/build-skill.mjs "chemin/du/projet/.claude/skills/toolset"
@@ -81,22 +81,22 @@ node scripts/build-skill.mjs "chemin/du/projet/.claude/skills/toolset"
 
 ### Mettre à jour ou désinstaller
 
-Pour désinstaller, supprime le dossier `.claude/skills/toolset` de ton dossier personnel. Pour mettre à jour, supprime-le, récupère la nouvelle version du projet, puis reprends les étapes 2 et 3. La construction refuse d'écrire dans un dossier qui existe déjà.
+Pour désinstaller, supprimez le dossier `.claude/skills/toolset` de votre dossier personnel. Pour mettre à jour, supprimez-le, récupérez la nouvelle version du projet, puis reprenez les étapes 2 et 3. La construction refuse d'écrire dans un dossier qui existe déjà.
 
 ## Utiliser Toolset
 
-| Tu tapes | Ce qui se passe |
+| Vous tapez | Ce qui se passe |
 |---|---|
 | `/toolset` suivi d'une demande | Claude choisit un ou plusieurs outils, les lance et dit lesquels ont servi |
-| `/toolset vat 1200 20 add` | Seul l'outil nommé est lancé, avec tes valeurs |
+| `/toolset vat 1200 20 add` | Seul l'outil nommé est lancé, avec vos valeurs |
 | `/toolset list` | La liste des outils s'affiche, par famille |
 | `/toolset list finance` | La liste d'une seule famille s'affiche |
-| `/toolset` | Claude reprend ta dernière demande |
+| `/toolset` | Claude reprend votre dernière demande |
 
-- **Une demande à la fois.** Chaque `/toolset` vaut pour une demande. Relance la commande pour la suivante.
-- **Pas de devinette.** S'il manque une valeur, Claude te la demande. Par exemple, `vat 1500 20` ne dit pas si le montant est hors taxes ou toutes taxes comprises.
-- **Langue.** Écris ta demande en français ou dans une autre langue : Claude répond dans la tienne. La liste affichée par `/toolset list` est en anglais ; celle de cette page est en français.
-- **Écriture française.** Tu peux écrire `1 234,56` et `4/1/2027` : Claude les convertit pour le programme.
+- **Une demande à la fois.** Chaque `/toolset` vaut pour une demande. Relancez la commande pour la suivante.
+- **Pas de devinette.** S'il manque une valeur, Claude vous la demande. Par exemple, `vat 1500 20` ne dit pas si le montant est hors taxes ou toutes taxes comprises.
+- **Langue.** Écrivez votre demande en français ou dans une autre langue : Claude répond dans la vôtre. La liste affichée par `/toolset list` est en anglais ; celle de cette page est en français.
+- **Écriture française.** Vous pouvez écrire `1 234,56` et `4/1/2027` : Claude les convertit pour le programme.
 - **Rien ne convient ?** Claude le dit, puis répond normalement.
 
 ## Exemples d'utilisation
@@ -117,7 +117,7 @@ Résultats : 1 481,47 € TTC ; 1 228,73 € par mois et 84 896,18 € d'intér�
 /toolset combien de jours ouvrés du 4 janvier au 26 mars 2027, les deux jours compris, sans jour férié ?
 ```
 
-Résultat : 60 jours ouvrés. L'outil ne connaît pas les jours fériés : donne leurs dates pour les retirer.
+Résultat : 60 jours ouvrés. L'outil ne connaît pas les jours fériés : donnez leurs dates pour les retirer.
 
 ### Nettoyer et trier un tableau CSV
 
@@ -143,7 +143,7 @@ Claude enchaîne [deux outils](#tableaux-csv), `handle_duplicates` puis `sort_fi
 /toolset que dit le QR code de C:/Documents/photo.jpg ?
 ```
 
-La version, la correction d'erreur et le masque sont choisis automatiquement. Tu peux les fixer : « version 5, niveau H ».
+La version, la correction d'erreur et le masque sont choisis automatiquement. Vous pouvez les fixer : « version 5, niveau H ».
 
 ### Créer et lire des codes-barres
 
@@ -153,7 +153,7 @@ La version, la correction d'erreur et le masque sont choisis automatiquement. Tu
 /toolset fais des étiquettes Code 128 en SVG pour REF-001 et REF-002 dans C:/Documents/codes
 ```
 
-12 formats sont connus, dont EAN, UPC, Code 128, Data Matrix, PDF417 et Aztec. Un code-barres peut être mal lu : vérifie le texte avant de l'utiliser pour un stock ou un paiement.
+12 formats sont connus, dont EAN, UPC, Code 128, Data Matrix, PDF417 et Aztec. Un code-barres peut être mal lu : vérifiez le texte avant de l'utiliser pour un stock ou un paiement.
 
 ### Mettre en forme et vérifier du SQL
 
@@ -163,13 +163,13 @@ La version, la correction d'erreur et le masque sont choisis automatiquement. Tu
 /toolset transforme C:/Documents/ventes.csv en instructions INSERT pour la table sales
 ```
 
-Les [outils SQL](#sql) ne font que lire et réécrire le texte SQL. Ils ne l'exécutent jamais, ne voient pas ta base et ne peuvent pas prouver qu'une requête est sûre. Teste sur une copie des données.
+Les [outils SQL](#sql) ne font que lire et réécrire le texte SQL. Ils ne l'exécutent jamais, ne voient pas votre base et ne peuvent pas prouver qu'une requête est sûre. Testez sur une copie des données.
 
 ### Lancer plusieurs appels d'un coup
 
-Une demande peut contenir de 1 à 100 appels : `{"batch":[{"id":"a","operation":"percentage","args":{"percent":15,"whole":240}}, ...]}`. La réponse a `ok`, `failed` et `results`, avec un résultat pour chaque appel, dans l'ordre. Un appel qui échoue n'en arrête aucun autre, et chaque appel a son propre délai. Si la réponse dépasse 20 000 caractères, ajoute `output_path` pour l'écrire dans un nouveau fichier, sinon elle est refusée avec `TOO_LARGE`. Claude s'en sert lui-même quand c'est utile. La [page dédiée au lot](batch.md) donne le formulaire et une vraie réponse.
+Une demande peut contenir de 1 à 100 appels : `{"batch":[{"id":"a","operation":"percentage","args":{"percent":15,"whole":240}}, ...]}`. La réponse a `ok`, `failed` et `results`, avec un résultat pour chaque appel, dans l'ordre. Un appel qui échoue n'en arrête aucun autre, et chaque appel a son propre délai. Si la réponse dépasse 20 000 caractères, ajoutez `output_path` pour l'écrire dans un nouveau fichier, sinon elle est refusée avec `TOO_LARGE`. Claude s'en sert lui-même quand c'est utile. La [page dédiée au lot](batch.md) donne le formulaire et une vraie réponse.
 
-Tu peux aussi lire la liste des outils en JSON, avec `list --json`, ou dans le fichier `program/tools.json` de la skill installée.
+Vous pouvez aussi lire la liste des outils en JSON, avec `list --json`, ou dans le fichier `program/tools.json` de la skill installée.
 
 ### Appeler un outil par son nom
 
@@ -179,16 +179,16 @@ Tu peux aussi lire la liste des outils en JSON, avec `list --json`, ou dans le f
 /toolset calculate_age 1981-03-14 2026-12-20
 ```
 
-Chaque outil a une fiche avec ses paramètres et un exemple complet : suis les liens de la [liste](#liste-complète-des-129-outils).
+Chaque outil a une fiche avec ses paramètres et un exemple complet : suivez les liens de la [liste](#liste-complète-des-129-outils).
 
 ## Fichiers et sécurité
 
 - **Dans le dossier courant**, Toolset peut lire un fichier sans demander d'autorisation.
-- **Ailleurs, ou pour créer un fichier**, Claude annonce le fichier et passe par une commande séparée, que Toolset n'autorise pas d'avance. Selon ton mode de permission, Claude Code te demande alors ton accord ; en mode automatique, il peut continuer sans question.
+- **Ailleurs, ou pour créer un fichier**, Claude annonce le fichier et passe par une commande séparée, que Toolset n'autorise pas d'avance. Selon votre mode de permission, Claude Code vous demande alors votre accord ; en mode automatique, il peut continuer sans question.
 - **Un fichier existant n'est jamais remplacé.** Le résultat va toujours dans un nouveau fichier.
 - **Sont refusés :** les dossiers cachés, les fichiers qui ressemblent à des clés ou à des mots de passe (`.env`, `.pem`, `credentials.json`) et les chemins réseau.
 - **Limites :** 100 Mo par fichier, 10 secondes par calcul et 60 secondes pour les opérations longues.
-- **Confidentialité :** les calculs se font sur ton ordinateur. Le résultat, et le texte extrait d'un fichier, entrent dans ta conversation avec Claude comme tout ce que Claude lit.
+- **Confidentialité :** les calculs se font sur votre ordinateur. Le résultat, et le texte extrait d'un fichier, entrent dans votre conversation avec Claude comme tout ce que Claude lit.
 
 ## Liste complète des 129 outils
 
@@ -279,7 +279,7 @@ Le nom de chaque outil mène à sa fiche : utilité, paramètres, exemple avec s
 
 | Outil | Ce qu'il fait | Exemple |
 |---|---|---|
-| [`fake_values`](outils/fake-values-generateur-fausses-donnees-colonnes.md) | Fausses données de test avec les colonnes de ton choix | `/toolset crée 20 lignes avec id, nom complet et e-mail, en français` |
+| [`fake_values`](outils/fake-values-generateur-fausses-donnees-colonnes.md) | Fausses données de test avec les colonnes de votre choix | `/toolset crée 20 lignes avec id, nom complet et e-mail, en français` |
 | [`fake_dataset`](outils/fake-dataset-faux-jeux-de-donnees-clients-commandes.md) | Jeux de fausses données tout faits : clients, commandes, logs | `/toolset crée 10 faux clients français en tableau` |
 
 ### Empreintes et encodages de texte
@@ -423,11 +423,11 @@ Non. `extract_text` lit le texte contenu dans un PDF. Une page scannée est une 
 
 ### Toolset ouvre-t-il les fichiers Excel ?
 
-Non. Enregistre d'abord la feuille en CSV depuis Excel, puis donne ce fichier aux [outils CSV](#tableaux-csv). Pour garder les accents au retour, importe le CSV dans Excel en choisissant l'encodage UTF-8.
+Non. Enregistrez d'abord la feuille en CSV depuis Excel, puis donnez ce fichier aux [outils CSV](#tableaux-csv). Pour garder les accents au retour, importez le CSV dans Excel en choisissant l'encodage UTF-8.
 
 ### Pourquoi un montant comme « 1 200,50 » n'est-il pas trié dans un CSV ?
 
-Parce que l'espace entre les milliers n'est pas lu comme une partie du nombre, pas plus que le signe €. Écris `1200,50` dans le fichier. Un tri numérique s'arrête avec une explication, il ne donne pas un ordre faux.
+Parce que l'espace entre les milliers n'est pas lu comme une partie du nombre, pas plus que le signe €. Écrivez `1200,50` dans le fichier. Un tri numérique s'arrête avec une explication, il ne donne pas un ordre faux.
 
 ### D'où viennent les calculs ?
 

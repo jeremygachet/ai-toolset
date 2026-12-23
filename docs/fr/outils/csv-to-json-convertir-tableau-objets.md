@@ -1,6 +1,6 @@
 ---
 title: "Convertir un CSV en JSON sans perdre les zéros des codes"
-description: "Transforme un CSV en JSON : liste d'objets, listes simples, objet à clés ou NDJSON. Les codes postaux et les références gardent leurs zéros au début."
+description: "Transformez un CSV en JSON : liste d'objets, listes simples, objet à clés ou NDJSON. Les codes postaux et les références gardent leurs zéros au début."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `csv_to_json` convertit un fichier CSV en JSON. Chaque ligne devient un objet dont les clés sont les titres des colonnes : `Ville;CP` et `Bourg-en-Bresse;01000` donnent `{"Ville":"Bourg-en-Bresse","CP":"01000"}`. Par défaut, toutes les valeurs restent du texte, ce qui protège les codes postaux et les références. Trois autres présentations sont possibles, dont NDJSON.
 
-Outil `csv_to_json` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `csv_to_json` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `csv_to_json` ?
 
@@ -20,7 +20,7 @@ Outil `csv_to_json` de [Toolset](../toolset.md), famille [Tableaux CSV](../tools
 
 ## Comment lancer `csv_to_json` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset convertis C:/Documents/ventes.csv en JSON
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset convertis C:/Documents/export-virgules.csv en JSON avec Client comme clé
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset csv_to_json C:/Documents/ventes.csv semicolon true
@@ -38,7 +38,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `delimiter` | `comma`, `semicolon`, `tab`, `pipe`, `colon`, `space`, `auto` | Oui | Le séparateur des cellules. `auto` cherche la virgule, le point-virgule, la tabulation ou la barre verticale. |
@@ -49,11 +49,11 @@ Ou appelle cet outil directement par son nom :
 | `indent` | `2`, `4`, `tab`, `none` | Non | Le décalage des lignes : `2` ou `4` espaces, `tab` pour une tabulation, `none` pour tout écrire sur une ligne. Par défaut : `2`. Refusé avec `ndjson`. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `csv_to_json`
 
-Tu demandes : « Convertis en JSON ce tableau : » suivi de deux villes et de leur code postal.
+Vous demandez : « Convertis en JSON ce tableau : » suivi de deux villes et de leur code postal.
 
 Paramètres envoyés :
 
@@ -80,7 +80,7 @@ Réponse de l'outil :
 }
 ```
 
-Tu obtiens une liste de deux objets. Le code postal 01000 garde son zéro, car il reste un texte.
+Vous obtenez une liste de deux objets. Le code postal 01000 garde son zéro, car il reste un texte.
 
 ## À savoir
 
@@ -92,7 +92,7 @@ Tu obtiens une liste de deux objets. Le code postal 01000 garde son zéro, car i
 
 ### Pourquoi les nombres sont-ils entre guillemets dans le JSON obtenu ?
 
-Parce qu'un CSV ne dit pas si 01000 est un nombre ou un code. Par défaut, l'outil garde donc tout en texte. Demande la conversion des types pour obtenir 1200.50 sans guillemets ; les codes à zéro initial restent alors du texte.
+Parce qu'un CSV ne dit pas si 01000 est un nombre ou un code. Par défaut, l'outil garde donc tout en texte. Demandez la conversion des types pour obtenir 1200.50 sans guillemets ; les codes à zéro initial restent alors du texte.
 
 ### Qu'est-ce que le format NDJSON ?
 
@@ -100,7 +100,7 @@ C'est un fichier où chaque ligne est un objet JSON complet, sans crochets autou
 
 ### Peut-on convertir directement un fichier Excel en JSON ?
 
-Pas avec cet outil : il lit du CSV, pas du XLSX. Enregistre d'abord la feuille au format « CSV UTF-8 » dans Excel, puis convertis ce fichier.
+Pas avec cet outil : il lit du CSV, pas du XLSX. Enregistrez d'abord la feuille au format « CSV UTF-8 » dans Excel, puis convertissez ce fichier.
 
 ## Outils proches
 
@@ -112,7 +112,7 @@ Pas avec cet outil : il lit du CSV, pas du XLSX. Enregistre d'abord la feuille a
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

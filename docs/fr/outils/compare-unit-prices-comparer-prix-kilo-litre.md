@@ -10,7 +10,7 @@ lang: fr
 
 `compare_unit_prices` ramène les prix de plusieurs produits à la même quantité et désigne le moins cher. Par exemple, 500 g à 2,50 € reviennent à 0,50 € les 100 g, et 1 kg à 4 € revient à 0,40 € les 100 g : le premier coûte 25 % de plus. Les unités peuvent être différentes, comme g et kg.
 
-Outil `compare_unit_prices` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `compare_unit_prices` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `compare_unit_prices` ?
 
@@ -20,7 +20,7 @@ Outil `compare_unit_prices` de [Toolset](../toolset.md), famille [Argent, prêts
 
 ## Comment lancer `compare_unit_prices` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset le moins cher : 500 g à 2,50 € ou 1 kg à 4 € ?
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset 40 doses à 12 € ou 25 doses à 8,50 € ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset compare_unit_prices 2,50 € pour 500 g, 4 € pour 1 kg
@@ -41,11 +41,11 @@ Ou appelle cet outil directement par son nom :
 | `items` | liste : `name` texte ; `price` nombre ; `quantity` nombre ; `unit` `mg`, `g`, `kg`, `oz`, `lb`, `ml`, `l`, `fl_oz_us`, `gal_us`, `pcs`, `dozen`, `cm`, `m`, `ft` | Oui | Les produits à comparer, de 2 à 50. Pour chacun, `name` est le nom, `price` le prix de toute la quantité, `quantity` la quantité et `unit` l'unité. Unités à traduire : `oz` once, `lb` livre, `fl_oz_us` once liquide américaine, `gal_us` gallon américain, `pcs` pièce, `dozen` douzaine, `ft` pied. |
 | `decimals` | nombre entier | Non | Le nombre de décimales des prix, de 0 à 6. Par défaut : 2. Un prix inférieur à 1 garde trois chiffres utiles, comme 0,333. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `compare_unit_prices`
 
-Tu demandes : « Quelle huile est la moins chère : 75 cl à 2,10 € ou 2 litres à 5 € ? »
+Vous demandez : « Quelle huile est la moins chère : 75 cl à 2,10 € ou 2 litres à 5 € ? »
 
 Paramètres envoyés :
 
@@ -107,14 +107,14 @@ Le bidon, numéro 2 de la liste, est le moins cher : 2,50 € le litre. La boute
 
 - Les produits doivent être du même type : un poids ne se compare pas à un volume.
 - Tous les prix doivent être dans la même monnaie et sur la même base, tous TTC ou tous HT.
-- Les poids sont comparés pour 100 g : multiplie par 10 pour un prix au kilo.
+- Les poids sont comparés pour 100 g : multipliez par 10 pour un prix au kilo.
 - Le calcul ne tient compte ni de la qualité ni de ce qui sera jeté.
 
 ## Questions fréquentes
 
 ### Comment calculer un prix au kilo ?
 
-Divise le prix par le poids en kilos. Un paquet de 500 g à 2,50 € revient à 2,50 / 0,5 = 5 € le kilo.
+Divisez le prix par le poids en kilos. Un paquet de 500 g à 2,50 € revient à 2,50 / 0,5 = 5 € le kilo.
 
 ### Le grand format est-il toujours moins cher ?
 

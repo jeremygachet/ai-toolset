@@ -2,9 +2,9 @@
 
 [English](README.md)
 
-✨ Inspiré par [JellyKit](https://jellykit.dev/). Va visiter leur site, ça vaut le détour !
+✨ Inspiré par [JellyKit](https://jellykit.dev/). Leur site mérite une visite.
 
-Toolset est un skill pour Claude Code. Il donne à Claude 129 outils exacts pour calculer, compter des jours, convertir des unités, nettoyer un CSV, contrôler du JSON, découper un PDF, créer et lire des QR codes et des codes-barres, ou vérifier et mettre en forme du SQL. Les calculs se font sur ton ordinateur, et seulement quand tu tapes `/toolset`.
+Toolset est un skill pour Claude Code. Il donne à Claude 129 outils exacts pour calculer, compter des jours, convertir des unités, nettoyer un CSV, contrôler du JSON, découper un PDF, créer et lire des QR codes et des codes-barres, ou vérifier et mettre en forme du SQL. Les calculs se font sur votre ordinateur, et seulement quand vous tapez `/toolset`.
 
 ```text
 /toolset combien de jours ouvrés du 4 janvier au 26 mars 2027, les deux jours compris, sans jour férié ?
@@ -31,9 +31,9 @@ Avant la version 2.1.275 de Claude Code, il faut deux commandes :
 /plugin install toolset@jaycreation
 ```
 
-Puis tape `/toolset list`. Le nom complet de la commande est `/toolset:toolset`. Pour passer à une nouvelle version : `claude plugin update toolset@jaycreation`.
+Puis tapez `/toolset list`. Le nom complet de la commande est `/toolset:toolset`. Pour passer à une nouvelle version : `claude plugin update toolset@jaycreation`.
 
-### Ou construis-le toi-même
+### Ou construisez-le vous-même
 
 Dans le dossier du projet :
 
@@ -53,13 +53,13 @@ Puis, dans Claude Code :
 
 ## Nouveautés de la v2.3
 
-- **Les outils dans ton navigateur.** Chaque page d'outil du [site](https://jeremygachet.github.io/fr/toolset/) peut maintenant lancer son outil, sur ton appareil : rien de ce que tu écris ou choisis n'est envoyé.
-- **Une version navigateur à part.** Les mêmes 129 outils, pour tes propres pages web : voir [son guide](browser/README.md). Installer le skill pour Claude ne l'inclut jamais.
+- **Les outils dans votre navigateur.** Chaque page d'outil du [site](https://jeremygachet.github.io/fr/toolset/) peut maintenant lancer son outil, sur votre appareil : rien de ce que vous écrivez ou choisissez n'est envoyé.
+- **Une version navigateur à part.** Les mêmes 129 outils, pour vos propres pages web : voir [son guide](browser/README.md). Installer le skill pour Claude ne l'inclut jamais.
 - **Un skill plus léger.** Le programme passe de 12 Mo à 9,5 Mo : `fake_dataset` et `fake_values` n'embarquent plus que les 7 langues qu'ils parlent.
 
 ## Nouveautés de la v2.2
 
-- **Fausses données de test.** [`fake_dataset`](docs/fr/outils/fake-dataset-faux-jeux-de-donnees-clients-commandes.md) crée jusqu'à 1 000 lignes d'un tableau tout fait : personnes, clients, utilisateurs, entreprises, adresses, produits, commandes, transactions, articles de blog ou lignes de journal. [`fake_values`](docs/fr/outils/fake-values-generateur-fausses-donnees-colonnes.md) crée des lignes avec les colonnes que tu décris. Les deux utilisent Faker, parlent 7 langues, donnent du JSON, du CSV ou du SQL, et redonnent les mêmes lignes avec une `seed`.
+- **Fausses données de test.** [`fake_dataset`](docs/fr/outils/fake-dataset-faux-jeux-de-donnees-clients-commandes.md) crée jusqu'à 1 000 lignes d'un tableau tout fait : personnes, clients, utilisateurs, entreprises, adresses, produits, commandes, transactions, articles de blog ou lignes de journal. [`fake_values`](docs/fr/outils/fake-values-generateur-fausses-donnees-colonnes.md) crée des lignes avec les colonnes que vous décrivez. Les deux utilisent Faker, parlent 7 langues, donnent du JSON, du CSV ou du SQL, et redonnent les mêmes lignes avec une `seed`.
 - **`random_names` disparaît.** `fake_dataset` avec le jeu `people` le remplace.
 
 ## Nouveautés de la v2.1
@@ -105,11 +105,11 @@ Chaque outil a [sa fiche](docs/fr/toolset.md#liste-complète-des-129-outils), av
 
 - **À la demande.** Claude ne le lance jamais de lui-même.
 - **Pas de résultat faux en silence.** Une valeur douteuse donne une erreur qui explique quoi corriger. Une convention qui change le résultat est indiquée.
-- **Tes fichiers restent intacts.** Un fichier existant n'est jamais remplacé.
+- **Vos fichiers restent intacts.** Un fichier existant n'est jamais remplacé.
 
 ## Utiliser dans une page web
 
-Les mêmes outils tournent aussi dans une page web, sur ton appareil : aucun texte ni aucun fichier n'est envoyé à un serveur. C'est une version à part, construite avec `npm run build:browser` ; installer le skill pour Claude ne l'inclut jamais. Voir [le guide de la version navigateur](browser/README.md).
+Les mêmes outils tournent aussi dans une page web, sur votre appareil : aucun texte ni aucun fichier n'est envoyé à un serveur. C'est une version à part, construite avec `npm run build:browser` ; installer le skill pour Claude ne l'inclut jamais. Voir [le guide de la version navigateur](browser/README.md).
 
 ## Développer
 
@@ -122,7 +122,7 @@ Les mêmes outils tournent aussi dans une page web, sur ton appareil : aucun tex
 | `npm run docs` | Réécrit ce fichier, le guide, les fiches et `llms.txt` |
 
 - `src/tools` contient les définitions des outils, `src/lib` la lecture des demandes et la sécurité des fichiers, `vendor/jellykit` les moteurs.
-- `docs-source` contient les textes de la documentation. Ne modifie pas directement les pages produites : un test échoue quand elles sont périmées.
+- `docs-source` contient les textes de la documentation. Ne modifiez pas directement les pages produites : un test échoue quand elles sont périmées.
 - Historique : [conception](docs/superpowers/specs/2026-12-18-jellykit-plugin-design.md), [étude de connexion](docs/superpowers/specs/2026-12-20-connection-study.md), [écarts avec JellyKit](docs/fix-ledger/upstream-differences.md).
 
 ## Licence et origine

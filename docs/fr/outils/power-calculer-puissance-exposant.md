@@ -1,6 +1,6 @@
 ---
 title: "Calculer une puissance exacte, comme 2 puissance 64"
-description: "Élève un nombre à une puissance positive, négative ou décimale et garde tous les chiffres quand c'est possible : 2^64 donne 18446744073709551616."
+description: "Élevez un nombre à une puissance positive, négative ou décimale et gardez tous les chiffres quand c'est possible : 2^64 donne 18446744073709551616."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `power` élève un nombre à une puissance. Il garde tous les chiffres du résultat quand c'est possible : 2 puissance 64 donne 18 446 744 073 709 551 616, sans arrondi. L'exposant peut être négatif ou décimal : 2 puissance -3 donne 0,125, et 9 puissance 0,5 donne 3, la racine carrée de 9.
 
-Outil `power` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `power` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `power` ?
 
@@ -20,7 +20,7 @@ Outil `power` de [Toolset](../toolset.md), famille [Calculs et statistiques](../
 
 ## Comment lancer `power` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset combien fait 2 puissance 64 ?
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset combien fait 10 puissance -3 ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset power 2 10
@@ -41,11 +41,11 @@ Ou appelle cet outil directement par son nom :
 | `base` | nombre | Oui | Le nombre à élever à une puissance. |
 | `exponent` | nombre | Oui | L'exposant : entier, négatif ou décimal. Un exposant de 0,5 donne la racine carrée. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `power`
 
-Tu demandes : « Combien de valeurs différentes avec 64 bits ? »
+Vous demandez : « Combien de valeurs différentes avec 64 bits ? »
 
 Paramètres envoyés :
 

@@ -1,6 +1,6 @@
 ---
 title: "Convertir un CSV virgule en point-virgule, ou en TSV"
-description: "Change le séparateur d'un fichier CSV : virgule, point-virgule, tabulation ou barre verticale. Les cellules qui contiennent le séparateur restent intactes."
+description: "Changez le séparateur d'un fichier CSV : virgule, point-virgule, tabulation ou barre verticale. Les cellules qui contiennent le séparateur restent intactes."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `change_delimiter` remplace le séparateur d'un fichier CSV, par exemple la virgule par le point-virgule qu'attend Excel en français, ou par une tabulation pour obtenir un TSV. Il lit vraiment le tableau au lieu de remplacer des caractères : la cellule « Livré; payé » reçoit des guillemets et ne se coupe pas en deux.
 
-Outil `change_delimiter` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `change_delimiter` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `change_delimiter` ?
 
@@ -20,7 +20,7 @@ Outil `change_delimiter` de [Toolset](../toolset.md), famille [Tableaux CSV](../
 
 ## Comment lancer `change_delimiter` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset convertis C:/Documents/export-virgules.csv en CSV à points-virgules
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset passe C:/Documents/ventes.csv du point-virgule à la virgule
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset change_delimiter C:/Documents/export-virgules.csv comma semicolon true
@@ -38,7 +38,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `delimiter` | `comma`, `semicolon`, `tab`, `pipe`, `colon`, `space`, `auto` | Oui | Le séparateur actuel du fichier. `auto` cherche la virgule, le point-virgule, la tabulation ou la barre verticale. |
@@ -47,11 +47,11 @@ Ou appelle cet outil directement par son nom :
 | `quote_all` | `true` ou `false` | Non | `true` pour entourer toutes les cellules de guillemets. Par défaut : `false`, seules celles qui en ont besoin en reçoivent. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `change_delimiter`
 
-Tu demandes : « Convertis C:/Documents/export-virgules.csv en CSV à points-virgules. »
+Vous demandez : « Convertis C:/Documents/export-virgules.csv en CSV à points-virgules. »
 
 Paramètres envoyés :
 
@@ -86,7 +86,7 @@ Les 2 lignes et 3 colonnes sont conservées. Le commentaire « Livré; payé » 
 ## À savoir
 
 - Seul le séparateur des cellules change. Les nombres gardent leur virgule ou leur point décimal.
-- Le fichier enregistré est en UTF-8 sans marque de début. Dans Excel, importe-le en UTF-8 au lieu de l'ouvrir d'un double-clic, sinon les accents peuvent être faux.
+- Le fichier enregistré est en UTF-8 sans marque de début. Dans Excel, importez-le en UTF-8 au lieu de l'ouvrir d'un double-clic, sinon les accents peuvent être faux.
 - Un ancien export Windows peut être encodé en `windows-1252` : il faut alors l'indiquer dans `encoding`.
 - Les lignes vides sont retirées, et l'outil en donne le nombre.
 
@@ -94,7 +94,7 @@ Les 2 lignes et 3 colonnes sont conservées. Le commentaire « Livré; payé » 
 
 ### Pourquoi Excel met-il tout mon CSV dans une seule colonne ?
 
-Parce que le séparateur du fichier n'est pas celui qu'attend Excel. Avec les réglages français de Windows, Excel attend le point-virgule, alors que beaucoup d'exports utilisent la virgule. Change le séparateur, ou choisis-le pendant l'import.
+Parce que le séparateur du fichier n'est pas celui qu'attend Excel. Avec les réglages français de Windows, Excel attend le point-virgule, alors que beaucoup d'exports utilisent la virgule. Changez le séparateur, ou choisissez-le pendant l'import.
 
 ### Quelle est la différence entre CSV et TSV ?
 
@@ -114,7 +114,7 @@ Ce n'est pas sûr : les virgules placées dans un texte ou dans un nombre décim
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

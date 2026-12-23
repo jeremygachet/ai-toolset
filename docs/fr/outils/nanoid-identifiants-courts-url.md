@@ -8,9 +8,9 @@ lang: fr
 
 # Créer des identifiants courts et uniques avec NanoID
 
-`nanoid` crée des identifiants aléatoires courts, utilisables dans une adresse web, comme SxeJZHVMUu2y4tuZOxLzZ. Par défaut, chacun a 21 caractères pris parmi les lettres, les chiffres, le tiret et le trait bas. Tu peux changer la longueur et l'alphabet, par exemple pour éviter les caractères qui se ressemblent.
+`nanoid` crée des identifiants aléatoires courts, utilisables dans une adresse web, comme SxeJZHVMUu2y4tuZOxLzZ. Par défaut, chacun a 21 caractères pris parmi les lettres, les chiffres, le tiret et le trait bas. Vous pouvez changer la longueur et l'alphabet, par exemple pour éviter les caractères qui se ressemblent.
 
-Outil `nanoid` de [Toolset](../toolset.md), famille [Tirages et identifiants](../toolset.md#tirages-et-identifiants). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `nanoid` de [Toolset](../toolset.md), famille [Tirages et identifiants](../toolset.md#tirages-et-identifiants). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `nanoid` ?
 
@@ -20,7 +20,7 @@ Outil `nanoid` de [Toolset](../toolset.md), famille [Tirages et identifiants](..
 
 ## Comment lancer `nanoid` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset crée 3 codes de 10 caractères sans lettres qui se ressemblent
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset crée 5 identifiants de 12 caractères avec seulement des lettres minuscules
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset nanoid 3 10 no_lookalikes
@@ -40,14 +40,14 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `count` | nombre entier | Non | Le nombre d'identifiants, de 1 à 500. Par défaut : 1. |
 | `size` | nombre entier | Non | Le nombre de caractères de chacun, de 1 à 128. Par défaut : 21. |
-| `alphabet` | `url_safe`, `alphanumeric`, `no_lookalikes`, `hex_lower`, `hex_upper`, `lowercase`, `numbers`, `custom` | Non | Les caractères permis : `url_safe` (lettres, chiffres, _ et -), `alphanumeric` (lettres et chiffres), `no_lookalikes` (sans caractères ressemblants), `hex_lower` et `hex_upper` (hexadécimal), `lowercase` (minuscules), `numbers` (chiffres) ou `custom` (ta liste). Par défaut : `url_safe`. |
-| `custom_alphabet` | texte | Non | Ta liste d'au moins 2 caractères ASCII différents. Elle est nécessaire avec `alphabet` à `custom`, et refusée sinon. |
+| `alphabet` | `url_safe`, `alphanumeric`, `no_lookalikes`, `hex_lower`, `hex_upper`, `lowercase`, `numbers`, `custom` | Non | Les caractères permis : `url_safe` (lettres, chiffres, _ et -), `alphanumeric` (lettres et chiffres), `no_lookalikes` (sans caractères ressemblants), `hex_lower` et `hex_upper` (hexadécimal), `lowercase` (minuscules), `numbers` (chiffres) ou `custom` (votre liste). Par défaut : `url_safe`. |
+| `custom_alphabet` | texte | Non | Votre liste d'au moins 2 caractères ASCII différents. Elle est nécessaire avec `alphabet` à `custom`, et refusée sinon. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `nanoid`
 
-Tu demandes : « Crée 3 codes de 10 caractères sans lettres qui se ressemblent »
+Vous demandez : « Crée 3 codes de 10 caractères sans lettres qui se ressemblent »
 
 Paramètres envoyés :
 
@@ -79,8 +79,8 @@ Trois codes obtenus lors d'un essai, sans 0, O, 1, I ni l. Un nouvel appel en cr
 
 ## À savoir
 
-- Plus un identifiant est court, plus le risque de doublon augmente. L'outil avertit si la même valeur sort deux fois dans un appel, mais il ne connaît pas tes identifiants existants.
-- Les codes s'affichent dans ta conversation. Pour un mot de passe, utilise plutôt un gestionnaire de mots de passe.
+- Plus un identifiant est court, plus le risque de doublon augmente. L'outil avertit si la même valeur sort deux fois dans un appel, mais il ne connaît pas vos identifiants existants.
+- Les codes s'affichent dans votre conversation. Pour un mot de passe, utilisez plutôt un gestionnaire de mots de passe.
 - Une longue série d'identifiants longs peut dépasser la taille d'une réponse. L'outil dit alors combien en demander.
 
 ## Questions fréquentes
@@ -91,7 +91,7 @@ Un NanoID est plus court : 21 caractères au lieu de 36, pour un hasard comparab
 
 ### Quelle longueur choisir pour un NanoID ?
 
-Garde 21 caractères si rien ne t'oblige à raccourcir. Regarde `entropy_bits` pour comparer : 10 caractères de l'alphabet par défaut donnent 60 bits, contre 126 pour 21 caractères. Pour un code court, vérifie les doublons avant de l'enregistrer.
+Gardez 21 caractères si rien ne vous oblige à raccourcir. Regardez `entropy_bits` pour comparer : 10 caractères de l'alphabet par défaut donnent 60 bits, contre 126 pour 21 caractères. Pour un code court, vérifiez les doublons avant de l'enregistrer.
 
 ## Outils proches
 

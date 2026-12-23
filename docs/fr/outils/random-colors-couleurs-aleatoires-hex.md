@@ -1,6 +1,6 @@
 ---
 title: "Générer des couleurs aléatoires : pastel, vives, sombres"
-description: "Obtiens jusqu'à 24 couleurs au hasard avec leurs codes hexadécimal, RGB et HSL. Choisis un ton pastel, vif, sombre ou un dégradé d'une seule teinte."
+description: "Obtenez jusqu'à 24 couleurs au hasard avec leurs codes hexadécimal, RGB et HSL. Choisissez un style pastel, vif, sombre ou un dégradé d'une seule teinte."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # Générer des couleurs aléatoires : pastel, vives, sombres
 
-`random_colors` tire des couleurs au hasard et donne pour chacune son code hexadécimal, RGB et HSL, comme #ECA7DF, rgb(236, 167, 223) et hsl(311, 65%, 79%). Tu peux demander jusqu'à 24 couleurs et choisir un style : pastel, vif, sombre, ou une seule teinte du plus foncé au plus clair.
+`random_colors` tire des couleurs au hasard et donne pour chacune son code hexadécimal, RGB et HSL, comme #ECA7DF, rgb(236, 167, 223) et hsl(311, 65%, 79%). Vous pouvez demander jusqu'à 24 couleurs et choisir un style : pastel, vif, sombre, ou une seule teinte du plus foncé au plus clair.
 
-Outil `random_colors` de [Toolset](../toolset.md), famille [Tirages et identifiants](../toolset.md#tirages-et-identifiants). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `random_colors` de [Toolset](../toolset.md), famille [Tirages et identifiants](../toolset.md#tirages-et-identifiants). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `random_colors` ?
 
@@ -20,7 +20,7 @@ Outil `random_colors` de [Toolset](../toolset.md), famille [Tirages et identifia
 
 ## Comment lancer `random_colors` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset tire 3 couleurs pastel au hasard
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset propose 4 couleurs sombres
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset random_colors 3 pastel
@@ -41,11 +41,11 @@ Ou appelle cet outil directement par son nom :
 | `count` | nombre entier | Non | Le nombre de couleurs, de 1 à 24. Par défaut : 1. |
 | `mode` | `random`, `pastel`, `vibrant`, `dark`, `monochrome` | Non | Le style : `random` (toutes), `pastel` (claires), `vibrant` (vives), `dark` (sombres) ou `monochrome` (une seule teinte, du foncé au clair). Par défaut : `random`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `random_colors`
 
-Tu demandes : « Tire 3 couleurs pastel au hasard »
+Vous demandez : « Tire 3 couleurs pastel au hasard »
 
 Paramètres envoyés :
 
@@ -88,7 +88,7 @@ Dans cet essai, les couleurs sont un rose, un jaune pâle et un bleu lavande. Un
 ## À savoir
 
 - Les couleurs sont tirées une par une : l'outil ne vérifie pas qu'elles vont bien ensemble ni que le contraste suffit pour lire un texte.
-- Tu ne peux pas imposer la teinte de départ du mode `monochrome`.
+- Vous ne pouvez pas imposer la teinte de départ du mode `monochrome`.
 
 ## Questions fréquentes
 

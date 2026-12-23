@@ -1,6 +1,6 @@
 ---
 title: "Calculer la taille d'impression d'une image en pixels"
-description: "Trouve la taille maximale d'impression d'une image selon sa définition en pixels et la résolution voulue (300 DPI, 150 DPI) en pouces et en centimètres."
+description: "Trouvez la taille maximale d'impression d'une image selon sa définition en pixels et la résolution voulue (300 DPI, 150 DPI) en pouces et en centimètres."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `image_print_size` calcule la taille d'impression d'une image à partir de ses dimensions en pixels et de la résolution voulue en points par pouce. Une image de 3000 × 2400 pixels imprimée à 300 DPI mesure 10 × 8 pouces, soit 25,4 × 20,32 cm.
 
-Outil `image_print_size` de [Toolset](../toolset.md), famille [Unités et écrans](../toolset.md#unités-et-écrans). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `image_print_size` de [Toolset](../toolset.md), famille [Unités et écrans](../toolset.md#unités-et-écrans). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `image_print_size` ?
 
@@ -20,14 +20,14 @@ Outil `image_print_size` de [Toolset](../toolset.md), famille [Unités et écran
 
 ## Comment lancer `image_print_size` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset quelle taille pour imprimer une image de 3000 x 2400 à 300 DPI ?
 /toolset une photo de 4000 x 3000 pixels, ça donne quelle taille à 150 DPI ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset image_print_size 3000 2400 300
@@ -41,11 +41,11 @@ Ou appelle cet outil directement par son nom :
 | `height_px` | nombre entier | Oui | La hauteur de l'image en pixels. |
 | `target_dpi` | nombre | Oui | La résolution d'impression voulue, en points par pouce. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `image_print_size`
 
-Tu demandes : « Quelle taille pour imprimer une image de 3000 × 2400 à 300 DPI ? »
+Vous demandez : « Quelle taille pour imprimer une image de 3000 × 2400 à 300 DPI ? »
 
 Paramètres envoyés :
 
@@ -84,7 +84,7 @@ L'image peut être imprimée en 25,4 × 20,32 cm à 300 DPI.
 
 ### Quelle résolution choisir pour imprimer ?
 
-300 DPI est une valeur courante pour un document lu de près. Une affiche vue de loin supporte une valeur plus basse. Demande à ton imprimeur la valeur qu'il attend.
+300 DPI est une valeur courante pour un document lu de près. Une affiche vue de loin supporte une valeur plus basse. Demandez à votre imprimeur la valeur qu'il attend.
 
 ### Une image de 3000 × 2000 pixels suffit-elle pour un A4 ?
 

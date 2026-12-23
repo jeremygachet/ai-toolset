@@ -1,6 +1,6 @@
 ---
 title: "Additionner, soustraire, multiplier et diviser des fractions"
-description: "Calcule avec deux fractions, nombres mixtes ou décimaux : résultat simplifié, nombre mixte et valeur décimale. Exemple : 1/2 + 1/3 = 5/6."
+description: "Calculez avec deux fractions, nombres mixtes ou décimaux : résultat simplifié, nombre mixte et valeur décimale. Exemple : 1/2 + 1/3 = 5/6."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `fraction_arithmetic` additionne, soustrait, multiplie ou divise deux fractions et simplifie le résultat. Par exemple, 1/2 + 1/3 = 5/6, soit environ 0,833. L'outil accepte aussi les nombres mixtes, comme 1 1/2, et les décimaux, comme 0.75. Quand le résultat dépasse 1, il le donne aussi en nombre mixte.
 
-Outil `fraction_arithmetic` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `fraction_arithmetic` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `fraction_arithmetic` ?
 
@@ -20,7 +20,7 @@ Outil `fraction_arithmetic` de [Toolset](../toolset.md), famille [Calculs et sta
 
 ## Comment lancer `fraction_arithmetic` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset combien font 3/4 + 2/3 ?
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset combien font 2 1/4 - 2/3 ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset fraction_arithmetic 1/2 + 1/3
@@ -42,11 +42,11 @@ Ou appelle cet outil directement par son nom :
 | `operator` | `+`, `-`, `*`, `/` | Oui | L'opération : `+` additionne, `-` soustrait, `*` multiplie, `/` divise. |
 | `right` | texte | Oui | Le second nombre, écrit comme le premier. Il ne peut pas être 0 dans une division. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `fraction_arithmetic`
 
-Tu demandes : « Combien font 3/4 + 2/3 ? »
+Vous demandez : « Combien font 3/4 + 2/3 ? »
 
 Paramètres envoyés :
 
@@ -82,11 +82,11 @@ La somme est 17/12, c'est-à-dire 1 unité et 5/12, soit environ 1,417.
 
 ### Comment diviser par une fraction ?
 
-Multiplie par la fraction retournée. 3/4 ÷ 1/8 devient 3/4 × 8/1, soit 6 : il y a six huitièmes dans trois quarts.
+Multipliez par la fraction retournée. 3/4 ÷ 1/8 devient 3/4 × 8/1, soit 6 : il y a six huitièmes dans trois quarts.
 
 ### Comment écrire 0,375 en fraction ?
 
-0,375 vaut 375/1000, que l'on simplifie en 3/8. Avec l'outil, ajoute 0 à 0,375 : le résultat est donné en fraction simplifiée.
+0,375 vaut 375/1000, que l'on simplifie en 3/8. Avec l'outil, ajoutez 0 à 0,375 : le résultat est donné en fraction simplifiée.
 
 ## Outils proches
 

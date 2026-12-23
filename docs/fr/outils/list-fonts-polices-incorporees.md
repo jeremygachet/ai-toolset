@@ -1,6 +1,6 @@
 ---
 title: "Voir les polices d'un PDF et si elles sont incorporées"
-description: "Liste les polices utilisées dans un PDF, leur type et leurs pages, et repère celles qui ne sont pas incorporées avant un envoi à l'imprimeur."
+description: "Listez les polices utilisées dans un PDF, leur type et leurs pages, et repérez celles qui ne sont pas incorporées avant un envoi à l'imprimeur."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `list_fonts` dresse la liste des polices d'un PDF, avec leur type, les pages où elles servent et leur présence dans le fichier. Une police non incorporée peut être remplacée par une autre sur un ordinateur qui ne l'a pas. Par exemple, il signale qu'une police Helvetica n'est pas incorporée et sert aux pages 1 à 6.
 
-Outil `list_fonts` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `list_fonts` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `list_fonts` ?
 
@@ -20,14 +20,14 @@ Outil `list_fonts` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset
 
 ## Comment lancer `list_fonts` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset quelles polices dans C:/Documents/contrat.pdf, et sont-elles incorporées ?
 /toolset liste les polices de C:/Documents/rapport.pdf avec leurs pages
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset list_fonts C:/Documents/contrat.pdf
@@ -40,11 +40,11 @@ Ou appelle cet outil directement par son nom :
 | `path` | texte | Oui | Le chemin complet du PDF. Toutes ses pages sont examinées. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `list_fonts`
 
-Tu demandes : « Les polices de ce contrat sont-elles incorporées ? »
+Vous demandez : « Les polices de ce contrat sont-elles incorporées ? »
 
 Paramètres envoyés :
 

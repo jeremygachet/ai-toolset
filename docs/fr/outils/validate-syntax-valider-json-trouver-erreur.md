@@ -10,7 +10,7 @@ lang: fr
 
 `validate_syntax` dit si un texte est un JSON correct. Sinon, il donne la ligne et la colonne de la première erreur, avec le passage concerné. Par exemple, `"prix": 12,5` est refusé, car JSON écrit les décimales avec un point : 12.5. Si le JSON est correct, il compte les clés et les niveaux, et repère les clés en double.
 
-Outil `validate_syntax` de [Toolset](../toolset.md), famille [JSON](../toolset.md#json). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `validate_syntax` de [Toolset](../toolset.md), famille [JSON](../toolset.md#json). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `validate_syntax` ?
 
@@ -20,7 +20,7 @@ Outil `validate_syntax` de [Toolset](../toolset.md), famille [JSON](../toolset.m
 
 ## Comment lancer `validate_syntax` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset vérifie que C:/Documents/commandes.json est un JSON correct
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset vérifie C:/Documents/produit-ancien.json en acceptant les commentaires
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset validate_syntax C:/Documents/commandes.json
@@ -38,18 +38,18 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `allow_comments` | `true` ou `false` | Non | `true` pour accepter les commentaires `//` et `/* */`, que certains fichiers de configuration utilisent. Par défaut : `false`. |
 | `allow_trailing_commas` | `true` ou `false` | Non | `true` pour accepter une virgule après le dernier élément d'une liste ou d'un objet. Par défaut : `false`. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `validate_syntax`
 
-Tu demandes : « Où est l'erreur dans ce JSON ? » suivi du texte collé.
+Vous demandez : « Où est l'erreur dans ce JSON ? » suivi du texte collé.
 
 Paramètres envoyés :
 
@@ -80,9 +80,9 @@ L'erreur est à la ligne 3, colonne 14, sur le 5 qui suit la virgule. Le prix do
 
 ## À savoir
 
-- L'outil donne la première erreur seulement. Corrige-la, puis relance le contrôle.
+- L'outil donne la première erreur seulement. Corrigez-la, puis relancez le contrôle.
 - La position est l'endroit où la lecture échoue. La cause peut se trouver juste avant, comme une virgule ou un guillemet oublié.
-- Il contrôle l'écriture, pas le sens. Pour vérifier les champs obligatoires et leurs types, utilise `validate_schema`.
+- Il contrôle l'écriture, pas le sens. Pour vérifier les champs obligatoires et leurs types, utilisez `validate_schema`.
 
 ## Questions fréquentes
 
@@ -108,7 +108,7 @@ Oui pour la syntaxe, mais c'est risqué : la plupart des programmes gardent seul
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

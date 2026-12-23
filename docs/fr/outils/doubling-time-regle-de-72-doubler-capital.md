@@ -10,7 +10,7 @@ lang: fr
 
 `doubling_time` calcule en combien d'années une somme double à un taux annuel donné, ou quel taux il faut pour la doubler dans un délai. Par exemple, à 8 % par an, une somme double en 9,01 ans. La règle de 72, qui divise 72 par le taux, donne 9 ans : l'outil affiche les deux résultats.
 
-Outil `doubling_time` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `doubling_time` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `doubling_time` ?
 
@@ -20,14 +20,14 @@ Outil `doubling_time` de [Toolset](../toolset.md), famille [Argent, prêts et é
 
 ## Comment lancer `doubling_time` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset en combien d'années une somme double à 4 % par an ?
 /toolset quel taux annuel pour doubler une somme en 10 ans ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset doubling_time 8
@@ -37,14 +37,14 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `annual_rate_percent` | nombre | Non | Le taux par an, plus grand que 0 et 200 au plus : 8 veut dire 8 %. Donne-le pour trouver la durée, sans `target_years`. |
-| `target_years` | nombre | Non | Le nombre d'années voulu, 200 au plus. Donne-le pour trouver le taux, sans `annual_rate_percent`. |
+| `annual_rate_percent` | nombre | Non | Le taux par an, plus grand que 0 et 200 au plus : 8 veut dire 8 %. Indiquez-le pour trouver la durée, sans `target_years`. |
+| `target_years` | nombre | Non | Le nombre d'années voulu, 200 au plus. Indiquez-le pour trouver le taux, sans `annual_rate_percent`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `doubling_time`
 
-Tu demandes : « Quel taux faut-il pour doubler une somme en 10 ans ? »
+Vous demandez : « Quel taux faut-il pour doubler une somme en 10 ans ? »
 
 Paramètres envoyés :
 
@@ -80,7 +80,7 @@ Il faut 7,177 % par an. La règle de 72 donne une valeur proche, 7,2 %.
 
 ### Comment utiliser la règle de 72 de tête ?
 
-Divise 72 par le taux annuel. À 6 %, 72 / 6 = 12 ans, pour une durée exacte de 11,9 ans. À 3 %, la règle donne 24 ans, pour 23,45 ans.
+Divisez 72 par le taux annuel. À 6 %, 72 / 6 = 12 ans, pour une durée exacte de 11,9 ans. À 3 %, la règle donne 24 ans, pour 23,45 ans.
 
 ### La règle de 72 est-elle toujours fiable ?
 

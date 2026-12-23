@@ -10,7 +10,7 @@ lang: fr
 
 `add_to_date` ajoute ou retire des années, des mois, des semaines ou des jours à une date, et donne la date obtenue avec son jour de la semaine. Par exemple, le 20 décembre 2026 plus 30 jours donne le mardi 19 janvier 2027. Si le mois d'arrivée est trop court, l'outil prend son dernier jour et le dit.
 
-Outil `add_to_date` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `add_to_date` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `add_to_date` ?
 
@@ -20,7 +20,7 @@ Outil `add_to_date` de [Toolset](../toolset.md), famille [Dates, durées et fuse
 
 ## Comment lancer `add_to_date` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset quel jour sera-t-on 30 jours après le 20/12/2026 ?
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset quelle date tombe 6 semaines avant le 20/12/2026 ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset add_to_date 2026-12-20 days=30
@@ -44,11 +44,11 @@ Ou appelle cet outil directement par son nom :
 | `weeks` | nombre entier | Non | Le nombre de semaines à ajouter. Un nombre négatif les retire. |
 | `days` | nombre entier | Non | Le nombre de jours à ajouter. Un nombre négatif les retire. Il faut au moins une valeur parmi `years`, `months`, `weeks` et `days`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `add_to_date`
 
-Tu demandes : « Le 30 novembre 2026 plus 3 mois, ça tombe quand ? »
+Vous demandez : « Le 30 novembre 2026 plus 3 mois, ça tombe quand ? »
 
 Paramètres envoyés :
 
@@ -79,7 +79,7 @@ Février 2027 n'a pas de 30 : l'outil prend son dernier jour, le dimanche 28 fé
 
 ## À savoir
 
-- Les jours ajoutés sont des jours de calendrier : samedis, dimanches et jours fériés compris. Pour compter des jours travaillés, utilise `count_working_days`.
+- Les jours ajoutés sont des jours de calendrier : samedis, dimanches et jours fériés compris. Pour compter des jours travaillés, utilisez `count_working_days`.
 - Les années et les mois sont ajoutés d'abord, puis les semaines et les jours.
 - L'outil fait un calcul de calendrier. Il n'applique pas les règles propres à un délai légal ou à un contrat.
 

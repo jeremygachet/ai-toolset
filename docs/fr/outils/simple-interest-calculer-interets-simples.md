@@ -10,7 +10,7 @@ lang: fr
 
 `simple_interest` calcule des intérêts simples : ils portent toujours sur le capital de départ et ne produisent pas eux-mêmes d'intérêts. Par exemple, 1 000 € à 5 % pendant 3 ans rapportent 150 €, soit 50 € par an, pour un total de 1 150 €. La durée peut être une fraction d'année.
 
-Outil `simple_interest` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `simple_interest` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `simple_interest` ?
 
@@ -20,14 +20,14 @@ Outil `simple_interest` de [Toolset](../toolset.md), famille [Argent, prêts et 
 
 ## Comment lancer `simple_interest` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset intérêts simples sur 2 000 € à 4 % pendant 1 an et demi
 /toolset combien d'intérêts simples pour 10 000 € à 3 % pendant 3 mois ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset simple_interest 1000 5 3
@@ -42,11 +42,11 @@ Ou appelle cet outil directement par son nom :
 | `years` | nombre | Oui | La durée en années, 100 au plus. Une fraction est permise : 0.5 pour six mois, 0.25 pour trois mois. |
 | `decimals` | nombre entier | Non | Le nombre de décimales des montants, de 0 à 6. Par défaut : 2. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `simple_interest`
 
-Tu demandes : « Quels intérêts simples pour 2 000 € prêtés à 4 % pendant 18 mois ? »
+Vous demandez : « Quels intérêts simples pour 2 000 € prêtés à 4 % pendant 18 mois ? »
 
 Paramètres envoyés :
 
@@ -76,13 +76,13 @@ Les intérêts sont de 120 € et la somme à rendre est de 2 120 €. Une anné
 ## À savoir
 
 - Le capital est supposé rester entier jusqu'à la fin. Pour un prêt remboursé peu à peu, utilise `loan`.
-- Pour une durée en jours, la base de calcul compte : divise par 365 ou par 360 selon ton contrat.
+- Pour une durée en jours, la base de calcul compte : divisez par 365 ou par 360 selon votre contrat.
 
 ## Questions fréquentes
 
 ### Comment calculer des intérêts simples à la main ?
 
-Multiplie le capital par le taux, puis par la durée en années. Pour 2 000 € à 4 % pendant un an et demi : 2 000 × 0,04 × 1,5 = 120 €.
+Multipliez le capital par le taux, puis par la durée en années. Pour 2 000 € à 4 % pendant un an et demi : 2 000 × 0,04 × 1,5 = 120 €.
 
 ### Quelle différence entre intérêts simples et composés ?
 
@@ -90,7 +90,7 @@ Les intérêts simples sont les mêmes chaque année, les intérêts composés g
 
 ### Comment calculer les intérêts sur 90 jours ?
 
-Remplace la durée par 90/365 d'année. 10 000 € à 3 % pendant 90 jours rapportent 73,97 €. Sur une base de 360 jours, 90 jours font un quart d'année et rapportent 75 €.
+Remplacez la durée par 90/365 d'année. 10 000 € à 3 % pendant 90 jours rapportent 73,97 €. Sur une base de 360 jours, 90 jours font un quart d'année et rapportent 75 €.
 
 ## Outils proches
 

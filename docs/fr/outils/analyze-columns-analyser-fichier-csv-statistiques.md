@@ -1,6 +1,6 @@
 ---
 title: "Analyser un fichier CSV : types, cellules vides, moyenne"
-description: "Dresse le bilan d'un CSV : nombre de lignes, type de chaque colonne, cellules vides, lignes en double, minimum, maximum, moyenne et médiane."
+description: "Dressez le bilan d'un CSV : nombre de lignes, type de chaque colonne, cellules vides, lignes en double, minimum, maximum, moyenne et médiane."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `analyze_columns` décrit un fichier CSV colonne par colonne : type des données, cellules remplies et vides, valeurs distinctes, valeurs les plus fréquentes. Pour les colonnes de nombres, il donne aussi le minimum, le maximum, la moyenne, la médiane et l'écart-type. Pour les montants 80,00, 450,25, 1200,50, 1200,50 et 2300,10, il trouve une moyenne de 1 046,27 et une médiane de 1 200,50.
 
-Outil `analyze_columns` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `analyze_columns` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `analyze_columns` ?
 
@@ -21,7 +21,7 @@ Outil `analyze_columns` de [Toolset](../toolset.md), famille [Tableaux CSV](../t
 
 ## Comment lancer `analyze_columns` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset analyse les colonnes de C:/Documents/ventes.csv
@@ -29,7 +29,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset quelles colonnes ont des cellules vides dans C:/Documents/heures-semaine.csv ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset analyze_columns C:/Documents/ventes.csv semicolon true comma
@@ -39,7 +39,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `delimiter` | `comma`, `semicolon`, `tab`, `pipe`, `colon`, `space`, `auto` | Oui | Le séparateur des cellules : virgule, point-virgule, tabulation, barre verticale, deux-points ou espace. `auto` cherche parmi les quatre premiers et s'arrête si plusieurs conviennent. |
@@ -47,11 +47,11 @@ Ou appelle cet outil directement par son nom :
 | `decimal_separator` | `point`, `comma` | Oui | L'écriture des décimales dans le fichier : `comma` pour 12,5 ou `point` pour 12.5. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `analyze_columns`
 
-Tu demandes : « Analyse les heures de C:/Documents/heures-semaine.csv. »
+Vous demandez : « Analyse les heures de C:/Documents/heures-semaine.csv. »
 
 Paramètres envoyés :
 
@@ -122,7 +122,7 @@ Le fichier a 4 lignes et une cellule vide, donc 87,5 % de ses cellules sont remp
 
 ### Pourquoi ma colonne de montants est-elle reconnue comme du texte ?
 
-Au moins une cellule n'est pas un nombre simple. Les causes fréquentes sont un espace entre les milliers, un symbole € ou un séparateur décimal différent de celui indiqué. Écris les montants sous la forme 1200,50 et relance l'analyse.
+Au moins une cellule n'est pas un nombre simple. Les causes fréquentes sont un espace entre les milliers, un symbole € ou un séparateur décimal différent de celui indiqué. Écrivez les montants sous la forme 1200,50 et relancez l'analyse.
 
 ### Les cellules vides comptent-elles dans la moyenne d'une colonne ?
 
@@ -130,7 +130,7 @@ Non. La moyenne, la médiane et l'écart-type portent seulement sur les cellules
 
 ### Comment connaître les valeurs les plus fréquentes d'une colonne CSV ?
 
-Regarde `most_common` dans la réponse. L'outil y liste jusqu'à cinq valeurs présentes plus d'une fois, avec leur nombre d'apparitions.
+Regardez `most_common` dans la réponse. L'outil y liste jusqu'à cinq valeurs présentes plus d'une fois, avec leur nombre d'apparitions.
 
 ## Outils proches
 
@@ -142,7 +142,7 @@ Regarde `most_common` dans la réponse. L'outil y liste jusqu'à cinq valeurs pr
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

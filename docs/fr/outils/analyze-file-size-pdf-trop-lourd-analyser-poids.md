@@ -1,6 +1,6 @@
 ---
 title: "PDF trop lourd : trouver ce qui prend de la place"
-description: "Découvre ce qui pèse dans un PDF : images, polices, pièces jointes ou contenu des pages, en octets et en pourcentage du fichier, avant de l'alléger."
+description: "Découvrez ce qui pèse dans un PDF : images, polices, pièces jointes ou contenu des pages, en octets et en pourcentage du fichier, avant de l'alléger."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # PDF trop lourd : trouver ce qui prend de la place
 
-`analyze_file_size` répartit le poids d'un PDF entre ses images, ses polices, ses pièces jointes, le contenu des pages et la structure du fichier. Chaque part est donnée en octets et en pourcentage. Tu vois ainsi si un fichier trop lourd pour un e-mail le doit à ses photos ou à autre chose.
+`analyze_file_size` répartit le poids d'un PDF entre ses images, ses polices, ses pièces jointes, le contenu des pages et la structure du fichier. Chaque part est donnée en octets et en pourcentage. Vous voyez ainsi si un fichier trop lourd pour un e-mail le doit à ses photos ou à autre chose.
 
-Outil `analyze_file_size` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `analyze_file_size` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `analyze_file_size` ?
 
@@ -20,14 +20,14 @@ Outil `analyze_file_size` de [Toolset](../toolset.md), famille [Lire un PDF](../
 
 ## Comment lancer `analyze_file_size` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset qu'est-ce qui prend de la place dans C:/Documents/rapport.pdf ?
 /toolset quel pourcentage du poids de C:/Documents/contrat.pdf vient des polices ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset analyze_file_size C:/Documents/rapport.pdf
@@ -39,11 +39,11 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `path` | texte | Oui | Le chemin complet du PDF à analyser. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `analyze_file_size`
 
-Tu demandes : « Pourquoi ce rapport est-il si lourd ? »
+Vous demandez : « Pourquoi ce rapport est-il si lourd ? »
 
 Paramètres envoyés :
 
@@ -114,7 +114,7 @@ Les images occupent 62,6 % du fichier : 7 272 octets sur 11 625. La pièce joint
 
 ### Comment réduire la taille d'un PDF ?
 
-Commence par trouver la part la plus lourde. Si ce sont les images, exporte de nouveau le document avec une résolution plus basse. Si ce sont des pages inutiles, retire-les avec `delete_pages`. `analyze_file_size` ne modifie pas le fichier.
+Commencez par trouver la part la plus lourde. Si ce sont les images, exportez de nouveau le document avec une résolution plus basse. Si ce sont des pages inutiles, retirez-les avec `delete_pages`. `analyze_file_size` ne modifie pas le fichier.
 
 ### Que désigne « Header, XRef & Trailer » dans le résultat ?
 

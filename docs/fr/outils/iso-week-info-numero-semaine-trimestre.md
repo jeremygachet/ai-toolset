@@ -10,7 +10,7 @@ lang: fr
 
 `iso_week_info` donne le numéro de semaine d'une date selon la norme ISO 8601, celle des calendriers français. Le 20 décembre 2026 est un dimanche de la semaine 51, qui va du 14 au 20 décembre. L'outil donne aussi le jour de l'année, le trimestre et le nombre de semaines de l'année.
 
-Outil `iso_week_info` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `iso_week_info` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `iso_week_info` ?
 
@@ -20,14 +20,14 @@ Outil `iso_week_info` de [Toolset](../toolset.md), famille [Dates, durées et fu
 
 ## Comment lancer `iso_week_info` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset quel est le numéro de semaine du 20/12/2026 ?
 /toolset le 15/03/2027 est dans quelle semaine et quel trimestre ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset iso_week_info 2026-12-20
@@ -39,11 +39,11 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `date` | texte | Oui | La date à situer, au format AAAA-MM-JJ. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `iso_week_info`
 
-Tu demandes : « Dans quelle semaine tombe le 1er janvier 2027 ? »
+Vous demandez : « Dans quelle semaine tombe le 1er janvier 2027 ? »
 
 Paramètres envoyés :
 
@@ -80,7 +80,7 @@ Le vendredi 1er janvier 2027 appartient à la semaine 53 de 2026, qui va du lund
 ## À savoir
 
 - Les semaines commencent le lundi. Les numéros utilisés aux États-Unis suivent une autre règle et peuvent différer.
-- L'année de la semaine (`week_year`) peut différer de l'année de la date autour du 1er janvier. Garde les deux ensemble quand tu notes une semaine.
+- L'année de la semaine (`week_year`) peut différer de l'année de la date autour du 1er janvier. Gardez les deux ensemble quand vous notez une semaine.
 - L'outil part d'une date. Il ne cherche pas directement les dates d'un numéro de semaine.
 
 ## Questions fréquentes

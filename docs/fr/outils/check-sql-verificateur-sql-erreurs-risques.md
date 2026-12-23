@@ -10,7 +10,7 @@ lang: fr
 
 `check_sql` lit du texte SQL et signale les erreurs de syntaxe ainsi que les écritures risquées ou lentes, comme un DELETE sans WHERE, `= NULL`, une valeur collée dans le texte ou un `LIKE` qui commence par `%`. Chaque constat a une règle, une gravité, un emplacement et un conseil. Il peut aussi donner le texte avec des corrections sûres. Il n'exécute jamais le SQL.
 
-Outil `check_sql` de [Toolset](../toolset.md), famille [SQL](../toolset.md#sql). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `check_sql` de [Toolset](../toolset.md), famille [SQL](../toolset.md#sql). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `check_sql` ?
 
@@ -20,7 +20,7 @@ Outil `check_sql` de [Toolset](../toolset.md), famille [SQL](../toolset.md#sql).
 
 ## Comment lancer `check_sql` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset vérifie ce SQL : SELECT * FROM orders WHERE total = NULL
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset corrige ce qui peut l'être sans risque dans C:/Documents/requete.sql
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset check_sql "SELECT * FROM orders WHERE total = NULL" standard
@@ -38,7 +38,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | Non | Le SQL lui-même, s'il est court. Donne exactement un seul de `text`, `path`, `texts` et `paths`. |
+| `text` | texte | Non | Le SQL lui-même, s'il est court. Indiquez exactement un seul de `text`, `path`, `texts` et `paths`. |
 | `path` | texte | Non | Le chemin complet du fichier qui contient le SQL, à la place de `text`. |
 | `texts` | liste : texte | Non | À la place de `text` : de 1 à 100 textes SQL. Chacun a son propre rapport. |
 | `paths` | liste : texte | Non | À la place de `path` : de 1 à 100 chemins complets de fichiers qui contiennent du SQL. Chaque fichier a son propre rapport. |
@@ -46,16 +46,16 @@ Ou appelle cet outil directement par son nom :
 | `dialect` | `standard`, `postgresql`, `mysql`, `sqlite`, `transactsql` | Non | Le langage SQL : `standard` (lu comme PostgreSQL), `postgresql`, `mysql`, `sqlite` ou `transactsql` (SQL Server). Par défaut : `standard`. La syntaxe et certaines règles en dépendent. |
 | `apply` | `none`, `safe`, `all` | Non | `none` : seulement un rapport (par défaut). `safe` : donne aussi le texte avec les corrections qui ne peuvent pas changer ce que renvoie une requête correcte. `all` : ajoute les corrections qui le peuvent, comme `= NULL` remplacé par `IS NULL`. La réponse indique les corrections appliquées. |
 | `rules` | liste : texte | Non | Seulement ces règles, par identifiant, comme `write-without-where`. La liste figure dans « Bon à savoir ». Pas avec `skip`. |
-| `skip` | liste : texte | Non | Laisse de côté ces règles, par identifiant. Pas avec `rules`. |
+| `skip` | liste : texte | Non | Les règles à laisser de côté, par identifiant. Pas avec `rules`. |
 | `hints` | `true` ou `false` | Non | `true` pour ajouter deux règles souvent justes mais pas toujours : `literal-value` et `union-all-possible`. Par défaut : `false`. |
 | `min_severity` | `advice`, `warning`, `error` | Non | Le constat le moins grave à donner : `advice`, `warning` ou `error`. Par défaut : `advice`, qui donne tout. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier. Avec un seul texte et `apply` à `safe` ou `all` : le SQL corrigé. Sinon : le rapport complet en JSON, avec tous les constats. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `check_sql`
 
-Tu demandes : « Vérifie ce SQL : SELECT * FROM orders WHERE total = NULL »
+Vous demandez : « Vérifie ce SQL : SELECT * FROM orders WHERE total = NULL »
 
 Paramètres envoyés :
 
@@ -120,21 +120,21 @@ La syntaxe est `ok`, et il y a deux constats. `select-star` est un conseil, à l
 
 ## À savoir
 
-- L'outil ne fait que lire du texte. Il n'exécute jamais le SQL, ne voit ni ta base ni tes tables, et ne peut pas prouver qu'une requête est juste ou sûre. Une requête sans constat n'est pas prouvée sûre pour autant.
+- L'outil ne fait que lire du texte. Il n'exécute jamais le SQL, ne voit ni votre base ni vos tables, et ne peut pas prouver qu'une requête est juste ou sûre. Une requête sans constat n'est pas prouvée sûre pour autant.
 - Erreurs de syntaxe : `syntax-error` (le texte ne suit pas le dialecte, près de cet endroit) et `unterminated` (un guillemet, un commentaire ou une parenthèse qui n'est pas fermé).
 - Lignes perdues ou modifiées : `write-without-where` (UPDATE ou DELETE sans WHERE), `destructive-statement` (DROP, TRUNCATE et similaires), `insert-without-columns` (INSERT qui ne nomme pas les colonnes).
 - Résultats faux : `equals-null` (`= NULL` n'est jamais vrai), `null-in-list`, `not-in-subquery` (un seul NULL vide la réponse), `cartesian-join` (une jointure sans condition), `distinct-with-join`, `having-without-group-by`, `limit-without-order`, `derived-table-alias-missing` (une sous-requête dans FROM sans alias).
 - Injection et sécurité : `injection-pattern` (comme `OR 1=1`), `concatenated-value` (une valeur collée dans le texte), `dynamic-sql` (du SQL construit comme texte), et avec `hints`, `literal-value`.
 - Vitesse : `leading-wildcard-like` (`LIKE '%x'`), `function-on-column` (une fonction autour d'une colonne dans un filtre), `order-by-random`, `select-star`, `unqualified-column`, `nolock-hint`, et avec `hints`, `union-all-possible`.
-- Noms et types : `reserved-word-name`, `varchar-without-length`, `float-for-money`, `table-without-primary-key`, `mixed-quoting`, `like-without-wildcard`, `order-by-position`, `implicit-join` et `dialect-feature` (une fonction que ton dialecte n'a pas).
-- Une correction a un type. `same-result` ne peut pas changer ce que renvoie une requête correcte (une position dans ORDER BY remplacée par la colonne, un alias ajouté). `changes-result` le peut (`= NULL` devient `IS NULL`) : lis le texte avant de l'exécuter.
+- Noms et types : `reserved-word-name`, `varchar-without-length`, `float-for-money`, `table-without-primary-key`, `mixed-quoting`, `like-without-wildcard`, `order-by-position`, `implicit-join` et `dialect-feature` (une fonction que votre dialecte n'a pas).
+- Une correction a un type. `same-result` ne peut pas changer ce que renvoie une requête correcte (une position dans ORDER BY remplacée par la colonne, un alias ajouté). `changes-result` le peut (`= NULL` devient `IS NULL`) : lisez le texte avant de l'exécuter.
 - Gravité : `error` est presque toujours une erreur, `warning` est un risque à lire avec attention, `advice` est une habitude qui coûte plus tard.
 
 ## Questions fréquentes
 
 ### L'outil exécute-t-il ma requête pour la tester ?
 
-Non. Il ne lit que le texte : rien n'est modifié et aucune donnée n'est lue. Pour savoir si une requête est juste, teste-la sur une copie de tes données.
+Non. Il ne lit que le texte : rien n'est modifié et aucune donnée n'est lue. Pour savoir si une requête est juste, testez-la sur une copie de vos données.
 
 ### Pourquoi `= NULL` est-il compté comme une erreur ?
 
@@ -142,19 +142,19 @@ En SQL, une comparaison avec NULL n'est jamais vraie. `WHERE total = NULL` ne re
 
 ### Un rapport sans constat veut-il dire que ma requête est sûre ?
 
-Non. Les règles repèrent des motifs connus, pas tous les problèmes. Pour te protéger contre l'injection, envoie les valeurs comme paramètres depuis ton programme (`parameterize_sql` montre comment).
+Non. Les règles repèrent des motifs connus, pas tous les problèmes. Pour vous protéger contre l'injection, envoyez les valeurs comme paramètres depuis votre programme (`parameterize_sql` montre comment).
 
 ## Outils proches
 
 - [Mettre en forme du SQL pour le lire, ou sur une seule ligne](format-sql-formateur-sql-mise-en-forme.md) : `format_sql`
 - [Remplacer les valeurs d'une requête SQL par des paramètres](parameterize-sql-sql-remplacer-valeurs-parametres.md) : `parameterize_sql`
-- [Mettre entre guillemets les noms et valeurs SQL pour ta base](quote-sql-sql-entre-guillemets-noms-valeurs.md) : `quote_sql`
+- [Mettre entre guillemets les noms et valeurs SQL pour votre base](quote-sql-sql-entre-guillemets-noms-valeurs.md) : `quote_sql`
 
 ## Notes de version
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ### Toolset 2, 21 décembre 2026
 

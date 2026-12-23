@@ -1,6 +1,6 @@
 ---
 title: "Convertir un nombre en binaire, décimal ou hexadécimal"
-description: "Change un nombre de base, de 2 à 36 : binaire, octal, décimal, hexadécimal. Conversion exacte en local dans Claude Code, même pour de très grands nombres."
+description: "Changez un nombre de base, de 2 à 36 : binaire, octal, décimal, hexadécimal. Conversion exacte en local dans Claude Code, même pour de très grands nombres."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `convert_number_base` écrit un nombre dans une autre base, de 2 à 36 : binaire, octal, décimal, hexadécimal ou toute autre base. Par exemple, 255 en décimal donne FF en hexadécimal. Le calcul est exact pour les grands nombres entiers, car le nombre est traité comme un texte.
 
-Outil `convert_number_base` de [Toolset](../toolset.md), famille [Unités et écrans](../toolset.md#unités-et-écrans). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `convert_number_base` de [Toolset](../toolset.md), famille [Unités et écrans](../toolset.md#unités-et-écrans). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `convert_number_base` ?
 
@@ -20,7 +20,7 @@ Outil `convert_number_base` de [Toolset](../toolset.md), famille [Unités et éc
 
 ## Comment lancer `convert_number_base` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset convertis 255 en hexadécimal
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset écris 493 en octal
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset convert_number_base 255 10 16
@@ -43,11 +43,11 @@ Ou appelle cet outil directement par son nom :
 | `to_base` | nombre entier | Oui | La base voulue, de 2 à 36. |
 | `uppercase` | `true` ou `false` | Non | `true` pour écrire les lettres en majuscules, `false` en minuscules. Par défaut : `true`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `convert_number_base`
 
-Tu demandes : « 255 en hexadécimal ? »
+Vous demandez : « 255 en hexadécimal ? »
 
 Paramètres envoyés :
 

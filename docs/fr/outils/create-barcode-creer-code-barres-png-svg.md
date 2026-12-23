@@ -10,7 +10,7 @@ lang: fr
 
 `create_barcode` crée des codes-barres en fichiers PNG ou SVG, à partir d'une liste de textes. Il gère 12 formats : EAN-13, EAN-8, UPC-A, UPC-E, Code 128, Code 39, Code 93, ITF, Codabar, Data Matrix, PDF417 et Aztec. Il ajoute la clé de contrôle quand le format en a une, et crée jusqu'à 100 fichiers en une seule demande.
 
-Outil `create_barcode` de [Toolset](../toolset.md), famille [Codes-barres](../toolset.md#codes-barres). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `create_barcode` de [Toolset](../toolset.md), famille [Codes-barres](../toolset.md#codes-barres). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `create_barcode` ?
 
@@ -20,7 +20,7 @@ Outil `create_barcode` de [Toolset](../toolset.md), famille [Codes-barres](../to
 
 ## Comment lancer `create_barcode` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset fais un code-barres EAN-13 pour 590123412345 dans C:/Documents
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset fais un Data Matrix pour LOT-2026-12 avec le texte dessous
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset create_barcode ean13 590123412345 C:/Documents
@@ -39,21 +39,21 @@ Ou appelle cet outil directement par son nom :
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
 | `format` | `ean13`, `ean8`, `upca`, `upce`, `code128`, `code39`, `code93`, `itf`, `codabar`, `datamatrix`, `pdf417`, `aztec` | Oui | Le type de code-barres : `ean13`, `ean8`, `upca`, `upce`, `code128`, `code39`, `code93`, `itf`, `codabar`, `datamatrix`, `pdf417` ou `aztec`. L'EAN-13, l'EAN-8, l'UPC-A et l'UPC-E reçoivent leur clé de contrôle. |
-| `texts` | liste : texte | Oui | Les textes à encoder, de 1 à 100 : un fichier par texte. L'EAN-13 prend 12 chiffres, l'EAN-8 7, l'UPC-A 11 et l'UPC-E 7 (un 0 ou un 1, puis six chiffres). Si tu ajoutes toi-même la clé de contrôle, elle doit être juste. Code 39 et Code 93 : majuscules, chiffres, espace et `- . $ / + %`. Codabar : `A`, `B`, `C` ou `D`, puis des chiffres, puis `A`, `B`, `C` ou `D`. ITF : chiffres seulement, et un 0 est ajouté devant si le nombre de chiffres est impair. |
+| `texts` | liste : texte | Oui | Les textes à encoder, de 1 à 100 : un fichier par texte. L'EAN-13 prend 12 chiffres, l'EAN-8 7, l'UPC-A 11 et l'UPC-E 7 (un 0 ou un 1, puis six chiffres). Si vous ajoutez vous-même la clé de contrôle, elle doit être juste. Code 39 et Code 93 : majuscules, chiffres, espace et `- . $ / + %`. Codabar : `A`, `B`, `C` ou `D`, puis des chiffres, puis `A`, `B`, `C` ou `D`. ITF : chiffres seulement, et un 0 est ajouté devant si le nombre de chiffres est impair. |
 | `output_dir` | texte | Oui | Le chemin complet d'un dossier qui existe déjà. Les fichiers sont nommés d'après le format, le numéro et le texte, et ne remplacent jamais un fichier. |
-| `image` | `png`, `svg` | Non | `png` ou `svg`. Utilise `svg` pour l'impression, car il reste net à toute taille. Par défaut : `png`. |
+| `image` | `png`, `svg` | Non | `png` ou `svg`. Utilisez `svg` pour l'impression, car il reste net à toute taille. Par défaut : `png`. |
 | `scale` | nombre entier | Non | Le nombre de pixels de chaque module, c'est-à-dire de la barre la plus fine ou du petit carré, de 1 à 20. Par défaut : 3. |
 | `height` | nombre entier | Non | Codes-barres seulement : la hauteur des barres, en modules, de 1 à 500. Par défaut : 50. |
 | `include_text` | `true` ou `false` | Non | Codes-barres seulement : `true` pour écrire le texte sous les barres. Par défaut : `false`. |
-| `margin` | nombre entier | Non | La marge vide autour du code, en modules, de 0 à 50. Par défaut : 10 pour les codes-barres et 4 pour les autres. Les lecteurs en ont besoin : ne la supprime pas. |
+| `margin` | nombre entier | Non | La marge vide autour du code, en modules, de 0 à 50. Par défaut : 10 pour les codes-barres et 4 pour les autres. Les lecteurs en ont besoin : ne la supprimez pas. |
 | `error_correction` | nombre entier | Non | PDF417 : le niveau de 0 à 8, par défaut 2. Aztec : le pourcentage du code qui sert à réparer les erreurs, par défaut 23. Les autres formats n'en ont pas. |
 | `size` | texte | Non | Data Matrix seulement : le nombre de modules, par exemple `20x20` ou `8x18`. Par défaut : la plus petite taille qui contient le texte. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `create_barcode`
 
-Tu demandes : « Fais un code-barres EAN-13 pour 590123412345 dans C:/Documents. »
+Vous demandez : « Fais un code-barres EAN-13 pour 590123412345 dans C:/Documents. »
 
 Paramètres envoyés :
 
@@ -97,22 +97,22 @@ Réponse de l'outil :
 }
 ```
 
-L'outil a ajouté le 13e chiffre, 7, si bien que le fichier contient 5901234123457. Le fichier est un PNG de 346 sur 211 pixels, dans le dossier que tu as indiqué. Les avertissements te demandent de vérifier le texte avant de l'utiliser pour un stock ou un paiement.
+L'outil a ajouté le 13e chiffre, 7, si bien que le fichier contient 5901234123457. Le fichier est un PNG de 346 sur 211 pixels, dans le dossier que vous avez indiqué. Les avertissements vous demandent de vérifier le texte avant de l'utiliser pour un stock ou un paiement.
 
 ## À savoir
 
 - Les fichiers sont tous créés, ou aucun ne l'est. Si un texte est refusé, aucun fichier n'est écrit.
 - Un fichier existant n'est jamais remplacé. Le nom de chaque fichier commence par le format et le numéro du texte.
-- Le `text` de la réponse est ce que le code contient réellement : une clé de contrôle ou un 0 en tête peut avoir été ajouté à ce que tu as donné. La réponse le signale.
-- Un code-barres peut être mal lu par un scanner. Scanne un exemplaire imprimé avant d'en imprimer un grand nombre, surtout pour un stock, un paiement ou des données de santé.
-- Code 39, ITF et Codabar n'ont pas de clé de contrôle : une mauvaise lecture passe donc inaperçue. Compare ce que le scanner donne avec ton texte.
-- Les caractères hors ASCII sont écrits en UTF-8. Un autre lecteur peut les afficher autrement : scanne le code une fois pour vérifier.
+- Le `text` de la réponse est ce que le code contient réellement : une clé de contrôle ou un 0 en tête peut avoir été ajouté à ce que vous avez indiqué. La réponse le signale.
+- Un code-barres peut être mal lu par un scanner. Scannez un exemplaire imprimé avant d'en imprimer un grand nombre, surtout pour un stock, un paiement ou des données de santé.
+- Code 39, ITF et Codabar n'ont pas de clé de contrôle : une mauvaise lecture passe donc inaperçue. Comparez ce que le scanner donne avec votre texte.
+- Les caractères hors ASCII sont écrits en UTF-8. Un autre lecteur peut les afficher autrement : scannez le code une fois pour vérifier.
 
 ## Questions fréquentes
 
 ### Dois-je donner la clé de contrôle d'un code EAN-13 ?
 
-Non : donne les 12 premiers chiffres, et le 13e est ajouté. Si tu les donnes tous les 13, le dernier doit être juste, sinon l'outil refuse le texte et donne le bon chiffre.
+Non : indiquez les 12 premiers chiffres, et le 13e est ajouté. Si vous les indiquez tous les 13, le dernier doit être juste, sinon l'outil refuse le texte et donne le bon chiffre.
 
 ### Quel format choisir ?
 
@@ -132,7 +132,7 @@ PNG pour un écran, un document ou une diapositive. SVG pour l'impression, car i
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ### Toolset 2, 21 décembre 2026
 

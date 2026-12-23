@@ -10,7 +10,7 @@ lang: fr
 
 `loan` calcule la mensualité d'un prêt à taux fixe, le total des intérêts et le coût total. Par exemple, 10 000 € empruntés à 5 % sur 60 mois donnent une mensualité de 188,71 € et 1 322,74 € d'intérêts, hors assurance. L'outil peut ajouter le tableau d'amortissement, par année ou par échéance.
 
-Outil `loan` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `loan` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `loan` ?
 
@@ -20,7 +20,7 @@ Outil `loan` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](.
 
 ## Comment lancer `loan` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset quelle mensualité pour 15 000 € à 4,5 % sur 48 mois ?
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset 10 000 € à 5 % sur 60 mois avec 50 € de plus par mois
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset loan 10000 5 60
@@ -44,14 +44,14 @@ Ou appelle cet outil directement par son nom :
 | `extra_payment_per_period` | nombre | Non | Un montant versé en plus à chaque échéance. Le prêt se termine alors plus tôt. |
 | `payment_frequency` | `monthly`, `biweekly`, `weekly` | Non | Le rythme des paiements : `monthly` chaque mois, `biweekly` toutes les deux semaines (durée multiple de 6 mois), `weekly` chaque semaine (durée multiple de 3 mois). Par défaut : `monthly`. |
 | `origination_fee` | nombre | Non | Les frais de dossier, en montant. Ils s'ajoutent au coût total, pas au capital emprunté. |
-| `schedule` | `none`, `yearly`, `per_period` | Non | Le tableau d'amortissement : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par échéance. Un tableau trop long est refusé : choisis alors `yearly`. Par défaut : `none`. |
+| `schedule` | `none`, `yearly`, `per_period` | Non | Le tableau d'amortissement : `none` sans tableau, `yearly` une ligne par année, `per_period` une ligne par échéance. Un tableau trop long est refusé : choisissez alors `yearly`. Par défaut : `none`. |
 | `decimals` | nombre entier | Non | Le nombre de décimales des montants, de 0 à 6. Par défaut : 2. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `loan`
 
-Tu demandes : « Quelle mensualité pour 15 000 € à 4,5 % sur 48 mois, avec le tableau par année ? »
+Vous demandez : « Quelle mensualité pour 15 000 € à 4,5 % sur 48 mois, avec le tableau par année ? »
 
 Paramètres envoyés :
 

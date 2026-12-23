@@ -1,6 +1,6 @@
 ---
 title: "Nombre premier ou non ? Décomposer en facteurs premiers"
-description: "Vérifie si un nombre entier est premier, jusqu'à 24 chiffres, et décompose-le en facteurs premiers, avec ses diviseurs et les nombres premiers voisins."
+description: "Vérifiez si un nombre entier est premier, jusqu'à 24 chiffres, et décomposez-le en facteurs premiers, avec ses diviseurs et les nombres premiers voisins."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `check_prime_and_factor` dit si un nombre entier est premier et, s'il ne l'est pas, le décompose en facteurs premiers. Par exemple, 84 = 2² × 3 × 7, donc 84 n'est pas premier. L'outil donne aussi le nombre de diviseurs et les nombres premiers juste avant et juste après, pour un nombre de 24 chiffres au plus.
 
-Outil `check_prime_and_factor` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `check_prime_and_factor` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `check_prime_and_factor` ?
 
@@ -20,7 +20,7 @@ Outil `check_prime_and_factor` de [Toolset](../toolset.md), famille [Calculs et 
 
 ## Comment lancer `check_prime_and_factor` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset est-ce que 97 est un nombre premier ?
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset quel est le premier nombre premier après 1 000 000 006 ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset check_prime_and_factor 84
@@ -40,11 +40,11 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `integer` | nombre ou texte | Oui | Le nombre entier à étudier, de 24 chiffres au plus. Au-delà de 2^53 (environ 9 millions de milliards), il s'écrit entre guillemets. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `check_prime_and_factor`
 
-Tu demandes : « Est-ce que 91 est un nombre premier ? »
+Vous demandez : « Est-ce que 91 est un nombre premier ? »
 
 Paramètres envoyés :
 
@@ -91,7 +91,7 @@ Non : 91 = 7 × 13. Il a quatre diviseurs. Les nombres premiers les plus proches
 
 - La liste complète des diviseurs est donnée jusqu'à 10 000 000 et pour 128 diviseurs au plus. Au-delà, l'outil donne seulement leur nombre.
 - La décomposition d'un très grand nombre peut prendre du temps, surtout s'il a deux grands facteurs.
-- N'utilise pas ces nombres pour fabriquer une clé de chiffrement : ils sont beaucoup trop petits.
+- N'utilisez pas ces nombres pour fabriquer une clé de chiffrement : ils sont beaucoup trop petits.
 
 ## Questions fréquentes
 
@@ -101,7 +101,7 @@ Non. Un nombre premier a exactement deux diviseurs, 1 et lui-même, alors que 1 
 
 ### Comment trouver le nombre de diviseurs d'un nombre ?
 
-Ajoute 1 à chaque exposant de sa décomposition, puis multiplie. Pour 360 = 2³ × 3² × 5, cela donne 4 × 3 × 2 = 24 diviseurs.
+Ajoutez 1 à chaque exposant de sa décomposition, puis multipliez. Pour 360 = 2³ × 3² × 5, cela donne 4 × 3 × 2 = 24 diviseurs.
 
 ## Outils proches
 

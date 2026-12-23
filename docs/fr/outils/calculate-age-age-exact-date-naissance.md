@@ -1,6 +1,6 @@
 ---
 title: "Calculer un âge exact à partir d'une date de naissance"
-description: "Donne l'âge en années, mois et jours à la date de ton choix, le nombre de jours vécus, le jour de naissance et le temps avant le prochain anniversaire."
+description: "Donne l'âge en années, mois et jours à la date de votre choix, le nombre de jours vécus, le jour de naissance et le temps avant le prochain anniversaire."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `calculate_age` calcule l'âge exact d'une personne à une date donnée, en années, mois et jours. Une personne née le 17 juin 1984 a 42 ans, 6 mois et 3 jours le 20 décembre 2026. L'outil donne aussi le nombre total de jours, le jour de la semaine de la naissance et la date du prochain anniversaire.
 
-Outil `calculate_age` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `calculate_age` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `calculate_age` ?
 
@@ -20,14 +20,14 @@ Outil `calculate_age` de [Toolset](../toolset.md), famille [Dates, durées et fu
 
 ## Comment lancer `calculate_age` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset quel âge a une personne née le 17/06/1984 au 20/12/2026 ?
 /toolset née le 03/09/1958, quel âge aura-t-elle le 01/01/2027 ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset calculate_age 1984-06-17 2026-12-20
@@ -40,11 +40,11 @@ Ou appelle cet outil directement par son nom :
 | `birth_date` | texte | Oui | La date de naissance, au format AAAA-MM-JJ. |
 | `as_of_date` | texte | Oui | La date à laquelle calculer l'âge, au format AAAA-MM-JJ. Elle ne peut pas précéder la naissance. Pour l'âge d'aujourd'hui, Claude donne la date du jour. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `calculate_age`
 
-Tu demandes : « Quel âge a une personne née le 17/06/1984 au 20/12/2026 ? »
+Vous demandez : « Quel âge a une personne née le 17/06/1984 au 20/12/2026 ? »
 
 Paramètres envoyés :
 
@@ -87,11 +87,11 @@ Le même âge que tout le monde : seul le jour de l'anniversaire change. `calcul
 
 ### Comment connaître le jour de la semaine de sa naissance ?
 
-Donne ta date de naissance à `calculate_age` : le champ `birth_weekday` contient le jour, en anglais. Pour le 17 juin 1984, il indique `Sunday`, c'est-à-dire dimanche.
+Donnez votre date de naissance à `calculate_age` : le champ `birth_weekday` contient le jour, en anglais. Pour le 17 juin 1984, il indique `Sunday`, c'est-à-dire dimanche.
 
 ### Comment calculer une ancienneté en années et en mois ?
 
-Utilise la date d'embauche comme `birth_date` et la date voulue comme `as_of_date`. Les champs `years`, `months` et `days` donnent l'ancienneté de calendrier, sans tenir compte des absences ni des règles d'une convention collective.
+Utilisez la date d'embauche comme `birth_date` et la date voulue comme `as_of_date`. Les champs `years`, `months` et `days` donnent l'ancienneté de calendrier, sans tenir compte des absences ni des règles d'une convention collective.
 
 ## Outils proches
 

@@ -17,11 +17,11 @@
     ],
     "parameters": {
       "unit": "Ce qu'il faut compter : `characters` (caractères), `words` (mots), `lines` (lignes), `sentences` (phrases) ou `paragraphs` (paragraphes).",
-      "units": "Plusieurs unités d'une seule lecture du texte, sous forme de liste : `[\"words\", \"sentences\"]` donne les deux comptes, et `[\"all\"]` donne les cinq (`characters`, `words`, `lines`, `sentences`, `paragraphs`). Donne `units` ou `unit`, pas les deux. Le résultat a une entrée pour chaque unité.",
+      "units": "Plusieurs unités d'une seule lecture du texte, sous forme de liste : `[\"words\", \"sentences\"]` donne les deux comptes, et `[\"all\"]` donne les cinq (`characters`, `words`, `lines`, `sentences`, `paragraphs`). Indiquez `units` ou `unit`, pas les deux. Le résultat a une entrée pour chaque unité.",
       "paragraph_break": "Seulement pour les paragraphes : `blank_line` si une ligne vide les sépare, `newline` si chaque retour à la ligne en commence un. Par défaut : `blank_line`."
     },
     "example": {
-      "request": "Tu demandes : « Combien de mots dans C:/Documents/compte-rendu.txt ? »",
+      "request": "Vous demandez : « Combien de mots dans C:/Documents/compte-rendu.txt ? »",
       "explanation": "Le fichier contient 32 mots, dont 24 différents. Un mot compte en moyenne 5,81 caractères."
     },
     "limits": [
@@ -32,11 +32,11 @@
     "faq": [
       {
         "q": "Pourquoi Word ne trouve-t-il pas le même nombre de mots ?",
-        "a": "Parce que la règle de découpage n'est pas la même. `count_text` suit le découpage Unicode, qui sépare les mots à trait d'union et ne compte pas la ponctuation isolée. Si une limite officielle s'applique, utilise le logiciel demandé."
+        "a": "Parce que la règle de découpage n'est pas la même. `count_text` suit le découpage Unicode, qui sépare les mots à trait d'union et ne compte pas la ponctuation isolée. Si une limite officielle s'applique, utilisez le logiciel demandé."
       },
       {
         "q": "Les signes se comptent-ils avec ou sans les espaces ?",
-        "a": "Dans l'édition et la presse françaises, on compte en général les signes espaces compris. Prends alors la valeur `characters`. La réponse donne aussi `without_spaces` si la consigne est de compter sans les espaces."
+        "a": "Dans l'édition et la presse françaises, on compte en général les signes espaces compris. Prenez alors la valeur `characters`. La réponse donne aussi `without_spaces` si la consigne est de compter sans les espaces."
       },
       {
         "q": "Un émoji compte-t-il pour un caractère ?",
@@ -48,8 +48,8 @@
     "slug": "temps-lecture-discours",
     "title": "Calculer le temps de lecture d'un texte ou d'un discours",
     "summary": "Temps de lecture et de parole d'un texte",
-    "description": "Estime la durée d'un texte lu en silence ou prononcé à voix haute, à 200 et 130 mots par minute ou à la vitesse que tu choisis.",
-    "answer": "`estimate_reading_time` estime le temps nécessaire pour lire un texte en silence ou pour le dire à voix haute. Il compte les mots, puis applique une vitesse : 200 mots par minute en lecture et 130 à l'oral, sauf si tu en donnes une autre. Un discours de 650 mots dure ainsi environ 5 minutes.",
+    "description": "Estime la durée d'un texte lu en silence ou prononcé à voix haute, à 200 et 130 mots par minute ou à la vitesse que vous choisissez.",
+    "answer": "`estimate_reading_time` estime le temps nécessaire pour lire un texte en silence ou pour le dire à voix haute. Il compte les mots, puis applique une vitesse : 200 mots par minute en lecture et 130 à l'oral, sauf si vous en indiquez une autre. Un discours de 650 mots dure ainsi environ 5 minutes.",
     "uses": [
       "Ajuster la longueur d'un discours, d'une présentation ou d'une voix off.",
       "Afficher un temps de lecture en haut d'un article.",
@@ -64,18 +64,18 @@
       "speaking_wpm": "La vitesse à voix haute, de 40 à 600 mots par minute. Par défaut : 130."
     },
     "example": {
-      "request": "Tu demandes : « Combien de temps pour dire C:/Documents/compte-rendu.txt à 150 mots par minute ? »",
+      "request": "Vous demandez : « Combien de temps pour dire C:/Documents/compte-rendu.txt à 150 mots par minute ? »",
       "explanation": "Ce court texte de 32 mots se dit en 13 secondes environ. En silence, il se lit en 10 secondes."
     },
     "limits": [
       "C'est une estimation : les pauses, les questions du public, les tableaux et les images ne sont pas comptés.",
-      "La difficulté du texte ne change pas le calcul. Baisse la vitesse pour un contenu technique.",
+      "La difficulté du texte ne change pas le calcul. Réduisez la vitesse pour un contenu technique.",
       "Les durées sont arrondies à la seconde supérieure."
     ],
     "faq": [
       {
         "q": "Combien de mots pour un discours de 5 minutes ?",
-        "a": "Environ 650 mots à 130 mots par minute. À 110 mots par minute, un rythme plus posé, prévois plutôt 550 mots. Répète le texte à voix haute pour connaître ta propre vitesse."
+        "a": "Environ 650 mots à 130 mots par minute. À 110 mots par minute, un rythme plus posé, prévoyez plutôt 550 mots. Répétez le texte à voix haute pour connaître votre propre vitesse."
       },
       {
         "q": "Combien de temps faut-il pour lire 1 000 mots ?",
@@ -105,7 +105,7 @@
       "speaking_wpm": "La vitesse à voix haute, de 40 à 600 mots par minute. Par défaut : 130."
     },
     "example": {
-      "request": "Tu demandes : « Analyse ce texte français : Le chat dort. Le chien dort. »",
+      "request": "Vous demandez : « Analyse ce texte français : Le chat dort. Le chien dort. »",
       "explanation": "Le texte a 2 phrases de 3 mots. « Le » et « dort » reviennent chacun deux fois et représentent 33,3 % des mots. Les scores de lisibilité sont vides, car le texte est en français."
     },
     "limits": [
@@ -117,11 +117,11 @@
     "faq": [
       {
         "q": "Comment mesurer la lisibilité d'un texte en français ?",
-        "a": "Pas avec un score de cet outil : les formules de Flesch qu'il utilise sont faites pour l'anglais. Pour un texte français, regarde `average_words_per_sentence` : des phrases plus courtes sont en général plus faciles à lire."
+        "a": "Pas avec un score de cet outil : les formules de Flesch qu'il utilise sont faites pour l'anglais. Pour un texte français, consultez `average_words_per_sentence` : des phrases plus courtes sont en général plus faciles à lire."
       },
       {
         "q": "Qu'est-ce que la diversité lexicale ?",
-        "a": "C'est la part de mots différents dans un texte. Avec 4 mots distincts sur 6, elle vaut 66,7 %. Elle baisse naturellement quand un texte s'allonge, donc compare seulement des textes de longueur proche."
+        "a": "C'est la part de mots différents dans un texte. Avec 4 mots distincts sur 6, elle vaut 66,7 %. Elle baisse naturellement quand un texte s'allonge, comparez donc seulement des textes de longueur proche."
       }
     ]
   },
@@ -129,8 +129,8 @@
     "slug": "reperer-mots-repetes",
     "title": "Trouver les mots répétés dans un texte",
     "summary": "Mots employés plusieurs fois dans un texte",
-    "description": "Liste les mots qui reviennent dans un texte, avec leur nombre et leur part du total. Écarte les mots courts pour voir les vraies répétitions.",
-    "answer": "`find_duplicate_words` liste les mots employés plusieurs fois dans un texte, du plus fréquent au moins fréquent, avec leur nombre et leur pourcentage. Dans « Le projet avance bien. Le projet est bien suivi. », il relève « projet » et « bien », deux fois chacun, si tu écartes les mots de moins de 4 lettres.",
+    "description": "Liste les mots qui reviennent dans un texte, avec leur nombre et leur part du total. Écartez les mots courts pour voir les vraies répétitions.",
+    "answer": "`find_duplicate_words` liste les mots employés plusieurs fois dans un texte, du plus fréquent au moins fréquent, avec leur nombre et leur pourcentage. Dans « Le projet avance bien. Le projet est bien suivi. », il relève « projet » et « bien », deux fois chacun, si vous écartez les mots de moins de 4 lettres.",
     "uses": [
       "Alléger un courrier, un article ou une lettre de motivation avant de l'envoyer.",
       "Vérifier la place d'un mot-clé dans une page web.",
@@ -148,22 +148,22 @@
       "cursor": "La position où reprendre une longue liste : la valeur `next_cursor` de la réponse précédente."
     },
     "example": {
-      "request": "Tu demandes : « Quels mots de 4 lettres ou plus se répètent dans : Le projet avance bien. Le projet est bien suivi. »",
+      "request": "Vous demandez : « Quels mots de 4 lettres ou plus se répètent dans : Le projet avance bien. Le projet est bien suivi. »",
       "explanation": "« Bien » et « projet » reviennent deux fois chacun, soit 22,2 % des 9 mots du texte pour chaque mot."
     },
     "limits": [
       "L'outil compte les mots répétés n'importe où dans le texte, pas seulement ceux qui se suivent.",
       "Il compare les formes écrites : « projet » et « projets » sont deux mots, tout comme « été » et « l'été ».",
-      "Il ne juge pas si une répétition est une faute. C'est à toi de choisir ce qu'il faut remplacer."
+      "Il ne juge pas si une répétition est une faute. C'est à vous de choisir ce qu'il faut remplacer."
     ],
     "faq": [
       {
         "q": "Comment ignorer les petits mots comme le, de ou et ?",
-        "a": "Demande seulement les mots d'au moins 4 lettres : Claude met `min_length` à 4. L'option `ignore_english_stop_words` ne connaît que des mots anglais."
+        "a": "Demandez seulement les mots d'au moins 4 lettres : Claude met `min_length` à 4. L'option `ignore_english_stop_words` ne connaît que des mots anglais."
       },
       {
         "q": "Comment calculer la densité d'un mot-clé ?",
-        "a": "Divise le nombre d'apparitions du mot par le nombre total de mots. C'est la valeur `percent` de chaque ligne : un mot présent 2 fois dans un texte de 9 mots a une densité de 22,2 %."
+        "a": "Divisez le nombre d'apparitions du mot par le nombre total de mots. C'est la valeur `percent` de chaque ligne : un mot présent 2 fois dans un texte de 9 mots a une densité de 22,2 %."
       }
     ]
   },
@@ -172,7 +172,7 @@
     "title": "Repérer les expressions répétées dans un document",
     "summary": "Expressions répétées dans un texte",
     "description": "Trouve les suites de 2 à 10 mots qui reviennent dans un texte : formules toutes faites, copier-coller oubliés ou expressions à varier.",
-    "answer": "`find_repeated_phrases` cherche les suites de mots qui apparaissent plusieurs fois dans un texte, de 2 à 10 mots. Dans « Notre équipe vous accompagne. Notre équipe vous répond. », il trouve l'expression « notre équipe vous », présente deux fois. Il aide à voir les formules qui reviennent sans que tu les remarques.",
+    "answer": "`find_repeated_phrases` cherche les suites de mots qui apparaissent plusieurs fois dans un texte, de 2 à 10 mots. Dans « Notre équipe vous accompagne. Notre équipe vous répond. », il trouve l'expression « notre équipe vous », présente deux fois. Il aide à voir les formules qui reviennent sans que vous les remarquiez.",
     "uses": [
       "Trouver un passage copié deux fois dans un rapport ou une proposition.",
       "Varier les débuts de phrase d'une page commerciale.",
@@ -191,19 +191,19 @@
       "cursor": "La position où reprendre une longue liste : la valeur `next_cursor` de la réponse précédente."
     },
     "example": {
-      "request": "Tu demandes : « Quelles expressions de 3 mots se répètent dans : Notre équipe vous accompagne. Notre équipe vous répond. »",
-      "explanation": "« Notre équipe vous » revient deux fois. Tu peux par exemple changer le début de la seconde phrase."
+      "request": "Vous demandez : « Quelles expressions de 3 mots se répètent dans : Notre équipe vous accompagne. Notre équipe vous répond. »",
+      "explanation": "« Notre équipe vous » revient deux fois. Vous pouvez par exemple changer le début de la seconde phrase."
     },
     "limits": [
-      "Les morceaux d'une longue expression répétée sont listés aussi. Augmente `min_words` pour raccourcir la liste.",
+      "Les morceaux d'une longue expression répétée sont listés aussi. Augmentez `min_words` pour raccourcir la liste.",
       "Seules les suites de mots identiques sont trouvées, pas les reformulations.",
       "Une adresse e-mail est coupée au point et au signe @ : un fragment d'adresse peut donc apparaître dans la liste.",
-      "Un texte très long peut être refusé. Coupe-le ou réduis l'écart entre `min_words` et `max_words`."
+      "Un texte très long peut être refusé. Coupez-le ou réduisez l'écart entre `min_words` et `max_words`."
     ],
     "faq": [
       {
         "q": "Comment trouver un paragraphe copié deux fois dans un document ?",
-        "a": "Cherche des suites longues, par exemple de 8 à 10 mots. Une phrase entière copiée fait ressortir plusieurs suites presque identiques. Retrouve ensuite le passage dans ton document avec l'une d'elles."
+        "a": "Cherchez des suites longues, par exemple de 8 à 10 mots. Une phrase entière copiée fait ressortir plusieurs suites presque identiques. Retrouvez ensuite le passage dans votre document avec l'une d'elles."
       },
       {
         "q": "Cet outil détecte-t-il le plagiat ?",
@@ -229,7 +229,7 @@
     ],
     "parameters": {
       "kind": "Ce qu'il faut relever : `emails` (adresses e-mail), `urls` (liens), `hashtags` ou `mentions` (comptes précédés de @).",
-      "kinds": "Plusieurs types d'une seule lecture du texte, sous forme de liste : `[\"emails\", \"urls\"]` donne les adresses et les liens, et le résultat est donné pour chaque type. Les types sont `emails`, `urls`, `hashtags` et `mentions`. Donne `kinds` ou `kind`, pas les deux. Pas de `cursor` ici : pour les longues listes, utilise `output_path`, où une ligne `[kind]` précède les éléments de chaque type.",
+      "kinds": "Plusieurs types d'une seule lecture du texte, sous forme de liste : `[\"emails\", \"urls\"]` donne les adresses et les liens, et le résultat est donné pour chaque type. Les types sont `emails`, `urls`, `hashtags` et `mentions`. Indiquez `kinds` ou `kind`, pas les deux. Pas de `cursor` ici : pour les longues listes, utilisez `output_path`, où une ligne `[kind]` précède les éléments de chaque type.",
       "deduplicate": "`true` pour lister chaque élément une seule fois, avec son nombre d'apparitions. Par défaut : `false`.",
       "sort": "L'ordre : `appearance` (celui du texte), `asc` (de A à Z) ou `desc` (de Z à A). Par défaut : `appearance`.",
       "case_sensitive": "`true` pour distinguer majuscules et minuscules. Par défaut : `false`. Refusé pour les liens, où les majuscules comptent toujours.",
@@ -238,7 +238,7 @@
       "output_path": "Le chemin complet d'un nouveau fichier texte pour la liste entière, un élément par ligne. Un fichier existant n'est jamais remplacé."
     },
     "example": {
-      "request": "Tu demandes : « Relève les e-mails de C:/Documents/compte-rendu.txt, sans doublon »",
+      "request": "Vous demandez : « Relève les e-mails de C:/Documents/compte-rendu.txt, sans doublon »",
       "explanation": "Le fichier contient 3 adresses, dont 2 différentes : celle de Marie Leroy, citée deux fois, et celle du support."
     },
     "limits": [
@@ -250,11 +250,11 @@
     "faq": [
       {
         "q": "Comment extraire les adresses e-mail d'un PDF ?",
-        "a": "En deux étapes : `extract_text` enregistre le texte du PDF dans un fichier, puis `extract_items` y relève les adresses. Demande les deux dans la même phrase, et Claude les enchaîne. Un PDF scanné sans texte ne donnera rien."
+        "a": "En deux étapes : `extract_text` enregistre le texte du PDF dans un fichier, puis `extract_items` y relève les adresses. Demandez les deux dans la même phrase, et Claude les enchaîne. Un PDF scanné sans texte ne donnera rien."
       },
       {
         "q": "Comment supprimer les doublons d'une liste d'e-mails ?",
-        "a": "Mets ta liste dans un fichier texte et demande les e-mails « sans doublon ». Les adresses qui ne diffèrent que par les majuscules sont réunies, et l'outil indique combien de fois chacune apparaît."
+        "a": "Mettez votre liste dans un fichier texte et demandez les e-mails « sans doublon ». Les adresses qui ne diffèrent que par les majuscules sont réunies, et l'outil indique combien de fois chacune apparaît."
       }
     ]
   },
@@ -282,7 +282,7 @@
       "cursor": "La position où reprendre un long texte : la valeur `next_cursor` de la réponse précédente."
     },
     "example": {
-      "request": "Tu demandes : « Pourquoi ces deux lignes sont-elles différentes ? » avec deux références « Réf. A12 » copiées d'un tableur.",
+      "request": "Vous demandez : « Pourquoi ces deux lignes sont-elles différentes ? » avec deux références « Réf. A12 » copiées d'un tableur.",
       "explanation": "La première ligne a un espace ordinaire et un espace de trop à la fin. La seconde a un espace insécable, marqué ⍽. Pour un ordinateur, les deux textes sont différents."
     },
     "limits": [
@@ -293,11 +293,11 @@
     "faq": [
       {
         "q": "Pourquoi deux cellules identiques ne correspondent-elles pas dans Excel ?",
-        "a": "Souvent à cause d'un espace en trop ou d'un espace insécable copié depuis une page web. Colle les deux valeurs dans une demande à `show_whitespace` pour voir la différence, puis remplace le caractère en cause."
+        "a": "Souvent à cause d'un espace en trop ou d'un espace insécable copié depuis une page web. Collez les deux valeurs dans une demande à `show_whitespace` pour voir la différence, puis remplacez le caractère en cause."
       },
       {
         "q": "Comment savoir si un fichier utilise les fins de ligne Windows ou Linux ?",
-        "a": "Regarde les compteurs : `line_breaks_crlf` compte les fins de ligne de Windows et `line_breaks_lf` celles de Linux et de macOS. Si les deux sont supérieurs à zéro, le fichier mélange les deux types."
+        "a": "Consultez les compteurs : `line_breaks_crlf` compte les fins de ligne de Windows et `line_breaks_lf` celles de Linux et de macOS. Si les deux sont supérieurs à zéro, le fichier mélange les deux types."
       },
       {
         "q": "Qu'est-ce qu'un caractère de largeur nulle ?",

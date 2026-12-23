@@ -1,6 +1,6 @@
 ---
 title: "Générateur de nombres aléatoires entre deux bornes"
-description: "Tire de 1 à 500 nombres au hasard entre un minimum et un maximum, entiers ou décimaux, avec ou sans doublon, triés si tu le veux."
+description: "Tire de 1 à 500 nombres au hasard entre un minimum et un maximum, entiers ou décimaux, avec ou sans doublon, triés si vous le voulez."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # Générateur de nombres aléatoires entre deux bornes
 
-`random_numbers` tire des nombres au hasard entre un minimum et un maximum, les deux compris. Tu choisis la quantité, jusqu'à 500, le nombre de décimales, le tri et l'absence de doublon. Par exemple, il peut désigner 5 dossiers à contrôler parmi 200. Les nombres viennent d'un générateur aléatoire de l'ordinateur, pas du modèle.
+`random_numbers` tire des nombres au hasard entre un minimum et un maximum, les deux compris. Vous choisissez la quantité, jusqu'à 500, le nombre de décimales, le tri et l'absence de doublon. Par exemple, il peut désigner 5 dossiers à contrôler parmi 200. Les nombres viennent d'un générateur aléatoire de l'ordinateur, pas du modèle.
 
-Outil `random_numbers` de [Toolset](../toolset.md), famille [Tirages et identifiants](../toolset.md#tirages-et-identifiants). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `random_numbers` de [Toolset](../toolset.md), famille [Tirages et identifiants](../toolset.md#tirages-et-identifiants). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `random_numbers` ?
 
@@ -20,7 +20,7 @@ Outil `random_numbers` de [Toolset](../toolset.md), famille [Tirages et identifi
 
 ## Comment lancer `random_numbers` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset tire 5 nombres différents entre 1 et 200, triés
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset tire 4 nombres à 2 décimales entre 0 et 1
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset random_numbers 1 200 count=5 unique=true sort=asc
@@ -45,11 +45,11 @@ Ou appelle cet outil directement par son nom :
 | `unique` | `true` ou `false` | Non | `true` pour ne jamais tirer deux fois le même nombre. Par défaut : `false`. |
 | `sort` | `none`, `asc`, `desc` | Non | L'ordre de la liste : `none` pour l'ordre du tirage, `asc` du plus petit au plus grand, `desc` du plus grand au plus petit. Par défaut : `none`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `random_numbers`
 
-Tu demandes : « Tire 5 nombres différents entre 1 et 200, triés »
+Vous demandez : « Tire 5 nombres différents entre 1 et 200, triés »
 
 Paramètres envoyés :
 
@@ -84,7 +84,7 @@ Dans cet essai, les nombres 33, 76, 79, 125 et 194 sortent. Un nouvel appel donn
 
 ## À savoir
 
-- Un tirage ne peut pas être rejoué : il n'y a pas de graine à donner. Garde la réponse si tu dois la justifier.
+- Un tirage ne peut pas être rejoué : il n'y a pas de graine à donner. Gardez la réponse si vous devez la justifier.
 - Avec `unique`, la quantité demandée ne peut pas dépasser le nombre de valeurs possibles.
 - Si une borne a des décimales, `decimals` doit en prévoir au moins autant.
 
@@ -92,7 +92,7 @@ Dans cet essai, les nombres 33, 76, 79, 125 et 194 sortent. Un nouvel appel donn
 
 ### Comment tirer des numéros au hasard sans doublon ?
 
-Demande des nombres « différents » : Claude met `unique` à `true`. Si la demande est impossible, comme 11 nombres différents entre 1 et 10, l'outil refuse au lieu de répéter une valeur.
+Demandez des nombres « différents » : Claude met `unique` à `true`. Si la demande est impossible, comme 11 nombres différents entre 1 et 10, l'outil refuse au lieu de répéter une valeur.
 
 ### Pourquoi ne pas demander directement un nombre au hasard à une IA ?
 

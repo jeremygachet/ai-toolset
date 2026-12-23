@@ -10,17 +10,17 @@ lang: fr
 
 `find_duplicate_files` cherche les fichiers au contenu strictement identique dans des dossiers, même s'ils ont des noms ou des dates différents. Il les regroupe, compte les copies en trop et calcule l'espace qu'elles occupent. Par exemple, `compte-rendu.txt` et `copie.txt`, de 238 octets chacun, forment un groupe avec 238 octets à récupérer. L'outil ne supprime rien.
 
-Outil `find_duplicate_files` de [Toolset](../toolset.md), famille [Empreintes et doublons de fichiers](../toolset.md#empreintes-et-doublons-de-fichiers). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `find_duplicate_files` de [Toolset](../toolset.md), famille [Empreintes et doublons de fichiers](../toolset.md#empreintes-et-doublons-de-fichiers). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `find_duplicate_files` ?
 
 - Faire le tri dans un dossier Téléchargements ou un partage d'équipe rempli de copies.
 - Vérifier si des photos ou des documents existent déjà dans une sauvegarde.
-- Estimer la place à gagner avant un grand ménage.
+- Estimer la place à gagner avant un grand nettoyage.
 
 ## Comment lancer `find_duplicate_files` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset trouve les fichiers en double dans C:/Documents/dossier
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset contrat.pdf et contrat-v2.pdf de C:/Documents ont-ils le même contenu ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset find_duplicate_files C:/Documents/dossier
@@ -38,15 +38,15 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `paths` | liste : texte | Oui | Les chemins complets des dossiers et des fichiers à comparer. Tu peux en donner plusieurs : ils sont comparés tous ensemble. |
+| `paths` | liste : texte | Oui | Les chemins complets des dossiers et des fichiers à comparer. Vous pouvez en donner plusieurs : ils sont comparés tous ensemble. |
 | `recursive` | `true` ou `false` | Non | `true` pour chercher aussi dans les sous-dossiers. Par défaut : `false`. |
-| `cursor` | nombre entier | Non | La suite d'une longue liste : reprends la valeur `next_cursor` de la réponse précédente. Claude s'en occupe. |
+| `cursor` | nombre entier | Non | La suite d'une longue liste : reprenez la valeur `next_cursor` de la réponse précédente. Claude s'en occupe. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `find_duplicate_files`
 
-Tu demandes : « Trouve les fichiers en double dans C:/Documents/dossier. »
+Vous demandez : « Trouve les fichiers en double dans C:/Documents/dossier. »
 
 Paramètres envoyés :
 
@@ -95,7 +95,7 @@ Sur 3 fichiers, deux ont le même contenu : `compte-rendu.txt` et `copie.txt`. E
 - Seul un contenu identique à l'octet près compte. Une photo redimensionnée, ou un document réenregistré dans un autre format, n'est pas un doublon.
 - Les fichiers et dossiers dont le nom commence par un point, ainsi que ceux qui peuvent contenir des mots de passe ou des clés, ne sont pas lus. Les liens symboliques ne sont pas suivis.
 - Les fichiers vides sont listés à part et ne comptent pas comme des doublons.
-- Le calcul s'arrête après 60 secondes. Pour un très gros dossier, procède par sous-dossier.
+- Le calcul s'arrête après 60 secondes. Pour un très gros dossier, procédez par sous-dossier.
 
 ## Questions fréquentes
 
@@ -105,11 +105,11 @@ Il compare d'abord leur taille, puis l'empreinte SHA-256 de leur contenu. Les no
 
 ### Quel fichier garder parmi les doublons ?
 
-Leur contenu est le même, donc choisis selon l'emplacement et le nom. Avant de supprimer une copie, vérifie qu'aucun logiciel ou raccourci ne l'utilise à cet endroit.
+Leur contenu est le même, donc choisissez selon l'emplacement et le nom. Avant de supprimer une copie, vérifiez qu'aucun logiciel ou raccourci ne l'utilise à cet endroit.
 
 ### Comment comparer deux dossiers pour trouver les fichiers communs ?
 
-Donne les deux dossiers dans la même demande. Les groupes obtenus montrent les fichiers présents des deux côtés, avec leur chemin complet, mais aussi les copies situées dans un même dossier.
+Donnez les deux dossiers dans la même demande. Les groupes obtenus montrent les fichiers présents des deux côtés, avec leur chemin complet, mais aussi les copies situées dans un même dossier.
 
 ## Outils proches
 

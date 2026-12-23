@@ -1,6 +1,6 @@
 ---
 title: "Compter les mots d'un PDF, au total et par page"
-description: "Compte les mots et les caractères d'un PDF, avec ou sans espaces, et donne le nombre de mots de chaque page. Utile pour un devis de traduction."
+description: "Comptez les mots et les caractères d'un PDF, avec ou sans espaces, et obtenez le nombre de mots de chaque page. Utile pour un devis de traduction."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `count_words` compte les mots et les caractères de tout le texte d'un PDF, en-têtes et pieds de page compris. Il donne le total, les caractères avec et sans espaces, et les mots de chaque page. Un court contrat de 6 pages peut ainsi contenir 47 mots et 235 caractères.
 
-Outil `count_words` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `count_words` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `count_words` ?
 
@@ -20,14 +20,14 @@ Outil `count_words` de [Toolset](../toolset.md), famille [Lire un PDF](../toolse
 
 ## Comment lancer `count_words` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset combien de mots dans C:/Documents/contrat.pdf ?
 /toolset compte les caractères sans espaces de C:/Documents/rapport.pdf
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset count_words C:/Documents/contrat.pdf
@@ -39,11 +39,11 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `path` | texte | Oui | Le chemin complet du PDF. Le document est compté en entier. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `count_words`
 
-Tu demandes : « Combien de mots dans ce contrat ? »
+Vous demandez : « Combien de mots dans ce contrat ? »
 
 Paramètres envoyés :
 

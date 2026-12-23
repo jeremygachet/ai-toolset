@@ -10,7 +10,7 @@ lang: fr
 
 `compare_json` compare deux documents JSON et liste les valeurs ajoutées, supprimées ou modifiées, avec leur chemin exact. Il compare les données, pas le texte : l'ordre des clés, les espaces et l'écriture `1.0` ou `1` ne comptent pas. Par exemple, il indique que `$.prix` est passé de 12.5 à 13.
 
-Outil `compare_json` de [Toolset](../toolset.md), famille [JSON](../toolset.md#json). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `compare_json` de [Toolset](../toolset.md), famille [JSON](../toolset.md#json). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `compare_json` ?
 
@@ -20,14 +20,14 @@ Outil `compare_json` de [Toolset](../toolset.md), famille [JSON](../toolset.md#j
 
 ## Comment lancer `compare_json` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset compare C:/Documents/produit-ancien.json et C:/Documents/produit-nouveau.json
 /toolset {"a":[1,2]} et {"a":[2,1]} sont-ils égaux si on ignore l'ordre des listes ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset compare_json C:/Documents/produit-ancien.json C:/Documents/produit-nouveau.json
@@ -37,20 +37,20 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
-| `text_b` | texte | L'un des deux | Le second contenu, s'il est court. Donne `text_b` ou `path_b`, pas les deux. |
+| `text_b` | texte | L'un des deux | Le second contenu, s'il est court. Donnez `text_b` ou `path_b`, pas les deux. |
 | `path_b` | texte | L'un des deux | Le chemin complet du second fichier, à la place de `text_b`. |
 | `encoding_b` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du second fichier, seulement avec `path_b`. Par défaut : `utf-8`. |
 | `ignore_array_order` | `true` ou `false` | Non | `true` pour que deux listes aux mêmes éléments dans un ordre différent soient égales. Par défaut : `false`, les listes sont comparées position par position. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `compare_json`
 
-Tu demandes : « Qu'est-ce qui a changé entre C:/Documents/produit-ancien.json et C:/Documents/produit-nouveau.json ? »
+Vous demandez : « Qu'est-ce qui a changé entre C:/Documents/produit-ancien.json et C:/Documents/produit-nouveau.json ? »
 
 Paramètres envoyés :
 
@@ -104,9 +104,9 @@ Il y a trois différences : le champ `actif` a disparu, le prix passe de 12,5 à
 
 ## À savoir
 
-- Le premier document est l'ancien, le second le nouveau. Si tu les inverses, les ajouts deviennent des suppressions.
+- Le premier document est l'ancien, le second le nouveau. Si vous les inversez, les ajouts deviennent des suppressions.
 - Un élément inséré au début d'une liste décale tous les suivants : l'outil peut alors signaler beaucoup de changements pour un seul ajout.
-- Avec `ignore_array_order`, les positions affichées sont celles des listes triées, pas celles de tes fichiers.
+- Avec `ignore_array_order`, les positions affichées sont celles des listes triées, pas celles de vos fichiers.
 
 ## Questions fréquentes
 
@@ -132,7 +132,7 @@ Non. L'outil signale un changement de type (`type_changed`), avec les deux valeu
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

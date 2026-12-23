@@ -1,6 +1,6 @@
 ---
 title: "Vérifier si un PDF est en CMJN ou en RVB"
-description: "Trouve les espaces de couleur d'un PDF, page par page : RVB, CMJN, niveaux de gris ou tons directs. Un contrôle simple avant l'impression."
+description: "Trouvez les espaces de couleur d'un PDF, page par page : RVB, CMJN, niveaux de gris ou tons directs. Un contrôle simple avant l'impression."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `list_color_spaces` indique comment les couleurs d'un PDF sont enregistrées : RVB pour l'écran (`DeviceRGB`), CMJN pour l'impression (`DeviceCMYK`), gris ou tons directs, avec les pages concernées. Dans un rapport, il peut montrer un bandeau en CMJN à la page 1 alors que le texte est en RVB.
 
-Outil `list_color_spaces` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `list_color_spaces` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `list_color_spaces` ?
 
@@ -20,14 +20,14 @@ Outil `list_color_spaces` de [Toolset](../toolset.md), famille [Lire un PDF](../
 
 ## Comment lancer `list_color_spaces` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset C:/Documents/rapport.pdf est-il en CMJN ou en RVB ?
 /toolset quelles pages de C:/Documents/rapport.pdf contiennent du RVB ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset list_color_spaces C:/Documents/rapport.pdf
@@ -40,11 +40,11 @@ Ou appelle cet outil directement par son nom :
 | `path` | texte | Oui | Le chemin complet du PDF. Toutes ses pages sont examinées. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `list_color_spaces`
 
-Tu demandes : « Ce rapport est-il prêt pour une impression en CMJN ? »
+Vous demandez : « Ce rapport est-il prêt pour une impression en CMJN ? »
 
 Paramètres envoyés :
 

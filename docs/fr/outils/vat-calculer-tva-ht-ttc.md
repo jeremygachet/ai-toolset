@@ -8,9 +8,9 @@ lang: fr
 
 # Calculer la TVA : passer du HT au TTC ou du TTC au HT
 
-`vat` ajoute la TVA à un montant hors taxes ou la retire d'un montant toutes taxes comprises. La réponse donne toujours les trois valeurs : HT, TVA et TTC. Par exemple, 120 € TTC avec une TVA de 20 % correspondent à 100 € HT et 20 € de TVA. Tu choisis le taux.
+`vat` ajoute la TVA à un montant hors taxes ou la retire d'un montant toutes taxes comprises. La réponse donne toujours les trois valeurs : HT, TVA et TTC. Par exemple, 120 € TTC avec une TVA de 20 % correspondent à 100 € HT et 20 € de TVA. Vous choisissez le taux.
 
-Outil `vat` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `vat` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `vat` ?
 
@@ -20,7 +20,7 @@ Outil `vat` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](..
 
 ## Comment lancer `vat` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset 1 250 € HT avec 20 % de TVA, ça fait combien TTC ?
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset retire 5,5 % de TVA de 100 € TTC
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset vat 1250 20 add
@@ -43,11 +43,11 @@ Ou appelle cet outil directement par son nom :
 | `mode` | `add`, `remove` | Oui | Le sens du calcul : `add` ajoute la TVA à un montant HT, `remove` la retire d'un montant TTC. |
 | `decimals` | nombre entier | Non | Le nombre de décimales des montants, de 0 à 6. Par défaut : 2. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `vat`
 
-Tu demandes : « Combien font 1 250 € HT avec 20 % de TVA ? »
+Vous demandez : « Combien font 1 250 € HT avec 20 % de TVA ? »
 
 Paramètres envoyés :
 
@@ -81,17 +81,17 @@ La TVA est de 250 € et le prix TTC est de 1 500 €. `net` est le montant HT e
 
 - L'outil ne choisit pas le taux : il dépend du produit, du service et du pays.
 - Sur une facture de plusieurs lignes, l'arrondi ligne par ligne et l'arrondi du total peuvent différer d'un centime.
-- Un montant qui a plus de 2 décimales est arrondi avant le calcul, et l'outil avertit. Donne plus de `decimals` pour l'éviter.
+- Un montant qui a plus de 2 décimales est arrondi avant le calcul, et l'outil avertit. Indiquez plus de `decimals` pour l'éviter.
 
 ## Questions fréquentes
 
 ### Comment calculer le HT à partir du TTC ?
 
-Divise le TTC par 1,20 pour une TVA à 20 %. 120 € TTC donnent 100 € HT. Enlever 20 % de 120 € donnerait 96 €, ce qui est faux, car la TVA se calcule sur le HT.
+Divisez le TTC par 1,20 pour une TVA à 20 %. 120 € TTC donnent 100 € HT. Enlever 20 % de 120 € donnerait 96 €, ce qui est faux, car la TVA se calcule sur le HT.
 
 ### Quels sont les taux de TVA en France métropolitaine ?
 
-Le taux normal est de 20 %. Il existe aussi des taux de 10 %, 5,5 % et 2,1 % pour certains biens et services. Vérifie sur le site des impôts celui qui s'applique à ton cas.
+Le taux normal est de 20 %. Il existe aussi des taux de 10 %, 5,5 % et 2,1 % pour certains biens et services. Vérifiez sur le site des impôts celui qui s'applique à votre cas.
 
 ## Outils proches
 

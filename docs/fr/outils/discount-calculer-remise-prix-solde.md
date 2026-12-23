@@ -10,7 +10,7 @@ lang: fr
 
 `discount` calcule le prix après une remise et le montant économisé. Par exemple, un article à 80 € avec 25 % de remise coûte 60 €, soit 20 € d'économie. L'outil accepte une seconde remise, appliquée au prix déjà réduit, et peut ajouter une taxe à un prix hors taxes.
 
-Outil `discount` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `discount` de [Toolset](../toolset.md), famille [Argent, prêts et épargne](../toolset.md#argent-prêts-et-épargne). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `discount` ?
 
@@ -20,7 +20,7 @@ Outil `discount` de [Toolset](../toolset.md), famille [Argent, prêts et épargn
 
 ## Comment lancer `discount` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset 80 € avec 25 % de remise, quel prix ?
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset 100 € HT avec 20 % de remise et 20 % de TVA
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset discount 80 25
@@ -41,14 +41,14 @@ Ou appelle cet outil directement par son nom :
 | `original_price` | nombre | Oui | Le prix avant remise. |
 | `discount_percent` | nombre | Oui | La remise, de 0 à 100 : 25 veut dire 25 %. |
 | `extra_discount_percent` | nombre | Non | Une seconde remise, de 0 à 100, appliquée au prix déjà réduit. |
-| `tax_percent` | nombre | Non | Une taxe ajoutée après les remises, de 0 à 100. Ne la donne pas si le prix est déjà TTC. |
+| `tax_percent` | nombre | Non | Une taxe ajoutée après les remises, de 0 à 100. Ne l'indiquez pas si le prix est déjà TTC. |
 | `decimals` | nombre entier | Non | Le nombre de décimales des montants, de 0 à 6. Par défaut : 2. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `discount`
 
-Tu demandes : « Un manteau à 120 € est à -30 %, avec 10 % de plus en caisse. Combien je paie ? »
+Vous demandez : « Un manteau à 120 € est à -30 %, avec 10 % de plus en caisse. Combien je paie ? »
 
 Paramètres envoyés :
 
@@ -77,13 +77,13 @@ Réponse de l'outil :
 }
 ```
 
-Tu paies 75,60 € et tu économises 44,40 €. Le prix passe d'abord à 84 €, puis perd encore 10 %. La remise totale est de 37 %.
+Vous payez 75,60 € et vous économisez 44,40 €. Le prix passe d'abord à 84 €, puis perd encore 10 %. La remise totale est de 37 %.
 
 ## À savoir
 
 - La taxe s'ajoute en plus : avec un prix affiché TTC, elle serait comptée deux fois.
 - Quand il y a une taxe, l'économie affichée est calculée avant taxe.
-- Les remises sont des pourcentages. Pour un bon d'achat en euros, soustrais-le après le calcul.
+- Les remises sont des pourcentages. Pour un bon d'achat en euros, soustrayez-le après le calcul.
 
 ## Questions fréquentes
 

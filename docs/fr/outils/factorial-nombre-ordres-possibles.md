@@ -1,6 +1,6 @@
 ---
 title: "Calculer une factorielle exacte (n!), jusqu'à 1000!"
-description: "Calcule la factorielle d'un nombre entier de 0 à 1000 avec tous ses chiffres, le nombre de chiffres et le nombre de zéros à la fin."
+description: "Calculez la factorielle d'un nombre entier de 0 à 1000 avec tous ses chiffres, le nombre de chiffres et le nombre de zéros à la fin."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `factorial` calcule la factorielle d'un nombre entier, c'est-à-dire le produit de tous les entiers de 1 à ce nombre. Par exemple, 5! = 5 × 4 × 3 × 2 × 1 = 120. C'est le nombre de façons de ranger 5 objets. L'outil donne tous les chiffres, de 0! à 1000!, sans arrondi.
 
-Outil `factorial` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `factorial` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `factorial` ?
 
@@ -20,14 +20,14 @@ Outil `factorial` de [Toolset](../toolset.md), famille [Calculs et statistiques]
 
 ## Comment lancer `factorial` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset calcule la factorielle de 25
 /toolset de combien de façons peut-on ranger 10 livres ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset factorial 20
@@ -39,11 +39,11 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `n` | nombre entier | Oui | Le nombre entier, de 0 à 1000. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `factorial`
 
-Tu demandes : « Calcule 25 factorielle. »
+Vous demandez : « Calcule 25 factorielle. »
 
 Paramètres envoyés :
 
@@ -72,7 +72,7 @@ Réponse de l'outil :
 ## À savoir
 
 - Les nombres négatifs, décimaux ou plus grands que 1000 sont refusés.
-- La factorielle compte les ordres de tous les objets. Pour choisir seulement quelques objets, utilise `ncr(n, r)` ou `npr(n, r)` dans `evaluate_expression`.
+- La factorielle compte les ordres de tous les objets. Pour choisir seulement quelques objets, utilisez `ncr(n, r)` ou `npr(n, r)` dans `evaluate_expression`.
 
 ## Questions fréquentes
 

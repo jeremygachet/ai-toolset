@@ -1,6 +1,6 @@
 ---
 title: "Convertir un PDF en A4, A5, A3 ou Letter"
-description: "Change le format des pages d'un PDF : de Letter à A4, d'A4 à A5 ou vers une taille sur mesure. Le contenu est mis à l'échelle sans être déformé."
+description: "Changez le format des pages d'un PDF : de Letter à A4, d'A4 à A5 ou vers une taille sur mesure. Le contenu est mis à l'échelle sans être déformé."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `resize_pages` met toutes les pages d'un PDF au même format : A3, A4, A5, Letter, Legal, Tabloid ou une taille en mm, en pouces ou en points. Par défaut, le contenu est agrandi ou réduit sans déformation et centré. Une lettre américaine de 215,9 × 279,4 mm devient ainsi une page A4 de 210 × 297 mm.
 
-Outil `resize_pages` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `resize_pages` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `resize_pages` ?
 
@@ -20,7 +20,7 @@ Outil `resize_pages` de [Toolset](../toolset.md), famille [Pages de PDF](../tool
 
 ## Comment lancer `resize_pages` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset passe C:/Documents/lettre-us.pdf au format A4 dans C:/Documents/lettre-a4.pdf
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset mets C:/Documents/rapport.pdf en pages de 200 x 200 mm dans C:/Documents/carre.pdf
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset resize_pages C:/Documents/lettre-us.pdf A4 C:/Documents/lettre-a4.pdf
@@ -45,16 +45,16 @@ Ou appelle cet outil directement par son nom :
 | `unit` | `pt`, `mm`, `in` | Non | L'unité de `width` et `height`, seulement avec `custom` : `mm`, `in` (pouce) ou `pt` (point, 1/72 de pouce). |
 | `orientation` | `auto`, `portrait`, `landscape` | Non | `portrait`, `landscape` (paysage) ou `auto`. Par défaut : `auto`, chaque page garde son sens ; une taille `custom` garde sa largeur et sa hauteur. |
 | `fit` | `contain`, `cover`, `stretch` | Non | La façon de placer le contenu. `contain` garde toute la page visible, avec des bords blancs si besoin. `cover` remplit la page et coupe ce qui dépasse. `stretch` remplit la page en déformant. Par défaut : `contain`. |
-| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`. |
-| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
+| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilisez `output_folder`. |
+| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donnez `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
 | `output_folder` | texte | Non | Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier. |
 | `suffix` | texte | Non | Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `resize_pages`
 
-Tu demandes : « Passe cette lettre américaine au format A4. »
+Vous demandez : « Passe cette lettre américaine au format A4. »
 
 Paramètres envoyés :
 
@@ -99,8 +99,8 @@ La page mesure maintenant 210 × 297 mm. Son contenu est réduit à environ 97 %
 
 - Toutes les pages changent : l'outil ne permet pas d'en choisir quelques-unes.
 - Le nouveau fichier perd les liens, les commentaires, les signets, les pièces jointes et les propriétés. Les signatures ne sont plus valides.
-- Un document avec des champs de formulaire est refusé. Fige-le d'abord avec `flatten_form_fields`.
-- Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
+- Un document avec des champs de formulaire est refusé. Figez-le d'abord avec `flatten_form_fields`.
+- Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
 
 ## Questions fréquentes
 
@@ -110,7 +110,7 @@ Une page A4 mesure 210 × 297 mm. Une page Letter mesure 215,9 × 279,4 mm : ell
 
 ### Peut-on convertir un PDF portrait en paysage ?
 
-Oui, avec `orientation` sur `landscape`, mais le contenu est alors réduit et entouré de blanc, sans être tourné. Pour tourner la page avec son contenu, utilise `rotate_pages`.
+Oui, avec `orientation` sur `landscape`, mais le contenu est alors réduit et entouré de blanc, sans être tourné. Pour tourner la page avec son contenu, utilisez `rotate_pages`.
 
 ## Outils proches
 

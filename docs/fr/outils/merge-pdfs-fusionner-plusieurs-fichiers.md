@@ -1,6 +1,6 @@
 ---
 title: "Fusionner des PDF en un seul fichier dans Claude Code"
-description: "Réunis plusieurs PDF dans un nouveau fichier, dans l'ordre de ton choix et avec une sélection de pages pour chacun. Les fichiers restent sur ton ordinateur."
+description: "Réunissez plusieurs PDF dans un nouveau fichier, dans l'ordre voulu et avec une sélection de pages pour chacun. Les fichiers restent sur votre ordinateur."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # Fusionner des PDF en un seul fichier dans Claude Code
 
-`merge_pdfs` réunit au moins deux PDF dans un nouveau fichier, dans l'ordre où tu les donnes. Tu peux garder toutes les pages ou en choisir pour chaque fichier. Par exemple, un contrat de 6 pages et une annexe de 2 pages donnent un PDF de 8 pages. Les fichiers de départ ne changent pas.
+`merge_pdfs` réunit au moins deux PDF dans un nouveau fichier, dans l'ordre où vous les donnez. Vous pouvez garder toutes les pages ou en choisir pour chaque fichier. Par exemple, un contrat de 6 pages et une annexe de 2 pages donnent un PDF de 8 pages. Les fichiers de départ ne changent pas.
 
-Outil `merge_pdfs` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `merge_pdfs` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `merge_pdfs` ?
 
@@ -20,14 +20,14 @@ Outil `merge_pdfs` de [Toolset](../toolset.md), famille [Pages de PDF](../toolse
 
 ## Comment lancer `merge_pdfs` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset fusionne contrat.pdf et annexe.pdf de C:/Documents dans C:/Documents/tout.pdf
 /toolset réunis les pages 1 à 3 de C:/Documents/contrat.pdf et tout C:/Documents/annexe.pdf dans C:/Documents/extrait-complet.pdf
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset merge_pdfs C:/Documents/contrat.pdf C:/Documents/annexe.pdf C:/Documents/tout.pdf
@@ -41,11 +41,11 @@ Ou appelle cet outil directement par son nom :
 | `page_ranges` | liste : texte | Non | Les pages à prendre dans chaque fichier, avec une valeur par fichier : `"1-3,5"`, `"last-1"` pour l'ordre inverse, `"all"`, `"odd"` (impaires) ou `"even"` (paires). Par défaut : toutes les pages. |
 | `output_path` | texte | Oui | Le chemin complet du nouveau PDF. Le nom finit par `.pdf`, et un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `merge_pdfs`
 
-Tu demandes : « Réunis le contrat et son annexe dans un seul PDF. »
+Vous demandez : « Réunis le contrat et son annexe dans un seul PDF. »
 
 Paramètres envoyés :
 
@@ -92,7 +92,7 @@ Le nouveau fichier a 8 pages : les 6 pages du contrat, puis les 2 pages de l'ann
 
 ### Comment fusionner seulement certaines pages de plusieurs PDF ?
 
-Donne les pages voulues pour chaque fichier, par exemple « pages 1 à 3 du premier et tout le second ». L'outil attend alors une sélection par fichier, avec `all` pour un fichier entier.
+Donnez les pages voulues pour chaque fichier, par exemple « pages 1 à 3 du premier et tout le second ». L'outil attend alors une sélection par fichier, avec `all` pour un fichier entier.
 
 ### Quelle taille de PDF peut-on fusionner ?
 
@@ -100,7 +100,7 @@ Chaque fichier lu peut faire jusqu'à 100 Mio, soit 104 857 600 octets. Un fichi
 
 ### Les formats de page différents posent-ils problème ?
 
-Non, chaque page garde son propre format : une page A4 et une page Letter peuvent se suivre. Pour les mettre au même format, lance ensuite `resize_pages` sur le résultat.
+Non, chaque page garde son propre format : une page A4 et une page Letter peuvent se suivre. Pour les mettre au même format, lancez ensuite `resize_pages` sur le résultat.
 
 ## Outils proches
 

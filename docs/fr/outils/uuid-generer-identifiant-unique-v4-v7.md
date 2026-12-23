@@ -8,9 +8,9 @@ lang: fr
 
 # Générer des UUID v4 ou v7 dans Claude Code
 
-`uuid` crée des identifiants uniques au format UUID, comme 8cc7ac65-c632-4d54-a92f-d8b1bc68520b. Il fait des UUID v4, entièrement aléatoires, des UUID v7, qui se classent dans l'ordre de leur création, et l'UUID nul, rempli de zéros. Tu peux en demander jusqu'à 500 et choisir leur présentation.
+`uuid` crée des identifiants uniques au format UUID, comme 8cc7ac65-c632-4d54-a92f-d8b1bc68520b. Il fait des UUID v4, entièrement aléatoires, des UUID v7, qui se classent dans l'ordre de leur création, et l'UUID nul, rempli de zéros. Vous pouvez en demander jusqu'à 500 et choisir leur présentation.
 
-Outil `uuid` de [Toolset](../toolset.md), famille [Tirages et identifiants](../toolset.md#tirages-et-identifiants). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `uuid` de [Toolset](../toolset.md), famille [Tirages et identifiants](../toolset.md#tirages-et-identifiants). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `uuid` ?
 
@@ -20,7 +20,7 @@ Outil `uuid` de [Toolset](../toolset.md), famille [Tirages et identifiants](../t
 
 ## Comment lancer `uuid` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset crée 2 UUID v4
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset génère un UUID en majuscules
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset uuid v4 2
@@ -42,11 +42,11 @@ Ou appelle cet outil directement par son nom :
 | `count` | nombre entier | Non | Le nombre d'identifiants, de 1 à 500. Par défaut : 1. |
 | `format` | `standard`, `uppercase`, `no_hyphens`, `braces`, `urn` | Non | La présentation : `standard`, `uppercase` (majuscules), `no_hyphens` (sans tirets), `braces` (entre accolades) ou `urn` (avec `urn:uuid:` devant). Par défaut : `standard`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `uuid`
 
-Tu demandes : « Crée 2 UUID v4 »
+Vous demandez : « Crée 2 UUID v4 »
 
 Paramètres envoyés :
 
@@ -75,7 +75,7 @@ Deux identifiants différents, obtenus lors d'un essai. Un nouvel appel en crée
 
 ## À savoir
 
-- Un UUID v7 révèle le moment de sa création. Choisis v4 si cette information doit rester cachée.
+- Un UUID v7 révèle le moment de sa création. Choisissez v4 si cette information doit rester cachée.
 - Un UUID sert à identifier, pas à protéger un accès. Ne l'utilise pas comme mot de passe.
 - Les versions 1, 3, 5 et 6 ne sont pas proposées.
 - Avec le format `urn`, 500 identifiants dépassent la taille d'une réponse. L'outil indique alors combien en demander.
@@ -84,7 +84,7 @@ Deux identifiants différents, obtenus lors d'un essai. Un nouvel appel en crée
 
 ### Faut-il choisir un UUID v4 ou v7 pour une base de données ?
 
-Choisis v7 si l'ordre de création t'est utile : ses valeurs augmentent avec le temps, ce qui aide souvent les index. Choisis v4 si l'identifiant ne doit rien dire de sa date.
+Choisissez v7 si l'ordre de création vous est utile : ses valeurs augmentent avec le temps, ce qui aide souvent les index. Choisissez v4 si l'identifiant ne doit rien dire de sa date.
 
 ### Deux UUID peuvent-ils être identiques ?
 

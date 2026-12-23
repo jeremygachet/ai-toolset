@@ -10,7 +10,7 @@ lang: fr
 
 `unix_timestamp_to_date` transforme une heure Unix, c'est-à-dire un nombre de secondes depuis le 1er janvier 1970, en date lisible. Par exemple, 1800000000 correspond au 15 janvier 2027 à 8 h UTC. L'outil accepte aussi les millisecondes, les microsecondes et les nanosecondes, et garde tous les chiffres de la fraction.
 
-Outil `unix_timestamp_to_date` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `unix_timestamp_to_date` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `unix_timestamp_to_date` ?
 
@@ -20,14 +20,14 @@ Outil `unix_timestamp_to_date` de [Toolset](../toolset.md), famille [Dates, dur�
 
 ## Comment lancer `unix_timestamp_to_date` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset à quelle date correspond le timestamp 1800000000 en secondes ?
 /toolset convertis le timestamp 1800000000123 en millisecondes en date
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset unix_timestamp_to_date 1800000000 seconds
@@ -40,11 +40,11 @@ Ou appelle cet outil directement par son nom :
 | `timestamp` | texte | Oui | L'heure Unix, écrite en chiffres entre guillemets, avec un signe moins pour une date avant 1970. |
 | `unit` | `seconds`, `milliseconds`, `microseconds`, `nanoseconds` | Oui | L'unité du nombre : `seconds` (secondes), `milliseconds` (millisecondes), `microseconds` (microsecondes) ou `nanoseconds` (nanosecondes). |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `unix_timestamp_to_date`
 
-Tu demandes : « À quelle date correspond le timestamp 1800000000 en secondes ? »
+Vous demandez : « À quelle date correspond le timestamp 1800000000 en secondes ? »
 
 Paramètres envoyés :
 
@@ -71,15 +71,15 @@ C'est le 15 janvier 2027 à 8 h UTC, donc 9 h à Paris.
 
 ## À savoir
 
-- La date est donnée en UTC. Pour l'heure de Paris, enchaîne avec `convert_time_zone`.
-- Les nombres à virgule sont refusés : utilise une unité plus fine pour garder les fractions de seconde.
-- Une mauvaise unité qui donne une date possible n'est pas détectée. Vérifie que l'année obtenue a du sens.
+- La date est donnée en UTC. Pour l'heure de Paris, enchaînez avec `convert_time_zone`.
+- Les nombres à virgule sont refusés : utilisez une unité plus fine pour garder les fractions de seconde.
+- Une mauvaise unité qui donne une date possible n'est pas détectée. Vérifiez que l'année obtenue a du sens.
 
 ## Questions fréquentes
 
 ### Mon timestamp est-il en secondes ou en millisecondes ?
 
-Compte les chiffres : une date actuelle a 10 chiffres en secondes et 13 en millisecondes. Si 13 chiffres sont lus comme des secondes, l'outil refuse et indique la date que donneraient les autres unités.
+Comptez les chiffres : une date actuelle a 10 chiffres en secondes et 13 en millisecondes. Si 13 chiffres sont lus comme des secondes, l'outil refuse et indique la date que donneraient les autres unités.
 
 ### Qu'est-ce que le bug de l'an 2038 ?
 

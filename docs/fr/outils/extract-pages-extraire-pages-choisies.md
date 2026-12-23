@@ -1,6 +1,6 @@
 ---
 title: "Extraire des pages d'un PDF dans un nouveau fichier"
-description: "Garde seulement les pages utiles d'un PDF, comme 3-4, les paires ou les impaires, dans l'ordre que tu donnes. Le document d'origine ne change pas."
+description: "Gardez seulement les pages utiles d'un PDF, comme 3-4, les paires ou les impaires, dans l'ordre que vous donnez. Le document d'origine ne change pas."
 lang: fr
 ---
 
@@ -8,9 +8,9 @@ lang: fr
 
 # Extraire des pages d'un PDF dans un nouveau fichier
 
-`extract_pages` copie les pages choisies d'un PDF dans un nouveau fichier. Tu donnes des numéros, des plages, ou les pages paires ou impaires, et l'outil suit ton ordre. Par exemple, « 3-4 » dans un contrat de 6 pages donne un PDF de 2 pages, et le contrat reste intact.
+`extract_pages` copie les pages choisies d'un PDF dans un nouveau fichier. Vous donnez des numéros, des plages, ou les pages paires ou impaires, et l'outil suit votre ordre. Par exemple, « 3-4 » dans un contrat de 6 pages donne un PDF de 2 pages, et le contrat reste intact.
 
-Outil `extract_pages` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `extract_pages` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `extract_pages` ?
 
@@ -20,14 +20,14 @@ Outil `extract_pages` de [Toolset](../toolset.md), famille [Pages de PDF](../too
 
 ## Comment lancer `extract_pages` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset extrais les pages 3 et 4 de C:/Documents/contrat.pdf dans C:/Documents/prix.pdf
 /toolset garde les pages impaires de C:/Documents/contrat.pdf dans C:/Documents/impaires.pdf
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset extract_pages C:/Documents/contrat.pdf 3-4 C:/Documents/prix.pdf
@@ -39,16 +39,16 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `path` | texte | Non | Le chemin complet du PDF de départ. |
 | `pages` | texte | Oui | Les pages à garder : `"1-3,5,8-last"`, `all`, `odd` (impaires) ou `even` (paires). La première page porte le numéro 1. L'ordre et les répétitions sont gardés, et `5-3` va à l'envers. |
-| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilise `output_folder`. |
-| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donne `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
+| `output_path` | texte | Non | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. Seulement avec `path` : avec `paths`, utilisez `output_folder`. |
+| `paths` | liste : texte | Non | À la place de `path` et `output_path` : de 2 à 50 chemins complets de fichiers PDF, chacun transformé en son propre nouveau fichier avec les mêmes réglages. Donnez `path` ou `paths`, pas les deux. Un fichier qui échoue n'arrête pas les autres. |
 | `output_folder` | texte | Non | Avec `paths` : le chemin complet d'un dossier qui existe déjà. Chaque nouveau fichier porte le nom de son entrée suivi de `suffix`, et ne remplace jamais un fichier. |
 | `suffix` | texte | Non | Avec `paths` : le texte ajouté à chaque nom avant `.pdf`. Par défaut : `-out`. Pour `rapport.pdf` et `-p1`, le nouveau fichier est `rapport-p1.pdf`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `extract_pages`
 
-Tu demandes : « Extrais les pages 3 et 4 du contrat. »
+Vous demandez : « Extrais les pages 3 et 4 du contrat. »
 
 Paramètres envoyés :
 
@@ -85,13 +85,13 @@ Le nouveau PDF a 2 pages : les pages 3 et 4 du contrat, qui parlent du prix et d
 - Les numéros sont ceux de la position dans le fichier, pas ceux imprimés en bas des pages.
 - Le nouveau fichier perd les signets, les pièces jointes, les liens entre pages et les propriétés comme l'auteur.
 - Un champ de formulaire garde son aspect, mais n'est plus modifiable. Une signature électronique n'est plus valide.
-- Plusieurs fichiers à la fois : donne `paths` avec `output_folder` et, si tu veux, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
+- Plusieurs fichiers à la fois : donnez `paths` avec `output_folder` et, si vous voulez, `suffix`. Chaque fichier devient un nouveau fichier et a sa propre réponse.
 
 ## Questions fréquentes
 
 ### Comment extraire une seule page d'un PDF ?
 
-Donne son numéro, par exemple « extrais la page 5 ». Le mot `last` désigne la dernière page, ce qui évite de compter les pages.
+Donnez son numéro, par exemple « extrais la page 5 ». Le mot `last` désigne la dernière page, ce qui évite de compter les pages.
 
 ### Que se passe-t-il si je demande une page qui n'existe pas ?
 

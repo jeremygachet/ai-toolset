@@ -1,6 +1,6 @@
 ---
 title: "Calculer un taux d'évolution : hausse ou baisse en pourcentage"
-description: "Compare une valeur de départ et une valeur d'arrivée : évolution en pourcentage, écart et coefficient multiplicateur. Exemple : de 80 à 100, +25 %."
+description: "Comparez une valeur de départ et une valeur d'arrivée : évolution en pourcentage, écart et coefficient multiplicateur. Exemple : de 80 à 100, +25 %."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `percentage_change` mesure l'évolution entre une valeur de départ et une valeur d'arrivée. Il donne la hausse ou la baisse en pourcentage, l'écart et le coefficient multiplicateur. Par exemple, passer de 80 à 100 est une hausse de 25 %, soit 20 de plus et un coefficient de 1,25. Une baisse porte un signe moins.
 
-Outil `percentage_change` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `percentage_change` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `percentage_change` ?
 
@@ -20,14 +20,14 @@ Outil `percentage_change` de [Toolset](../toolset.md), famille [Calculs et stati
 
 ## Comment lancer `percentage_change` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset de 48 000 à 54 000, quelle évolution en pourcentage ?
 /toolset un prix passe de 850 à 680 €, quelle baisse en % ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset percentage_change 80 100
@@ -40,11 +40,11 @@ Ou appelle cet outil directement par son nom :
 | `from` | nombre | Oui | La valeur de départ, celle à laquelle on compare. Elle ne peut pas être 0. |
 | `to` | nombre | Oui | La valeur d'arrivée. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `percentage_change`
 
-Tu demandes : « Mes ventes passent de 48 000 à 54 000 €, quelle est l'évolution ? »
+Vous demandez : « Mes ventes passent de 48 000 à 54 000 €, quelle est l'évolution ? »
 
 Paramètres envoyés :
 
@@ -74,7 +74,7 @@ Les ventes augmentent de 12,5 %, soit 6 000 € de plus. Multiplier 48 000 par 1
 
 - Depuis 0, aucune évolution en pourcentage n'existe : l'outil refuse le calcul.
 - Si la valeur de départ est négative, le pourcentage est calculé sur sa valeur absolue, et l'outil avertit.
-- Le résultat couvre toute la période. Pour un taux moyen par an, utilise `cagr`.
+- Le résultat couvre toute la période. Pour un taux moyen par an, utilisez `cagr`.
 
 ## Questions fréquentes
 

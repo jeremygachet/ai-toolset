@@ -1,6 +1,6 @@
 ---
 title: "Connaître la version d'un PDF et savoir s'il est protégé"
-description: "Lis la version d'un fichier PDF (1.4, 1.7, 2.0), vérifie s'il est chiffré, s'il semble coupé et s'il est préparé pour un affichage rapide sur le web."
+description: "Lisez la version d'un fichier PDF (1.4, 1.7, 2.0), vérifiez s'il est chiffré, s'il semble coupé et s'il est préparé pour un affichage rapide sur le web."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `show_version` lit la version du format PDF d'un fichier et dit s'il est chiffré, c'est-à-dire protégé. Il contrôle aussi la marque de fin et donne la taille en octets. Par exemple, un contrat peut être en version 1.7, non chiffré, avec un poids de 4 037 octets.
 
-Outil `show_version` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `show_version` de [Toolset](../toolset.md), famille [Lire un PDF](../toolset.md#lire-un-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `show_version` ?
 
@@ -20,14 +20,14 @@ Outil `show_version` de [Toolset](../toolset.md), famille [Lire un PDF](../tools
 
 ## Comment lancer `show_version` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset quelle est la version de C:/Documents/contrat.pdf ?
 /toolset C:/Documents/contrat.pdf est-il protégé ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset show_version C:/Documents/contrat.pdf
@@ -39,11 +39,11 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `path` | texte | Oui | Le chemin complet du PDF. Un fichier protégé par un mot de passe est accepté, et ce mot de passe n'est pas demandé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `show_version`
 
-Tu demandes : « Ce contrat est-il protégé, et quelle est sa version ? »
+Vous demandez : « Ce contrat est-il protégé, et quelle est sa version ? »
 
 Paramètres envoyés :
 

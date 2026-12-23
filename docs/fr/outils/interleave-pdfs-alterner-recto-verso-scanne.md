@@ -1,6 +1,6 @@
 ---
 title: "Scan recto verso : alterner les pages de deux PDF"
-description: "Réunis les rectos et les versos numérisés dans deux PDF séparés, une page de chaque à tour de rôle, même si les versos sont dans l'ordre inverse."
+description: "Réunissez les rectos et les versos numérisés dans deux PDF séparés, une page de chaque à tour de rôle, même si les versos sont dans l'ordre inverse."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `interleave_pdfs` prend une page de chaque PDF à tour de rôle et les réunit dans un nouveau fichier. Il sert surtout après une numérisation en deux passages, avec un scanner qui ne lit qu'un côté. Trois rectos et trois versos donnent un document de 6 pages dans le bon ordre.
 
-Outil `interleave_pdfs` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `interleave_pdfs` de [Toolset](../toolset.md), famille [Pages de PDF](../toolset.md#pages-de-pdf). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `interleave_pdfs` ?
 
@@ -20,14 +20,14 @@ Outil `interleave_pdfs` de [Toolset](../toolset.md), famille [Pages de PDF](../t
 
 ## Comment lancer `interleave_pdfs` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset alterne rectos.pdf et versos.pdf inversé (C:/Documents) dans C:/Documents/r.pdf
 /toolset alterne les pages de C:/Documents/contrat.pdf et C:/Documents/contrat-v2.pdf, dans le même ordre, dans C:/Documents/face-a-face.pdf
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset interleave_pdfs C:/Documents/rectos.pdf C:/Documents/versos.pdf true C:/Documents/recto-verso.pdf
@@ -42,11 +42,11 @@ Ou appelle cet outil directement par son nom :
 | `reverse_b` | `true` ou `false` | Oui | `true` si le second PDF commence par sa dernière page, comme lorsqu'on retourne la pile pour numériser les versos. `false` si les deux fichiers sont dans le même ordre. |
 | `output_path` | texte | Oui | Le chemin complet du nouveau PDF, dont le nom finit par `.pdf`. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `interleave_pdfs`
 
-Tu demandes : « J'ai scanné les rectos, puis retourné la pile pour les versos. Réunis-les dans le bon ordre. »
+Vous demandez : « J'ai scanné les rectos, puis retourné la pile pour les versos. Réunis-les dans le bon ordre. »
 
 Paramètres envoyés :
 
@@ -90,11 +90,11 @@ Le premier fichier contient les pages 1, 3 et 5, le second les pages 6, 4 et 2. 
 
 ### Comment scanner en recto verso avec un scanner recto simple ?
 
-Numérise d'abord tous les rectos, retourne la pile, puis numérise tous les versos dans un second PDF. `interleave_pdfs` remet ensuite les pages dans l'ordre.
+Numérisez d'abord tous les rectos, retournez la pile, puis numérisez tous les versos dans un second PDF. `interleave_pdfs` remet ensuite les pages dans l'ordre.
 
 ### Comment savoir si les versos sont dans l'ordre inverse ?
 
-Ouvre le second PDF : si sa première page est le verso de la dernière feuille, il est inversé et `reverse_b` vaut `true`. C'est le cas quand la pile a été retournée d'un bloc.
+Ouvrez le second PDF : si sa première page est le verso de la dernière feuille, il est inversé et `reverse_b` vaut `true`. C'est le cas quand la pile a été retournée d'un bloc.
 
 ## Outils proches
 

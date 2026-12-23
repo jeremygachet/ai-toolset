@@ -8,9 +8,9 @@ lang: fr
 
 # Calculer l'empreinte SHA-256 ou MD5 d'un texte
 
-`hash_text` calcule l'empreinte d'un texte, aussi appelée hash ou condensat, avec SHA-256, SHA-384, SHA-512, SHA-1 ou MD5. Le même texte donne toujours la même empreinte, et une seule lettre changée la transforme. MD5 et SHA-1 ne conviennent pas à la sécurité : garde-les pour repérer une modification accidentelle.
+`hash_text` calcule l'empreinte d'un texte, aussi appelée hash ou condensat, avec SHA-256, SHA-384, SHA-512, SHA-1 ou MD5. Le même texte donne toujours la même empreinte, et une seule lettre changée la transforme. MD5 et SHA-1 ne conviennent pas à la sécurité : gardez-les pour repérer une modification accidentelle.
 
-Outil `hash_text` de [Toolset](../toolset.md), famille [Empreintes et encodages de texte](../toolset.md#empreintes-et-encodages-de-texte). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `hash_text` de [Toolset](../toolset.md), famille [Empreintes et encodages de texte](../toolset.md#empreintes-et-encodages-de-texte). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `hash_text` ?
 
@@ -20,14 +20,14 @@ Outil `hash_text` de [Toolset](../toolset.md), famille [Empreintes et encodages 
 
 ## Comment lancer `hash_text` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset calcule le SHA-256 du texte « Bonjour »
 /toolset donne l'empreinte MD5 de « Bonjour » pour un ancien système
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset hash_text Bonjour sha256
@@ -39,14 +39,14 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `text` | texte | Oui | Le texte exact, lu en UTF-8. Chaque espace et chaque majuscule comptent. |
 | `algorithm` | `md5`, `sha1`, `sha256`, `sha384`, `sha512` | Non | La méthode : `sha256`, `sha384` ou `sha512`. `sha1` et `md5` existent pour d'anciens systèmes et ne sont pas sûrs. |
-| `algorithms` | liste : `md5`, `sha1`, `sha256`, `sha384`, `sha512` | Non | Plusieurs méthodes pour le même texte, sous forme de liste : `["sha256", "md5"]` donne les deux empreintes. Les méthodes sont `sha256`, `sha384`, `sha512`, `sha1` et `md5`. Donne `algorithms` ou `algorithm`, pas les deux. Le résultat donne une empreinte pour chaque méthode. |
+| `algorithms` | liste : `md5`, `sha1`, `sha256`, `sha384`, `sha512` | Non | Plusieurs méthodes pour le même texte, sous forme de liste : `["sha256", "md5"]` donne les deux empreintes. Les méthodes sont `sha256`, `sha384`, `sha512`, `sha1` et `md5`. Donnez `algorithms` ou `algorithm`, pas les deux. Le résultat donne une empreinte pour chaque méthode. |
 | `digest_format` | `hex`, `base64` | Non | L'écriture du résultat : `hex` (hexadécimal) ou `base64`. Par défaut : `hex`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `hash_text`
 
-Tu demandes : « Calcule le SHA-256 du texte “Bonjour” »
+Vous demandez : « Calcule le SHA-256 du texte “Bonjour” »
 
 Paramètres envoyés :
 
@@ -74,16 +74,16 @@ L'empreinte de « Bonjour » a 64 caractères hexadécimaux. Avec « bonjour » 
 
 ## À savoir
 
-- MD5 et SHA-1 sont cassés pour la sécurité : on sait fabriquer deux contenus différents avec la même empreinte. N'en fais ni une signature ni une protection.
-- Pour enregistrer des mots de passe, même SHA-256 seul ne suffit pas. Utilise une méthode prévue pour cela, comme Argon2 ou bcrypt.
-- Le texte que tu écris reste visible dans ta conversation. N'y mets pas de vrai mot de passe.
-- Pour un fichier, utilise `checksum_file`, qui lit ses octets exacts.
+- MD5 et SHA-1 sont cassés pour la sécurité : on sait fabriquer deux contenus différents avec la même empreinte. N'en faites ni une signature ni une protection.
+- Pour enregistrer des mots de passe, même SHA-256 seul ne suffit pas. Utilisez une méthode prévue pour cela, comme Argon2 ou bcrypt.
+- Le texte que vous écrivez reste visible dans votre conversation. N'y mettez pas de vrai mot de passe.
+- Pour un fichier, utilisez `checksum_file`, qui lit ses octets exacts.
 
 ## Questions fréquentes
 
 ### MD5 est-il encore sûr ?
 
-Non, MD5 n'est plus sûr, et SHA-1 non plus. On peut créer volontairement deux contenus qui ont la même empreinte. Ils restent utilisables pour détecter une erreur de copie, mais choisis SHA-256 dès qu'une personne malveillante pourrait intervenir.
+Non, MD5 n'est plus sûr, et SHA-1 non plus. On peut créer volontairement deux contenus qui ont la même empreinte. Ils restent utilisables pour détecter une erreur de copie, mais choisissez SHA-256 dès qu'une personne malveillante pourrait intervenir.
 
 ### Peut-on retrouver un texte à partir de son empreinte SHA-256 ?
 

@@ -1,6 +1,6 @@
 ---
 title: "Calculer la densité de pixels (PPI) d'un écran"
-description: "Calcule le PPI d'un écran à partir de sa définition et de sa diagonale : densité, taille d'un pixel, format et dimensions en centimètres."
+description: "Calculez le PPI d'un écran à partir de sa définition et de sa diagonale : densité, taille d'un pixel, format et dimensions en centimètres."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `screen_ppi` calcule la densité de pixels d'un écran, en pixels par pouce (PPI), à partir de sa largeur et de sa hauteur en pixels et de sa diagonale en pouces. Un écran de 24 pouces en 1920 × 1080 a environ 91,8 PPI. L'outil donne aussi ses dimensions en centimètres.
 
-Outil `screen_ppi` de [Toolset](../toolset.md), famille [Unités et écrans](../toolset.md#unités-et-écrans). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `screen_ppi` de [Toolset](../toolset.md), famille [Unités et écrans](../toolset.md#unités-et-écrans). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `screen_ppi` ?
 
@@ -20,14 +20,14 @@ Outil `screen_ppi` de [Toolset](../toolset.md), famille [Unités et écrans](../
 
 ## Comment lancer `screen_ppi` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset quel est le PPI d'un écran 27 pouces en 2560 x 1440 ?
 /toolset quelle largeur fait un écran de 24 pouces en 1920 x 1080 ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset screen_ppi 1920 1080 24
@@ -41,11 +41,11 @@ Ou appelle cet outil directement par son nom :
 | `height_px` | nombre entier | Oui | La hauteur de l'écran en pixels. |
 | `diagonal_inches` | nombre | Oui | La diagonale de l'écran en pouces. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `screen_ppi`
 
-Tu demandes : « Quel est le PPI d'un écran 24 pouces en 1920 × 1080 ? »
+Vous demandez : « Quel est le PPI d'un écran 24 pouces en 1920 × 1080 ? »
 
 Paramètres envoyés :
 
@@ -84,11 +84,11 @@ L'écran a environ 91,8 pixels par pouce. Il mesure environ 53,1 cm sur 29,9 cm,
 
 ### Quelle est la différence entre PPI et DPI ?
 
-Le PPI compte les pixels par pouce d'un écran ou d'une image. Le DPI compte les points par pouce d'une imprimante. Pour préparer une impression, utilise plutôt `image_print_size`.
+Le PPI compte les pixels par pouce d'un écran ou d'une image. Le DPI compte les points par pouce d'une imprimante. Pour préparer une impression, utilisez plutôt `image_print_size`.
 
 ### Ma diagonale est en centimètres, que faire ?
 
-Divise-la par 2,54 pour obtenir des pouces, ou demande à Claude de le faire avec `convert_unit` avant d'appeler `screen_ppi`.
+Divisez-la par 2,54 pour obtenir des pouces, ou demandez à Claude de le faire avec `convert_unit` avant d'appeler `screen_ppi`.
 
 ## Outils proches
 

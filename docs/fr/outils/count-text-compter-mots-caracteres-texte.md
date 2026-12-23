@@ -10,7 +10,7 @@ lang: fr
 
 `count_text` compte les mots, les caractères, les lignes, les phrases ou les paragraphes d'un texte collé ou d'un fichier. « Bonjour, l'été arrive. » contient 3 mots et 22 caractères, dont 20 sans les espaces. Un programme fait le compte, là où un modèle de langage donne souvent une estimation.
 
-Outil `count_text` de [Toolset](../toolset.md), famille [Compter et analyser un texte](../toolset.md#compter-et-analyser-un-texte). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `count_text` de [Toolset](../toolset.md), famille [Compter et analyser un texte](../toolset.md#compter-et-analyser-un-texte). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `count_text` ?
 
@@ -20,7 +20,7 @@ Outil `count_text` de [Toolset](../toolset.md), famille [Compter et analyser un 
 
 ## Comment lancer `count_text` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset combien de mots dans C:/Documents/compte-rendu.txt ?
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset combien de paragraphes dans C:/Documents/compte-rendu.txt ?
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset count_text C:/Documents/compte-rendu.txt words
@@ -38,18 +38,18 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `unit` | `characters`, `words`, `lines`, `sentences`, `paragraphs` | Non | Ce qu'il faut compter : `characters` (caractères), `words` (mots), `lines` (lignes), `sentences` (phrases) ou `paragraphs` (paragraphes). |
-| `units` | liste : `characters`, `words`, `lines`, `sentences`, `paragraphs`, `all` | Non | Plusieurs unités d'une seule lecture du texte, sous forme de liste : `["words", "sentences"]` donne les deux comptes, et `["all"]` donne les cinq (`characters`, `words`, `lines`, `sentences`, `paragraphs`). Donne `units` ou `unit`, pas les deux. Le résultat a une entrée pour chaque unité. |
+| `units` | liste : `characters`, `words`, `lines`, `sentences`, `paragraphs`, `all` | Non | Plusieurs unités d'une seule lecture du texte, sous forme de liste : `["words", "sentences"]` donne les deux comptes, et `["all"]` donne les cinq (`characters`, `words`, `lines`, `sentences`, `paragraphs`). Indiquez `units` ou `unit`, pas les deux. Le résultat a une entrée pour chaque unité. |
 | `paragraph_break` | `blank_line`, `newline` | Non | Seulement pour les paragraphes : `blank_line` si une ligne vide les sépare, `newline` si chaque retour à la ligne en commence un. Par défaut : `blank_line`. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `count_text`
 
-Tu demandes : « Combien de mots dans C:/Documents/compte-rendu.txt ? »
+Vous demandez : « Combien de mots dans C:/Documents/compte-rendu.txt ? »
 
 Paramètres envoyés :
 
@@ -88,11 +88,11 @@ Le fichier contient 32 mots, dont 24 différents. Un mot compte en moyenne 5,81 
 
 ### Pourquoi Word ne trouve-t-il pas le même nombre de mots ?
 
-Parce que la règle de découpage n'est pas la même. `count_text` suit le découpage Unicode, qui sépare les mots à trait d'union et ne compte pas la ponctuation isolée. Si une limite officielle s'applique, utilise le logiciel demandé.
+Parce que la règle de découpage n'est pas la même. `count_text` suit le découpage Unicode, qui sépare les mots à trait d'union et ne compte pas la ponctuation isolée. Si une limite officielle s'applique, utilisez le logiciel demandé.
 
 ### Les signes se comptent-ils avec ou sans les espaces ?
 
-Dans l'édition et la presse françaises, on compte en général les signes espaces compris. Prends alors la valeur `characters`. La réponse donne aussi `without_spaces` si la consigne est de compter sans les espaces.
+Dans l'édition et la presse françaises, on compte en général les signes espaces compris. Prenez alors la valeur `characters`. La réponse donne aussi `without_spaces` si la consigne est de compter sans les espaces.
 
 ### Un émoji compte-t-il pour un caractère ?
 
@@ -108,7 +108,7 @@ Oui dans `characters`, qui compte les signes vus par un lecteur. Certains sites 
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ### Toolset 2, 21 décembre 2026
 

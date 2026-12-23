@@ -1,6 +1,6 @@
 ---
 title: "Mettre des guillemets dans un CSV ou l'afficher en tableau"
-description: "Réécris un CSV avec des guillemets partout, seulement là où il en faut, ou en tableau de texte aligné, facile à lire dans un message ou un terminal."
+description: "Réécrivez un CSV avec des guillemets partout, seulement là où il en faut, ou en tableau de texte aligné, facile à lire dans un message ou un terminal."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `format_layout` change la présentation d'un CSV sans changer ses valeurs. Il a trois modes : guillemets autour de toutes les cellules, guillemets seulement où ils sont nécessaires, ou tableau de texte aux colonnes alignées. Par exemple, la ligne `Durand;Lyon` devient `"Durand";"Lyon"` dans le mode `quote_all`.
 
-Outil `format_layout` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `format_layout` de [Toolset](../toolset.md), famille [Tableaux CSV](../toolset.md#tableaux-csv). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `format_layout` ?
 
@@ -20,7 +20,7 @@ Outil `format_layout` de [Toolset](../toolset.md), famille [Tableaux CSV](../too
 
 ## Comment lancer `format_layout` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset affiche C:/Documents/ventes.csv en tableau aligné
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset enlève les guillemets inutiles de C:/Documents/export-virgules.csv
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset format_layout C:/Documents/ventes.csv semicolon true aligned_text
@@ -38,7 +38,7 @@ Ou appelle cet outil directement par son nom :
 
 | Paramètre | Valeur | Obligatoire | Description |
 |---|---|---|---|
-| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donne `text` ou `path`, pas les deux. |
+| `text` | texte | L'un des deux | Le contenu lui-même, s'il est court. Donnez `text` ou `path`, pas les deux. |
 | `path` | texte | L'un des deux | Le chemin complet du fichier à lire, à la place de `text`. |
 | `encoding` | `utf-8`, `utf-16le`, `utf-16be`, `windows-1252` | Non | L'encodage du fichier, seulement avec `path`. Par défaut : `utf-8`. |
 | `delimiter` | `comma`, `semicolon`, `tab`, `pipe`, `colon`, `space`, `auto` | Oui | Le séparateur du fichier. Il est conservé dans les modes `minimal` et `quote_all`. |
@@ -48,11 +48,11 @@ Ou appelle cet outil directement par son nom :
 | `line_ending` | `lf`, `crlf` | Non | La fin de ligne : `lf` (Linux, macOS) ou `crlf` (Windows). Par défaut : `lf`. |
 | `output_path` | texte | Non | Le chemin complet d'un nouveau fichier pour le résultat. Un fichier existant n'est jamais remplacé. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `format_layout`
 
-Tu demandes : « Affiche C:/Documents/ventes.csv en tableau aligné. »
+Vous demandez : « Affiche C:/Documents/ventes.csv en tableau aligné. »
 
 Paramètres envoyés :
 
@@ -85,7 +85,7 @@ Les 5 ventes s'affichent dans un tableau de texte, avec une ligne sous les titre
 
 ## À savoir
 
-- Le résultat du mode `aligned_text` n'est plus un CSV : garde le fichier d'origine pour la suite du travail.
+- Le résultat du mode `aligned_text` n'est plus un CSV : gardez le fichier d'origine pour la suite du travail.
 - Un tableau aligné ne peut pas montrer une cellule qui contient un retour à la ligne. L'outil s'arrête et nomme la colonne.
 - L'alignement suppose une police à chasse fixe, comme celle d'un terminal ou d'un bloc de code.
 
@@ -109,7 +109,7 @@ Non. Excel lit quand même 01000 comme le nombre 1000 à l'ouverture. Il faut im
 
 ### Toolset 2.1, 21 décembre 2026
 
-- Plus rapide quand tu donnes du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
+- Plus rapide quand vous donnez du texte au lieu d'un fichier : l'appel tourne maintenant dans le premier processus, en 130 ms environ au lieu de 220 ms.
 
 ---
 

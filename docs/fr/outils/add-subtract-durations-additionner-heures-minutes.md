@@ -1,6 +1,6 @@
 ---
 title: "Additionner des heures et des minutes : total et décimales"
-description: "Fais la somme de plusieurs durées, retire les pauses et obtiens le total en heures, minutes, secondes et en heures décimales, même au-delà de 24 h."
+description: "Faites la somme de plusieurs durées, retirez les pauses et obtenez le total en heures, minutes, secondes et en heures décimales, même au-delà de 24 h."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `add_subtract_durations` additionne et soustrait des durées en heures, minutes et secondes. Par exemple, 7 h 30 plus 8 h 15, moins 45 minutes de pause, donne 15 h. Le total est aussi écrit en secondes et en heures décimales. Il peut dépasser 24 heures, ce qui convient à une semaine de travail.
 
-Outil `add_subtract_durations` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `add_subtract_durations` de [Toolset](../toolset.md), famille [Dates, durées et fuseaux horaires](../toolset.md#dates-durées-et-fuseaux-horaires). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `add_subtract_durations` ?
 
@@ -20,7 +20,7 @@ Outil `add_subtract_durations` de [Toolset](../toolset.md), famille [Dates, dur�
 
 ## Comment lancer `add_subtract_durations` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset additionne 7h30, 8h15, 7h45, 8h et 6h30
@@ -28,7 +28,7 @@ Décris ce que tu veux, et Claude choisit l'outil :
 /toolset convertis 7h45 en heures décimales
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset add_subtract_durations + 07:30:00 + 08:15:00 - 00:45:00
@@ -40,11 +40,11 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `entries` | liste : `op` `add`, `subtract` ; `duration` texte | Oui | La liste des durées. Pour chacune, `op` vaut `add` pour ajouter ou `subtract` pour retirer, et `duration` s'écrit HH:MM:SS, comme `07:30:00`. Les heures peuvent dépasser 23. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `add_subtract_durations`
 
-Tu demandes : « 7h30 plus 8h15 moins 45 minutes de pause, ça fait combien ? »
+Vous demandez : « 7h30 plus 8h15 moins 45 minutes de pause, ça fait combien ? »
 
 Paramètres envoyés :
 
@@ -86,7 +86,7 @@ Le total est de 15 heures, soit 54 000 secondes.
 
 - Les minutes et les secondes vont de 00 à 59. Pour 90 minutes, il faut `01:30:00`.
 - Les fractions de seconde ne sont pas acceptées.
-- Le total peut être négatif si tu retires plus que tu n'ajoutes. Il porte alors un signe moins.
+- Le total peut être négatif si vous retirez plus que vous n'ajoutez. Il porte alors un signe moins.
 
 ## Questions fréquentes
 

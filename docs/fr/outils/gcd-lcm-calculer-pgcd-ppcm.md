@@ -1,6 +1,6 @@
 ---
 title: "Calculer le PGCD et le PPCM de deux nombres ou plus"
-description: "Trouve le plus grand diviseur commun et le plus petit multiple commun de 2 à 100 nombres entiers, et sache s'ils sont premiers entre eux."
+description: "Trouvez le plus grand diviseur commun et le plus petit multiple commun de 2 à 100 nombres entiers, et sachez s'ils sont premiers entre eux."
 lang: fr
 ---
 
@@ -10,7 +10,7 @@ lang: fr
 
 `gcd_lcm` calcule le PGCD, le plus grand diviseur commun, et le PPCM, le plus petit multiple commun, d'une liste de nombres entiers. Par exemple, pour 48 et 180, le PGCD est 12 et le PPCM est 720. L'outil dit aussi si les nombres sont premiers entre eux, donc si leur PGCD est 1.
 
-Outil `gcd_lcm` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur ton ordinateur, dans Claude Code.
+Outil `gcd_lcm` de [Toolset](../toolset.md), famille [Calculs et statistiques](../toolset.md#calculs-et-statistiques). Il fonctionne sur votre ordinateur, dans Claude Code.
 
 ## Quand utiliser `gcd_lcm` ?
 
@@ -20,14 +20,14 @@ Outil `gcd_lcm` de [Toolset](../toolset.md), famille [Calculs et statistiques](.
 
 ## Comment lancer `gcd_lcm` dans Claude Code ?
 
-Décris ce que tu veux, et Claude choisit l'outil :
+Décrivez votre besoin, et Claude choisit l'outil :
 
 ```text
 /toolset quel est le PGCD et le PPCM de 126 et 90 ?
 /toolset trouve le PPCM de 8, 12 et 20
 ```
 
-Ou appelle cet outil directement par son nom :
+Ou appelez cet outil directement par son nom :
 
 ```text
 /toolset gcd_lcm 48 180
@@ -39,11 +39,11 @@ Ou appelle cet outil directement par son nom :
 |---|---|---|---|
 | `integers` | liste : nombre entier ou texte | Oui | La liste des nombres entiers, de 2 à 100 nombres. Un nombre plus grand que 2^53 (environ 9 millions de milliards) s'écrit entre guillemets pour garder tous ses chiffres. |
 
-Tu n'as pas à écrire ces noms : Claude les remplit à partir de ta phrase. S'il manque une valeur obligatoire, il te la demande.
+Vous n'avez pas à écrire ces noms : Claude les remplit à partir de votre phrase. S'il manque une valeur obligatoire, il vous la demande.
 
 ## Exemple avec `gcd_lcm`
 
-Tu demandes : « Quel est le PGCD et le PPCM de 126 et 90 ? »
+Vous demandez : « Quel est le PGCD et le PPCM de 126 et 90 ? »
 
 Paramètres envoyés :
 
@@ -73,7 +73,7 @@ Le plus grand nombre qui divise 126 et 90 est 18. Le plus petit nombre que l'on 
 
 ## À savoir
 
-- Les nombres décimaux sont refusés. Pour 3,60 m et 2,40 m, compte en centimètres.
+- Les nombres décimaux sont refusés. Pour 3,60 m et 2,40 m, comptez en centimètres.
 - Le signe moins est ignoré. Si la liste contient 0, le PPCM est 0.
 
 ## Questions fréquentes
